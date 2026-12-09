@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Company>Hiarni</Company>
+    <Product>Gimbo Wall</Product>
+    <Copyright>© 2026 Hiarni · based on CyberWall © CyberGems · GPL-3.0</Copyright>
+  </PropertyGroup>
+</Project>

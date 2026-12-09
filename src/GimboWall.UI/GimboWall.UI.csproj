@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="GimboWall.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GimboWall.Common\GimboWall.Common.csproj" />
+    <ProjectReference Include="..\GimboWall.Service\GimboWall.Service.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>GimboWall</AssemblyName>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <ApplicationIcon>GimboWall.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="Switch.System.Windows.Controls.ToolTip.OptOutOfWCAG21ToolTipBehavior" Value="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="GimboWall.ico" />
+    <Resource Include="Assets\GimboWall.ico" />
+    <Resource Include="Assets\GimboWall.png" />
+    <Resource Include="Assets\Suite\*.png" />
+  </ItemGroup>
+
+</Project>

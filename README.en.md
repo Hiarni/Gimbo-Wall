@@ -1,0 +1,124 @@
+<div align="center">
+
+<img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> <a href="README.md">Deutsch</a> &nbsp;·&nbsp; <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> <b>English</b>
+
+<img src="docs/icon.png" width="112" alt="Gimbo Wall">
+
+# Gimbo Wall
+
+**A per-app firewall: nothing reaches the internet until you allow it.**
+
+Prompt for every new program · rules per program and direction · live traffic · connection log with countries · statistics · backups · tray and floating widget
+
+[Download](../../releases/latest) · [Quick start](#quick-start) · [Features](#features) · [FAQ](#faq) · [Changelog](CHANGELOG.en.md)
+
+<sub>Windows 10/11 (64-bit) · setup or portable ZIP · no driver of its own, uses the Windows Firewall · UI in English and Spanish · three themes</sub>
+
+</div>
+
+![Firewall](docs/screenshots/firewall.png)
+
+> Gimbo Wall switches the Windows Firewall to **"block everything that is not allowed"**. After it is turned on for the first
+> time it therefore asks about every program that wants to go online (mode **Ask to connect**). Allow your most important
+> programs with **Allow always** the first time they ask.
+
+## Quick start
+
+1. **Setup** (recommended): run `Gimbo-Wall-Setup-v….exe` from [Releases](../../releases/latest). It installs to Program Files, adds a Start menu entry and can be removed under "Apps" (which restores the Windows Firewall to its default and removes its rules and tasks).
+   **Portable**: unzip `Gimbo-Wall-v…-Portable-win-x64.zip` and run `GimboWall.exe`. Both need administrator rights, without them no firewall can set rules.
+2. On start the protection is on and the mode is **Ask to connect**: when a program without a rule tries to go online, a card shows its name, path, destination and direction.
+3. **Allow always** for programs you trust, **Block** for the rest, **Allow once** to try something out (this session only).
+4. All decisions are listed on the **Firewall** page, where you can switch, edit or delete them.
+
+> If Windows shows a SmartScreen warning (the setup is not signed): *More info* → *Run anyway*.
+> The SHA-256 checksums of both files are listed in the release notes.
+
+## Features
+
+| Area | What it does |
+|---|---|
+| **Prompts** | When Windows blocks a connection of a program without a rule, a card appears right away (corner of your choice, optional sound): program, path, destination with country, direction (`↑ outbound` / `↓ inbound`). Short-lived command-line tools such as `curl`, `git`, `ssh` or `dotnet` are caught within milliseconds |
+| **Rules** | Allow or block per program, separately for outbound and inbound. List with search (matches highlighted), sorting, country filter and switches; Microsoft Store apps by their package name |
+| **Modes** | *Ask to connect*, *Block without asking* (silently block everything without a rule) and *Lockdown* (block everything). The switch at the top left turns protection off; the core rules for DNS, DHCP, NTP and localhost stay in place |
+| **Tool chains** | Allows the helpers of suites such as Git together with the main program (`git-remote-https.exe`, `ssh.exe` …) |
+| **Traffic** | Live download and upload graph (1, 5 or 10 minutes), peaks, session totals and the programs with the most traffic, each with a block button. Network adapter automatic or fixed |
+| **Connections** | Log of all allowed and blocked connections with time, direction, program, destination, country and process ID; filter by program, IP, port or PID, copy to clipboard |
+| **Statistics** | Events, blocked/allowed share, data volume, the most active programs and the top destination countries for today, 24 hours, 7 or 30 days or all time |
+| **Floating widget** | Small window with the traffic graph, compact or detailed, optionally always on top |
+| **Crash safety** | While protection is on, a scheduled task watches a heartbeat. If Gimbo Wall stops unexpectedly, it restores the original firewall policy and removes the rules: the PC is never left without internet |
+| **Backups** | Rules and settings as `.gwbackup` with checksum, automatically daily, weekly or on change (1 to 7 copies, folder of your choice), a safety copy before every restore |
+| **Notifications** | Built-in notification center (sortable, dismiss one or all), pause for 15 minutes, 1 hour or until restart; notice when an allowed program was updated |
+| **Tray** | Start with Windows (via Task Scheduler, no UAC prompt), close to tray, menu with protection on/off and mode, global shortcuts |
+| **Optional service** | `install.ps1` in the program folder sets up a Windows service that keeps protecting while the window is closed |
+| **Updates** | Checks GitHub for a new version, shows what's new and installs only after verifying the SHA-256 checksum |
+| **Look** | Three themes (Gimbo Wall dark, Gray, Light), Windows 11 window frame, English and Spanish |
+
+## How it works
+
+- **No driver of its own.** Gimbo Wall installs nothing in the kernel. Blocked connections are reported by the Windows Filtering Platform through the security log (event 5157), decisions are applied as Windows Firewall rules (`HNetCfg.FwPolicy2`, falling back to `netsh` and PowerShell). Nothing can "break" after a Windows update.
+- **Blocked by default.** Inbound and outbound: whatever has no rule does not get through. All rules are named `GimboWall-…` and can be found in the Windows Firewall too.
+- **Nothing left behind.** Turning it off keeps the core rules for DNS, DHCP, NTP and localhost; uninstalling resets the firewall to the Windows default and removes rules and tasks.
+- **Data stays on your PC.** Everything lives in `%ProgramData%\GimboWall\` (settings, rules, log, country table, backups). Details in [PRIVACY.en.md](PRIVACY.en.md).
+
+## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/traffic.png" alt="Traffic"><br><sub><b>Live traffic · most active programs</b></sub></td>
+<td width="50%"><img src="docs/screenshots/connections.png" alt="Connections"><br><sub><b>Connection log with countries</b></sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/statistics.png" alt="Statistics"><br><sub><b>Statistics · programs and destination countries</b></sub></td>
+<td width="50%"><img src="docs/screenshots/settings.png" alt="Settings"><br><sub><b>Settings · themes</b></sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/about.png" alt="About"><br><sub><b>About · updates · more Gimbo apps</b></sub></td>
+<td width="50%"><img src="docs/screenshots/firewall.png" alt="Rules"><br><sub><b>Rules per program and direction</b></sub></td>
+</tr>
+</table>
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `Alt+Shift+W` | Show or hide Gimbo Wall from any program (configurable) |
+| `Alt+Shift+F2` | Show or hide the floating widget (configurable) |
+| `Ctrl+1` … `Ctrl+4` | Firewall, Traffic, Connections, Statistics |
+| `Ctrl+5` or `Ctrl+,` | Settings |
+| `Ctrl+F` | Search the rules |
+| `F1` | About |
+| `Alt+M` / `Alt+N` | More menu / notifications |
+| `Alt+F4` | Exit, even when the X closes to the tray |
+
+## FAQ
+
+**After turning it on, a program can no longer go online.**
+That is the point: without a rule it is blocked. In *Ask to connect* mode the card appears on the next attempt; otherwise find
+the entry on the *Connections* page and allow it there. If you dismissed the card, the program is listed under *Blocked*.
+
+**Why does Gimbo Wall need administrator rights?**
+Windows Firewall rules and the security log can only be changed or read with admin rights. Without them the app only displays
+("simulated") and blocks nothing.
+
+**What happens if Gimbo Wall crashes?**
+A scheduled task (`GimboWall Recovery`) notices the missing heartbeat and restores the original firewall policy.
+
+**Can I use Gimbo Wall together with CyberWall?**
+No, both control the same Windows Firewall. Uninstall CyberWall first.
+
+**Why is there no German UI?**
+Gimbo Wall comes from CyberWall, which ships English and Spanish. German is coming in one of the next versions.
+
+## Origin
+
+Gimbo Wall is a fork of [CyberWall](https://github.com/CyberGems/CyberWall) 2.5.5 by CyberGems and has been developed further by
+Hiarni as part of the Gimbo family since December 2026. So far the name, icon, update source, data folder and the list of other
+apps have changed; every change is in the [changelog](CHANGELOG.en.md) and the commit history. Thanks to CyberGems for the base.
+
+<p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Wall"></p>
+
+## License and legal
+
+- [GNU General Public License v3.0](LICENSE). © 2026 Hiarni, based on CyberWall © 2026 CyberGems.
+- Provided without warranty. A firewall can interrupt connections you need: review your rules before turning it on.
+- Microsoft and Windows are trademarks of the Microsoft group of companies. Gimbo Wall is not affiliated with Microsoft or CyberGems.

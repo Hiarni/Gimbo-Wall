@@ -1,0 +1,125 @@
+<div align="center">
+
+<img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> <b>Deutsch</b> &nbsp;·&nbsp; <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> <a href="README.en.md">English</a>
+
+<img src="docs/icon.png" width="112" alt="Gimbo Wall">
+
+# Gimbo Wall
+
+**Firewall je Programm: Nichts geht ins Internet, bevor du es erlaubst.**
+
+Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Datenverkehr · Verbindungsprotokoll mit Ländern · Statistik · Sicherungen · Infobereich und schwebende Anzeige
+
+[Download](../../releases/latest) · [Schnellstart](#schnellstart) · [Funktionen](#funktionen) · [Häufige Fragen](#häufige-fragen) · [Änderungen](CHANGELOG.md)
+
+<sub>Windows 10/11 (64 Bit) · Setup oder portable ZIP · ohne eigenen Treiber, nutzt die Windows-Firewall · Oberfläche Englisch und Spanisch · drei Designs</sub>
+
+</div>
+
+![Firewall](docs/screenshots/firewall.png)
+
+> Gimbo Wall stellt die Windows-Firewall auf **„alles blockieren, was nicht erlaubt ist“**. Nach dem ersten Einschalten fragt es
+> deshalb bei jedem Programm, das ins Netz will (Modus **Ask to connect**). Am besten die wichtigsten Programme gleich beim
+> ersten Mal mit **Allow always** dauerhaft erlauben.
+
+## Schnellstart
+
+1. **Setup** (empfohlen): `Gimbo-Wall-Setup-v….exe` aus [Releases](../../releases/latest) ausführen. Es installiert unter „Programme“, legt einen Startmenü-Eintrag an und lässt sich unter „Apps“ wieder entfernen (dabei stellt es die Windows-Firewall auf den Ausgangszustand zurück und entfernt seine Regeln und Aufgaben).
+   **Portabel**: `Gimbo-Wall-v…-Portable-win-x64.zip` entpacken und `GimboWall.exe` starten. Beide brauchen Administratorrechte, sonst kann keine Firewall Regeln setzen.
+2. Beim Start ist der Schutz an und der Modus **Ask to connect**: Will ein Programm ohne Regel ins Netz, erscheint eine Karte mit Name, Pfad, Ziel und Richtung.
+3. **Allow always** für Programme, denen du vertraust, **Block** für den Rest, **Allow once** zum Ausprobieren (gilt nur für diese Sitzung).
+4. Alle Entscheidungen stehen auf der Seite **Firewall** und lassen sich dort umschalten, bearbeiten oder löschen.
+
+> Zeigt Windows eine SmartScreen-Warnung (das Setup ist nicht signiert): *Weitere Informationen* → *Trotzdem ausführen*.
+> Die Prüfsummen (SHA-256) beider Dateien stehen in den Release-Notizen.
+
+## Funktionen
+
+| Bereich | Was es tut |
+|---|---|
+| **Nachfragen** | Blockiert Windows eine Verbindung eines Programms ohne Regel, erscheint sofort eine Karte (Ecke wählbar, auf Wunsch mit Ton): Programm, Pfad, Ziel mit Land, Richtung (`↑ ausgehend` / `↓ eingehend`). Erkennt auch kurzlebige Befehlszeilen-Programme wie `curl`, `git`, `ssh` oder `dotnet` innerhalb von Millisekunden |
+| **Regeln** | Je Programm erlauben oder blockieren, getrennt für ausgehend und eingehend. Liste mit Suche (Treffer hervorgehoben), Sortierung, Länder-Filter und Schaltern zum schnellen Umschalten; Microsoft-Store-Apps über ihren Paketnamen |
+| **Modi** | *Ask to connect* (nachfragen), *Block without asking* (alles ohne Regel still blockieren) und *Lockdown* (alles sperren). Der Schalter links oben schaltet den Schutz aus; die Grundregeln für DNS, DHCP, NTP und localhost bleiben dann stehen |
+| **Werkzeug-Ketten** | Erlaubt bei Programmpaketen wie Git die nötigen Helfer gleich mit (`git-remote-https.exe`, `ssh.exe` …) |
+| **Datenverkehr** | Live-Kurve für Download und Upload (1, 5 oder 10 Minuten), Spitzenwerte, Sitzungsmenge und die Programme mit dem meisten Verkehr, jeweils mit Knopf zum Blockieren. Netzwerkadapter automatisch oder fest wählbar |
+| **Verbindungen** | Protokoll aller erlaubten und blockierten Verbindungen mit Zeit, Richtung, Programm, Ziel, Land und Prozess-ID; Filter nach Programm, IP, Port oder PID, Kopieren in die Zwischenablage |
+| **Statistik** | Ereignisse, Anteil blockiert/erlaubt, Datenmenge, die aktivsten Programme und die häufigsten Zielländer für heute, 24 Stunden, 7 oder 30 Tage oder alles |
+| **Schwebende Anzeige** | Kleines Fenster mit dem Datenverkehr als Kurve, kompakt oder ausführlich, auf Wunsch immer im Vordergrund |
+| **Sicherheit beim Absturz** | Solange der Schutz läuft, überwacht eine geplante Aufgabe ein Lebenszeichen. Endet Gimbo Wall unerwartet, stellt sie die ursprüngliche Firewall-Einstellung wieder her und entfernt die Regeln: Der PC bleibt nie ohne Internet zurück |
+| **Sicherungen** | Regeln und Einstellungen als `.gwbackup` mit Prüfsumme, automatisch täglich, wöchentlich oder bei Änderung (1 bis 7 Kopien, Ordner wählbar), vor dem Zurückspielen eine Sicherheitskopie |
+| **Benachrichtigungen** | Eigene Mitteilungszentrale (sortierbar, einzeln oder alle schließen), Pause für 15 Minuten, 1 Stunde oder bis zum Neustart; Hinweis, wenn ein erlaubtes Programm aktualisiert wurde |
+| **Infobereich** | Start mit Windows (über die Aufgabenplanung, ohne Rückfrage nach Adminrechten), Schließen in den Infobereich, Menü mit Schutz an/aus und Modus, globale Tastenkürzel |
+| **Optional als Dienst** | `install.ps1` im Programmordner richtet einen Windows-Dienst ein, der den Schutz übernimmt, solange das Fenster geschlossen ist |
+| **Updates** | Prüft GitHub auf eine neue Version, zeigt die Neuerungen und installiert erst nach Prüfung der SHA-256-Prüfsumme |
+| **Aussehen** | Drei Designs (Gimbo Wall dunkel, Grau, Hell), Windows-11-Fensterrahmen, Englisch und Spanisch |
+
+## So funktioniert es
+
+- **Kein eigener Treiber.** Gimbo Wall installiert nichts im Kernel. Blockierte Verbindungen meldet die Windows Filtering Platform über das Sicherheitsprotokoll (Ereignis 5157), die Entscheidungen werden als Regeln der Windows-Firewall gesetzt (`HNetCfg.FwPolicy2`, ersatzweise `netsh` und PowerShell). Nach einem Windows-Update kann also nichts „kaputtgehen“.
+- **Standardmäßig blockiert.** Ein- und ausgehend gilt: Was keine Regel hat, kommt nicht durch. Alle Regeln heißen `GimboWall-…` und lassen sich auch in der Windows-Firewall finden.
+- **Nichts bleibt zurück.** Ausschalten lässt die Grundregeln für DNS, DHCP, NTP und localhost stehen; Deinstallieren setzt die Firewall auf den Windows-Standard zurück und entfernt Regeln und Aufgaben.
+- **Daten bleiben auf dem PC.** Alles liegt in `%ProgramData%\GimboWall\` (Einstellungen, Regeln, Protokoll, Länderliste, Sicherungen). Details in [PRIVACY.md](PRIVACY.md).
+
+## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/traffic.png" alt="Datenverkehr"><br><sub><b>Datenverkehr live · aktivste Programme</b></sub></td>
+<td width="50%"><img src="docs/screenshots/connections.png" alt="Verbindungen"><br><sub><b>Verbindungsprotokoll mit Ländern</b></sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/statistics.png" alt="Statistik"><br><sub><b>Statistik · Programme und Zielländer</b></sub></td>
+<td width="50%"><img src="docs/screenshots/settings.png" alt="Einstellungen"><br><sub><b>Einstellungen · Designs</b></sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/about.png" alt="Über"><br><sub><b>Über · Updates · weitere Gimbo-Apps</b></sub></td>
+<td width="50%"><img src="docs/screenshots/firewall.png" alt="Regeln"><br><sub><b>Regeln je Programm und Richtung</b></sub></td>
+</tr>
+</table>
+
+## Tastenkürzel
+
+| Kürzel | Aktion |
+|---|---|
+| `Alt+Shift+W` | Gimbo Wall aus jedem Programm zeigen oder verstecken (einstellbar) |
+| `Alt+Shift+F2` | Schwebende Anzeige zeigen oder verstecken (einstellbar) |
+| `Strg+1` … `Strg+4` | Firewall, Traffic, Connections, Statistics |
+| `Strg+5` oder `Strg+,` | Einstellungen |
+| `Strg+F` | Suche in den Regeln |
+| `F1` | Über |
+| `Alt+M` / `Alt+N` | Menü „Mehr“ / Benachrichtigungen |
+| `Alt+F4` | Beenden, auch wenn das X in den Infobereich schließt |
+
+## Häufige Fragen
+
+**Nach dem Einschalten geht bei einem Programm nichts mehr ins Internet.**
+Das ist der Sinn der Sache: Ohne Regel wird blockiert. Im Modus *Ask to connect* kommt beim nächsten Versuch die Karte, sonst auf der Seite
+*Connections* den Eintrag suchen und dort erlauben. Wer die Karte weggeklickt hat, findet das Programm unter *Blocked*.
+
+**Warum braucht Gimbo Wall Administratorrechte?**
+Regeln der Windows-Firewall und das Sicherheitsprotokoll lassen sich nur mit Adminrechten ändern bzw. lesen. Ohne sie zeigt das
+Programm nur an („simulated“) und blockiert nichts.
+
+**Was passiert, wenn Gimbo Wall abstürzt?**
+Eine geplante Aufgabe (`GimboWall Recovery`) bemerkt das fehlende Lebenszeichen und stellt die ursprüngliche Firewall-Einstellung wieder her.
+
+**Kann ich Gimbo Wall zusammen mit CyberWall benutzen?**
+Nein, beide steuern dieselbe Windows-Firewall. Vorher CyberWall deinstallieren.
+
+**Warum ist die Oberfläche nicht auf Deutsch?**
+Gimbo Wall stammt von CyberWall, das Englisch und Spanisch mitbringt. Deutsch kommt in einer der nächsten Versionen.
+
+## Herkunft
+
+Gimbo Wall ist ein Fork von [CyberWall](https://github.com/CyberGems/CyberWall) 2.5.5 von CyberGems und wird seit Dezember 2026
+von Hiarni als Teil der Gimbo-Familie weiterentwickelt. Geändert wurden bisher Name, Icon, Update-Quelle, Datenordner und die
+Liste der weiteren Apps; alle Änderungen stehen im [Changelog](CHANGELOG.md) und in der Commit-Historie. Danke an CyberGems für
+die Grundlage.
+
+<p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Wall"></p>
+
+## Lizenz und Rechtliches
+
+- [GNU General Public License v3.0](LICENSE). © 2026 Hiarni, auf Grundlage von CyberWall © 2026 CyberGems.
+- Bereitgestellt ohne Gewähr. Eine Firewall kann Verbindungen unterbrechen, die du brauchst: Regeln vor dem Einschalten prüfen.
+- Microsoft und Windows sind Marken der Microsoft-Unternehmensgruppe. Gimbo Wall steht in keiner Verbindung zu Microsoft oder CyberGems.

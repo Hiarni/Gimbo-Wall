@@ -1,0 +1,14 @@
+# Build
+bin/
+obj/
+publish-win64/
+*.user
+.vs/
+TestResults/
+
+# Pakete aus dem Build
+Gimbo-Wall-Setup-*.exe
+Gimbo-Wall-*-Portable-*.zip
+
+# Shared dependency exclusion
+node_modules/
