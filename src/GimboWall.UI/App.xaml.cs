@@ -1,0 +1,217 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using GimboWall.Common.I18n;
+using GimboWall.Common.Settings;
+using GimboWall.UI.Services;
+
+namespace GimboWall.UI;
+
+public partial class App : System.Windows.Application
+{
+    static App()
+    {
+        AppContext.SetSwitch("Switch.System.Windows.Controls.ToolTip.OptOutOfWCAG21ToolTipBehavior", true);
+        DpiAwarenessHelper.Initialize();
+    }
+
+    public static AppSettings Settings { get; private set; } = null!;
+
+    private static Mutex? _singleInstanceMutex;
+    private const string MutexName = "Global\\GimboWall_SingleInstance_Mutex";
+    public const string ShowWindowMessageName = "GimboWall_RestoreMainWindowMessage";
+    public static readonly uint WM_SHOW_MAIN_WINDOW = RegisterWindowMessage(ShowWindowMessageName);
+
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+    public static extern uint RegisterWindowMessage(string lpString);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+    private static readonly IntPtr HWND_BROADCAST = new IntPtr(0xffff);
+
+
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr CreateToolhelp32Snapshot(uint dwFlags, uint th32ProcessID);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    private static extern bool Process32First(IntPtr hSnapshot, ref PROCESSENTRY32 lppe);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    private static extern bool Process32Next(IntPtr hSnapshot, ref PROCESSENTRY32 lppe);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    private struct PROCESSENTRY32
+    {
+        public uint dwSize;
+        public uint cntUsage;
+        public uint th32ProcessID;
+        public IntPtr th32DefaultHeapID;
+        public uint th32ModuleID;
+        public uint cntThreads;
+        public uint th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szExeFile;
+    }
+
+    protected override void OnStartup(System.Windows.StartupEventArgs e)
+    {
+        DpiAwarenessHelper.Initialize();
+        Settings = AppSettings.Load();
+
+        // The installer delegates the startup task to the application so that it does
+        // not have to spawn schtasks.exe, which heuristic engines read as suspicious.
+        if (e.Args.Any(a => a.Equals("--register-startup", StringComparison.OrdinalIgnoreCase)))
+        {
+            try
+            {
+                Settings.RunAtStartup = true;
+                Settings.Save();
+                StartupHelper.SetStartupEnabled(true, Settings.StartMinimized);
+            }
+            catch { }
+
+            base.OnStartup(e);
+            Shutdown();
+            return;
+        }
+
+        bool isStartingMinimized = e.Args.Any(a =>
+            a.Equals("--minimized", StringComparison.OrdinalIgnoreCase) ||
+            a.Equals("--tray", StringComparison.OrdinalIgnoreCase) ||
+            a.Equals("-minimized", StringComparison.OrdinalIgnoreCase) ||
+            a.Equals("/minimized", StringComparison.OrdinalIgnoreCase));
+
+        // Safety fallback: If launched by Windows Task Scheduler at boot/logon without args,
+        // respect the user's StartMinimized preference so the window does not pop up unexpectedly.
+        if (!isStartingMinimized && Settings.StartMinimized && IsLaunchedByTaskScheduler())
+        {
+            isStartingMinimized = true;
+        }
+
+        _singleInstanceMutex = new Mutex(true, MutexName, out bool createdNew);
+
+        if (!createdNew)
+        {
+            if (!isStartingMinimized)
+            {
+                PostMessage(HWND_BROADCAST, WM_SHOW_MAIN_WINDOW, IntPtr.Zero, IntPtr.Zero);
+            }
+            Shutdown();
+            return;
+        }
+
+
+
+        Strings.Current = Settings.Language;
+        ThemeManager.Apply(Settings.Theme);
+        RenderStabilityManager.Instance.Attach(this);
+
+        base.OnStartup(e);
+
+        var mainWindow = new MainWindow();
+        MainWindow = mainWindow;
+
+        if (isStartingMinimized)
+        {
+            mainWindow.CheckForUpdatesOnStartup();
+            if (Settings.TrafficWidgetVisible)
+            {
+                // Loaded does not run while MainWindow stays hidden in the tray, so restore
+                // the floating widget explicitly when it was left open in the last session.
+                mainWindow.SetTrafficWidgetVisible(true);
+            }
+        }
+        else
+        {
+            mainWindow.Show();
+        }
+
+        // Asynchronously self-heal / synchronize the scheduled task to ensure
+        // Normal priority (no delayed start) and the correct --minimized arguments.
+        Task.Run(() =>
+        {
+            try
+            {
+                // The installer no longer creates the allow rules: make sure the
+                // application and the service can always reach the network.
+                GimboWall.Service.Wfp.RealFirewall.EnsureSelfAllowed();
+            }
+            catch { }
+
+            try
+            {
+                if (Settings.RunAtStartup || StartupHelper.IsStartupEnabled())
+                {
+                    StartupHelper.EnsureTaskConfigured(Settings.StartMinimized);
+                }
+            }
+            catch { }
+        });
+    }
+
+    private static bool IsLaunchedByTaskScheduler()
+    {
+        try
+        {
+            uint parentPid = GetParentProcessId();
+            if (parentPid == 0) return false;
+
+            using var proc = Process.GetProcessById((int)parentPid);
+            var name = proc.ProcessName;
+            return name.Equals("svchost", StringComparison.OrdinalIgnoreCase) ||
+                   name.Equals("taskhostw", StringComparison.OrdinalIgnoreCase) ||
+                   name.Equals("taskhost", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static uint GetParentProcessId()
+    {
+        uint currentPid = (uint)Process.GetCurrentProcess().Id;
+        IntPtr snapshot = CreateToolhelp32Snapshot(0x00000002 /* TH32CS_SNAPPROCESS */, 0);
+        if (snapshot == IntPtr.Zero || snapshot == new IntPtr(-1))
+            return 0;
+
+        try
+        {
+            var pe = new PROCESSENTRY32 { dwSize = (uint)Marshal.SizeOf<PROCESSENTRY32>() };
+            if (Process32First(snapshot, ref pe))
+            {
+                do
+                {
+                    if (pe.th32ProcessID == currentPid)
+                        return pe.th32ParentProcessID;
+                }
+                while (Process32Next(snapshot, ref pe));
+            }
+            return 0;
+        }
+        finally
+        {
+            CloseHandle(snapshot);
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        RenderStabilityManager.Instance.Detach();
+        try
+        {
+            _singleInstanceMutex?.ReleaseMutex();
+            _singleInstanceMutex?.Dispose();
+        }
+        catch { }
+        base.OnExit(e);
+    }
+}

@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GimboWall.Common/GimboWall.Common.csproj" />
+    <Project Path="src/GimboWall.Service/GimboWall.Service.csproj" />
+    <Project Path="src/GimboWall.UI/GimboWall.UI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GimboWall.Tests/GimboWall.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,189 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'installer/**'
+      - 'GimboWall.iss'
+      - 'GimboWall.slnx'
+      - 'Directory.Build.props'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versionsnummer fuer ein Release, z.B. v1.0.0 (leer = nur bauen)'
+        required: false
+        default: ''
+
+# Ein neuer Push bricht den alten Lauf desselben Zweigs ab; Tag-Builds und Releases von Hand laufen immer zu Ende.
+concurrency:
+  group: build-${{ github.ref }}-${{ inputs.version || 'ci' }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') && !inputs.version }}
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: 'true'
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Versionsnummer pruefen (Tag oder Eingabe muss zur Version in Directory.Build.props passen)
+        id: version
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version != '' && inputs.version || github.ref_name }}
+        run: |
+          $tag = $env:VERSION
+          if (-not ($tag -match '^v(\d+\.\d+\.\d+)$')) { throw "Versionsnummer '$tag' passt nicht zum Muster vX.Y.Z" }
+          $ver = $Matches[1]
+          [xml]$props = Get-Content 'Directory.Build.props' -Raw -Encoding utf8
+          $projVer = @($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ }) | Select-Object -First 1
+          if ($ver -ne $projVer) { throw "Tag $tag passt nicht zur Version $projVer in Directory.Build.props" }
+          "version=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "Version $tag passt zu $projVer"
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Bauen und testen
+        timeout-minutes: 15
+        run: |
+          dotnet build GimboWall.slnx -c Release
+          dotnet test GimboWall.slnx -c Release --no-build
+
+      - name: Programm und Dienst veroeffentlichen (ohne .NET-Installation lauffaehig)
+        shell: pwsh
+        run: |
+          dotnet publish src/GimboWall.UI/GimboWall.UI.csproj -c Release -r win-x64 --self-contained true -p:DebugType=none -o publish-win64
+          dotnet publish src/GimboWall.Service/GimboWall.Service.csproj -c Release -r win-x64 --self-contained true -p:DebugType=none -o publish-win64
+          Copy-Item installer/install.ps1 publish-win64/
+          New-Item -ItemType Directory -Force publish-win64/Assets | Out-Null
+          Copy-Item src/GimboWall.UI/Assets/GimboWall.ico publish-win64/Assets/
+          Copy-Item LICENSE publish-win64/LICENSE.txt
+
+      - name: ZIP (portabel) und Setup (Inno Setup) bauen
+        shell: pwsh
+        run: |
+          [xml]$props = Get-Content 'Directory.Build.props' -Raw -Encoding utf8
+          $ver = @($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ }) | Select-Object -First 1
+          Compress-Archive -Path publish-win64/* -DestinationPath "Gimbo-Wall-v$ver-Portable-win-x64.zip" -CompressionLevel Optimal
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --no-progress -y | Out-Null
+            $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) { throw 'Inno Setup (ISCC.exe) nicht gefunden' }
+          & $iscc "/DAppVersion=$ver" 'GimboWall.iss'
+          if ($LASTEXITCODE -ne 0) { throw "ISCC scheiterte (Exit-Code $LASTEXITCODE)" }
+          Get-Item "Gimbo-Wall-Setup-v$ver.exe", "Gimbo-Wall-v$ver-Portable-win-x64.zip" | Format-Table Name, Length
+
+      # Fuer ein Release muessen Setup und ZIP ankommen (der Release-Job holt sie hier ab).
+      - uses: actions/upload-artifact@v4
+        continue-on-error: ${{ steps.version.outputs.version == '' }}
+        with:
+          name: Gimbo-Wall
+          path: |
+            Gimbo-Wall-Setup-v*.exe
+            Gimbo-Wall-v*-Portable-win-x64.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: windows
+    if: needs.windows.outputs.version != ''
+    runs-on: windows-latest
+    timeout-minutes: 15
+    # Nur hier Schreibrecht: Release anlegen bzw. die Dateien ersetzen.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: Gimbo-Wall
+
+      - name: Release mit Setup und ZIP anlegen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.windows.outputs.version }}
+        run: |
+          # Notizen aus CHANGELOG.md (Deutsch) und CHANGELOG.en.md (Englisch), Abschnitt "## X.Y.Z"
+          $ver = $env:VERSION -replace '^v', ''
+          function Get-Section($file) {
+            $on = $false; $d = $false
+            foreach ($line in Get-Content $file -Encoding utf8) {
+              if ($line -match '^## ') { $on = ($line.Trim() -eq "## $ver"); continue }
+              if ($on -and $line -match '^<details>') { $d = $true }
+              if ($on -and -not $d -and $line -match '^- ') { $line -replace '^- ', '* ' }
+              if ($on -and $line -match '^</details>') { $d = $false }
+            }
+          }
+          function Get-FixBlock($file) {
+            $on = $false; $d = $false
+            foreach ($line in Get-Content $file -Encoding utf8) {
+              if ($line -match '^## ') { $on = ($line.Trim() -eq "## $ver"); continue }
+              if ($on -and $line -match '^<details>') { $d = $true }
+              if ($on -and $d) { $line }
+              if ($on -and $line -match '^</details>') { $d = $false }
+            }
+          }
+          function Get-Fixes($block) { if ($block.Count -gt 0) { $block; '' } }
+          $de = @(Get-Section 'CHANGELOG.md')
+          $en = @(Get-Section 'CHANGELOG.en.md')
+          $defix = @(Get-FixBlock 'CHANGELOG.md')
+          $enfix = @(Get-FixBlock 'CHANGELOG.en.md')
+          $rows = { param($b) @($b | Where-Object { $_ -match '^\| <' }).Count }
+          if (($de.Count -eq 0 -and (& $rows $defix) -eq 0) -or $de.Count -ne $en.Count -or (& $rows $defix) -ne (& $rows $enfix)) {
+            Write-Output "::error::$ver fehlt in CHANGELOG.md/CHANGELOG.en.md oder die Punkte passen nicht zusammen."
+            exit 1
+          }
+          $setup = "Gimbo-Wall-Setup-$env:VERSION.exe"
+          $zip = "Gimbo-Wall-$env:VERSION-Portable-win-x64.zip"
+          $hs = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          $hz = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          $url = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/blob/main"
+          $notes = @(
+            '### <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> Deutsch', ''
+            $de
+            ''
+            Get-Fixes $defix
+            "**Setup** (empfohlen): ``$setup`` ausführen, installiert unter Programme mit Startmenü-Eintrag und Deinstallation. **Portabel**: ``$zip`` entpacken und ``GimboWall.exe`` starten. Beide brauchen Administratorrechte.", ''
+            '### <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> English', ''
+            $en
+            ''
+            Get-Fixes $enfix
+            "**Setup** (recommended): run ``$setup``, installs to Program Files with a Start menu entry and uninstaller. **Portable**: unzip ``$zip`` and run ``GimboWall.exe``. Both need administrator rights.", ''
+            '---', ''
+            '| Datei / File | SHA-256 |', '|---|---|'
+            "| ``$setup`` | ``$hs`` |"
+            "| ``$zip`` | ``$hz`` |", ''
+            "<img src='https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg' width='18' alt='DE'> [Anleitung]($url/README.md) · [Alle Änderungen]($url/CHANGELOG.md) &nbsp;·&nbsp; <img src='https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg' width='18' alt='GB'> [Guide]($url/README.en.md) · [Changelog]($url/CHANGELOG.en.md)"
+          ) -join "`n"
+          [IO.File]::WriteAllText((Join-Path $PWD 'notes.md'), $notes, [Text.UTF8Encoding]::new($false))
+          # Gibt es das Release schon (z. B. erneuter Lauf), nur die Dateien ersetzen; Text und Tag bleiben unverändert.
+          $PSNativeCommandUseErrorActionPreference = $false
+          gh release view "$env:VERSION" --json tagName 2>&1 | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload "$env:VERSION" $setup $zip --clobber
+          } else {
+            gh release create "$env:VERSION" $setup $zip --target "${{ github.sha }}" --title "Gimbo Wall $env:VERSION" --notes-file notes.md
+          }
+          if ($LASTEXITCODE -ne 0) { throw "gh release scheiterte (Exit-Code $LASTEXITCODE)" }

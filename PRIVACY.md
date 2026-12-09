@@ -1,0 +1,31 @@
+<div align="center">
+
+<img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> <b>Deutsch</b> &nbsp;·&nbsp; <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> <a href="PRIVACY.en.md">English</a>
+
+</div>
+
+# Datenschutz · Gimbo Wall
+
+Gimbo Wall läuft auf deinem PC und behält deine Daten auf deinem PC. Es gibt **kein Konto, keine Telemetrie, keine Analyse und keine Werbung**. Verbindungsverlauf, Regeln und Einstellungen gehen weder an den Entwickler noch an sonst jemanden.
+
+Alles liegt in `%ProgramData%\GimboWall\`: Einstellungen, Regeln, Benachrichtigungen, das Verbindungsprotokoll, die Länderliste und Sicherungen. Die Deinstallation stellt die Firewall wieder her und entfernt Aufgaben und Regeln, löscht diesen Ordner aber nicht. Wer den Verlauf loswerden will, löscht ihn von Hand.
+
+## Wann Gimbo Wall ins Internet geht
+
+Das sind alle Verbindungen, die Gimbo Wall von sich aus aufbaut. Keine davon schickt Verlauf oder Regeln mit. Wie bei jeder Anfrage im Internet sieht der Server deine IP-Adresse.
+
+| Wann | Wohin | Wozu | Abschalten |
+|---|---|---|---|
+| Etwa 3 Sekunden nach dem Start | `api.github.com` | Neue Version unter den Releases von `Hiarni/Gimbo-Wall` suchen | Automatische Update-Suche in den Einstellungen |
+| Beim Start und beim Öffnen von Protokoll oder Statistik | `cdn.jsdelivr.net`, ersatzweise `unpkg.com` | Öffentliche Tabelle „IP-Adresse → Land“ laden, um Verbindungen mit Ländern zu beschriften. Nachgeschlagen wird auf dem PC, Ziel-Adressen werden nicht hochgeladen | keine eigene Einstellung |
+| Alle 15 Sekunden und bei Netzwerkwechsel | `www.msftconnecttest.com`, `www.google.com`, `1.1.1.1` | Prüfen, ob das Internet erreichbar ist (Anzeige „online“) | keine eigene Einstellung |
+
+Ein Link, den du selbst anklickst (GitHub, weitere Gimbo-Apps), ist deine eigene Aktion und keine Verbindung des Programms.
+
+## Was Gimbo Wall auf dem PC liest
+
+Gimbo Wall liest die TCP-Verbindungstabelle, laufende Prozesse, Netzwerkadapter, Autostart-Einträge und die Einstellungen der Windows-Firewall, um dir zu zeigen, was sich verbindet, und um die Regeln umzusetzen, die du erlaubst. Diese Daten bleiben auf deinem Bildschirm. Regeln, die das System ändern, entstehen nur nach deiner Bestätigung.
+
+## Fragen
+
+Ein Issue anlegen: https://github.com/Hiarni/Gimbo-Wall/issues

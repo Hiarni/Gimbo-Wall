@@ -1,0 +1,49 @@
+using GimboWall.Service.Wfp;
+
+namespace GimboWall.Tests;
+
+/// <summary>
+/// Turning the protection off must clean up the rules GimboWall created, but it must
+/// not remove the core service rules: they are the ones that keep the local traffic
+/// (DNS, DHCP, NTP and 127.0.0.1) working for the applications that rely on it.
+/// The recovery script keeps them for the same reason.
+/// </summary>
+public class FirewallRuleCleanupTests
+{
+    [Theory]
+    [InlineData("GimboWall-Allow-Core-Loopback4-In")]
+    [InlineData("GimboWall-Allow-Core-Loopback4-Out")]
+    [InlineData("GimboWall-Allow-Core-Loopback6-In")]
+    [InlineData("GimboWall-Allow-Core-DNS-UDP")]
+    [InlineData("GimboWall-Allow-Core-NTP-Out")]
+    public void TheCoreServiceRulesArePreserved(string name)
+    {
+        Assert.False(RealFirewall.IsRemovableOwnedRule(name));
+    }
+
+    [Theory]
+    [InlineData("GimboWall-Allow-chrome~a1b2c3d4")]
+    [InlineData("GimboWall-Block-git~00112233")]
+    [InlineData("GimboWall-Block-Pkg-Microsoft.WindowsStore_8wekyb3d8bbwe")]
+    [InlineData("GimboWall-Killswitch-BlockAll-Out")]
+    public void TheApplicationRulesAreRemoved(string name)
+    {
+        Assert.True(RealFirewall.IsRemovableOwnedRule(name));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    [InlineData("Windows-Some-Other-Rule")]
+    [InlineData("GimboWallish-Rule")]
+    public void RulesThatDoNotBelongToGimboWallAreLeftAlone(string? name)
+    {
+        Assert.False(RealFirewall.IsRemovableOwnedRule(name));
+    }
+
+    [Fact]
+    public void TheCoreRuleMarkerIsMatchedRegardlessOfTheCase()
+    {
+        Assert.False(RealFirewall.IsRemovableOwnedRule("GimboWall-Allow-CORE-DNS-TCP"));
+    }
+}
