@@ -45,6 +45,10 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         _s = App.Settings;
+        foreach (var box in new[] { GlobalHotkeyBox, WidgetHotkeyBox })
+            box.CommandBindings.Add(new CommandBinding(TextFieldContextMenu.ClearFieldCommand,
+                (_, _) => ApplyPresetHotkey(box, ""),
+                (_, e) => e.CanExecute = _committedHotkeys.TryGetValue(HotkeyIdFor(box), out var hotkey) && hotkey.Length > 0));
         _loading = true;
 
         Loaded += (_, _) =>
@@ -102,6 +106,7 @@ public partial class SettingsView : UserControl
     {
         _loading = true;
         LangBox.SelectedIndex = _s.Language == Lang.De ? 0 : 1;
+        PopulateUiScale();
 
         switch (_s.Theme)
         {
@@ -408,6 +413,9 @@ public partial class SettingsView : UserControl
         SecGeneralLbl.Text = de ? "Allgemein und Aussehen" : "General & Appearance";
         LangLbl.Text = de ? "Sprache der Oberfläche" : "Interface Language";
         LangDescLbl.Text = de ? "Sprache für Fenster, Hinweise, Menüs und Messwerte." : "Language used in windows, alerts, menus, and metrics.";
+        UiScaleLbl.Text = Strings.T("UiScaleTitle");
+        UiScaleDescLbl.Text = Strings.T("UiScaleDesc");
+        PopulateUiScale();
         ThemeLbl.Text = de ? "Design" : "Application Theme";
         ThemeSubLbl.Text = de ? "Wähle das Aussehen von Gimbo Wall." : "Choose the signature visual appearance of Gimbo Wall.";
 
@@ -520,7 +528,7 @@ public partial class SettingsView : UserControl
             SoundBox.Items.Add(new ComboBoxItem { Content = string.Format(Strings.T("SoundOwnFile"), Path.GetFileName(_s.CustomSoundPath)), Tag = SoundFileTag });
         SoundBox.Items.Add(new ComboBoxItem { Content = Strings.T("SoundPickFile"), Tag = SoundPickTag });
 
-        var want = hasFile ? SoundFileTag : _s.PromptSound;
+        var want = hasFile ? SoundFileTag : PromptSoundService.Normalize(_s.PromptSound);
         SoundBox.SelectedItem = SoundBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == want) ?? SoundBox.Items[0];
         _loading = wasLoading;
     }
@@ -748,6 +756,25 @@ public partial class SettingsView : UserControl
         {
             mw.RefreshLanguage();
         }
+    }
+
+    private void PopulateUiScale()
+    {
+        var wasLoading = _loading;
+        _loading = true;
+        UiScaleBox.Items.Clear();
+        foreach (var step in AppSettings.UiScaleSteps)
+            UiScaleBox.Items.Add(new ComboBoxItem { Content = Strings.T("UiScalePercent", Math.Round(step * 100)), Tag = step });
+        UiScaleBox.SelectedIndex = Math.Max(0, Array.IndexOf(AppSettings.UiScaleSteps, _s.UiScale));
+        _loading = wasLoading;
+    }
+
+    private void UiScaleBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || UiScaleBox.SelectedItem is not ComboBoxItem { Tag: double step } || step == _s.UiScale) return;
+        _s.UiScale = step;
+        _s.Save();
+        UiScale.Set(step);
     }
 
     private void ThemeCard_Checked(object sender, RoutedEventArgs e)

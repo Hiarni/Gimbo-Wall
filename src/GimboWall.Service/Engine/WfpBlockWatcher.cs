@@ -192,6 +192,7 @@ public sealed class WfpBlockWatcher : IDisposable
                 AppPath = resolvedPath,
                 RemoteAddress = parsed.RemoteAddress,
                 RemotePort = parsed.RemotePort,
+                LocalPort = parsed.LocalPort,
                 Direction = parsed.Direction,
                 ProcessId = parsed.ProcessId,
                 Protocol = parsed.Protocol,
@@ -206,17 +207,18 @@ public sealed class WfpBlockWatcher : IDisposable
         }
     }
 
-    private sealed class RawEventData
+    internal sealed class RawEventData
     {
         public string AppPath { get; set; } = string.Empty;
         public string RemoteAddress { get; set; } = string.Empty;
         public int RemotePort { get; set; }
+        public int LocalPort { get; set; }
         public Direction Direction { get; set; } = Direction.Outbound;
         public string Protocol { get; set; } = "TCP";
         public int ProcessId { get; set; }
     }
 
-    private static RawEventData? ParseEventXml(string xml)
+    internal static RawEventData? ParseEventXml(string xml)
     {
         try
         {
@@ -233,6 +235,10 @@ public sealed class WfpBlockWatcher : IDisposable
             if (portStr != null && int.TryParse(portStr, out var port))
                 data.RemotePort = port;
 
+            // Windows reports from the local side: the source is this PC in both directions.
+            if (int.TryParse(ExtractDataValue(xml, "SourcePort"), out var localPort))
+                data.LocalPort = localPort;
+
             var pidStr = ExtractDataValue(xml, "ProcessId");
             if (pidStr != null && int.TryParse(pidStr, out var pid))
                 data.ProcessId = pid;
@@ -244,7 +250,7 @@ public sealed class WfpBlockWatcher : IDisposable
                 {
                     "6" => "TCP",
                     "17" => "UDP",
-                    "1" => "ICMP",
+                    "1" or "58" => "ICMP",
                     _ => protoCode
                 };
             }

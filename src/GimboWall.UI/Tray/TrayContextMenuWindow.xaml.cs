@@ -70,7 +70,12 @@ public partial class TrayContextMenuWindow : Window
         UpdatePauseAlertsState();
 
         WindowStartupLocation = WindowStartupLocation.Manual;
-        SizeChanged += (_, _) => PositionWindow();
+        SizeChanged += (_, e) =>
+        {
+            // Only the text size changes the width: place the menu anew instead of keeping the old anchor.
+            if (e.WidthChanged) _isPositionAnchored = false;
+            PositionWindow();
+        };
         PositionWindow();
     }
 
@@ -94,8 +99,8 @@ public partial class TrayContextMenuWindow : Window
             var (dipW, dipH) = PopupWindowHelper.GetDipWindowSize(this, defaultHeight: 360);
             int physW = (int)Math.Round(dipW * scaleX);
             int physH = (int)Math.Round(dipH * scaleY);
-            int cardWithMarginPhysW = (int)Math.Round(CardWithMarginDipWidth * scaleX);
-            int flyoutSpanPhysW = (int)Math.Round(FlyoutSpanDipWidth * scaleX);
+            int cardWithMarginPhysW = (int)Math.Round(CardWithMarginDipWidth * UiScale.Factor * scaleX);
+            int flyoutSpanPhysW = (int)Math.Round(FlyoutSpanDipWidth * UiScale.Factor * scaleX);
 
             var (targetLeftPx, targetTopPx, flyoutSide, alignBottom) = ComputeFlyoutLayout(
                 physWork,
@@ -334,18 +339,19 @@ public partial class TrayContextMenuWindow : Window
         Pause24hSubText.Text = Strings.T("PauseAlertsSuggested");
         PausePermanentText.Text = Strings.T("PauseAlertsPermanent");
         SettingsText.Text = Strings.T("Settings");
-        LogText.Text = Strings.T("OpenLog");
-        StatsText.Text = Strings.T("StatsMenu");
+        TrafficText.Text = Strings.T("NavTraffic");
+        LogText.Text = Strings.T("NavConnections");
+        StatsText.Text = Strings.T("NavStats");
         var widgetLabel = Strings.T("TrayFloatingWidget");
         WidgetText.Text = widgetLabel;
         AutomationProperties.SetName(WidgetSwitch, widgetLabel);
         HelpText.Text = Strings.T("Help");
         HelpSubTitleText.Text = Strings.T("Help");
-        SubHelpText.Text = Strings.T("Help");
+        SubHelpText.Text = Strings.T("TrayGuide");
         SubFaqText.Text = Strings.T("Faq");
         SubChangelogText.Text = Strings.T("Changelog");
         SubWebsiteText.Text = Strings.T("Website");
-        SubAboutText.Text = $"{Strings.T("About")}...";
+        SubAboutText.Text = Strings.T("AboutGimboWall");
         SubCheckUpdateText.Text = Strings.T("CheckForUpdates");
         ExitText.Text = Strings.T("ExitApp");
     }
@@ -665,21 +671,13 @@ public partial class TrayContextMenuWindow : Window
         });
     }
 
-    private void Log_Click(object sender, RoutedEventArgs e)
-    {
-        CloseMenu();
-        _mainWindow.Dispatcher.Invoke(() =>
-        {
-            _mainWindow.Show();
-            if (_mainWindow.WindowState == WindowState.Minimized)
-                _mainWindow.WindowState = WindowState.Normal;
-            _mainWindow.Activate();
-            _mainWindow.Focus();
-            _mainWindow.SelectTab(MainTab.ConnectionsLog);
-        });
-    }
+    private void Traffic_Click(object sender, RoutedEventArgs e) => OpenTab(MainTab.TrafficMonitor);
 
-    private void Stats_Click(object sender, RoutedEventArgs e)
+    private void Log_Click(object sender, RoutedEventArgs e) => OpenTab(MainTab.ConnectionsLog);
+
+    private void Stats_Click(object sender, RoutedEventArgs e) => OpenTab(MainTab.Statistics);
+
+    private void OpenTab(MainTab tab)
     {
         CloseMenu();
         _mainWindow.Dispatcher.Invoke(() =>
@@ -689,7 +687,7 @@ public partial class TrayContextMenuWindow : Window
                 _mainWindow.WindowState = WindowState.Normal;
             _mainWindow.Activate();
             _mainWindow.Focus();
-            _mainWindow.SelectTab(MainTab.Statistics);
+            _mainWindow.SelectTab(tab);
         });
     }
 

@@ -38,13 +38,14 @@ Prompt for every new program · rules per program and direction · live traffic 
 
 | Area | What it does |
 |---|---|
-| **Prompts** | When Windows blocks a connection of a program without a rule, a card appears right away (corner of your choice, optionally with one of six sounds or a file of your own): program, path, destination with country, direction (`↑ outbound` / `↓ inbound`). Short-lived command-line tools such as `curl`, `git`, `ssh` or `dotnet` are caught within milliseconds. Shows whether the program waits for connections from outside (with ports); "Allow" opens only the requested direction, "Also make reachable from outside" is a checkbox of its own. "Allow once" ends with the program. Timeout up to no limit; closed prompts can come back after a time you choose |
-| **Rules** | Allow or block per program, separately for outbound and inbound. List with search (matches highlighted), sorting, country filter and switches; Microsoft Store apps by their package name. Allow for a while (15 minutes, 1 hour, until midnight). If an allowed program changes its publisher, the permission is withdrawn |
+| **Prompts** | When Windows blocks a connection of a program without a rule, a card appears right away (corner of your choice, optionally with one of ten sounds or a file of your own): program, path, destination with host name, service and country, direction (`↑ outbound` / `↓ inbound`). Short-lived command-line tools such as `curl`, `git`, `ssh` or `dotnet` are caught within milliseconds. Shows whether the program waits for connections from outside (with ports); "Allow" opens only the requested direction, "Also make reachable from outside" is a checkbox of its own. "Allow once" ends with the program. Timeout up to no limit; closed prompts can come back after a time you choose |
+| **Rules** | Allow or block per program, separately for outbound and inbound. List with publisher and "Last active", search (matches highlighted), sorting, country filter and switches; Microsoft Store apps by their package name. Allow for a while (15 minutes, 1 hour, until midnight). If an allowed program changes its publisher, the permission is withdrawn |
 | **Modes** | *Ask to connect*, *Block without asking* (silently block everything without a rule) and *Lockdown* (block everything). The switch at the top left turns protection off; the core rules for DNS, DHCP, NTP and localhost stay in place. DNS, DHCP and time sync only apply to the responsible Windows services |
 | **Tool chains** | Allows the helpers of suites such as Git together with the main program (`git-remote-https.exe`, `ssh.exe` …) |
 | **Traffic** | Live download and upload graph (1, 5 or 10 minutes), peaks, session totals and the programs with the most traffic, each with a block button. Network adapter automatic or fixed |
-| **Connections** | Log of all allowed and blocked connections with time, direction, program, destination, country and process ID; filter by program, IP, port or PID, copy to clipboard |
-| **Statistics** | Events, blocked/allowed share, data volume, the most active programs and the top destination countries for today, 24 hours, 7 or 30 days or all time |
+| **Connections** | Log of all allowed and blocked connections of the last 30 days, grouped by day: time, direction, protocol, program, destination with host name and service, country, process ID. A click shows details: who decided, local port, signature, attempts today. Filter by text, verdict, direction and period |
+| **Statistics** | Timeline per hour or day, blocked/allowed share, the most active programs, top destination countries, services and destinations, most blocked and new programs; for today, 24 hours, 7 or 30 days or all time |
+| **Text size** | Makes text and controls 115, 130 or 150 % larger in every window, menu and prompt |
 | **Floating widget** | Small window with the traffic graph, compact or detailed, optionally always on top |
 | **Crash safety** | While protection is on, a scheduled task watches a heartbeat. If Gimbo Wall stops unexpectedly, it resets the firewall to the Windows default (block inbound, allow outbound) within about 5 minutes and removes the Gimbo Wall block rules, so the PC is not left without internet for good. Plus a self-check every 5 minutes: it restores a firewall changed from outside and reports new allow rules of other programs |
 | **Backups** | Rules and settings as `.gwbackup` with checksum, automatically daily, weekly or on change (1 to 7 copies, folder of your choice), a safety copy before every restore |
@@ -66,15 +67,15 @@ Prompt for every new program · rules per program and direction · live traffic 
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/en/traffic.png" alt="Traffic"><br><sub><b>Live traffic · most active programs</b></sub></td>
-<td width="50%"><img src="docs/screenshots/en/connections.png" alt="Connections"><br><sub><b>Connection log with countries</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/connections.png" alt="Connections"><br><sub><b>Connections by day · details for the selection</b></sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/en/statistics.png" alt="Statistics"><br><sub><b>Statistics · programs and destination countries</b></sub></td>
-<td width="50%"><img src="docs/screenshots/en/settings.png" alt="Settings"><br><sub><b>Settings · sounds · timeout</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/statistics.png" alt="Statistics"><br><sub><b>Statistics · timeline, programs and countries</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/settings.png" alt="Settings"><br><sub><b>Settings · language · text size · theme</b></sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/en/about.png" alt="About"><br><sub><b>About · updates · links</b></sub></td>
-<td width="50%"><img src="docs/screenshots/en/firewall.png" alt="Rules"><br><sub><b>Rules per program and direction</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/firewall.png" alt="Rules"><br><sub><b>Rules with publisher and "Last active"</b></sub></td>
 </tr>
 </table>
 
@@ -87,6 +88,7 @@ Prompt for every new program · rules per program and direction · live traffic 
 | `Ctrl+1` … `Ctrl+4` | Firewall, Traffic, Connections, Statistics |
 | `Ctrl+5` or `Ctrl+,` | Settings |
 | `Ctrl+F` | Search the rules |
+| `Enter` / `Del` | Edit / remove the selected rule |
 | `F1` | About |
 | `Alt+M` / `Alt+N` | More menu / notifications |
 | `Alt+F4` | Exit, even when the X closes to the tray |

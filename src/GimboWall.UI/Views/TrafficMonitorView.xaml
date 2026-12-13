@@ -3,29 +3,50 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:conv="clr-namespace:GimboWall.UI.Converters"
              xmlns:ctrl="clr-namespace:GimboWall.UI.Controls"
+             xmlns:local="clr-namespace:GimboWall.UI.Views"
              TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType"
              UseLayoutRounding="True" SnapsToDevicePixels="True"
              FontFamily="Segoe UI Variable Text, Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, sans-serif">
 
     <UserControl.Resources>
         <conv:PathToIconConverter x:Key="PathToIconConverter"/>
+        <conv:TranslationKeyConverter x:Key="T"/>
+        <local:AppBlockedVisibilityConverter x:Key="ShowWhenBlocked"/>
+        <local:AppBlockedVisibilityConverter x:Key="HideWhenBlocked" Invert="True"/>
 
         <!-- ContextMenu -->
+        <!-- Same layout as the rule list menu: decide · edit · connections | path, folder, search -->
         <ContextMenu x:Key="TrafficItemContextMenu" Style="{DynamicResource ModernContextMenu}"
                      Opened="ContextMenu_Opened" Closed="ContextMenu_Closed">
-            <MenuItem Header="Buscar en línea" Style="{DynamicResource ModernMenuItem}" Click="ContextSearch_Click">
+            <MenuItem Tag="verdict" Style="{DynamicResource ModernMenuItem}" Click="ContextVerdict_Click">
                 <MenuItem.Icon>
-                    <Path Fill="{DynamicResource SubTextBrush}" Stretch="Uniform" Width="12" Height="12" Data="M6,1.2 C3.4,1.2 1.2,3.4 1.2,6 C1.2,8.6 3.4,10.8 6,10.8 C7.1,10.8 8.1,10.4 8.9,9.8 L11.1,12 L12,11.1 L9.8,8.9 C10.4,8.1 10.8,7.1 10.8,6 C10.8,3.4 8.6,1.2 6,1.2 Z"/>
+                    <Path Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stretch="Uniform" Width="12" Height="12" Data="M 6 1 A 5 5 0 1 0 6 11 A 5 5 0 1 0 6 1 M 2.5 2.5 L 9.5 9.5"/>
                 </MenuItem.Icon>
             </MenuItem>
-            <MenuItem Header="Copiar ruta al portapapeles" Style="{DynamicResource ModernMenuItem}" Click="ContextCopyPath_Click">
+            <MenuItem Header="{Binding Converter={StaticResource T}, ConverterParameter=TrafficMenuEditRule}" Style="{DynamicResource ModernMenuItem}" Click="ContextEditRule_Click">
+                <MenuItem.Icon>
+                    <Path Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Stretch="Uniform" Width="12" Height="12" Data="M 8.5 1.5 L 10.5 3.5 L 4 10 H 2 V 8 Z"/>
+                </MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{Binding Converter={StaticResource T}, ConverterParameter=TrafficMenuConnections}" Style="{DynamicResource ModernMenuItem}" Click="ContextConnections_Click">
+                <MenuItem.Icon>
+                    <Path Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stretch="Uniform" Width="12" Height="12" Data="M 1 3 H 11 M 1 6 H 11 M 1 9 H 7"/>
+                </MenuItem.Icon>
+            </MenuItem>
+            <Separator Style="{DynamicResource ModernMenuSeparator}"/>
+            <MenuItem Header="{Binding Converter={StaticResource T}, ConverterParameter=TrafficMenuCopyPath}" Style="{DynamicResource ModernMenuItem}" Click="ContextCopyPath_Click">
                 <MenuItem.Icon>
                     <Path Fill="{DynamicResource SubTextBrush}" Stretch="Uniform" Width="12" Height="12" Data="M4.2,3.4 H9.6 V9.2 H4.2 Z M6.2,1.6 H11.6 V7.4 H10.2 V3 H6.2 Z"/>
                 </MenuItem.Icon>
             </MenuItem>
-            <MenuItem Header="Abrir carpeta del ejecutable" Style="{DynamicResource ModernMenuItem}" Click="ContextFolder_Click">
+            <MenuItem Header="{Binding Converter={StaticResource T}, ConverterParameter=TrafficMenuOpenFolder}" Style="{DynamicResource ModernMenuItem}" Click="ContextFolder_Click">
                 <MenuItem.Icon>
                     <Path Fill="{DynamicResource SubTextBrush}" Stretch="Uniform" Width="12" Height="12" Data="M1,3 L1,10 L11,10 L11,5 L6.2,5 L5.2,3 Z"/>
+                </MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{Binding Converter={StaticResource T}, ConverterParameter=SearchOnline}" Style="{DynamicResource ModernMenuItem}" Click="ContextSearch_Click">
+                <MenuItem.Icon>
+                    <Path Fill="{DynamicResource SubTextBrush}" Stretch="Uniform" Width="12" Height="12" Data="M6,1.2 C3.4,1.2 1.2,3.4 1.2,6 C1.2,8.6 3.4,10.8 6,10.8 C7.1,10.8 8.1,10.4 8.9,9.8 L11.1,12 L12,11.1 L9.8,8.9 C10.4,8.1 10.8,7.1 10.8,6 C10.8,3.4 8.6,1.2 6,1.2 Z"/>
                 </MenuItem.Icon>
             </MenuItem>
         </ContextMenu>
@@ -167,7 +188,7 @@
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock x:Name="AdapterModeBadgeText"
                                            Text="Automático"
-                                           FontSize="10"
+                                           FontSize="11"
                                            FontWeight="SemiBold"
                                            VerticalAlignment="Center"/>
                                 <Path Data="M 1 1.5 L 4 4.5 L 7 1.5"
@@ -339,7 +360,7 @@
                                             <!-- App Info -->
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                                                 <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{Binding AppPath}" FontSize="10" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding AppPath}"/>
+                                                <TextBlock Text="{Binding AppPath}" FontSize="11" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding AppPath}"/>
                                             </StackPanel>
 
                                             <!-- Country Flag / Globe Placeholder -->
@@ -366,8 +387,15 @@
                                                 <TextBlock Text="{Binding FormattedUpload}" Foreground="{DynamicResource TextBrush}" FontSize="11" FontWeight="SemiBold" Width="68" VerticalAlignment="Center"/>
                                             </StackPanel>
 
+                                            <!-- Already blocked: a quiet label instead of the button -->
+                                            <TextBlock Grid.Column="5" Text="{Binding Converter={StaticResource T}, ConverterParameter=Blocked}"
+                                                       Visibility="{Binding AppPath, Converter={StaticResource ShowWhenBlocked}}"
+                                                       Foreground="{DynamicResource SubTextBrush}" FontSize="11" FontWeight="SemiBold"
+                                                       VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0"/>
+
                                             <!-- Quick Block Button -->
                                             <Button Grid.Column="5" Content="{Binding QuickBlockText}" Tag="{Binding AppPath}"
+                                                    Visibility="{Binding AppPath, Converter={StaticResource HideWhenBlocked}}"
                                                     Click="QuickBlock_Click"
                                                     Background="#2D1518" BorderBrush="#E81123" Foreground="#FF6B6B"
                                                     FontSize="11" FontWeight="SemiBold" Padding="10,4"

@@ -10,6 +10,8 @@ Gimbo Wall läuft auf deinem PC und behält deine Daten auf deinem PC. Es gibt *
 
 Alles liegt in `%ProgramData%\GimboWall\`: Einstellungen, Regeln, Benachrichtigungen, das Verbindungsprotokoll, die Länderliste und Sicherungen. Updates lädt Gimbo Wall nach `%ProgramData%\GimboWall\Updates\` und löscht sie nach dem Aktualisieren wieder. Die Deinstallation stellt die Firewall wieder her und entfernt Aufgaben und Regeln, löscht diesen Ordner aber nicht. Wer den Verlauf loswerden will, löscht ihn von Hand.
 
+Das Verbindungsprotokoll hält je Verbindung fest: Zeit, erlaubt oder blockiert, Richtung, Programm, Ziel-Adresse und Ziel-Port, Prozess-ID, Protokoll (TCP, UDP oder ICMP), lokalen Port und wer entschieden hat (Regel, Abfrage, abgelaufene Abfrage, Modus, Komplettsperre oder befristete Freigabe). Es behält die letzten 30 Tage und höchstens 20 MB, Älteres löscht Gimbo Wall von selbst. Leeren lässt es sich jederzeit in Protokoll oder Statistik.
+
 ## Wann Gimbo Wall ins Internet geht
 
 Das sind alle Verbindungen, die Gimbo Wall von sich aus aufbaut. Keine davon schickt Verlauf oder Regeln mit. Wie bei jeder Anfrage im Internet sieht der Server deine IP-Adresse.

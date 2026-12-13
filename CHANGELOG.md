@@ -6,6 +6,41 @@
 
 # Änderungen
 
+## 1.3.0
+
+- Zehn neue Töne für Anfragen: Marimba, Kalimba, Kristall, E-Piano, Harfe, Aufstieg, Blubb, Sonar, Glöckchen, Klopfen
+- Textgröße einstellbar (100 bis 150 %) für alle Fenster, Menüs und Anfragen; die kleinsten Schriften sind größer
+- Verbindungen mit Detailbereich: wer entschieden hat, Ziel mit Hostname und Dienst, Protokoll, lokaler Port, Signatur und Versuche heute; Liste nach Tagen, Filter für Richtung und Zeitraum
+- Statistik mit Verlauf je Stunde oder Tag, häufigsten Diensten und Zielen, meistblockierten und neuen Programmen
+- Das Verbindungsprotokoll hält 30 Tage (höchstens 20 MB) und speichert zusätzlich Protokoll, lokalen Port und wer entschieden hat
+- Regelliste übersichtlicher: Name groß, darunter Herausgeber und Pfad, neue Spalte „Zuletzt aktiv“
+- Rechtsklick-Menüs aufgeräumt und einheitlich: Erlauben oder Blockieren, befristet erlauben, Verbindungen zeigen, Regel öffnen, Filter, Adresse nachschlagen; Enter bearbeitet, Entf entfernt
+- Regel bearbeiten zeigt Details: angelegt am, Herausgeber, Version, befristet bis und was danach gilt
+- Die Anfrage zeigt den Hostnamen als Ziel
+- Kopfzeile ohne Technik-Abzeichen, Fußzeile mit Schutzstatus und Zahl der Regeln; Menü „Mehr“ nur noch mit Hilfe, Updates, Über und Beenden
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-12.svg" alt="12 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Verbindungen-6366F1?style=flat-square" alt="Verbindungen"></picture> | Ein Rechtsklick im Verbindungsprotokoll öffnete das Menü der Regeln, und dessen Befehle wirkten auf die Regel, die auf der Firewall-Seite markiert war |
+| <picture><img src="https://img.shields.io/badge/Verbindungen-6366F1?style=flat-square" alt="Verbindungen"></picture> | Das Menü im Protokoll wirkte auf die zuvor markierte Zeile statt auf die angeklickte |
+| <picture><img src="https://img.shields.io/badge/Verbindungen-6366F1?style=flat-square" alt="Verbindungen"></picture> | IPv6-Adressen wurden ohne Klammern gespeichert, der Port ließ sich nicht sicher abtrennen |
+| <picture><img src="https://img.shields.io/badge/Statistik-F97316?style=flat-square" alt="Statistik"></picture> | „30 Tage“ und „Alles“ zeigten meist nur wenige Tage, weil das Protokoll nach 4000 Einträgen gekürzt wurde |
+| <picture><img src="https://img.shields.io/badge/Statistik-F97316?style=flat-square" alt="Statistik"></picture> | „Zurücksetzen“ in der Statistik löschte unbemerkt das ganze Verbindungsprotokoll; Löschen geht jetzt nur noch unter Verbindungen |
+| <picture><img src="https://img.shields.io/badge/Statistik-F97316?style=flat-square" alt="Statistik"></picture> | Die Statistik las und zählte das Protokoll alle 5 Sekunden im Vordergrund; jetzt nur bei neuen Einträgen und im Hintergrund |
+| <picture><img src="https://img.shields.io/badge/Statistik-F97316?style=flat-square" alt="Statistik"></picture> | Spanischer Rest „ev.“ hinter den Zahlen |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Beim Ändern einer Regel gingen Anlagedatum, Version und Herausgeber verloren |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | „Blockieren“ im Datenverkehr sperrte ohne Rückfrage und erschien auch bei schon blockierten Programmen |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | In die Felder für Tastenkürzel ließ sich über den Rechtsklick beliebiger Text einfügen |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Menü „Mehr“ führte Einträge doppelt, die schon als Reiter oder Knopf da sind, und „…“ ohne Fenster dahinter |
+| <picture><img src="https://img.shields.io/badge/Sprache-F59E0B?style=flat-square" alt="Sprache"></picture> | Infobereich: „Hilfe“ stand in „Hilfe“, „verstecken“ statt „ausblenden“, Namen wichen von den Reitern ab |
+
+</details>
+
 ## 1.2.0
 
 - Sechs Töne für Anfragen zur Auswahl (Glocke, Zweiklang, Tropfen, Glas, Doppelpiep, Sanft) oder eine eigene Datei, mit Probehören

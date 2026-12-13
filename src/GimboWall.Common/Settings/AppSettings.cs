@@ -29,6 +29,10 @@ public sealed class AppSettings
 {
     public Lang Language { get; set; } = Lang.En;
     public AppTheme Theme { get; set; } = AppTheme.GimboWall;
+
+    /// <summary>Text size of all windows, as a factor; only the steps in <see cref="UiScaleSteps"/> are valid.</summary>
+    public double UiScale { get; set; } = 1.0;
+    public static readonly double[] UiScaleSteps = [1.0, 1.15, 1.3, 1.5];
     public bool FirewallEnabled { get; set; } = true;
 
     [JsonConverter(typeof(FirewallModeConverter))]
@@ -53,7 +57,7 @@ public sealed class AppSettings
     public string WidgetHotkey { get; set; } = "Alt+Shift+F2";
     public string? CustomSoundPath { get; set; } = null;
     /// <summary>Built-in prompt tone; a set CustomSoundPath plays instead.</summary>
-    public string PromptSound { get; set; } = "chime";
+    public string PromptSound { get; set; } = "marimba";
     public bool PopupAutoBlockEnabled { get; set; } = false;
     /// <summary>How long a prompt waits for an answer; 0 = it waits until the user decides.</summary>
     public int PopupAutoBlockSeconds { get; set; } = 300;
@@ -229,6 +233,7 @@ public sealed class AppSettings
     {
         Language = restored.Language;
         Theme = restored.Theme;
+        UiScale = restored.UiScale;
         // FirewallEnabled is left alone and "Disabled" is not taken over: a restore must never switch protection off silently.
         if (restored.FirewallMode is Models.FirewallMode.Ask or Models.FirewallMode.BlockAll or Models.FirewallMode.Killswitch)
             FirewallMode = restored.FirewallMode;
@@ -245,7 +250,7 @@ public sealed class AppSettings
         // device path makes this elevated process connect to (and authenticate against) that host.
         if (!IsUntrustedPath(restored.CustomSoundPath)) CustomSoundPath = restored.CustomSoundPath;
         PopupAutoBlockEnabled = restored.PopupAutoBlockEnabled;
-        PromptSound = restored.PromptSound ?? "chime";
+        PromptSound = restored.PromptSound ?? "marimba";
         PopupAutoBlockSeconds = NormalizePromptTimeout(restored.PopupAutoBlockSeconds);
         PromptReminderMinutes = Math.Clamp(restored.PromptReminderMinutes, 0, 1440);
         ToastAppInfoEnabled = restored.ToastAppInfoEnabled;
@@ -301,6 +306,7 @@ public sealed class AppSettings
     {
         if (!Enum.IsDefined(Language)) Language = Lang.En;
         if (!Enum.IsDefined(Theme)) Theme = AppTheme.GimboWall;
+        if (!UiScaleSteps.Contains(UiScale)) UiScale = 1.0;
         if (!Enum.IsDefined(FirewallMode)) FirewallMode = Models.FirewallMode.Ask;
         if (!Enum.IsDefined(NotificationPosition)) NotificationPosition = PopupPosition.BottomRight;
         if (!Enum.IsDefined(AutoBackupFrequency)) AutoBackupFrequency = BackupFrequency.Daily;

@@ -31,6 +31,8 @@
     <Resource Include="GimboWall.ico" />
     <Resource Include="Assets\GimboWall.ico" />
     <Resource Include="Assets\GimboWall.png" />
+    <!-- Prompt tones are read by PromptSoundService.GetWav as Sounds.<name>.wav -->
+    <EmbeddedResource Include="Assets\Sounds\*.wav" LogicalName="Sounds.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

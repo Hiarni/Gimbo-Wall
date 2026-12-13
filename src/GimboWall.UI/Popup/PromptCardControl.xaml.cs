@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -22,6 +23,9 @@ public partial class PromptCardControl : UserControl
     private readonly CancellationTokenSource _cts = new();
     private AppIdentityInfo _identity;
     private string? _resolvedHost;
+
+    /// <summary>Host names found by reverse lookup, by address, so the next prompt for the same server shows its name at once.</summary>
+    private static readonly ConcurrentDictionary<string, string> HostCache = new();
 
     public ConnectionEvent Event { get; }
     public bool IsPreview { get; }
@@ -51,7 +55,8 @@ public partial class PromptCardControl : UserControl
         ApplyCopy();
         ApplyIdentity();
         ApplyDirection(ev);
-        ApplyEndpoint(ev);
+        _resolvedHost = HostCache.GetValueOrDefault(ev.RemoteAddress ?? "");
+        ApplyEndpoint(ev, _resolvedHost);
         ApplyButtonRoles(ev.Direction == Direction.Inbound);
 
         PathLbl.Text = ev.AppPath;
@@ -84,7 +89,7 @@ public partial class PromptCardControl : UserControl
             if (!IsPreview)
             {
                 _ = ResolveIdentityAsync(ev.AppPath);
-                _ = ResolveHostAsync(Event);
+                if (_resolvedHost == null) _ = ResolveHostAsync(Event);
                 if (ev.Direction != Direction.Inbound) _ = ShowListeningPortsAsync(ev);
             }
         };
@@ -226,8 +231,13 @@ public partial class PromptCardControl : UserControl
 
     private void ApplyEndpoint(ConnectionEvent ev, string? host = null)
     {
-        DetailLbl.Text = NetworkEndpoint.FormatPrimary(ev.Protocol, ev.RemoteAddress, ev.RemotePort, host);
-        MetaLbl.Text = NetworkEndpoint.FormatSecondary(ev.RemoteAddress, ev.ProcessId, host != null);
+        TargetLbl.Text = string.IsNullOrWhiteSpace(host) ? ev.RemoteAddress : host;
+        TargetLbl.ToolTip = TargetLbl.Text;
+        // With a name the address moves to the small line; without one it is already the target.
+        DetailLbl.Text = string.IsNullOrWhiteSpace(host)
+            ? $"{NetworkEndpoint.ServiceLabel(ev.Protocol, ev.RemotePort)} · Port {ev.RemotePort}"
+            : NetworkEndpoint.FormatPrimary(ev.Protocol, ev.RemoteAddress, ev.RemotePort);
+        MetaLbl.Text = NetworkEndpoint.FormatSecondary(ev.RemoteAddress, ev.ProcessId, hasHost: false);
         var geo = GeoCountry.Lookup(ev.RemoteAddress);
         CountryMark.Apply(geo);
         CountryLbl.Text = geo.Kind == GeoKind.Unknown ? "" : CountryDisplay.Label(geo);
@@ -263,7 +273,10 @@ public partial class PromptCardControl : UserControl
         try
         {
             var host = await NetworkEndpoint.TryResolveHostAsync(ev.RemoteAddress, _cts.Token).ConfigureAwait(true);
-            if (host == null || !IsLoaded) return;
+            if (host == null) return;
+            if (HostCache.Count > 1000) HostCache.Clear(); // shortcut: whole-cache reset instead of LRU, fine for prompt volumes
+            HostCache[ev.RemoteAddress] = host;
+            if (!IsLoaded) return;
             _resolvedHost = host;
             ApplyEndpoint(ev, host);
         }

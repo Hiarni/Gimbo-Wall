@@ -119,9 +119,9 @@ public class AppSettingsTests
     public void ARestoreKeepsToneTimeoutAndReminder()
     {
         var live = new AppSettings();
-        var snapshot = JsonSerializer.Deserialize<AppSettings>("""{"PromptSound":"glass","PopupAutoBlockSeconds":0,"PromptReminderMinutes":15}""")!;
+        var snapshot = JsonSerializer.Deserialize<AppSettings>("""{"PromptSound":"kalimba","PopupAutoBlockSeconds":0,"PromptReminderMinutes":15}""")!;
         live.ApplyRestoredPreferences(snapshot);
-        Assert.Equal("glass", live.PromptSound);
+        Assert.Equal("kalimba", live.PromptSound);
         Assert.Equal(0, live.PopupAutoBlockSeconds);
         Assert.Equal(15, live.PromptReminderMinutes);
     }

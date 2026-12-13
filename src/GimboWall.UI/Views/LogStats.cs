@@ -1,0 +1,224 @@
+using System.Globalization;
+using GimboWall.Common.Geo;
+using GimboWall.Common.I18n;
+using GimboWall.Common.Models;
+using GimboWall.Service.Engine;
+
+namespace GimboWall.UI.Views;
+
+public enum StatPeriod
+{
+    Today,
+    Last24Hours,
+    Last7Days,
+    Last30Days,
+    AllTime
+}
+
+public enum StatVerdictFilter
+{
+    All,
+    BlockedOnly,
+    AllowedOnly
+}
+
+/// <summary>One bar of the timeline: an hour or a day.</summary>
+public sealed record TimelineBucket(DateTime Start, int Allowed, int Blocked);
+
+/// <summary>One line of a top list. Distinct counts programs or targets, depending on the list.</summary>
+public sealed record RankRow(string Key, string Name, string AppPath, int Count, int Distinct, DateTime First);
+
+public sealed class LogSummary
+{
+    public int Total { get; init; }
+    public int Blocked { get; init; }
+    public int Outbound { get; init; }
+    public int UniqueIps { get; init; }
+    public int UniqueApps { get; init; }
+    public int UniqueCountries { get; init; }
+    public List<RankRow> Apps { get; init; } = new();
+    public List<(GeoResult Geo, int Count)> Countries { get; init; } = new();
+    public List<RankRow> Services { get; init; } = new();
+    public List<RankRow> Targets { get; init; } = new();
+    public List<RankRow> MostBlocked { get; init; } = new();
+    public int BlockedTotal { get; init; }
+    public List<RankRow> NewApps { get; init; } = new();
+    public List<TimelineBucket> Timeline { get; init; } = new();
+    public bool Hourly { get; init; }
+}
+
+/// <summary>Pure aggregation of the connection log for the statistics and the connections list; no WPF.</summary>
+public static class LogStats
+{
+    /// <summary>Start of a period. Periods are whole hours or days, so they line up with the timeline bars.</summary>
+    public static DateTime Cutoff(StatPeriod period, DateTime now) => period switch
+    {
+        StatPeriod.Today => now.Date,
+        StatPeriod.Last24Hours => FloorHour(now).AddHours(-23),
+        StatPeriod.Last7Days => now.Date.AddDays(-6),
+        StatPeriod.Last30Days => now.Date.AddDays(-29),
+        _ => DateTime.MinValue
+    };
+
+    public static bool Passes(ConnectionLogEntry e, StatVerdictFilter filter) => filter switch
+    {
+        StatVerdictFilter.BlockedOnly => e.Verdict == Verdict.Block,
+        StatVerdictFilter.AllowedOnly => e.Verdict == Verdict.Allow,
+        _ => true
+    };
+
+    public static string AppKey(ConnectionLogEntry e) => string.IsNullOrWhiteSpace(e.AppPath) ? e.DisplayName : e.AppPath;
+
+    /// <summary>The port that names the service: the local one for inbound, where the service runs here.</summary>
+    public static int ServicePort(ConnectionLogEntry e) => e.Direction == Direction.Inbound && e.LocalPort > 0 ? e.LocalPort : e.RemotePort;
+
+    private static DateTime FloorHour(DateTime t) => new(t.Year, t.Month, t.Day, t.Hour, 0, 0, t.Kind);
+
+    private sealed class Tally
+    {
+        public string Name = "";
+        public string AppPath = "";
+        public int Count;
+        public readonly HashSet<string> Distinct = new(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static void Add(Dictionary<string, Tally> map, string key, string name, string appPath, string distinct)
+    {
+        if (!map.TryGetValue(key, out var t)) map[key] = t = new Tally { Name = name, AppPath = appPath };
+        // Block events report the path in lower case; a name with its real casing wins.
+        else if (t.Name == t.Name.ToLowerInvariant() && name != name.ToLowerInvariant()) t.Name = name;
+        t.Count++;
+        if (!string.IsNullOrEmpty(distinct)) t.Distinct.Add(distinct);
+    }
+
+    private static List<RankRow> Top(Dictionary<string, Tally> map, int top) => map
+        .OrderByDescending(kv => kv.Value.Count).ThenBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase).Take(top)
+        .Select(kv => new RankRow(kv.Key, kv.Value.Name, kv.Value.AppPath, kv.Value.Count, kv.Value.Distinct.Count, default))
+        .ToList();
+
+    /// <summary>Counts everything the statistics page shows in one pass over the log.</summary>
+    public static LogSummary Compute(IReadOnlyList<ConnectionLogEntry> entries, StatPeriod period, StatVerdictFilter filter, DateTime now, int top = 5)
+    {
+        var cutoff = Cutoff(period, now);
+        int total = 0, blocked = 0, outbound = 0;
+        var ips = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var apps = new Dictionary<string, Tally>(StringComparer.OrdinalIgnoreCase);
+        var countries = new Dictionary<string, (GeoResult Geo, int Count)>(StringComparer.OrdinalIgnoreCase);
+        var services = new Dictionary<string, Tally>(StringComparer.Ordinal);
+        var targets = new Dictionary<string, Tally>(StringComparer.OrdinalIgnoreCase);
+        var blockedApps = new Dictionary<string, Tally>(StringComparer.OrdinalIgnoreCase);
+        var firstSeen = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        var inPeriod = new List<ConnectionLogEntry>();
+
+        foreach (var e in entries)
+        {
+            var app = AppKey(e);
+            // First appearance over the whole log, whatever the filters, for "new in this period".
+            if (!firstSeen.TryGetValue(app, out var first) || e.Timestamp < first) firstSeen[app] = e.Timestamp;
+
+            if (e.Timestamp < cutoff || !Passes(e, filter)) continue;
+            inPeriod.Add(e);
+            total++;
+            if (e.Verdict == Verdict.Block) blocked++;
+            if (e.Direction == Direction.Outbound) outbound++;
+            if (!string.IsNullOrEmpty(e.RemoteAddress)) ips.Add(e.RemoteAddress);
+
+            Add(apps, app, e.DisplayName, e.AppPath, "");
+            var port = ServicePort(e);
+            if (port > 0) Add(services, port.ToString(CultureInfo.InvariantCulture), "", "", app);
+            if (!string.IsNullOrEmpty(e.RemoteAddress)) Add(targets, e.RemoteAddress, e.RemoteAddress, "", app);
+            if (e.Verdict == Verdict.Block) Add(blockedApps, app, e.DisplayName, e.AppPath, e.RemoteAddress);
+
+            if (e.Geo.HasCountry && e.Geo.Iso2 is { Length: 2 } iso)
+                countries[iso] = countries.TryGetValue(iso, out var c) ? (c.Geo, c.Count + 1) : (e.Geo, 1);
+        }
+
+        var newApps = apps
+            .Where(kv => firstSeen[kv.Key] >= cutoff)
+            .OrderByDescending(kv => firstSeen[kv.Key]).Take(top)
+            .Select(kv => new RankRow(kv.Key, kv.Value.Name, kv.Value.AppPath, kv.Value.Count, 0, firstSeen[kv.Key]))
+            .ToList();
+
+        var (timeline, hourly) = Timeline(inPeriod, period, now);
+        return new LogSummary
+        {
+            Total = total,
+            Blocked = blocked,
+            Outbound = outbound,
+            UniqueIps = ips.Count,
+            UniqueApps = apps.Count,
+            UniqueCountries = countries.Count,
+            Apps = Top(apps, top),
+            Countries = countries.Values.OrderByDescending(c => c.Count).Take(top).ToList(),
+            Services = Top(services, top),
+            Targets = Top(targets, top),
+            MostBlocked = Top(blockedApps, top),
+            BlockedTotal = blocked,
+            NewApps = newApps,
+            Timeline = timeline,
+            Hourly = hourly,
+        };
+    }
+
+    /// <summary>Events per hour for today and 24 hours, per day for longer periods.</summary>
+    public static (List<TimelineBucket> Buckets, bool Hourly) Timeline(IReadOnlyCollection<ConnectionLogEntry> entries, StatPeriod period, DateTime now)
+    {
+        var hourly = period is StatPeriod.Today or StatPeriod.Last24Hours;
+        DateTime start;
+        int count;
+        if (hourly)
+        {
+            start = Cutoff(period, now);
+            count = 24;
+        }
+        else if (period == StatPeriod.AllTime)
+        {
+            if (entries.Count == 0) return (new List<TimelineBucket>(), false);
+            // The log keeps about a month; the cap only guards against a far-off stray timestamp.
+            start = entries.Min(e => e.Timestamp).Date;
+            if (start < now.Date.AddDays(-365)) start = now.Date.AddDays(-365);
+            count = (now.Date - start).Days + 1;
+        }
+        else
+        {
+            start = Cutoff(period, now);
+            count = period == StatPeriod.Last7Days ? 7 : 30;
+        }
+
+        var allowed = new int[count];
+        var blocked = new int[count];
+        foreach (var e in entries)
+        {
+            var index = hourly ? (int)Math.Floor((e.Timestamp - start).TotalHours) : (e.Timestamp.Date - start).Days;
+            if (index < 0 || index >= count) continue;
+            if (e.Verdict == Verdict.Block) blocked[index]++; else allowed[index]++;
+        }
+
+        var buckets = new List<TimelineBucket>(count);
+        for (int i = 0; i < count; i++)
+            buckets.Add(new TimelineBucket(hourly ? start.AddHours(i) : start.AddDays(i), allowed[i], blocked[i]));
+        return (buckets, hourly);
+    }
+
+    public static CultureInfo UiCulture => CultureInfo.GetCultureInfo(Strings.Current == Lang.De ? "de-DE" : "en-US");
+
+    /// <summary>"Today", "Yesterday" or the date, for the day groups of the connections list.</summary>
+    public static string DayLabel(DateTime day, DateTime now)
+    {
+        if (day.Date == now.Date) return Strings.T("LogToday");
+        if (day.Date == now.Date.AddDays(-1)) return Strings.T("LogYesterday");
+        var de = Strings.Current == Lang.De;
+        var format = day.Year == now.Year ? (de ? "dddd, d. MMMM" : "dddd, MMMM d") : (de ? "dddd, d. MMMM yyyy" : "dddd, MMMM d, yyyy");
+        return day.ToString(format, UiCulture);
+    }
+
+    /// <summary>"just now", "5 min ago", "3 h ago" or "on 12/11/2026".</summary>
+    public static string Ago(DateTime then, DateTime now)
+    {
+        var span = now - then;
+        if (span.TotalMinutes < 1) return Strings.T("AgoJustNow");
+        if (span.TotalHours < 1) return Strings.T("AgoMinutes", (int)span.TotalMinutes);
+        if (span.TotalDays < 1) return Strings.T("AgoHours", (int)span.TotalHours);
+        return Strings.T("AgoOn", then.ToString("d", UiCulture));
+    }
+}

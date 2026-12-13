@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
@@ -6,8 +5,10 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using GimboWall.Common.I18n;
+using GimboWall.Common.Models;
 using GimboWall.Common.Settings;
 using GimboWall.UI.Controls;
+using GimboWall.UI.Dialogs;
 using GimboWall.UI.Services;
 using WPoint = System.Windows.Point;
 using UserControl = System.Windows.Controls.UserControl;
@@ -22,8 +23,6 @@ namespace GimboWall.UI.Views;
 
 public partial class TrafficMonitorView : UserControl
 {
-    public event Action<string>? QuickBlockRequested;
-
     private static readonly Geometry EthernetGeometry = Geometry.Parse("M 15 20 L 18 17 H 20 C 21.1 17 22 16.1 22 15 V 6 C 22 4.9 21.1 4 20 4 H 4 C 2.9 4 2 4.9 2 6 V 15 C 2 16.1 2.9 17 4 17 H 6 L 9 20 Z M 6 8 V 10 M 10 8 V 10 M 14 8 V 10 M 18 8 V 10");
     private static readonly Geometry WifiGeometry = Geometry.Parse("M 12,19 L 12,19.01 M 8.5,15.5 C 10.5,13.8 13.5,13.8 15.5,15.5 M 5.5,12 C 9.2,8.5 14.8,8.5 18.5,12 M 2.5,8.5 C 8,3.5 16,3.5 21.5,8.5");
     private static readonly Geometry PauseGeometry = Geometry.Parse("M 6 4 H 8 V 16 H 6 Z M 12 4 H 14 V 16 H 12 Z");
@@ -193,17 +192,6 @@ public partial class TrafficMonitorView : UserControl
         LiveTrafficGraph?.RefreshLanguage();
         UpdateScaleText();
         UpdateAdapterModeBadge();
-
-        try
-        {
-            if (FindResource("TrafficItemContextMenu") is ContextMenu cm && cm.Items.Count >= 3)
-            {
-                if (cm.Items[0] is MenuItem item0) item0.Header = Strings.T("SearchOnline");
-                if (cm.Items[1] is MenuItem item1) item1.Header = Strings.T("CopyPathTooltip");
-                if (cm.Items[2] is MenuItem item2) item2.Header = Strings.T("OpenExeFolder");
-            }
-        }
-        catch { }
     }
 
     public void UpdateData()
@@ -342,11 +330,51 @@ public partial class TrafficMonitorView : UserControl
 
     private void QuickBlock_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button btn && btn.Tag is string appPath && !string.IsNullOrWhiteSpace(appPath))
-        {
-            QuickBlockRequested?.Invoke(appPath);
-            UpdateData();
-        }
+        if (sender is Button { Tag: string appPath, DataContext: ProcessBandwidthUsage item } && !string.IsNullOrWhiteSpace(appPath))
+            ConfirmAndBlock(appPath, item.DisplayName);
+    }
+
+    private void ConfirmAndBlock(string appPath, string displayName)
+    {
+        var name = string.IsNullOrWhiteSpace(displayName) ? Path.GetFileNameWithoutExtension(appPath) : displayName;
+        var dlg = new ConfirmDialog(Strings.T("TrafficBlockConfirmTitle"), Strings.T("TrafficBlockConfirm", name),
+            Strings.T("Block"), Strings.T("Cancel"), ConfirmIconType.Warning) { Owner = Window.GetWindow(this) };
+        if (dlg.ShowDialog() != true) return;
+        SetVerdict(appPath, allow: false);
+    }
+
+    private void SetVerdict(string appPath, bool allow)
+    {
+        (System.Windows.Application.Current.MainWindow as MainWindow)?.SetVerdictFor(appPath, allow);
+        UpdateData();
+    }
+
+    /// <summary>True when a rule blocks the app in both directions, the state the block button sets.</summary>
+    internal static bool IsBlocked(string? appPath)
+    {
+        if (string.IsNullOrWhiteSpace(appPath) || PromptManager.Instance.Firewall is not { } fw) return false;
+        return fw.Store.TryGet(appPath, out var rule)
+            && rule.EffectiveInboundVerdict == Verdict.Block
+            && rule.EffectiveOutboundVerdict == Verdict.Block;
+    }
+
+    private void ContextVerdict_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetItemFromMenuSender(sender) is not { } item || string.IsNullOrWhiteSpace(item.AppPath)) return;
+        if (IsBlocked(item.AppPath)) SetVerdict(item.AppPath, allow: true);
+        else ConfirmAndBlock(item.AppPath, item.DisplayName);
+    }
+
+    private void ContextEditRule_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetItemFromMenuSender(sender) is { } item && !string.IsNullOrWhiteSpace(item.AppPath))
+            (System.Windows.Application.Current.MainWindow as MainWindow)?.OpenRuleFor(item.AppPath);
+    }
+
+    private void ContextConnections_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetItemFromMenuSender(sender) is { } item && !string.IsNullOrWhiteSpace(item.AppPath))
+            (System.Windows.Application.Current.MainWindow as MainWindow)?.ShowConnectionsFor(item.AppPath);
     }
 
     private static ProcessBandwidthUsage? GetItemFromMenuSender(object sender)
@@ -382,24 +410,16 @@ public partial class TrafficMonitorView : UserControl
         }
     }
 
-    private void ContextFolder_Click(object sender, RoutedEventArgs e)
-    {
-        var item = GetItemFromMenuSender(sender);
-        if (item != null && !string.IsNullOrWhiteSpace(item.AppPath) && File.Exists(item.AppPath))
-        {
-            try
-            {
-                Process.Start("explorer.exe", $"/select,\"{item.AppPath}\"");
-            }
-            catch { }
-        }
-    }
+    private void ContextFolder_Click(object sender, RoutedEventArgs e) =>
+        ShellFolderHelper.OpenFolderAndSelect(GetItemFromMenuSender(sender)?.AppPath);
 
     private void ContextMenu_Opened(object sender, RoutedEventArgs e)
     {
         if (sender is ContextMenu cm)
         {
             _activeContextMenu = cm;
+            if (cm.Items[0] is MenuItem { Tag: "verdict" } verdictItem && cm.PlacementTarget is FrameworkElement { DataContext: ProcessBandwidthUsage target })
+                verdictItem.Header = Strings.T(IsBlocked(target.AppPath) ? "Allow" : "TrafficMenuBlock");
             if (cm.PlacementTarget is Border border)
             {
                 _activeRowBorder = border;
@@ -471,4 +491,16 @@ public partial class TrafficMonitorView : UserControl
             },
             persistChanges: _overrideSettings == null);
     }
+}
+
+/// <summary>Shows an element only for blocked apps (or, with <see cref="Invert"/>, only for the others).</summary>
+public sealed class AppBlockedVisibilityConverter : System.Windows.Data.IValueConverter
+{
+    public bool Invert { get; set; }
+
+    public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
+        TrafficMonitorView.IsBlocked(value as string) != Invert ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
+        throw new NotSupportedException();
 }

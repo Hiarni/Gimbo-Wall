@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using GimboWall.Common;
 using GimboWall.Common.Geo;
 using GimboWall.Common.I18n;
 using GimboWall.Common.Models;
@@ -64,6 +65,59 @@ public partial class EditRuleDialog : Window, IModalAttentionWindow
 
         PopulateOptions();
         RefreshLanguage();
+        ShowDetails(rule);
+    }
+
+    private void ShowDetails(AppRule rule)
+    {
+        AddDetail("RuleCreated", rule.CreatedAt.ToLocalTime().ToString("g"));
+        var publisher = AddDetail("RulePublisher", rule.LastKnownSigner is { } signer ? signer + " ✓" : Strings.T("PromptCheckingSignature"));
+        if (rule.LastKnownSigner == null)
+        {
+            // The check hashes the whole file, so the dialog opens first.
+            Loaded += async (_, _) =>
+            {
+                var sig = await Task.Run(() => AppIdentity.TryGetSignature(rule.AppPath));
+                publisher.Text = sig is { Signed: true, Publisher: { Length: > 0 } name } ? name + " ✓"
+                    : sig is { Signed: false } ? Strings.T("Unsigned") : "–";
+                publisher.ToolTip = publisher.Text;
+            };
+        }
+        if (rule.LastKnownVersion is { Length: > 0 } version) AddDetail("RuleVersion", version);
+        if (rule.PackageFamilyName is { Length: > 0 } package) AddDetail("RulePackage", package);
+        if (rule.ExpiresUtc is { } end)
+            AddDetail("RuleTimedUntil", $"{end.ToLocalTime():g} · {AfterExpiryText(rule)}");
+    }
+
+    /// <summary>What a time-limited allow goes back to when it runs out.</summary>
+    internal static string AfterExpiryText(AppRule rule)
+    {
+        if (rule is not { PreviousInboundVerdict: { } inbound, PreviousOutboundVerdict: { } outbound })
+            return Strings.T("RuleAfterExpiryAsk");
+        var key = (inbound, outbound) switch
+        {
+            (Verdict.Allow, Verdict.Allow) => "PresetBoth",
+            (Verdict.Block, Verdict.Allow) => "DirectionOutboundOnly",
+            (Verdict.Allow, Verdict.Block) => "DirectionInboundOnly",
+            _ => "DirectionNone"
+        };
+        return Strings.T("RuleAfterExpiry", Strings.T(key));
+    }
+
+    private TextBlock AddDetail(string labelKey, string value)
+    {
+        var row = DetailsGrid.RowDefinitions.Count;
+        DetailsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var label = new TextBlock { Text = Strings.T(labelKey), Margin = new Thickness(0, 1, 14, 1) };
+        label.SetResourceReference(TextBlock.ForegroundProperty, "SubTextBrush");
+        var text = new TextBlock { Text = value, ToolTip = value, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 1) };
+        text.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+        Grid.SetRow(label, row);
+        Grid.SetRow(text, row);
+        Grid.SetColumn(text, 1);
+        DetailsGrid.Children.Add(label);
+        DetailsGrid.Children.Add(text);
+        return text;
     }
 
     private void PopulateOptions()
@@ -105,6 +159,7 @@ public partial class EditRuleDialog : Window, IModalAttentionWindow
         PresetClientBtn.Content = Strings.T("PresetClient");
         PresetBothBtn.Content = Strings.T("PresetBoth");
         PresetBlockBtn.Content = Strings.T("PresetBlock");
+        DetailsTitleLbl.Text = Strings.T("RuleDetails");
         SaveBtn.Content = Strings.T("Save");
         CancelBtn.Content = Strings.T("Cancel");
     }

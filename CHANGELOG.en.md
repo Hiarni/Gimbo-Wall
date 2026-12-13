@@ -6,6 +6,41 @@
 
 # Changelog
 
+## 1.3.0
+
+- Ten new sounds for prompts: marimba, kalimba, crystal, electric piano, harp, rise, bubble, sonar, little bell, knock
+- Adjustable text size (100 to 150 %) for every window, menu and prompt; the smallest text is larger
+- Connections with a detail panel: who decided, destination with host name and service, protocol, local port, signature and attempts today; list grouped by day, filters for direction and period
+- Statistics with a timeline per hour or day, top services and destinations, most blocked and new programs
+- The connection log keeps 30 days (at most 20 MB) and also stores the protocol, the local port and who decided
+- Clearer rule list: large name with publisher and path below, new column "Last active"
+- Right-click menus tidied up and consistent: allow or block, allow for a while, show connections, open rule, filters, look up address; Enter edits, Del removes
+- Edit rule shows details: created, publisher, version, allowed until and what applies afterwards
+- The prompt shows the host name as the destination
+- Title bar without technical badge, footer with protection status and rule count; the "More" menu only has help, updates, about and exit
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-12.svg" alt="12 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Connections-6366F1?style=flat-square" alt="Connections"></picture> | A right-click in the connection log opened the rule menu, and its commands acted on the rule selected on the Firewall page |
+| <picture><img src="https://img.shields.io/badge/Connections-6366F1?style=flat-square" alt="Connections"></picture> | The log menu acted on the previously selected row instead of the one clicked |
+| <picture><img src="https://img.shields.io/badge/Connections-6366F1?style=flat-square" alt="Connections"></picture> | IPv6 addresses were stored without brackets, so the port could not be split off reliably |
+| <picture><img src="https://img.shields.io/badge/Statistics-F97316?style=flat-square" alt="Statistics"></picture> | "30 days" and "All" usually covered only a few days because the log was cut after 4000 entries |
+| <picture><img src="https://img.shields.io/badge/Statistics-F97316?style=flat-square" alt="Statistics"></picture> | "Reset" on the statistics page silently cleared the whole connection log; clearing is now only on Connections |
+| <picture><img src="https://img.shields.io/badge/Statistics-F97316?style=flat-square" alt="Statistics"></picture> | Statistics read and counted the log every 5 seconds on the UI thread; now only when there are new entries, in the background |
+| <picture><img src="https://img.shields.io/badge/Statistics-F97316?style=flat-square" alt="Statistics"></picture> | Spanish leftover "ev." after the numbers |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Changing a rule lost its creation date, version and publisher |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | "Block" on the traffic page blocked without asking and also showed for programs that were already blocked |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Any text could be pasted into the shortcut fields through the right-click menu |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The "More" menu repeated entries that already exist as tabs or buttons, with "…" but no window behind them |
+| <picture><img src="https://img.shields.io/badge/Language-F59E0B?style=flat-square" alt="Language"></picture> | Tray: "Help" inside "Help", and names that differed from the tabs |
+
+</details>
+
 ## 1.2.0
 
 - Six prompt sounds to choose from (chime, two-tone, drop, glass, double beep, soft) or a file of your own, with preview

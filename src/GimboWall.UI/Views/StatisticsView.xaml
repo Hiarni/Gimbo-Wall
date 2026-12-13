@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:conv="clr-namespace:GimboWall.UI.Converters"
              xmlns:ctrl="clr-namespace:GimboWall.UI.Controls"
+             xmlns:local="clr-namespace:GimboWall.UI.Views"
              TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType"
              UseLayoutRounding="True" SnapsToDevicePixels="True"
              FontFamily="Segoe UI Variable Text, Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, sans-serif">
@@ -127,6 +128,92 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Analytics card -->
+        <Style x:Key="StatCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource HeaderBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="14,12"/>
+        </Style>
+        <Style x:Key="StatCardIcon" TargetType="Path">
+            <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="StrokeThickness" Value="1.3"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+            <Setter Property="Width" Value="13"/>
+            <Setter Property="Height" Value="13"/>
+            <Setter Property="Stretch" Value="Uniform"/>
+            <Setter Property="Margin" Value="0,0,7,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Fill" Value="Transparent"/>
+        </Style>
+        <Style x:Key="StatCardTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style x:Key="StatCardHint" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- One line of a top list: icon or flag, name · detail, count (share), bar -->
+        <DataTemplate x:Key="StatRowTemplate">
+            <Grid Margin="0,3,0,5" ToolTip="{Binding TooltipText}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid Margin="0,0,0,3">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Image x:Name="Icon" Source="{Binding IconPath, Converter={StaticResource PathToIconConverter}}" Width="15" Height="15" Margin="0,0,6,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <ctrl:CountryFlagMark x:Name="Flag" CountryCode="{Binding CountryCode}" HasCountry="{Binding HasCountry}" ToolTip="{Binding CountryLabel}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><Run Text="{Binding SubtitleText, Mode=OneWay}" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
+                    </TextBlock>
+                    <TextBlock Grid.Column="2" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0">
+                        <Run Text="{Binding CountFormatted, Mode=OneWay}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/><Run Text=" (" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/><Run Text="{Binding PercentageFormatted, Mode=OneWay}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/><Run Text=")" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
+                    </TextBlock>
+                </Grid>
+                <Border Grid.Row="1" Height="5" CornerRadius="2.5" Background="{DynamicResource CardSecondaryBrush}">
+                    <ProgressBar Value="{Binding Percentage, Mode=OneWay}" Maximum="100" Height="5" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource AccentBrush}"/>
+                </Border>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IconPath}" Value="">
+                    <Setter TargetName="Icon" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasCountry}" Value="False">
+                    <Setter TargetName="Flag" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Top list; shows its Tag as a quiet line when empty -->
+        <Style x:Key="StatList" TargetType="ItemsControl">
+            <Setter Property="ItemTemplate" Value="{StaticResource StatRowTemplate}"/>
+            <Style.Triggers>
+                <Trigger Property="HasItems" Value="False">
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ItemsControl">
+                                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource SubTextBrush}" FontSize="11.5" Margin="0,4"/>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
     <!-- Main Container Card -->
@@ -164,17 +251,10 @@
 
                 <!-- Right: Action Buttons -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="RefreshBtn" Style="{StaticResource StatsToolbarBtnStyle}" Height="30" Padding="10,4" Margin="0,0,8,0" Click="Refresh_Click">
+                    <Button x:Name="RefreshBtn" Style="{StaticResource StatsToolbarBtnStyle}" Height="30" Padding="10,4" Click="Refresh_Click">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Path Data="M 4 4 V 9 H 9 M 20 20 V 15 H 15 M 20 9 A 9 9 0 0 0 5.64 5.64 L 4 9 M 4 15 A 9 9 0 0 0 18.36 18.36 L 20 15" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="11" Height="11" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center" Fill="Transparent"/>
                             <TextBlock x:Name="RefreshBtnText" Text="Actualizar" VerticalAlignment="Center" FontSize="11"/>
-                        </StackPanel>
-                    </Button>
-
-                    <Button x:Name="ClearStatsBtn" Style="{StaticResource StatsToolbarBtnStyle}" Height="30" Padding="10,4" Click="ClearStats_Click">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Path Data="M 3 6 H 21 M 8 6 V 4 A 2 2 0 0 1 10 2 H 14 A 2 2 0 0 1 16 4 V 6 M 19 6 V 20 A 2 2 0 0 1 17 22 H 7 A 2 2 0 0 1 5 20 V 6" Stroke="#EF4444" StrokeThickness="1.3" Width="11" Height="11" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="ClearStatsBtnText" Text="Restablecer" VerticalAlignment="Center" FontSize="11"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -205,7 +285,7 @@
                                     <TextBlock x:Name="CardTotalTitle" Text="Total Eventos" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}"/>
                                 </StackPanel>
                                 <TextBlock x:Name="TotalEventsVal" Text="0" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,2"/>
-                                <TextBlock x:Name="CardTotalDesc" Text="Eventos procesados" FontSize="10" Foreground="{DynamicResource SubTextBrush}"/>
+                                <TextBlock x:Name="CardTotalDesc" Text="Eventos procesados" FontSize="11" Foreground="{DynamicResource SubTextBrush}"/>
                             </StackPanel>
                         </Border>
 
@@ -220,7 +300,7 @@
                                     <TextBlock x:Name="BlockedEventsVal" Text="0" FontSize="18" FontWeight="Bold" Foreground="#FF4D6D"/>
                                     <TextBlock x:Name="BlockedPctVal" Text=" (0%)" FontSize="11" FontWeight="SemiBold" Foreground="#FF4D6D" VerticalAlignment="Bottom" Margin="2,0,0,2"/>
                                 </StackPanel>
-                                <TextBlock x:Name="CardBlockedDesc" Text="Amenazas y reglas" FontSize="10" Foreground="{DynamicResource SubTextBrush}"/>
+                                <TextBlock x:Name="CardBlockedDesc" Text="Amenazas y reglas" FontSize="11" Foreground="{DynamicResource SubTextBrush}"/>
                             </StackPanel>
                         </Border>
 
@@ -235,7 +315,7 @@
                                     <TextBlock x:Name="AllowedEventsVal" Text="0" FontSize="18" FontWeight="Bold" Foreground="#00F5A0"/>
                                     <TextBlock x:Name="AllowedPctVal" Text=" (0%)" FontSize="11" FontWeight="SemiBold" Foreground="#00F5A0" VerticalAlignment="Bottom" Margin="2,0,0,2"/>
                                 </StackPanel>
-                                <TextBlock x:Name="CardAllowedDesc" Text="Tráfico permitido" FontSize="10" Foreground="{DynamicResource SubTextBrush}"/>
+                                <TextBlock x:Name="CardAllowedDesc" Text="Tráfico permitido" FontSize="11" Foreground="{DynamicResource SubTextBrush}"/>
                             </StackPanel>
                         </Border>
 
@@ -247,7 +327,7 @@
                                     <TextBlock x:Name="CardVolumeTitle" Text="Volumen de Datos" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}"/>
                                 </StackPanel>
                                 <TextBlock x:Name="DataVolumeVal" Text="↓ 0.0 B" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,2" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock x:Name="DataVolumeDesc" Text="↑ 0.0 B · Sesión" FontSize="10" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="DataVolumeDesc" Text="↑ 0.0 B · Sesión" FontSize="11" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                         </Border>
 
@@ -259,167 +339,172 @@
                                     <TextBlock x:Name="CardScopeTitle" Text="Alcance Global" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}"/>
                                 </StackPanel>
                                 <TextBlock x:Name="ScopeVal" Text="0 países" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,2" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock x:Name="CardScopeDesc" Text="0 apps · 0 IPs" FontSize="10" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="CardScopeDesc" Text="0 apps · 0 IPs" FontSize="11" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                         </Border>
                     </Grid>
 
-                    <!-- Middle Section: 2 Columns of Analytics Cards -->
+                    <!-- Timeline -->
+                    <Border Style="{StaticResource StatCard}" Margin="0,0,0,10">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Style="{StaticResource StatCardIcon}" Data="M 3 21 H 21 M 6 17 V 11 M 11 17 V 5 M 16 17 V 13 M 20 17 V 8"/>
+                                    <TextBlock x:Name="TimelineTitle" Text="Verlauf" Style="{StaticResource StatCardTitle}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Ellipse Width="8" Height="8" Fill="{DynamicResource BadgeAllowFgBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <TextBlock x:Name="LegendAllowed" Text="Erlaubt" Style="{StaticResource StatCardHint}" Margin="0,0,12,0"/>
+                                    <Ellipse Width="8" Height="8" Fill="{DynamicResource BadgeBlockFgBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <TextBlock x:Name="LegendBlocked" Text="Blockiert" Style="{StaticResource StatCardHint}"/>
+                                </StackPanel>
+                            </Grid>
+                            <local:TimelineChart x:Name="Timeline" Height="150"
+                                                 AllowedBrush="{DynamicResource BadgeAllowFgBrush}"
+                                                 BlockedBrush="{DynamicResource BadgeBlockFgBrush}"
+                                                 AxisBrush="{DynamicResource SubTextBrush}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Top lists in pairs; both cards of a row share its height -->
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="12"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="10"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="10"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="10"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
 
-                        <!-- LEFT COLUMN: Top Apps & Direction -->
-                        <StackPanel Grid.Column="0">
-                            <!-- Card: Top Applications -->
-                            <Border Background="{DynamicResource HeaderBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
-                                <StackPanel>
-                                    <Grid Margin="0,0,0,10">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Path Data="M 12 2 L 2 7 L 12 12 L 22 7 Z M 2 17 L 12 22 L 22 17 M 2 12 L 12 17 L 22 12" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.3" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center" Fill="Transparent"/>
-                                            <TextBlock x:Name="TopAppsTitle" Text="Aplicaciones más Activas" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
-                                        </StackPanel>
-                                        <TextBlock Text="Top 5" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                    </Grid>
-
-                                    <!-- Top Apps Items List -->
-                                    <ItemsControl x:Name="TopAppsList">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Grid Margin="0,3,0,5">
-                                                    <Grid.RowDefinitions>
-                                                        <RowDefinition Height="Auto"/>
-                                                        <RowDefinition Height="Auto"/>
-                                                    </Grid.RowDefinitions>
-
-                                                    <Grid Grid.Row="0" Margin="0,0,0,3">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="Auto"/>
-                                                            <ColumnDefinition Width="*"/>
-                                                            <ColumnDefinition Width="Auto"/>
-                                                        </Grid.ColumnDefinitions>
-
-                                                        <Image Grid.Column="0" Source="{Binding IconPath, Converter={StaticResource PathToIconConverter}}" Width="15" Height="15" Margin="0,0,6,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" ToolTip="{Binding TooltipText}" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-
-                                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding CountFormatted}" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource TextBrush}"/>
-                                                            <TextBlock Text=" ev." FontSize="10" Foreground="{DynamicResource SubTextBrush}"/>
-                                                            <TextBlock Text=" (" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
-                                                            <TextBlock Text="{Binding PercentageFormatted}" FontWeight="SemiBold" FontSize="10.5" Foreground="{DynamicResource AccentBrush}"/>
-                                                            <TextBlock Text=")" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
-                                                        </StackPanel>
-                                                    </Grid>
-
-                                                    <Border Grid.Row="1" Height="5" CornerRadius="2.5" Background="{DynamicResource CardSecondaryBrush}">
-                                                        <ProgressBar Value="{Binding Percentage}" Maximum="100" Height="5" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource AccentBrush}"/>
-                                                    </Border>
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Card: Traffic Direction -->
-                            <Border Background="{DynamicResource HeaderBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,12">
-                                <StackPanel>
-                                    <Grid Margin="0,0,0,10">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Path Data="M 4 8 H 18 M 14 4 L 18 8 L 14 12 M 20 16 H 6 M 10 12 L 6 16 L 10 20" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center" Fill="Transparent"/>
-                                            <TextBlock x:Name="TrafficDirTitle" Text="Flujo de Tráfico" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
-                                        </StackPanel>
-                                    </Grid>
-
-                                    <!-- Outbound & Inbound stats -->
-                                    <Grid Margin="0,0,0,6">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-
-                                        <StackPanel Grid.Column="0">
-                                            <TextBlock x:Name="OutboundLbl" Text="Saliente (Outbound)" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
-                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                                <TextBlock x:Name="OutboundCountVal" Text="0" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-                                                <TextBlock x:Name="OutboundPctVal" Text=" (0%)" FontSize="11" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Bottom" Margin="2,0,0,1"/>
-                                            </StackPanel>
-                                        </StackPanel>
-
-                                        <StackPanel Grid.Column="1" HorizontalAlignment="Right">
-                                            <TextBlock x:Name="InboundLbl" Text="Entrante (Inbound)" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}" HorizontalAlignment="Right"/>
-                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,2,0,0">
-                                                <TextBlock x:Name="InboundCountVal" Text="0" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-                                                <TextBlock x:Name="InboundPctVal" Text=" (0%)" FontSize="11" Foreground="#00F5A0" VerticalAlignment="Bottom" Margin="2,0,0,1"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </Grid>
-
-                                    <!-- Segmented Bar -->
-                                    <Border Height="8" CornerRadius="4" Background="{DynamicResource CardSecondaryBrush}" ClipToBounds="True">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition x:Name="ColOutboundBar" Width="50*"/>
-                                                <ColumnDefinition x:Name="ColInboundBar" Width="50*"/>
-                                            </Grid.ColumnDefinitions>
-                                            <Border Grid.Column="0" Background="{DynamicResource AccentBrush}"/>
-                                            <Border Grid.Column="1" Background="#00F5A0"/>
-                                        </Grid>
-                                    </Border>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-
-                        <!-- RIGHT COLUMN: Top Countries -->
-                        <Border Grid.Column="2" Background="{DynamicResource HeaderBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,12">
+                        <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource StatCard}">
                             <StackPanel>
                                 <Grid Margin="0,0,0,10">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Path Data="M 12 2 A 10 10 0 1 0 12 22 A 10 10 0 1 0 12 2 Z M 2 12 H 22 M 12 2 C 15 5.5 16.5 8.5 16.5 12 C 16.5 15.5 15 18.5 12 22 C 9 18.5 7.5 15.5 7.5 12 C 7.5 8.5 9 5.5 12 2 Z" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.3" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center" Fill="Transparent"/>
-                                        <TextBlock x:Name="TopCountriesTitle" Text="Países de Destino" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
+                                        <Path Style="{StaticResource StatCardIcon}" Data="M 12 2 L 2 7 L 12 12 L 22 7 Z M 2 17 L 12 22 L 22 17 M 2 12 L 12 17 L 22 12"/>
+                                        <TextBlock x:Name="TopAppsTitle" Style="{StaticResource StatCardTitle}"/>
                                     </StackPanel>
-                                    <TextBlock Text="Top 10" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Top 5" Style="{StaticResource StatCardHint}"/>
+                                </Grid>
+                                <ItemsControl x:Name="TopAppsList" Style="{StaticResource StatList}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource StatCard}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Style="{StaticResource StatCardIcon}" Data="M 12 2 A 10 10 0 1 0 12 22 A 10 10 0 1 0 12 2 Z M 2 12 H 22 M 12 2 C 15 5.5 16.5 8.5 16.5 12 C 16.5 15.5 15 18.5 12 22 C 9 18.5 7.5 15.5 7.5 12 C 7.5 8.5 9 5.5 12 2 Z"/>
+                                        <TextBlock x:Name="TopCountriesTitle" Style="{StaticResource StatCardTitle}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="Top 5" Style="{StaticResource StatCardHint}"/>
+                                </Grid>
+                                <ItemsControl x:Name="TopCountriesList" Style="{StaticResource StatList}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource StatCard}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Style="{StaticResource StatCardIcon}" Data="M 4 4 H 20 V 10 H 4 Z M 4 14 H 20 V 20 H 4 Z M 7.5 7 H 8.5 M 7.5 17 H 8.5"/>
+                                        <TextBlock x:Name="ServicesTitle" Style="{StaticResource StatCardTitle}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="Top 5" Style="{StaticResource StatCardHint}"/>
+                                </Grid>
+                                <ItemsControl x:Name="ServicesList" Style="{StaticResource StatList}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource StatCard}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Style="{StaticResource StatCardIcon}" Data="M 12 2 A 10 10 0 1 0 12 22 A 10 10 0 1 0 12 2 Z M 12 7 A 5 5 0 1 0 12 17 A 5 5 0 1 0 12 7 Z M 12 11 A 1 1 0 1 0 12 13 A 1 1 0 1 0 12 11 Z"/>
+                                        <TextBlock x:Name="TargetsTitle" Style="{StaticResource StatCardTitle}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="Top 5" Style="{StaticResource StatCardHint}"/>
+                                </Grid>
+                                <ItemsControl x:Name="TargetsList" Style="{StaticResource StatList}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Row="4" Grid.Column="0" Style="{StaticResource StatCard}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Style="{StaticResource StatCardIcon}" Data="M 12 2 A 10 10 0 1 0 12 22 A 10 10 0 1 0 12 2 Z M 4.93 4.93 L 19.07 19.07"/>
+                                        <TextBlock x:Name="MostBlockedTitle" Style="{StaticResource StatCardTitle}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="Top 5" Style="{StaticResource StatCardHint}"/>
+                                </Grid>
+                                <ItemsControl x:Name="MostBlockedList" Style="{StaticResource StatList}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Row="4" Grid.Column="2" Style="{StaticResource StatCard}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Style="{StaticResource StatCardIcon}" Data="M 12 3 L 13.8 9.2 L 20 11 L 13.8 12.8 L 12 19 L 10.2 12.8 L 4 11 L 10.2 9.2 Z"/>
+                                        <TextBlock x:Name="NewAppsTitle" Style="{StaticResource StatCardTitle}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="Top 5" Style="{StaticResource StatCardHint}"/>
+                                </Grid>
+                                <ItemsControl x:Name="NewAppsList" Style="{StaticResource StatList}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Traffic direction -->
+                        <Border Grid.Row="6" Grid.ColumnSpan="3" Style="{StaticResource StatCard}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Style="{StaticResource StatCardIcon}" Data="M 4 8 H 18 M 14 4 L 18 8 L 14 12 M 20 16 H 6 M 10 12 L 6 16 L 10 20"/>
+                                        <TextBlock x:Name="TrafficDirTitle" Style="{StaticResource StatCardTitle}"/>
+                                    </StackPanel>
+                                </Grid>
+                                <!-- Outbound & Inbound stats -->
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock x:Name="OutboundLbl" Text="Saliente (Outbound)" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                            <TextBlock x:Name="OutboundCountVal" Text="0" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                            <TextBlock x:Name="OutboundPctVal" Text=" (0%)" FontSize="11" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Bottom" Margin="2,0,0,1"/>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+                                        <TextBlock x:Name="InboundLbl" Text="Entrante (Inbound)" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}" HorizontalAlignment="Right"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,2,0,0">
+                                            <TextBlock x:Name="InboundCountVal" Text="0" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                            <TextBlock x:Name="InboundPctVal" Text=" (0%)" FontSize="11" Foreground="{DynamicResource BadgeAllowFgBrush}" VerticalAlignment="Bottom" Margin="2,0,0,1"/>
+                                        </StackPanel>
+                                    </StackPanel>
                                 </Grid>
 
-                                <!-- Top Countries Items List -->
-                                <ItemsControl x:Name="TopCountriesList">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Grid Margin="0,4,0,6">
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="Auto"/>
-                                                    <RowDefinition Height="Auto"/>
-                                                </Grid.RowDefinitions>
-
-                                                <Grid Grid.Row="0" Margin="0,0,0,3">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-
-                                                    <ctrl:CountryFlagMark Grid.Column="0" CountryCode="{Binding CountryCode}" HasCountry="{Binding HasCountry}" ToolTip="{Binding CountryLabel}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" ToolTip="{Binding CountryLabel}" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-
-                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding CountFormatted}" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource TextBrush}"/>
-                                                        <TextBlock Text=" ev." FontSize="10" Foreground="{DynamicResource SubTextBrush}"/>
-                                                        <TextBlock Text=" (" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
-                                                        <TextBlock Text="{Binding PercentageFormatted}" FontWeight="SemiBold" FontSize="10.5" Foreground="{DynamicResource AccentBrush}"/>
-                                                        <TextBlock Text=")" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
-                                                    </StackPanel>
-                                                </Grid>
-
-                                                <Border Grid.Row="1" Height="5" CornerRadius="2.5" Background="{DynamicResource CardSecondaryBrush}">
-                                                    <ProgressBar Value="{Binding Percentage}" Maximum="100" Height="5" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource AccentBrush}"/>
-                                                </Border>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                <!-- Segmented Bar -->
+                                <Border Height="8" CornerRadius="4" Background="{DynamicResource CardSecondaryBrush}" ClipToBounds="True">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition x:Name="ColOutboundBar" Width="50*"/>
+                                            <ColumnDefinition x:Name="ColInboundBar" Width="50*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Background="{DynamicResource AccentBrush}"/>
+                                        <Border Grid.Column="1" Background="{DynamicResource BadgeAllowFgBrush}"/>
+                                    </Grid>
+                                </Border>
                             </StackPanel>
                         </Border>
                     </Grid>

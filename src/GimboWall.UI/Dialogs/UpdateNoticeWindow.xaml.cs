@@ -47,6 +47,7 @@ public partial class UpdateNoticeWindow : Window
             var (scaleX, scaleY) = PopupWindowHelper.GetMonitorScale(screen);
             Width = Math.Min(480, Math.Max(1, screen.WorkingArea.Width / scaleX - 16));
             MaxHeight = Math.Max(1, screen.WorkingArea.Height / scaleY - 16);
+            UiScale.ApplyTo(this); // the width above is the 100 % width
         }
 
         if (!IsVisible)

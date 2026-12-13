@@ -10,11 +10,15 @@ public static class PromptSoundService
     /// <summary>Built-in tones (setting value, name key) in the order the settings list shows them; the first is the default.</summary>
     public static readonly (string Key, string NameKey)[] Tones =
     [
-        ("chime", "Sound_chime"), ("duo", "Sound_duo"), ("drop", "Sound_drop"),
-        ("glass", "Sound_glass"), ("pulse", "Sound_pulse"), ("soft", "Sound_soft"),
+        ("marimba", "Sound_marimba"), ("kalimba", "Sound_kalimba"), ("crystal", "Sound_crystal"),
+        ("rhodes", "Sound_rhodes"), ("harp", "Sound_harp"), ("rise", "Sound_rise"),
+        ("bubble", "Sound_bubble"), ("sonar", "Sound_sonar"), ("bell", "Sound_bell"), ("knock", "Sound_knock"),
     ];
 
     public static readonly string[] BuiltInSounds = Tones.Select(t => t.Key).ToArray();
+
+    /// <summary>The built-in tone a stored value plays; unknown or retired names (chime, glass …) give the default.</summary>
+    public static string Normalize(string? sound) => Array.IndexOf(BuiltInSounds, sound) >= 0 ? sound! : BuiltInSounds[0];
 
     private static readonly Dictionary<string, byte[]> Cache = new();
     private static DateTime _lastPlayTime = DateTime.MinValue;
@@ -74,70 +78,21 @@ public static class PromptSoundService
         catch { }
     }
 
+    /// <summary>The WAV bytes of a built-in tone, embedded in the program so single-file builds carry them.</summary>
     internal static byte[] GetWav(string? sound)
     {
-        var key = Array.IndexOf(BuiltInSounds, sound) >= 0 ? sound! : BuiltInSounds[0];
+        var key = Normalize(sound);
         lock (Cache)
         {
             if (!Cache.TryGetValue(key, out var wav))
-                Cache[key] = wav = Render(NotesFor(key));
+            {
+                using var stream = typeof(PromptSoundService).Assembly.GetManifestResourceStream($"Sounds.{key}.wav")
+                    ?? throw new InvalidOperationException($"Missing sound resource {key}");
+                using var ms = new MemoryStream();
+                stream.CopyTo(ms);
+                Cache[key] = wav = ms.ToArray();
+            }
             return wav;
         }
-    }
-
-    // A tone is a few sine notes; From/To differ for a pitch glide. Decay is the exponential fade per second.
-    private readonly record struct Note(double Start, double Length, double From, double To, double Amp, double Decay);
-
-    private static Note[] NotesFor(string key) => key switch
-    {
-        "duo" => [new(0, 0.30, 1318.5, 1318.5, 0.55, 9), new(0.13, 0.45, 1046.5, 1046.5, 0.55, 7)],
-        "drop" => [new(0, 0.22, 1700, 650, 0.8, 13)],
-        "glass" => [new(0, 0.75, 2093, 2093, 0.45, 5), new(0, 0.75, 3136, 3136, 0.22, 6.5), new(0, 0.5, 4186, 4186, 0.1, 9)],
-        "pulse" => [new(0, 0.09, 880, 880, 0.6, 18), new(0.15, 0.09, 880, 880, 0.6, 18)],
-        "soft" => [new(0, 0.6, 523.25, 523.25, 0.5, 5), new(0.02, 0.6, 783.99, 783.99, 0.3, 6)],
-        _ => [new(0, 0.35, 1046.5, 1046.5, 0.55, 7.5), new(0, 0.35, 1567.98, 1567.98, 0.30, 7.5), new(0, 0.35, 523.25, 523.25, 0.15, 7.5)],
-    };
-
-    private static byte[] Render(Note[] notes)
-    {
-        const int sampleRate = 44100;
-        var total = notes.Max(n => n.Start + n.Length);
-        int numSamples = (int)(sampleRate * total);
-        var mix = new double[numSamples];
-
-        foreach (var n in notes)
-        {
-            int first = (int)(n.Start * sampleRate);
-            int count = Math.Min((int)(n.Length * sampleRate), numSamples - first);
-            double phase = 0;
-            for (int i = 0; i < count; i++)
-            {
-                double t = (double)i / sampleRate;
-                double attack = Math.Min(1.0, t / 0.012);
-                double release = Math.Min(1.0, (n.Length - t) / 0.02); // fade the tail so it ends without a click
-                double freq = n.From * Math.Pow(n.To / n.From, t / n.Length);
-                phase += 2 * Math.PI * freq / sampleRate;
-                mix[first + i] += n.Amp * Math.Sin(phase) * attack * release * Math.Exp(-n.Decay * t);
-            }
-        }
-
-        using var ms = new MemoryStream();
-        using var writer = new BinaryWriter(ms);
-        writer.Write("RIFF"u8);
-        writer.Write(36 + numSamples * 2);
-        writer.Write("WAVE"u8);
-        writer.Write("fmt "u8);
-        writer.Write(16);            // PCM header size
-        writer.Write((short)1);      // PCM
-        writer.Write((short)1);      // mono
-        writer.Write(sampleRate);
-        writer.Write(sampleRate * 2); // byte rate
-        writer.Write((short)2);      // block align
-        writer.Write((short)16);     // bits per sample
-        writer.Write("data"u8);
-        writer.Write(numSamples * 2);
-        foreach (var s in mix)
-            writer.Write((short)Math.Clamp(s * 22000, short.MinValue, short.MaxValue));
-        return ms.ToArray();
     }
 }

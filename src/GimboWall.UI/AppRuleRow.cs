@@ -64,6 +64,53 @@ public sealed class AppRuleRow : INotifyPropertyChanged
     public Verdict OutboundVerdict => Rule.EffectiveOutboundVerdict;
     public string ExpiryText => FormatExpiry(Rule.ExpiresUtc, DateTime.UtcNow);
 
+    private string? _publisher;
+    /// <summary>Verified signer: the one stored with the rule, or resolved in the background.</summary>
+    public string? Publisher
+    {
+        get => _publisher;
+        set
+        {
+            if (_publisher == value) return;
+            _publisher = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Newest connection-log entry of the program, read when the list is refreshed.</summary>
+    public DateTime? LastLoggedUtc { get; init; }
+
+    private string _lastActiveText = "–";
+    public string LastActiveText
+    {
+        get => _lastActiveText;
+        private set
+        {
+            if (_lastActiveText == value) return;
+            _lastActiveText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Newest of the live activity this session and the connection log, null when never seen.</summary>
+    internal static DateTime? LastActiveUtc(ProcessActivityInfo activity, DateTime? loggedUtc)
+    {
+        var newest = new[] { activity.LastActivityUtc, activity.LastBlockedUtc, loggedUtc ?? DateTime.MinValue }.Max();
+        return newest == DateTime.MinValue ? null : newest;
+    }
+
+    internal static string FormatLastActive(DateTime? lastUtc, DateTime nowUtc, bool live)
+    {
+        if (live) return Strings.T("TimeNow");
+        if (lastUtc is not { } last) return "–";
+        var ago = nowUtc - last;
+        if (ago < TimeSpan.FromMinutes(1)) return Strings.T("NotifJustNow");
+        if (ago < TimeSpan.FromHours(1)) return Strings.T("NotifMinutesAgo", (int)ago.TotalMinutes);
+        if (ago < TimeSpan.FromDays(1)) return Strings.T("NotifHoursAgo", (int)ago.TotalHours);
+        if (ago < TimeSpan.FromDays(7)) return Strings.T("NotifDaysAgo", (int)ago.TotalDays);
+        return last.ToLocalTime().ToString("d");
+    }
+
     internal static string FormatExpiry(DateTime? expiresUtc, DateTime nowUtc)
     {
         if (expiresUtc is not { } end) return string.Empty;
@@ -221,6 +268,7 @@ public sealed class AppRuleRow : INotifyPropertyChanged
         UploadBps = activity.UploadBps;
         BandwidthSpeedText = activity.FormattedSpeed;
         HasActiveBandwidth = activity.HasBandwidth;
+        LastActiveText = FormatLastActive(LastActiveUtc(activity, LastLoggedUtc), DateTime.UtcNow, activity.Level != ProcessActivityLevel.Idle);
         if (Rule.ExpiresUtc != null) OnPropertyChanged(nameof(ExpiryText));
 
         if (!HasCountry)

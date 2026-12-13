@@ -139,6 +139,7 @@ public sealed class ConnectionMonitor : IDisposable
                     AppPath = path,
                     RemoteAddress = c.Remote,
                     RemotePort = c.Port,
+                    LocalPort = c.LocalPort,
                     // A connection on one of the process's listening ports was accepted, not opened.
                     Direction = listening.Contains((c.Pid, c.LocalPort)) ? Direction.Inbound : Direction.Outbound,
                     ProcessId = pid,

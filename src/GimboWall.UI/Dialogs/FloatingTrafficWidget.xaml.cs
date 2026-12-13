@@ -125,7 +125,8 @@ public partial class FloatingTrafficWidget : Window
         WidgetPinItem.Header = Strings.T("WidgetAlwaysOnTop");
         WidgetCompactItem.Header = Strings.T("WidgetCompactMode");
         WidgetShowItem.Header = Strings.T("WidgetShowMainWindow");
-        WidgetTrafficItem.Header = Strings.T("TrafficMonitorMenu");
+        WidgetTrafficItem.Header = Strings.T("NavTraffic");
+        WidgetCloseItem.Header = Strings.T("WidgetClose");
         WidgetGraphItem.Header = Strings.T("WidgetShowGraph");
         WidgetSessionItem.Header = Strings.T("WidgetShowSession");
         WidgetAdapterMenu.Header = Strings.T("NetworkAdapterMenu");

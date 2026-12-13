@@ -214,4 +214,68 @@ public class ConnectionLogReaderTests : IDisposable
         Assert.Equal(new DateTime(2026, 10, 20, 8, 7, 21), entry.Timestamp);
         Assert.Equal("2026-10-20 08:07:21", entry.TimestampText);
     }
+
+    [Fact]
+    public void AnOldLineHasNoProtocolLocalPortOrDecision()
+    {
+        var line = Line("2026-10-20 10:00:00", "Block", "Outbound", @"C:\Apps\Demo.exe", "93.184.216.34:443", 1234);
+        Write(line);
+
+        var entry = ConnectionLogReader.Refresh()[0];
+
+        Assert.Equal("", entry.Protocol);
+        Assert.Equal(0, entry.LocalPort);
+        Assert.Equal(LogDecision.Unknown, entry.Decision);
+        Assert.Equal(line, entry.RawLine);
+    }
+
+    [Fact]
+    public void ANewLineCarriesProtocolLocalPortAndDecision()
+    {
+        var line = Line("2026-10-20 10:00:00", "Block", "Inbound", @"C:\Apps\Demo.exe", "10.0.0.5:51000", 7) + " | UDP | L5353 | Timeout";
+        Write(line);
+
+        var entry = ConnectionLogReader.Refresh()[0];
+
+        Assert.Equal("UDP", entry.Protocol);
+        Assert.Equal(5353, entry.LocalPort);
+        Assert.Equal(LogDecision.Timeout, entry.Decision);
+        Assert.Equal("10.0.0.5", entry.RemoteAddress);
+        Assert.Equal(51000, entry.RemotePort);
+        Assert.Equal(line, entry.RawLine);
+    }
+
+    [Theory]
+    [InlineData("[2001:db8::1]:443")] // written since the log has the protocol field
+    [InlineData("2001:db8::1:443")]   // older lines: the port follows the last colon
+    public void IPv6IsReadWithAndWithoutBrackets(string endpoint)
+    {
+        Write(Line("2026-10-20 10:00:00", "Allow", "Outbound", @"C:\Apps\Demo.exe", endpoint, 1));
+
+        var entry = ConnectionLogReader.Refresh()[0];
+
+        Assert.Equal("2001:db8::1", entry.RemoteAddress);
+        Assert.Equal(443, entry.RemotePort);
+    }
+
+    [Fact]
+    public void AnUnknownDecisionIsReadAsUnknown()
+    {
+        Write(Line("2026-10-20 10:00:00", "Allow", "Outbound", @"C:\Apps\Demo.exe", "1.1.1.1:80", 1) + " | TCP | L0 | Later");
+
+        Assert.Equal(LogDecision.Unknown, ConnectionLogReader.Refresh()[0].Decision);
+    }
+
+    [Fact]
+    public void RepeatedTextIsSharedBetweenEntries()
+    {
+        Write(Line("2026-10-20 10:00:00", "Allow", "Outbound", @"C:\Apps\Demo.exe", "1.1.1.1:80", 1),
+              Line("2026-10-20 10:00:01", "Allow", "Outbound", @"C:\Apps\Demo.exe", "1.1.1.1:80", 1));
+
+        var entries = ConnectionLogReader.Refresh();
+
+        Assert.Same(entries[0].AppPath, entries[1].AppPath);
+        Assert.Same(entries[0].DisplayName, entries[1].DisplayName);
+        Assert.Same(entries[0].RemoteEndpoint, entries[1].RemoteEndpoint);
+    }
 }

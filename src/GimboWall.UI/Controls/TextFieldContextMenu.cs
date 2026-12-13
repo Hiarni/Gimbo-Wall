@@ -37,6 +37,21 @@ public static class TextFieldContextMenu
 
     public static bool GetEnabled(DependencyObject element) => (bool)element.GetValue(EnabledProperty);
 
+    /// <summary>Clears a whole field; the owner handles it with a CommandBinding (hotkey fields).</summary>
+    public static readonly RoutedCommand ClearFieldCommand = new("ClearField", typeof(TextFieldContextMenu));
+
+    /// <summary>
+    /// For capture fields that take no typed text (hotkeys): the menu only offers "Delete", which
+    /// raises <see cref="ClearFieldCommand"/>. Usage: ctrl:TextFieldContextMenu.ClearOnly="True" instead of Enabled.
+    /// </summary>
+    public static readonly DependencyProperty ClearOnlyProperty = DependencyProperty.RegisterAttached(
+        "ClearOnly", typeof(bool), typeof(TextFieldContextMenu),
+        new PropertyMetadata(false, OnEnabledChanged));
+
+    public static void SetClearOnly(DependencyObject element, bool value) => element.SetValue(ClearOnlyProperty, value);
+
+    public static bool GetClearOnly(DependencyObject element) => (bool)element.GetValue(ClearOnlyProperty);
+
     private static void OnEnabledChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is not TextBox box) return;
@@ -80,6 +95,13 @@ public static class TextFieldContextMenu
             return item;
         }
 
+        if (GetClearOnly(box))
+        {
+            Add("CtxDelete", ClearFieldCommand, "", DeleteIcon());
+            FinishMenu(box, menu, labels);
+            return;
+        }
+
         Add("CtxUndo", ApplicationCommands.Undo, "Ctrl+Z", StrokeIcon("M 4 5 H 8.5 C 10.5 5 12 6.5 12 8.5 C 12 10.5 10.5 12 8.5 12 H 5 M 4 5 L 6.5 2.8 M 4 5 L 6.5 7.2"));
         Add("CtxRedo", ApplicationCommands.Redo, "Ctrl+Y", StrokeIcon("M 12 5 H 7.5 C 5.5 5 4 6.5 4 8.5 C 4 10.5 5.5 12 7.5 12 H 11 M 12 5 L 9.5 2.8 M 12 5 L 9.5 7.2"));
         Separator(box, menu);
@@ -91,7 +113,8 @@ public static class TextFieldContextMenu
 
         Add("CtxSelectAll", ApplicationCommands.SelectAll, "Ctrl+A", StrokeIcon("M1.8 3.8 V2.6 C1.8 2.2 2.2 1.8 2.6 1.8 H3.8 M8.2 1.8 H9.4 C9.8 1.8 10.2 2.2 10.2 2.6 V3.8 M10.2 8.2 V9.4 C10.2 9.8 9.8 10.2 9.4 10.2 H8.2 M3.8 10.2 H2.6 C2.2 10.2 1.8 9.8 1.8 9.4 V8.2 M3.6 4.6 H8.4 M3.6 6 H8.4 M3.6 7.4 H6.8"));
 
-        Add("CtxDelete", DeleteSelectionCommand, "Del", StrokeIcon("M 3 6 H 17 M 7 6 V 4 C 7 3.4 7.4 3 8 3 H 12 C 12.6 3 13 3.4 13 4 V 6 M 5 6 L 6 17 C 6 17.6 6.4 18 7 18 H 13 C 13.6 18 14 17.6 14 17 L 15 6"));
+        Separator(box, menu);
+        Add("CtxDelete", DeleteSelectionCommand, "Del", DeleteIcon());
 
         if (!box.CommandBindings.OfType<CommandBinding>().Any(b => ReferenceEquals(b.Command, DeleteSelectionCommand)))
         {
@@ -104,6 +127,11 @@ public static class TextFieldContextMenu
                 (_, e) => e.CanExecute = box.SelectionLength > 0));
         }
 
+        FinishMenu(box, menu, labels);
+    }
+
+    private static void FinishMenu(TextBox box, ContextMenu menu, List<(MenuItem Item, string Key)> labels)
+    {
         void Refresh()
         {
             foreach (var (item, key) in labels) item.Header = Strings.T(key);
@@ -137,6 +165,8 @@ public static class TextFieldContextMenu
     {
         if (source.TryFindResource(key) is Style style) element.Style = style;
     }
+
+    private static Path DeleteIcon() => StrokeIcon("M 3 6 H 17 M 7 6 V 4 C 7 3.4 7.4 3 8 3 H 12 C 12.6 3 13 3.4 13 4 V 6 M 5 6 L 6 17 C 6 17.6 6.4 18 7 18 H 13 C 13.6 18 14 17.6 14 17 L 15 6");
 
     private static Path StrokeIcon(string data) => PathIcon(data, filled: false);
 

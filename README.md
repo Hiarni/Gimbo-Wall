@@ -38,13 +38,14 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 
 | Bereich | Was es tut |
 |---|---|
-| **Nachfragen** | Blockiert Windows eine Verbindung eines Programms ohne Regel, erscheint sofort eine Karte (Ecke wählbar, auf Wunsch mit einem von sechs Tönen oder eigener Datei): Programm, Pfad, Ziel mit Land, Richtung (`↑ ausgehend` / `↓ eingehend`). Erkennt auch kurzlebige Befehlszeilen-Programme wie `curl`, `git`, `ssh` oder `dotnet` innerhalb von Millisekunden. Zeigt, ob das Programm auf Verbindungen von außen wartet (mit Ports); „Erlauben“ öffnet nur die angefragte Richtung, „Auch von außen erreichbar machen“ ist ein eigenes Häkchen. „Einmal erlauben“ endet mit dem Programm. Wartezeit bis unbegrenzt; geschlossene Anfragen kommen auf Wunsch nach einer gewählten Zeit wieder |
-| **Regeln** | Je Programm erlauben oder blockieren, getrennt für ausgehend und eingehend. Liste mit Suche (Treffer hervorgehoben), Sortierung, Länder-Filter und Schaltern zum schnellen Umschalten; Microsoft-Store-Apps über ihren Paketnamen. Befristet erlauben (15 Minuten, 1 Stunde, bis Mitternacht). Wechselt ein erlaubtes Programm den Herausgeber, wird die Freigabe zurückgenommen |
+| **Nachfragen** | Blockiert Windows eine Verbindung eines Programms ohne Regel, erscheint sofort eine Karte (Ecke wählbar, auf Wunsch mit einem von zehn Tönen oder eigener Datei): Programm, Pfad, Ziel mit Hostname, Dienst und Land, Richtung (`↑ ausgehend` / `↓ eingehend`). Erkennt auch kurzlebige Befehlszeilen-Programme wie `curl`, `git`, `ssh` oder `dotnet` innerhalb von Millisekunden. Zeigt, ob das Programm auf Verbindungen von außen wartet (mit Ports); „Erlauben“ öffnet nur die angefragte Richtung, „Auch von außen erreichbar machen“ ist ein eigenes Häkchen. „Einmal erlauben“ endet mit dem Programm. Wartezeit bis unbegrenzt; geschlossene Anfragen kommen auf Wunsch nach einer gewählten Zeit wieder |
+| **Regeln** | Je Programm erlauben oder blockieren, getrennt für ausgehend und eingehend. Liste mit Herausgeber und „Zuletzt aktiv“, Suche (Treffer hervorgehoben), Sortierung, Länder-Filter und Schaltern zum schnellen Umschalten; Microsoft-Store-Apps über ihren Paketnamen. Befristet erlauben (15 Minuten, 1 Stunde, bis Mitternacht). Wechselt ein erlaubtes Programm den Herausgeber, wird die Freigabe zurückgenommen |
 | **Modi** | *Vor dem Verbinden fragen*, *Ohne Nachfrage blockieren* (alles ohne Regel still blockieren) und *Komplettsperre* (alles sperren). Der Schalter links oben schaltet den Schutz aus; die Grundregeln für DNS, DHCP, NTP und localhost bleiben dann stehen. DNS, DHCP und Zeitabgleich gelten nur für die zuständigen Windows-Dienste |
 | **Werkzeug-Ketten** | Erlaubt bei Programmpaketen wie Git die nötigen Helfer gleich mit (`git-remote-https.exe`, `ssh.exe` …) |
 | **Datenverkehr** | Live-Kurve für Download und Upload (1, 5 oder 10 Minuten), Spitzenwerte, Sitzungsmenge und die Programme mit dem meisten Verkehr, jeweils mit Knopf zum Blockieren. Netzwerkadapter automatisch oder fest wählbar |
-| **Verbindungen** | Protokoll aller erlaubten und blockierten Verbindungen mit Zeit, Richtung, Programm, Ziel, Land und Prozess-ID; Filter nach Programm, IP, Port oder PID, Kopieren in die Zwischenablage |
-| **Statistik** | Ereignisse, Anteil blockiert/erlaubt, Datenmenge, die aktivsten Programme und die häufigsten Zielländer für heute, 24 Stunden, 7 oder 30 Tage oder alles |
+| **Verbindungen** | Protokoll aller erlaubten und blockierten Verbindungen der letzten 30 Tage, nach Tagen gruppiert: Zeit, Richtung, Protokoll, Programm, Ziel mit Hostname und Dienst, Land, Prozess-ID. Ein Klick zeigt Details: wer entschieden hat, lokaler Port, Signatur, Versuche heute. Filter nach Text, Urteil, Richtung und Zeitraum |
+| **Statistik** | Verlauf je Stunde oder Tag, Anteil blockiert/erlaubt, die aktivsten Programme, häufigste Zielländer, Dienste und Ziele, meistblockierte und neue Programme; für heute, 24 Stunden, 7 oder 30 Tage oder alles |
+| **Textgröße** | Schrift und Bedienelemente in allen Fenstern, Menüs und Anfragen auf 115, 130 oder 150 % vergrößern |
 | **Schwebende Anzeige** | Kleines Fenster mit dem Datenverkehr als Kurve, kompakt oder ausführlich, auf Wunsch immer im Vordergrund |
 | **Sicherheit beim Absturz** | Solange der Schutz läuft, überwacht eine geplante Aufgabe ein Lebenszeichen. Endet Gimbo Wall unerwartet, setzt sie die Firewall nach spätestens etwa 5 Minuten auf den Windows-Standard zurück (eingehend blockieren, ausgehend erlauben) und entfernt die Sperrregeln von Gimbo Wall. So bleibt der PC nicht dauerhaft ohne Internet. Dazu ein Selbstcheck alle 5 Minuten: Er stellt eine von außen verstellte Firewall wieder her und meldet neue Freigaberegeln anderer Programme |
 | **Sicherungen** | Regeln und Einstellungen als `.gwbackup` mit Prüfsumme, automatisch täglich, wöchentlich oder bei Änderung (1 bis 7 Kopien, Ordner wählbar), vor dem Zurückspielen eine Sicherheitskopie |
@@ -66,15 +67,15 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/traffic.png" alt="Datenverkehr"><br><sub><b>Datenverkehr live · aktivste Programme</b></sub></td>
-<td width="50%"><img src="docs/screenshots/connections.png" alt="Verbindungen"><br><sub><b>Verbindungsprotokoll mit Ländern</b></sub></td>
+<td width="50%"><img src="docs/screenshots/connections.png" alt="Verbindungen"><br><sub><b>Verbindungen nach Tagen · Details zur Auswahl</b></sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/statistics.png" alt="Statistik"><br><sub><b>Statistik · Programme und Zielländer</b></sub></td>
-<td width="50%"><img src="docs/screenshots/settings.png" alt="Einstellungen"><br><sub><b>Einstellungen · Töne · Wartezeit</b></sub></td>
+<td width="50%"><img src="docs/screenshots/statistics.png" alt="Statistik"><br><sub><b>Statistik · Verlauf, Programme und Zielländer</b></sub></td>
+<td width="50%"><img src="docs/screenshots/settings.png" alt="Einstellungen"><br><sub><b>Einstellungen · Sprache · Textgröße · Design</b></sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/about.png" alt="Über"><br><sub><b>Über · Updates · Links</b></sub></td>
-<td width="50%"><img src="docs/screenshots/firewall.png" alt="Regeln"><br><sub><b>Regeln je Programm und Richtung</b></sub></td>
+<td width="50%"><img src="docs/screenshots/firewall.png" alt="Regeln"><br><sub><b>Regeln mit Herausgeber und „Zuletzt aktiv“</b></sub></td>
 </tr>
 </table>
 
@@ -84,9 +85,10 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 |---|---|
 | `Alt+Shift+W` | Gimbo Wall aus jedem Programm zeigen oder verstecken (einstellbar) |
 | `Alt+Shift+F2` | Schwebende Anzeige zeigen oder verstecken (einstellbar) |
-| `Strg+1` … `Strg+4` | Firewall, Traffic, Connections, Statistics |
+| `Strg+1` … `Strg+4` | Firewall, Datenverkehr, Verbindungen, Statistik |
 | `Strg+5` oder `Strg+,` | Einstellungen |
 | `Strg+F` | Suche in den Regeln |
+| `Enter` / `Entf` | Markierte Regel bearbeiten / entfernen |
 | `F1` | Über |
 | `Alt+M` / `Alt+N` | Menü „Mehr“ / Benachrichtigungen |
 | `Alt+F4` | Beenden, auch wenn das X in den Infobereich schließt |

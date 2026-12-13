@@ -96,7 +96,12 @@ public class StringsTests
             "Ok",
             "Update",
             "SystemHeader",
-            "Changelog"
+            "Changelog",
+            "Sound_marimba",
+            "Sound_kalimba",
+            "Sound_sonar",
+            "RuleDetails",
+            "RuleVersion"
         };
 
         var previous = Strings.Current;

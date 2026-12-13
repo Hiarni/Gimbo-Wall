@@ -1,44 +1,82 @@
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using GimboWall.Common;
 using GimboWall.Common.Geo;
 using GimboWall.Common.I18n;
 using GimboWall.Common.Models;
 using GimboWall.Service.Engine;
+using GimboWall.UI.Converters;
 using GimboWall.UI.Dialogs;
 using GimboWall.UI.Services;
 using WpfClipboard = System.Windows.Clipboard;
 using UserControl = System.Windows.Controls.UserControl;
+using MenuItem = System.Windows.Controls.MenuItem;
+using ContextMenu = System.Windows.Controls.ContextMenu;
+using RadioButton = System.Windows.Controls.RadioButton;
 
 namespace GimboWall.UI.Views;
 
-public class LogItem
+/// <summary>One row of the connections list; a view of a log entry.</summary>
+public class LogItem : INotifyPropertyChanged
 {
-    public string Timestamp { get; set; } = "";
-    public Verdict Verdict { get; set; }
-    public Direction Direction { get; set; }
-    public string AppPath { get; set; } = "";
-    public string DisplayName { get; set; } = "";
-    public string RemoteEndpoint { get; set; } = "";
-    public string ProcessId { get; set; } = "";
-    /// <summary>Numeric PID for sorting; the log writes "PID 1234".</summary>
-    public int Pid => int.TryParse(ProcessId.AsSpan(ProcessId.LastIndexOf(' ') + 1), out var pid) ? pid : 0;
-    public string RawLine { get; set; } = "";
-    public GeoResult Geo { get; set; } = GeoResult.Unknown;
+    public ConnectionLogEntry Entry { get; init; } = new();
+    /// <summary>Name of the day group: today, yesterday or the date.</summary>
+    public string Day { get; init; } = "";
+    public DateTime Time => Entry.Timestamp;
+    public string TimeText => Time.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+    public Verdict Verdict => Entry.Verdict;
+    public Direction Direction => Entry.Direction;
+    public string AppPath => Entry.AppPath;
+    public string DisplayName => Entry.DisplayName;
+    public string RemoteEndpoint => Entry.RemoteEndpoint;
+    public string RemoteAddress => Entry.RemoteAddress;
+    /// <summary>Read on demand only: the log rebuilds the line on every read.</summary>
+    public string RawLine => Entry.RawLine;
+    public GeoResult Geo => Entry.Geo;
     public bool HasCountry => Geo.HasCountry;
     public string CountryCode => Geo.HasCountry ? Geo.Iso2 ?? "" : "";
     public string CountryLabel => CountryDisplay.Label(Geo);
+
+    public string ProcessId { get; set; } = "";
+    /// <summary>Numeric PID for sorting; the log writes "PID 1234".</summary>
+    public int Pid => int.TryParse(ProcessId.AsSpan(ProcessId.LastIndexOf(' ') + 1), out var pid) ? pid : 0;
+    public string PidText => Pid > 0 ? Pid.ToString(CultureInfo.InvariantCulture) : "";
+
+    public string DirectionLabel => Strings.T(Direction == Direction.Inbound ? "Inbound" : "Outbound");
+    public string DirText => $"{(Direction == Direction.Inbound ? "↓" : "↑")} {(Entry.Protocol.Length > 0 ? Entry.Protocol : DirectionLabel)}";
+
+    private string? _host;
+    /// <summary>Reverse-DNS name, once known.</summary>
+    public string? Host
+    {
+        get => _host;
+        set { _host = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Target))); }
+    }
+    public string Target => _host ?? (RemoteAddress.Length > 0 ? RemoteAddress : RemoteEndpoint);
+    public string ServiceText => LogStats.ServicePort(Entry) is > 0 and var port ? "  ·  " + ServiceNames.Label(port) : "";
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 }
 
 public partial class ConnectionsLogView : UserControl
 {
-    private List<LogItem> _allItems = new();
+    private readonly List<LogItem> _allItems = new();
+    private List<LogItem> _shown = new();
     private IReadOnlyList<ConnectionLogEntry> _entries = Array.Empty<ConnectionLogEntry>();
     private bool _isInitializing = true;
     private bool _isActive;
+    private string? _scopeApp;
+    private string? _scopeAddress;
+    private bool _selectNewest;
+    private DataGridLength[] _columnWidths = Array.Empty<DataGridLength>();
+    private LogItem? _detail;
+    private int _detailVersion;
 
     public ConnectionsLogView()
     {
@@ -47,7 +85,11 @@ public partial class ConnectionsLogView : UserControl
         _isInitializing = false;
         RefreshLanguage();
         GeoCountry.Updated += OnGeoUpdated;
+        _columnWidths = LogGrid.Columns.Select(c => c.Width).ToArray();
+        IsVisibleChanged += (_, _) => { if (IsVisible) Dispatcher.BeginInvoke(RestoreColumnWidths, System.Windows.Threading.DispatcherPriority.Loaded); };
     }
+
+    private MainWindow? Main => Window.GetWindow(this) as MainWindow;
 
     public void Activate()
     {
@@ -59,6 +101,19 @@ public partial class ConnectionsLogView : UserControl
     public void Deactivate()
     {
         _isActive = false;
+    }
+
+    /// <summary>Shows only the connections of a program and/or an address and selects the newest one.</summary>
+    public void ShowFor(string? appPath, string? address)
+    {
+        SearchBox.Text = string.Empty;
+        FilterAllRadio.IsChecked = true;
+        DirAllRadio.IsChecked = true;
+        ((RadioButton)PeriodPills.Children[^1]).IsChecked = true;
+        _scopeApp = string.IsNullOrWhiteSpace(appPath) ? null : appPath;
+        _scopeAddress = string.IsNullOrWhiteSpace(address) ? null : address;
+        _selectNewest = true;
+        LoadLogs();
     }
 
     private void OnGeoUpdated()
@@ -80,32 +135,44 @@ public partial class ConnectionsLogView : UserControl
         OpenFileBtnText.Text = Strings.T("OpenFile");
         EmptyMsg.Text = Strings.T("NoLogs");
         PathInfoText.Text = BlockedLog.LogPath;
-        ColTime.Header = Strings.T("DateTime");
+        ColTime.Header = Strings.T("LogTime");
         ColAction.Header = Strings.T("Action");
         ColDir.Header = Strings.T("Direction");
         ColProg.Header = Strings.T("Program");
         ColCountry.Header = Strings.T("Country");
         ColDest.Header = Strings.T("Destination");
-        if (FindResource("LogItemContextMenu") is System.Windows.Controls.ContextMenu menu && menu.Items.Count >= 3)
-        {
-            if (menu.Items[0] is System.Windows.Controls.MenuItem search) search.Header = Strings.T("SearchOnline");
-            if (menu.Items[1] is System.Windows.Controls.MenuItem copy) copy.Header = Strings.T("CopyDestination");
-            if (menu.Items[2] is System.Windows.Controls.MenuItem folder) folder.Header = Strings.T("OpenFolder");
-        }
 
         FilterAllRadio.Content = Strings.T("All");
         FilterBlockedRadio.Content = Strings.T("Block");
         FilterAllowedRadio.Content = Strings.T("Allow");
+        DirAllRadio.ToolTip = Strings.T("LogBothDirections");
+        DirOutRadio.ToolTip = Strings.T("Outbound");
+        DirInRadio.ToolTip = Strings.T("Inbound");
+        foreach (var r in new[] { DirAllRadio, DirOutRadio, DirInRadio })
+            System.Windows.Automation.AutomationProperties.SetName(r, (string)r.ToolTip);
+        var periodKeys = new[] { "StatsPeriodToday", "LogPeriod24h", "LogPeriod7d", "LogPeriod30d", "All" };
+        for (int i = 0; i < periodKeys.Length; i++)
+            ((RadioButton)PeriodPills.Children[i]).Content = Strings.T(periodKeys[i]);
 
-        if (SearchClearBtn != null)
-        {
-            SearchClearBtn.ToolTip = Strings.T("CloseSearchTooltip");
-            System.Windows.Automation.AutomationProperties.SetName(SearchClearBtn, Strings.T("CloseSearchTooltip"));
-        }
+        DecidedLbl.Text = Strings.T("LogDecidedBy");
+        TargetLbl.Text = Strings.T("Destination");
+        FromLbl.Text = Strings.T("LogFrom");
+        ProgramLbl.Text = Strings.T("Program");
+        SignatureLbl.Text = Strings.T("LogSignature");
+        TodayLbl.Text = Strings.T("LogToday");
+        DetailRuleBtn.Content = Strings.T("LogOpenRule");
+        DetailCloseBtn.ToolTip = Strings.T("LogCloseDetails");
+        System.Windows.Automation.AutomationProperties.SetName(DetailCloseBtn, Strings.T("LogCloseDetails"));
+        ScopeClearBtn.ToolTip = Strings.T("LogShowAll");
+        System.Windows.Automation.AutomationProperties.SetName(ScopeClearBtn, Strings.T("LogShowAll"));
+
+        SearchClearBtn.ToolTip = Strings.T("CloseSearchTooltip");
+        System.Windows.Automation.AutomationProperties.SetName(SearchClearBtn, Strings.T("CloseSearchTooltip"));
 
         if (!_isInitializing)
         {
-            ApplyFilter();
+            // Day names are part of the rows, so they are rebuilt in the new language.
+            if (_isActive) LoadLogs(); else ApplyFilter();
         }
     }
 
@@ -115,41 +182,59 @@ public partial class ConnectionsLogView : UserControl
         _entries = ConnectionLogReader.Refresh();
         ConnectionLogGeo.Resolve(_entries);
 
-        foreach (var entry in _entries)
+        var now = DateTime.Now;
+        string? lastDayLabel = null;
+        var lastDay = DateTime.MinValue;
+        for (int i = _entries.Count - 1; i >= 0; i--) // Most recent first
         {
+            var entry = _entries[i];
+            var day = entry.Timestamp.Date;
+            if (lastDayLabel == null || day != lastDay)
+            {
+                lastDay = day;
+                lastDayLabel = LogStats.DayLabel(day, now);
+            }
             _allItems.Add(new LogItem
             {
-                Timestamp = entry.TimestampText,
-                Verdict = entry.Verdict,
-                Direction = entry.Direction,
-                AppPath = entry.AppPath,
-                DisplayName = entry.DisplayName,
-                RemoteEndpoint = entry.RemoteEndpoint,
+                Entry = entry,
+                Day = lastDayLabel,
                 ProcessId = entry.ProcessId,
-                RawLine = entry.RawLine,
-                Geo = entry.Geo
+                Host = HostNames.Known(entry.RemoteAddress),
             });
         }
 
-        _allItems.Reverse(); // Most recent first
         ApplyFilter();
+        _ = ResolveRecentHostsAsync();
     }
+
+    /// <summary>Looks up the names of the addresses at the top of the list; the rows update when they arrive.</summary>
+    private async Task ResolveRecentHostsAsync()
+    {
+        var lookups = _allItems.Take(150).Select(x => x.RemoteAddress).Where(a => a.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Where(a => HostNames.Known(a) == null)
+            .Select(HostNames.ResolveAsync).ToList();
+        if (lookups.Count == 0) return;
+        await Task.WhenAll(lookups);
+        foreach (var item in _allItems)
+            if (item.Host == null && HostNames.Known(item.RemoteAddress) is { } host) item.Host = host;
+    }
+
+    private StatPeriod SelectedPeriod =>
+        PeriodPills.Children.OfType<RadioButton>().FirstOrDefault(r => r.IsChecked == true)?.Tag as StatPeriod? ?? StatPeriod.AllTime;
 
     private void ApplyFilter()
     {
-        if (_isInitializing || FilterBlockedRadio == null || FilterAllowedRadio == null || LogGrid == null || CountBadge == null || EmptyState == null)
-            return;
+        if (_isInitializing || LogGrid == null) return;
+        var filter = SearchBox.Text.Trim();
+        var cutoff = LogStats.Cutoff(SelectedPeriod, DateTime.Now);
+        IEnumerable<LogItem> q = _allItems.Where(x => x.Time >= cutoff);
 
-        var filter = SearchBox?.Text?.Trim() ?? "";
-        bool filterBlockedOnly = FilterBlockedRadio.IsChecked == true;
-        bool filterAllowedOnly = FilterAllowedRadio.IsChecked == true;
-
-        IEnumerable<LogItem> q = _allItems;
-
-        if (filterBlockedOnly)
-            q = q.Where(x => x.Verdict == Verdict.Block);
-        else if (filterAllowedOnly)
-            q = q.Where(x => x.Verdict == Verdict.Allow);
+        if (FilterBlockedRadio.IsChecked == true) q = q.Where(x => x.Verdict == Verdict.Block);
+        else if (FilterAllowedRadio.IsChecked == true) q = q.Where(x => x.Verdict == Verdict.Allow);
+        if (DirOutRadio.IsChecked == true) q = q.Where(x => x.Direction != Direction.Inbound);
+        else if (DirInRadio.IsChecked == true) q = q.Where(x => x.Direction == Direction.Inbound);
+        if (_scopeApp != null) q = q.Where(x => x.AppPath.Equals(_scopeApp, StringComparison.OrdinalIgnoreCase));
+        if (_scopeAddress != null) q = q.Where(x => x.RemoteAddress.Equals(_scopeAddress, StringComparison.OrdinalIgnoreCase));
 
         if (!string.IsNullOrEmpty(filter))
         {
@@ -157,15 +242,39 @@ public partial class ConnectionsLogView : UserControl
                 x.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
                 x.AppPath.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
                 x.RemoteEndpoint.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                x.Target.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                x.ServiceText.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                x.DirText.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
                 x.ProcessId.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
                 x.CountryLabel.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
                 x.CountryCode.Contains(filter, StringComparison.OrdinalIgnoreCase));
         }
 
-        var list = q.ToList();
-        LogGrid.ItemsSource = list;
-        CountBadge.Text = Strings.T("EntriesCount", list.Count);
-        EmptyState.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var previous = LogGrid.SelectedItem as LogItem;
+        _shown = q.ToList();
+        var view = new ListCollectionView(_shown);
+        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(LogItem.Day)));
+        LogGrid.ItemsSource = view;
+        // A grouped list laid out before the columns got their width squeezes them all to the minimum for good.
+        Dispatcher.BeginInvoke(RestoreColumnWidths, System.Windows.Threading.DispatcherPriority.Loaded);
+        CountBadge.Text = Strings.T("EntriesCount", _shown.Count);
+        EmptyState.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        ScopeChip.Visibility = _scopeApp != null || _scopeAddress != null ? Visibility.Visible : Visibility.Collapsed;
+        ScopeText.Text = string.Join("  ·  ", new[] { _scopeApp != null ? Path.GetFileName(_scopeApp) : null, _scopeAddress }.Where(s => s != null));
+        ScopeChip.ToolTip = _scopeApp ?? _scopeAddress;
+
+        // The newest entry is first; otherwise the clicked one stays selected when it is still shown.
+        var select = _selectNewest ? _shown.FirstOrDefault() : previous != null && _shown.Contains(previous) ? previous : null;
+        _selectNewest = false;
+        LogGrid.SelectedItem = select;
+        if (select != null) LogGrid.ScrollIntoView(select);
+    }
+
+    private void RestoreColumnWidths()
+    {
+        if (LogGrid.Columns.All(c => c.ActualWidth > c.MinWidth)) return;
+        for (int i = 0; i < _columnWidths.Length; i++) LogGrid.Columns[i].Width = _columnWidths[i];
     }
 
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -181,16 +290,13 @@ public partial class ConnectionsLogView : UserControl
 
     private void SearchClearBtn_Click(object sender, RoutedEventArgs e)
     {
-        if (SearchBox != null)
-        {
-            SearchBox.Text = string.Empty;
-            SearchBox.Focus();
-        }
+        SearchBox.Text = string.Empty;
+        SearchBox.Focus();
     }
 
     private void SearchBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == System.Windows.Input.Key.Escape && !string.IsNullOrEmpty(SearchBox?.Text))
+        if (e.Key == Key.Escape && !string.IsNullOrEmpty(SearchBox.Text))
         {
             SearchBox.Text = string.Empty;
             e.Handled = true;
@@ -203,27 +309,26 @@ public partial class ConnectionsLogView : UserControl
         ApplyFilter();
     }
 
-    private void Refresh_Click(object sender, RoutedEventArgs e)
+    private void ScopeClear_Click(object sender, RoutedEventArgs e)
     {
-        LoadLogs();
+        _scopeApp = null;
+        _scopeAddress = null;
+        ApplyFilter();
     }
+
+    private void Refresh_Click(object sender, RoutedEventArgs e) => LoadLogs();
 
     private void Copy_Click(object sender, RoutedEventArgs e)
     {
-        if (LogGrid.ItemsSource is not List<LogItem> items || items.Count == 0) return;
-        var text = string.Join(Environment.NewLine, items.Select(x => x.RawLine));
-        try
-        {
-            WpfClipboard.SetText(text);
-        }
+        if (_shown.Count == 0) return;
+        try { WpfClipboard.SetText(string.Join(Environment.NewLine, _shown.Select(x => x.RawLine))); }
         catch { }
     }
 
     private void Clear_Click(object sender, RoutedEventArgs e)
     {
-        var parentWindow = Window.GetWindow(this);
         var res = ConfirmDialog.Show(
-            parentWindow,
+            Window.GetWindow(this),
             Strings.T("ClearLog"),
             Strings.T("ClearLogConfirm"),
             Strings.T("ClearLog"),
@@ -240,45 +345,200 @@ public partial class ConnectionsLogView : UserControl
     private void OpenFile_Click(object sender, RoutedEventArgs e)
     {
         var path = BlockedLog.LogPath;
-        if (File.Exists(path))
+        if (!File.Exists(path)) return;
+        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
+        catch { }
+    }
+
+    // ---- Details of the clicked row ----
+
+    private void LogGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (LogGrid.SelectedItem is LogItem item) ShowDetails(item);
+        else
         {
-            try
-            {
-                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-            }
-            catch { }
+            _detail = null;
+            DetailPanel.Visibility = Visibility.Collapsed;
         }
     }
 
-    private void ContextSearch_Click(object sender, RoutedEventArgs e)
+    private void DetailClose_Click(object sender, RoutedEventArgs e) => LogGrid.SelectedItem = null;
+
+    /// <summary>The current rule's verdict for the direction of this connection.</summary>
+    private bool IsAllowedNow(LogItem item) => Main?.RuleFor(item.AppPath)?.GetVerdictFor(item.Direction) == Verdict.Allow;
+
+    private void ShowDetails(LogItem item)
     {
-        if (LogGrid.SelectedItem is LogItem item && !string.IsNullOrWhiteSpace(item.DisplayName))
+        _detail = item;
+        var version = ++_detailVersion;
+        DetailPanel.DataContext = item;
+        DetailPanel.Visibility = Visibility.Visible;
+        var app = AppIdentity.ResolveName(item.AppPath);
+        DetailTitle.Text = Strings.T(item.Direction == Direction.Inbound ? "LogDetailTitleIn" : "LogDetailTitleOut", app, item.Target);
+
+        // Decided by, and how the rule stands now.
+        var rule = Main?.RuleFor(item.AppPath);
+        var ruleText = rule == null
+            ? Strings.T("LogNoRule")
+            : Strings.T("LogRuleState",
+                Strings.T(rule.GetVerdictFor(item.Direction) == Verdict.Allow ? "LogAllowedWord" : "LogBlockedWord"),
+                new DirectionDisplayConverter().Convert(rule, typeof(string), null!, CultureInfo.CurrentCulture),
+                rule.CreatedAt.ToLocalTime().ToString("d", LogStats.UiCulture));
+        var decision = DecisionText(item.Entry.Decision);
+        DecidedVal.Text = decision == null ? ruleText : $"{decision}  ·  {ruleText}";
+
+        var port = item.Entry.RemotePort;
+        var inbound = item.Direction == Direction.Inbound;
+        var service = ServiceNames.Get(inbound ? item.Entry.LocalPort : port);
+        var named = service != null ? $" ({service})" : "";
+        var endpoint = port > 0 ? $"{item.RemoteAddress} : {port}{(inbound ? "" : named)}" : item.RemoteEndpoint;
+        // Inbound: the remote side is the caller, the local port is the service it called.
+        TargetLbl.Text = Strings.T(inbound ? "LogRemote" : "Destination");
+        FromLbl.Text = Strings.T(inbound ? "LogTo" : "LogFrom");
+        TargetVal.Text = Join(item.Host, endpoint, item.HasCountry ? item.CountryLabel : null);
+        FromVal.Text = Join(item.Entry.LocalPort > 0 ? $"Port {item.Entry.LocalPort}{(inbound ? named : "")}" : null,
+            item.Entry.Protocol.Length > 0 ? item.Entry.Protocol : null, item.DirectionLabel);
+        ProgramVal.Text = Join(item.AppPath, item.Pid > 0 ? $"PID {item.Pid}" : null);
+
+        // Today for this program, counted over the whole log, not only the filtered rows.
+        var today = DateTime.Today;
+        int count = 0, blocked = 0;
+        var last = DateTime.MinValue;
+        foreach (var e in _entries)
         {
-            ShellOpen.Url($"https://www.google.com/search?q={Uri.EscapeDataString($"{item.DisplayName} process windows")}");
+            if (!e.AppPath.Equals(item.AppPath, StringComparison.OrdinalIgnoreCase)) continue;
+            if (e.Timestamp > last) last = e.Timestamp;
+            if (e.Timestamp.Date != today) continue;
+            count++;
+            if (e.Verdict == Verdict.Block) blocked++;
         }
+        TodayVal.Text = Strings.T("LogTodaySummary", count, blocked, LogStats.Ago(last, DateTime.Now));
+
+        DetailVerdictBtn.Content = Strings.T(IsAllowedNow(item) ? "Block" : "Allow");
+
+        SignatureVal.Text = Strings.T("PromptCheckingSignature");
+        _ = ShowSignatureAsync(item.AppPath, version);
+        if (item.Host == null && item.RemoteAddress.Length > 0) _ = ShowHostAsync(item, version);
     }
 
-    private void ContextCopyDest_Click(object sender, RoutedEventArgs e)
+    private static string Join(params string?[] parts) => string.Join("  ·  ", parts.Where(p => !string.IsNullOrEmpty(p)));
+
+    private static string? DecisionText(LogDecision decision) => decision switch
     {
-        if (LogGrid.SelectedItem is LogItem item && !string.IsNullOrWhiteSpace(item.RemoteEndpoint))
-        {
-            try
-            {
-                WpfClipboard.SetText(item.RemoteEndpoint);
-            }
-            catch { }
-        }
+        LogDecision.Rule => Strings.T("LogDecisionRule"),
+        LogDecision.Prompt => Strings.T("LogDecisionPrompt"),
+        LogDecision.Timeout => Strings.T("LogDecisionTimeout"),
+        LogDecision.Mode => Strings.T("LogDecisionMode"),
+        LogDecision.Killswitch => Strings.T("ModeKillswitchShort"),
+        LogDecision.Temporary => Strings.T("LogDecisionTemporary"),
+        _ => null
+    };
+
+    private async Task ShowSignatureAsync(string appPath, int version)
+    {
+        // Resolve never throws; a file it cannot read comes back unsigned.
+        var identity = await Task.Run(() => AppIdentity.Resolve(appPath));
+        if (version != _detailVersion) return;
+        SignatureVal.Text = identity.IsSigned && !string.IsNullOrEmpty(identity.Publisher) ? Strings.T("SignedBy", identity.Publisher!)
+            : identity.IsSigned ? Strings.T("Signed")
+            : Strings.T("NoValidSignature");
     }
 
-    private void ContextFolder_Click(object sender, RoutedEventArgs e)
+    private async Task ShowHostAsync(LogItem item, int version)
     {
-        if (LogGrid.SelectedItem is LogItem item && !string.IsNullOrWhiteSpace(item.AppPath) && File.Exists(item.AppPath))
+        var host = await HostNames.ResolveAsync(item.RemoteAddress);
+        if (host == null) return;
+        item.Host = host;
+        if (version == _detailVersion) ShowDetails(item);
+    }
+
+    private void DetailRule_Click(object sender, RoutedEventArgs e)
+    {
+        if (_detail != null) Main?.OpenRuleFor(_detail.AppPath);
+    }
+
+    private void DetailVerdict_Click(object sender, RoutedEventArgs e)
+    {
+        if (_detail != null) SetVerdict(_detail);
+    }
+
+    private void SetVerdict(LogItem item)
+    {
+        Main?.SetVerdictFor(item.AppPath, !IsAllowedNow(item));
+        // After the main window has applied the change.
+        Dispatcher.BeginInvoke(() => { if (_detail != null) ShowDetails(_detail); }, System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    // ---- Row menu ----
+
+    private void LogRow_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        // The menu acts on the row under the mouse, so that row becomes the selection.
+        if (sender is DataGridRow row) row.IsSelected = true;
+    }
+
+    private static LogItem? ItemOf(object sender) => (sender as FrameworkElement)?.DataContext as LogItem;
+
+    private void LogRowMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ContextMenu menu || menu.DataContext is not LogItem item) return;
+        var items = menu.Items.OfType<MenuItem>().ToList();
+        var keys = new[]
         {
-            try
-            {
-                Process.Start("explorer.exe", $"/select,\"{item.AppPath}\"");
-            }
-            catch { }
-        }
+            "LogOpenRule", IsAllowedNow(item) ? "LogBlockApp" : "LogAllowApp", "LogOnlyThisApp", "LogOnlyThisAddress",
+            "LogCopyAddress", "LogCopyPath", "LogShowInFolder", "LogLookupAddress"
+        };
+        for (int i = 0; i < items.Count && i < keys.Length; i++) items[i].Header = Strings.T(keys[i]);
+        var hasAddress = item.RemoteAddress.Length > 0;
+        items[3].IsEnabled = items[4].IsEnabled = items[7].IsEnabled = hasAddress;
+    }
+
+    private void MenuOpenRule_Click(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { } item) Main?.OpenRuleFor(item.AppPath);
+    }
+
+    private void MenuVerdict_Click(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { } item) SetVerdict(item);
+    }
+
+    private void MenuOnlyApp_Click(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { } item) ShowFor(item.AppPath, null);
+    }
+
+    private void MenuOnlyAddress_Click(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { } item) ShowFor(null, item.RemoteAddress);
+    }
+
+    private void Copy(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        try { WpfClipboard.SetText(text); } catch { return; }
+        var shown = text.Length > 45 ? text[..20] + "…" + text[^22..] : text;
+        Main?.ShowCopied($"{Strings.T("CopiedPrefix")}: {shown}");
+    }
+
+    private void MenuCopyAddress_Click(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { } item) Copy(item.RemoteAddress);
+    }
+
+    private void MenuCopyPath_Click(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { } item) Copy(item.AppPath);
+    }
+
+    private void MenuFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { } item) ShellFolderHelper.OpenFolderAndSelect(item.AppPath);
+    }
+
+    private void MenuLookup_Click(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { RemoteAddress.Length: > 0 } item)
+            ShellOpen.Url($"https://ipinfo.io/{Uri.EscapeDataString(item.RemoteAddress)}");
     }
 }

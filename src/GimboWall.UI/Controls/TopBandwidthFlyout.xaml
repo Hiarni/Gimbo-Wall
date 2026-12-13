@@ -81,7 +81,7 @@
                                         <Button Grid.Column="2" Content="{Binding QuickBlockText}" Tag="{Binding AppPath}"
                                                 Click="QuickBlock_Click"
                                                 Background="#2D1518" BorderBrush="#E81123" Foreground="#FF6B6B"
-                                                FontSize="10" FontWeight="SemiBold" Padding="8,3"
+                                                FontSize="11" FontWeight="SemiBold" Padding="8,3"
                                                 Cursor="Hand" VerticalAlignment="Center">
                                             <Button.Template>
                                                 <ControlTemplate TargetType="Button">
@@ -114,7 +114,7 @@
 
                 <!-- Footer -->
                 <Grid Grid.Row="3" Margin="0,10,0,0">
-                    <TextBlock x:Name="FooterText" Text="Windows Kernel ETW • En tiempo real" FontSize="10" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="FooterText" Text="Windows Kernel ETW • En tiempo real" FontSize="11" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
                     <Button x:Name="HistoryBtn" Content="Historial 60s →" HorizontalAlignment="Right"
                             Background="Transparent" BorderThickness="0" Foreground="{DynamicResource AccentBrush}"
                             FontSize="10.5" FontWeight="SemiBold" Cursor="Hand" Click="HistoryBtn_Click">

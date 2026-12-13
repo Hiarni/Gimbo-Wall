@@ -347,19 +347,10 @@ public partial class MainWindow : Window
                 _layoutRestored = true;
             }
             UpdateFirewallTelemetry();
-            TopBandwidthFlyout.QuickBlockRequested += appPath =>
-            {
-                _svc.SetVerdict(appPath, Verdict.Block, true, null);
-                RefreshRules();
-            };
+            TopBandwidthFlyout.QuickBlockRequested += appPath => SetVerdictFor(appPath, false);
             TopBandwidthFlyout.ShowHistoryRequested += () =>
             {
                 SelectTab(MainTab.TrafficMonitor);
-            };
-            TrafficMonitorTabContent.QuickBlockRequested += appPath =>
-            {
-                _svc.SetVerdict(appPath, Verdict.Block, true, null);
-                RefreshRules();
             };
             UpdateNotifBadge();
             CheckForUpdatesOnStartup();
@@ -466,16 +457,12 @@ public partial class MainWindow : Window
         bool isLanguageSwitch = !_loading;
         Title = "Gimbo Wall";
         TitleText.Text = "Gimbo Wall";
-        WfpBadgeText.Text = Strings.T("WfpEngineBadge");
-        SubtitleText.Text = Strings.T("AppSubtitle");
         if (BrandingPanel != null)
         {
             BrandingPanel.ToolTip = HotkeyToolTipContent.WithShortcut(Strings.T("WindowAbout"), KeyboardShortcuts.About);
             AutomationProperties.SetName(BrandingPanel, Strings.T("WindowAbout"));
             AutomationProperties.SetAcceleratorKey(BrandingPanel, KeyboardShortcuts.About);
         }
-        var admin = new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
-        FooterStatusText.Text = string.Format(Strings.T("StatusFooter"), Strings.T(admin ? "FooterAdmin" : "FooterNoAdmin"));
         UpdateNotifPauseIndicator();
         AutomationProperties.SetName(NotifBtn, Strings.T("Notifications"));
         AutomationProperties.SetAcceleratorKey(NotifBtn, KeyboardShortcuts.Notifications);
@@ -493,21 +480,13 @@ public partial class MainWindow : Window
         AutomationProperties.SetAcceleratorKey(MoreBtn, KeyboardShortcuts.More);
         if (MoreOptionsMenu != null)
         {
-            MoreRefreshItem.Header = Strings.T("RefreshRules");
-            MoreTrafficHistoryItem.Header = Strings.T("TrafficMonitorMenu");
-            MoreWidgetItem.Header = Strings.T("NetworkWidgetMenu");
-            MoreWidgetItem.InputGestureText = KeyboardShortcuts.Widget;
-            MoreLogItem.Header = Strings.T("ConnectionLogMenu");
-            MoreStatsItem.Header = Strings.T("TrafficStatsMenu");
-            MoreSettingsItem.Header = Strings.T("MoreSettings");
-            MoreResetWindowSizeItem.Header = Strings.T("ResetWindowSize");
-            MoreHelpItem.Header = Strings.T("HelpDocumentation");
+            MoreHelpItem.Header = Strings.T("Help");
             MoreDocsItem.Header = Strings.T("DocumentationWiki");
             MoreFaqItem.Header = Strings.T("Faq");
             MoreChangelogItem.Header = Strings.T("Changelog");
             MoreWebsiteItem.Header = Strings.T("Website");
             MoreCheckUpdatesItem.Header = Strings.T("CheckForUpdates");
-            MoreAboutItem.Header = Strings.T("AboutGimboWall");
+            MoreAboutItem.Header = Strings.T("WindowAbout");
             MoreAboutItem.InputGestureText = KeyboardShortcuts.About;
             MoreExitItem.Header = Strings.T("ExitApp");
         }
@@ -1177,7 +1156,8 @@ public partial class MainWindow : Window
 
             var (blockedRows, allowedRows) = await Task.Run(() =>
             {
-                var last = LastRemoteByApp();
+                var lastSeen = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+                var last = LastRemoteByApp(lastSeen);
                 foreach (var entry in lastRemoteDict)
                 {
                     if (last.TryGetValue(entry.Key, out var existingIp))
@@ -1256,110 +1236,53 @@ public partial class MainWindow : Window
                 var searchFilter = filter?.Trim();
                 var hasSearchFilter = !string.IsNullOrEmpty(searchFilter);
 
+                Func<AppRule, object> key = sortBy switch
+                {
+                    "Direction" => r => (int)r.EffectiveInboundVerdict * 2 + (int)r.EffectiveOutboundVerdict,
+                    "Country" => r =>
+                    {
+                        string? ip = null;
+                        try
+                        {
+                            last.TryGetValue(AppRule.Normalize(r.AppPath), out ip);
+                            ip ??= last.GetValueOrDefault(r.AppPath);
+                        }
+                        catch
+                        {
+                            last.TryGetValue(r.AppPath, out ip);
+                        }
+                        var geo = GeoCountry.Lookup(ip);
+                        if (!geo.HasCountry)
+                        {
+                            var activity = ProcessTrafficTracker.Instance.GetActivity(r.AppPath, r.Verdict);
+                            var ep = activity.LastEndpoint ?? activity.LastBlockedEndpoint;
+                            if (!string.IsNullOrEmpty(ep))
+                            {
+                                var liveIp = NetworkEndpoint.ExtractAddress(ep);
+                                var liveGeo = GeoCountry.Lookup(liveIp);
+                                if (liveGeo.HasCountry) geo = liveGeo;
+                            }
+                        }
+                        return CountryDisplay.Label(geo);
+                    },
+                    // Negated so the first (ascending) click puts what was online last on top; never seen sorts last.
+                    "LastActive" => r => -(AppRuleRow.LastActiveUtc(ProcessTrafficTracker.Instance.GetActivity(r.AppPath, r.Verdict),
+                        lastSeen.TryGetValue(r.AppPath, out var seen) ? seen : null)?.Ticks ?? 0),
+                    _ => r => r.DisplayName
+                };
+
                 IEnumerable<AppRule> SortRules(IEnumerable<AppRule> items)
                 {
                     if (hasSearchFilter)
                     {
-                        if (sortBy is "Activity" or "IsActiveTraffic" or "ActivityLevel" or "Bandwidth")
-                        {
-                            return sortAsc
-                                ? items.OrderBy(r => GetSearchRank(r, searchFilter!))
-                                       .ThenByDescending(r => ProcessTrafficTracker.Instance.GetActivity(r.AppPath, r.Verdict).TotalBps)
-                                       .ThenByDescending(r => (int)ProcessTrafficTracker.Instance.GetActivity(r.AppPath, r.Verdict).Level)
-                                       .ThenBy(r => r.DisplayName)
-                                : items.OrderBy(r => GetSearchRank(r, searchFilter!))
-                                       .ThenBy(r => ProcessTrafficTracker.Instance.GetActivity(r.AppPath, r.Verdict).TotalBps)
-                                       .ThenBy(r => (int)ProcessTrafficTracker.Instance.GetActivity(r.AppPath, r.Verdict).Level)
-                                       .ThenBy(r => r.DisplayName);
-                        }
-
-                        Func<AppRule, object> searchKey = sortBy switch
-                        {
-                            "AppPath" => r => r.AppPath,
-                            "Direction" => r => (int)r.EffectiveInboundVerdict * 2 + (int)r.EffectiveOutboundVerdict,
-                            "Country" => r =>
-                            {
-                                string? ip = null;
-                                try
-                                {
-                                    last.TryGetValue(AppRule.Normalize(r.AppPath), out ip);
-                                    ip ??= last.GetValueOrDefault(r.AppPath);
-                                }
-                                catch
-                                {
-                                    last.TryGetValue(r.AppPath, out ip);
-                                }
-                                var geo = GeoCountry.Lookup(ip);
-                                if (!geo.HasCountry)
-                                {
-                                    var activity = ProcessTrafficTracker.Instance.GetActivity(r.AppPath, r.Verdict);
-                                    var ep = activity.LastEndpoint ?? activity.LastBlockedEndpoint;
-                                    if (!string.IsNullOrEmpty(ep))
-                                    {
-                                        var liveIp = NetworkEndpoint.ExtractAddress(ep);
-                                        var liveGeo = GeoCountry.Lookup(liveIp);
-                                        if (liveGeo.HasCountry) geo = liveGeo;
-                                    }
-                                }
-                                return CountryDisplay.Label(geo);
-                            },
-                            _ => r => r.DisplayName
-                        };
-
-                        return sortAsc
-                            ? items.OrderBy(r => GetSearchRank(r, searchFilter!)).ThenBy(searchKey)
-                            : items.OrderBy(r => GetSearchRank(r, searchFilter!)).ThenByDescending(searchKey);
+                        var ranked = items.OrderBy(r => GetSearchRank(r, searchFilter!));
+                        return sortAsc ? ranked.ThenBy(key) : ranked.ThenByDescending(key);
                     }
-
-                    if (sortBy is "Activity" or "IsActiveTraffic" or "ActivityLevel" or "Bandwidth")
-                    {
-                        return sortAsc
-                            ? items.OrderByDescending(r => ProcessTrafficTracker.Instance.GetActivity(r.AppPath, r.Verdict).TotalBps)
-                                   .ThenByDescending(r => (int)ProcessTrafficTracker.Instance.GetActivity(r.AppPath, r.Verdict).Level)
-                                   .ThenByDescending(r => ProcessTrafficTracker.Instance.GetActivity(r.AppPath, r.Verdict).ActiveSockets)
-                                   .ThenBy(r => r.DisplayName)
-                            : items.OrderBy(r => ProcessTrafficTracker.Instance.GetActivity(r.AppPath, r.Verdict).TotalBps)
-                                   .ThenBy(r => (int)ProcessTrafficTracker.Instance.GetActivity(r.AppPath, r.Verdict).Level)
-                                   .ThenBy(r => r.DisplayName);
-                    }
-
-                    Func<AppRule, object> key = sortBy switch
-                    {
-                        "AppPath" => r => r.AppPath,
-                        "Direction" => r => (int)r.EffectiveInboundVerdict * 2 + (int)r.EffectiveOutboundVerdict,
-                        "Country" => r =>
-                        {
-                            string? ip = null;
-                            try
-                            {
-                                last.TryGetValue(AppRule.Normalize(r.AppPath), out ip);
-                                ip ??= last.GetValueOrDefault(r.AppPath);
-                            }
-                            catch
-                            {
-                                last.TryGetValue(r.AppPath, out ip);
-                            }
-                            var geo = GeoCountry.Lookup(ip);
-                            if (!geo.HasCountry)
-                            {
-                                var activity = ProcessTrafficTracker.Instance.GetActivity(r.AppPath, r.Verdict);
-                                var ep = activity.LastEndpoint ?? activity.LastBlockedEndpoint;
-                                if (!string.IsNullOrEmpty(ep))
-                                {
-                                    var liveIp = NetworkEndpoint.ExtractAddress(ep);
-                                    var liveGeo = GeoCountry.Lookup(liveIp);
-                                    if (liveGeo.HasCountry) geo = liveGeo;
-                                }
-                            }
-                            return CountryDisplay.Label(geo);
-                        },
-                        _ => r => r.DisplayName
-                    };
                     return sortAsc ? items.OrderBy(key) : items.OrderByDescending(key);
                 }
 
-                var blocked = SortRules(q.Where(r => r.Verdict == Verdict.Block)).Select(r => ToRow(r, last, recentCountriesDict, countryFilter)).ToList();
-                var allowed = SortRules(q.Where(r => r.Verdict == Verdict.Allow)).Select(r => ToRow(r, last, recentCountriesDict, countryFilter)).ToList();
+                var blocked = SortRules(q.Where(r => r.Verdict == Verdict.Block)).Select(r => ToRow(r, last, recentCountriesDict, countryFilter, lastSeen)).ToList();
+                var allowed = SortRules(q.Where(r => r.Verdict == Verdict.Allow)).Select(r => ToRow(r, last, recentCountriesDict, countryFilter, lastSeen)).ToList();
                 return (blocked, allowed);
             });
 
@@ -1376,6 +1299,7 @@ public partial class MainWindow : Window
                 else if (blockedRows.FirstOrDefault(Same) is { } b) BlockedGrid.SelectedItem = b;
             }
             UpdateExpanderHeaders();
+            ResolvePublishers(allowedRows.Concat(blockedRows).Where(r => r.Publisher == null).ToList(), gen);
 
             if (CountryFilterChip != null && CountryFilterChipText != null)
             {
@@ -1435,6 +1359,39 @@ public partial class MainWindow : Window
         if (BlockedExpander != null)
             BlockedExpander.Header = $"{Strings.T("Blocked")} ({blocked})";
         RuleCountsText.Text = RuleCountsLine(allowed, blocked);
+        UpdateFooter();
+    }
+
+    /// <summary>
+    /// Fills in the publisher of rules that have no stored signer yet. The check hashes the
+    /// whole file, so it runs in the background, one file after the other.
+    /// </summary>
+    private void ResolvePublishers(List<AppRuleRow> rows, int gen)
+    {
+        if (rows.Count == 0) return;
+        _ = Task.Run(() =>
+        {
+            foreach (var row in rows)
+            {
+                if (gen != _refreshGeneration) return;
+                if (AppIdentity.TryGetSignature(row.AppPath) is { Signed: true, Publisher: { Length: > 0 } publisher })
+                    Dispatcher.BeginInvoke(() => row.Publisher = publisher);
+            }
+        });
+    }
+
+    private string _shieldTone = "Allow";
+
+    /// <summary>Footer on every tab: protection state as on the start card, plus the rule count.</summary>
+    private void UpdateFooter()
+    {
+        if (FooterStatusText == null) return;
+        var text = MasterLabel.Text;
+        if (_svc.OwnedByAnotherHost) text += " · " + Strings.T("StatusServiceOwned");
+        else if (_svc.IsMasterOn && !_isEnabling && !_svc.Wfp.IsRealBlock) text += " · " + Strings.T("FooterSimulated");
+        text += " · " + Strings.T(_all.Count == 1 ? "FooterRuleOne" : "FooterRuleMany", _all.Count);
+        FooterStatusText.Text = text;
+        FooterStatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, $"Badge{_shieldTone}FgBrush");
     }
 
     internal static string RuleCountsLine(int allowed, int blocked) =>
@@ -1511,7 +1468,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private static AppRuleRow ToRow(AppRule rule, Dictionary<string, string> last, Dictionary<string, List<string>> recentCountries, string? countryFilter)
+    private static AppRuleRow ToRow(AppRule rule, Dictionary<string, string> last, Dictionary<string, List<string>> recentCountries, string? countryFilter,
+        Dictionary<string, DateTime> lastSeen)
     {
         string? ip = null;
         if (!last.TryGetValue(rule.AppPath, out ip))
@@ -1551,6 +1509,8 @@ public partial class MainWindow : Window
             Rule = rule,
             Geo = geo,
             IsCountryFilterActive = isFilterActive,
+            Publisher = rule.LastKnownSigner,
+            LastLoggedUtc = lastSeen.TryGetValue(rule.AppPath, out var seen) ? seen : null,
             RecentCountries = recentList != null ? recentList.ToArray() : (geo.HasCountry && !string.IsNullOrEmpty(geo.Iso2) ? [geo.Iso2] : null)
         };
         row.UpdateActivity(ProcessTrafficTracker.Instance);
@@ -1644,7 +1604,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private static Dictionary<string, string> LastRemoteByApp()
+    private static Dictionary<string, string> LastRemoteByApp(Dictionary<string, DateTime>? lastSeen = null)
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         try
@@ -1656,9 +1616,15 @@ public partial class MainWindow : Window
             {
                 try
                 {
-                    if (string.IsNullOrEmpty(entry.RemoteAddress)) continue;
                     var key = entry.AppPath;
                     if (string.IsNullOrEmpty(key)) continue;
+                    if (lastSeen != null)
+                    {
+                        // The log writes local time.
+                        var utc = entry.Timestamp.ToUniversalTime();
+                        if (!lastSeen.TryGetValue(key, out var seen) || utc > seen) lastSeen[key] = utc;
+                    }
+                    if (string.IsNullOrEmpty(entry.RemoteAddress)) continue;
 
                     var newGeo = entry.Geo.HasCountry ? entry.Geo : GeoCountry.Lookup(entry.RemoteAddress);
                     if (map.TryGetValue(key, out var existingIp))
@@ -1835,19 +1801,21 @@ public partial class MainWindow : Window
                     FirewallMode.Killswitch => "StatusEnabledKillswitch",
                     _ => "StatusEnabledAsk"
                 };
-                StatusText.Text = Strings.T(statusKey) + (Strings.Current == Lang.De ? " (simuliert)" : " (simulated)");
+                StatusText.Text = $"{Strings.T(statusKey)} ({Strings.T("FooterSimulated")})";
             }
             _tray?.UpdateState();
         }
         finally
         {
             _updatingStatus = false;
+            UpdateFooter();
         }
     }
 
     /// <summary>Colors the state shield with the theme's badge pair: Allow, Warn or Block.</summary>
     private void SetShieldTone(string tone)
     {
+        _shieldTone = tone;
         StatusShield.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, $"Badge{tone}FgBrush");
         StatusShieldTile.SetResourceReference(Border.BackgroundProperty, $"Badge{tone}BgBrush");
     }
@@ -2061,16 +2029,12 @@ public partial class MainWindow : Window
     private void UpdateColumnHeaders()
     {
         var progHdr = Strings.T("Program") + (_sortBy == "DisplayName" ? (_sortAsc ? " ▾" : " ▴") : "");
-        var pathHdr = Strings.T("Path") + (_sortBy == "AppPath" ? (_sortAsc ? " ▾" : " ▴") : "");
-        var actHdr = Strings.T("Action");
         var dirHdr = Strings.T("Direction") + (_sortBy == "Direction" ? (_sortAsc ? " ▾" : " ▴") : "");
         var countryHdr = Strings.T("Country") + (_sortBy == "Country" ? (_sortAsc ? " ▾" : " ▴") : "");
-        var activityHdr = Strings.T("ActivityHeader") + (_sortBy is "Activity" or "IsActiveTraffic" or "Bandwidth" ? (_sortAsc ? " ▾" : " ▴") : "");
+        var activityHdr = Strings.T("ActivityHeader") + (_sortBy == "LastActive" ? (_sortAsc ? " ▾" : " ▴") : "");
 
         ActivityHeaderText.Text = activityHdr;
         ProgramHeaderText.Text = progHdr;
-        PathHeaderText.Text = pathHdr;
-        ActionHeaderText.Text = actHdr;
         CountryHeaderText.Text = countryHdr;
         DirectionHeaderText.Text = dirHdr;
         if (AllowColState != null) AllowColState.Header = Strings.T("State");
@@ -2099,15 +2063,11 @@ public partial class MainWindow : Window
 
         AllowColActivity.Header = activityHdr;
         AllowColProg.Header = progHdr;
-        AllowColPath.Header = pathHdr;
-        AllowColAction.Header = actHdr;
         AllowColCountry.Header = countryHdr;
         AllowColDir.Header = dirHdr;
 
         BlockColActivity.Header = activityHdr;
         BlockColProg.Header = progHdr;
-        BlockColPath.Header = pathHdr;
-        BlockColAction.Header = actHdr;
         BlockColCountry.Header = countryHdr;
         BlockColDir.Header = dirHdr;
     }
@@ -2128,13 +2088,6 @@ public partial class MainWindow : Window
         }
 
         ShellOpen.Url($"https://www.google.com/search?q={Uri.EscapeDataString(query)}");
-    }
-
-    private void QuickSearch_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement btn) return;
-        var r = btn.Tag as AppRule ?? (btn.Tag as AppRuleRow)?.Rule;
-        if (r != null) ExecuteSearchOnline(r);
     }
 
     private void OpenEditRule(AppRule rule, GeoResult? geo = null)
@@ -2176,14 +2129,6 @@ public partial class MainWindow : Window
         (cur.InboundVerdict == null && cur.Direction != Direction.Both && inbound == cur.EffectiveInboundVerdict,
          cur.OutboundVerdict == null && cur.Direction != Direction.Both && outbound == cur.EffectiveOutboundVerdict);
 
-    private void QuickEdit_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement btn) return;
-        var row = btn.Tag as AppRuleRow;
-        var r = row?.Rule ?? btn.Tag as AppRule;
-        if (r != null) OpenEditRule(r, row?.Geo);
-    }
-
     private void DirectionBadge_Click(object sender, MouseButtonEventArgs e)
     {
         if (sender is not FrameworkElement elem) return;
@@ -2210,14 +2155,15 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Row of a menu item or hover button (both carry it as DataContext), else the selected row.</summary>
+    private AppRuleRow? RowFrom(object sender) =>
+        (sender as FrameworkElement)?.DataContext as AppRuleRow
+        ?? AllowedGrid.SelectedItem as AppRuleRow
+        ?? BlockedGrid.SelectedItem as AppRuleRow;
+
     private void ContextEditRule_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuItem item) return;
-        var row = item.DataContext as AppRuleRow ?? (item.Tag as AppRuleRow);
-        var r = row?.Rule ?? item.DataContext as AppRule ?? (item.Tag as AppRule);
-        if (r == null && AllowedGrid.SelectedItem is AppRuleRow selRow) { row = selRow; r = selRow.Rule; }
-        if (r == null && BlockedGrid.SelectedItem is AppRuleRow selBlockRow) { row = selBlockRow; r = selBlockRow.Rule; }
-        if (r != null) OpenEditRule(r, row?.Geo);
+        if (RowFrom(sender) is { } row) OpenEditRule(row.Rule, row.Geo);
     }
 
     internal void ReportUnsafeStartupTaskRemoved()
@@ -2229,19 +2175,33 @@ public partial class MainWindow : Window
 
     private void RuleRowContextMenu_Opened(object sender, RoutedEventArgs e)
     {
-        if (sender is not ContextMenu menu || menu.Items[1] is not MenuItem tempAllow) return;
-        var rule = (menu.DataContext as AppRuleRow)?.Rule ?? menu.DataContext as AppRule;
+        if (sender is not ContextMenu menu || (menu.DataContext as AppRuleRow)?.Rule is not { } rule) return;
+        T Item<T>(string name) where T : DependencyObject => (T)LogicalTreeHelper.FindLogicalNode(menu, name);
+        void Show(string name, bool visible) => Item<UIElement>(name).Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+
+        var timed = rule.ExpiresUtc != null;
+        Show("CtxAllowItem", rule.Verdict != Verdict.Allow);
+        Show("CtxBlockItem", rule.Verdict == Verdict.Allow);
         // A time limit on a permanent allow would turn it into one that runs out and is deleted.
-        tempAllow.Visibility = rule is { Verdict: Verdict.Allow, ExpiresUtc: null } ? Visibility.Collapsed : Visibility.Visible;
+        Show("CtxTempAllowItem", rule.Verdict != Verdict.Allow || timed);
+        Show("CtxTemp15Item", !timed);
+        Show("CtxTemp60Item", !timed);
+        Show("CtxTempMidnightItem", !timed);
+        Show("CtxMakePermanentItem", timed);
+        Show("CtxEndNowItem", timed);
+        Item<MenuItem>("CtxCopyItem").InputGestureText = Strings.T("ShortcutCopy");
+        Item<MenuItem>("CtxRemoveItem").InputGestureText = Strings.T("ShortcutDelete");
+    }
+
+    private void ContextVerdict_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowFrom(sender) is { } row && sender is FrameworkElement { Tag: string verdict })
+            SetVerdictFor(row.AppPath, verdict == "Allow");
     }
 
     private void ContextTempAllow_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuItem item) return;
-        var r = (item.DataContext as AppRuleRow)?.Rule ?? item.DataContext as AppRule;
-        if (r == null && (AllowedGrid.SelectedItem as AppRuleRow)?.Rule is { } selRow) r = selRow;
-        if (r == null && (BlockedGrid.SelectedItem as AppRuleRow)?.Rule is { } selBlockRow) r = selBlockRow;
-        if (r == null) return;
+        if (sender is not MenuItem item || RowFrom(sender)?.Rule is not { } r) return;
 
         var expiresUtc = item.Tag as string == "midnight"
             ? DateTime.Today.AddDays(1).ToUniversalTime()
@@ -2254,21 +2214,39 @@ public partial class MainWindow : Window
         RefreshRules(SearchBox.Text);
     }
 
+    private void ContextMakePermanent_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowFrom(sender)?.Rule is not { } r) return;
+        _svc.UpdateRule(r.AppPath, r.EffectiveInboundVerdict, r.EffectiveOutboundVerdict);
+        RefreshRules(SearchBox.Text);
+    }
+
+    private void ContextEndTempAllow_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowFrom(sender)?.Rule is not { } r) return;
+        // Ends it the way the expiry does: back to the verdicts from before, or no rule.
+        _svc.UpdateRule(r.AppPath, r.EffectiveInboundVerdict, r.EffectiveOutboundVerdict, expiresUtc: DateTime.UtcNow);
+        _svc.RemoveExpiredRules();
+        RefreshRules(SearchBox.Text);
+    }
+
+    private void ContextShowConnections_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowFrom(sender) is { } row) ShowConnectionsFor(row.AppPath);
+    }
+
     private void ContextSearch_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuItem item) return;
-        var r = item.DataContext as AppRule ?? (item.DataContext as AppRuleRow)?.Rule ?? (item.Tag as AppRule) ?? (item.Tag as AppRuleRow)?.Rule;
-        if (r == null && (AllowedGrid.SelectedItem as AppRuleRow)?.Rule is { } selRow) r = selRow;
-        if (r == null && (BlockedGrid.SelectedItem as AppRuleRow)?.Rule is { } selBlockRow) r = selBlockRow;
-        if (r != null) ExecuteSearchOnline(r);
+        if (RowFrom(sender) is { } row) ExecuteSearchOnline(row.Rule);
     }
 
     private System.Windows.Threading.DispatcherTimer? _copyFeedbackTimer;
 
-    private void ShowCopyFeedback(string text)
+    /// <summary>Short pill at the bottom of the window; without text it says "copied to clipboard".</summary>
+    public void ShowCopyFeedback(string? text = null)
     {
         if (CopyFeedbackPill == null || CopyFeedbackText == null) return;
-        CopyFeedbackText.Text = text;
+        CopyFeedbackText.Text = text ?? Strings.T("CopiedToClipboard");
         CopyFeedbackPill.Visibility = Visibility.Visible;
         CopyFeedbackPill.BeginAnimation(UIElement.OpacityProperty, null);
         CopyFeedbackPill.Opacity = 1.0;
@@ -2291,79 +2269,22 @@ public partial class MainWindow : Window
         _copyFeedbackTimer.Start();
     }
 
-    private void ContextCopy_Click(object sender, RoutedEventArgs e)
+    private void ContextCopy_Click(object sender, RoutedEventArgs e) => CopyWithFeedback(RowFrom(sender)?.AppPath);
+
+    private void CopyWithFeedback(string? text)
     {
-        if (sender is not MenuItem item) return;
-        var r = item.DataContext as AppRule ?? (item.DataContext as AppRuleRow)?.Rule ?? (item.Tag as AppRule) ?? (item.Tag as AppRuleRow)?.Rule;
-        if (r == null && (AllowedGrid.SelectedItem as AppRuleRow)?.Rule is { } selRow) r = selRow;
-        if (r == null && (BlockedGrid.SelectedItem as AppRuleRow)?.Rule is { } selBlockRow) r = selBlockRow;
-        var path = r?.AppPath;
-        if (string.IsNullOrEmpty(path)) return;
-        try { System.Windows.Clipboard.SetText(path); } catch { }
-        var disp = path.Length > 45 ? path[..20] + "…" + path[^22..] : path;
+        if (string.IsNullOrEmpty(text)) return;
+        try { System.Windows.Clipboard.SetText(text); } catch { }
+        var disp = text.Length > 45 ? text[..20] + "…" + text[^22..] : text;
         ShowCopyFeedback($"{Strings.T("CopiedPrefix")}: {disp}");
     }
 
-    private void ContextCopyExeName_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem item) return;
-        var r = item.DataContext as AppRule ?? (item.DataContext as AppRuleRow)?.Rule ?? (item.Tag as AppRule) ?? (item.Tag as AppRuleRow)?.Rule;
-        if (r == null && (AllowedGrid.SelectedItem as AppRuleRow)?.Rule is { } selRow) r = selRow;
-        if (r == null && (BlockedGrid.SelectedItem as AppRuleRow)?.Rule is { } selBlockRow) r = selBlockRow;
-        var exe = System.IO.Path.GetFileName(r?.AppPath);
-        if (string.IsNullOrEmpty(exe)) return;
-        try { System.Windows.Clipboard.SetText(exe); } catch { }
-        ShowCopyFeedback($"{Strings.T("CopiedPrefix")}: {exe}");
-    }
+    private void ContextFolder_Click(object sender, RoutedEventArgs e) => ShellFolderHelper.OpenFolderAndSelect(RowFrom(sender)?.AppPath);
 
-    private void ContextFolder_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem item) return;
-        var r = item.DataContext as AppRule ?? (item.DataContext as AppRuleRow)?.Rule ?? (item.Tag as AppRule) ?? (item.Tag as AppRuleRow)?.Rule;
-        if (r == null && (AllowedGrid.SelectedItem as AppRuleRow)?.Rule is { } selRow) r = selRow;
-        if (r == null && (BlockedGrid.SelectedItem as AppRuleRow)?.Rule is { } selBlockRow) r = selBlockRow;
-        ShellFolderHelper.OpenFolderAndSelect(r?.AppPath);
-    }
+    private void ContextRemove_Click(object sender, RoutedEventArgs e) => ConfirmAndRemove(RowFrom(sender)?.Rule);
 
-    private void ContextRemove_Click(object sender, RoutedEventArgs e)
+    private void ConfirmAndRemove(AppRule? r)
     {
-        if (sender is not MenuItem item) return;
-        var r = item.DataContext as AppRule ?? (item.DataContext as AppRuleRow)?.Rule ?? (item.Tag as AppRule) ?? (item.Tag as AppRuleRow)?.Rule;
-        if (r == null && (AllowedGrid.SelectedItem as AppRuleRow)?.Rule is { } selRow) r = selRow;
-        if (r == null && (BlockedGrid.SelectedItem as AppRuleRow)?.Rule is { } selBlockRow) r = selBlockRow;
-        if (r == null) return;
-        var dlg = new ConfirmDialog(r.DisplayName, r.AppPath) { Owner = this };
-        if (dlg.ShowDialog() == true)
-        {
-            _svc.RemoveRule(r.AppPath);
-            RefreshRules(SearchBox.Text);
-        }
-    }
-
-    private void QuickCopy_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement btn) return;
-        var r = btn.Tag as AppRule ?? (btn.Tag as AppRuleRow)?.Rule;
-        var path = r?.AppPath;
-        if (string.IsNullOrEmpty(path)) return;
-        try
-        {
-            System.Windows.Clipboard.SetText(path);
-        }
-        catch { }
-    }
-
-    private void QuickFolder_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement btn) return;
-        var r = btn.Tag as AppRule ?? (btn.Tag as AppRuleRow)?.Rule;
-        ShellFolderHelper.OpenFolderAndSelect(r?.AppPath);
-    }
-
-    private void QuickRemove_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement btn) return;
-        var r = btn.Tag as AppRule ?? (btn.Tag as AppRuleRow)?.Rule;
         if (r == null) return;
         var dlg = new ConfirmDialog(r.DisplayName, r.AppPath) { Owner = this };
         if (dlg.ShowDialog() == true)
@@ -2383,6 +2304,46 @@ public partial class MainWindow : Window
             _svc.SetVerdict(r.AppPath, allow ? Verdict.Allow : Verdict.Block, true, null);
             RefreshRules(SearchBox.Text);
         }
+    }
+
+    /// <summary>Firewall tab with the rule of the program selected and its edit dialog open.</summary>
+    public void OpenRuleFor(string appPath)
+    {
+        ShowMainWindow();
+        SelectTab(MainTab.Firewall);
+        if (!_svc.Store.TryGet(appPath, out var rule))
+        {
+            ShowCopyFeedback(Strings.T("NoRuleForApp"));
+            return;
+        }
+        bool Same(AppRuleRow r) => string.Equals(r.AppPath, rule.AppPath, StringComparison.OrdinalIgnoreCase);
+        var (grid, expander) = rule.Verdict == Verdict.Allow ? (AllowedGrid, AllowedExpander) : (BlockedGrid, BlockedExpander);
+        var row = (grid.ItemsSource as IEnumerable<AppRuleRow>)?.FirstOrDefault(Same);
+        if (row != null)
+        {
+            expander.IsExpanded = true;
+            grid.SelectedItem = row;
+            grid.ScrollIntoView(row);
+        }
+        OpenEditRule(rule, row?.Geo);
+    }
+
+    /// <summary>
+    /// Allows or blocks the program, creating its rule when missing. Allow is outbound only, as
+    /// on the prompt (an inbound allow given before stays); block covers both directions.
+    /// </summary>
+    public void SetVerdictFor(string appPath, bool allow)
+    {
+        _svc.SetVerdict(appPath, allow ? Verdict.Allow : Verdict.Block, true);
+        RefreshRules(SearchBox.Text);
+    }
+
+    /// <summary>Connections tab filtered to the program.</summary>
+    public void ShowConnectionsFor(string appPath)
+    {
+        ShowMainWindow();
+        SelectTab(MainTab.ConnectionsLog);
+        ConnectionsLogTabContent.ShowFor(appPath, null);
     }
 
     public void OpenSettings()
@@ -2475,14 +2436,6 @@ public partial class MainWindow : Window
 
     private static void OpenExternalUrl(string url) => ShellOpen.Url(url);
 
-    private void RefreshRules_Click(object sender, RoutedEventArgs e)
-        => RefreshRules(SearchBox.Text);
-
-    private void ResetWindowSize_Click(object sender, RoutedEventArgs e)
-    {
-        WindowLayoutPersistence.ResetToDefault(this, App.Settings);
-    }
-
     private void MoreDocs_Click(object sender, RoutedEventArgs e)
         => OpenExternalUrl(HelpLinks.Docs);
 
@@ -2507,17 +2460,8 @@ public partial class MainWindow : Window
     }
 
     private void MoreExit_Click(object sender, RoutedEventArgs e) => ExitApplication();
-    
-    private void OpenLog_Click(object sender, RoutedEventArgs e) => SelectTab(MainTab.ConnectionsLog);
-
-    private void OpenStats_Click(object sender, RoutedEventArgs e) => SelectTab(MainTab.Statistics);
-
-    private void OpenTrafficHistory_Click(object sender, RoutedEventArgs e) => SelectTab(MainTab.TrafficMonitor);
 
     private void WidgetBtn_Click(object sender, RoutedEventArgs e) =>
-        SetTrafficWidgetVisible(_trafficWidget?.IsVisible != true);
-
-    private void MoreWidget_Click(object sender, RoutedEventArgs e) =>
         SetTrafficWidgetVisible(_trafficWidget?.IsVisible != true);
 
     /// <summary>True while the floating traffic widget window is visible on screen.</summary>
@@ -2657,7 +2601,7 @@ public partial class MainWindow : Window
 
     private void FirewallTabContent_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (RulesPathColumn == null || AllowedGrid == null || BlockedGrid == null)
+        if (AllowedGrid == null || BlockedGrid == null)
             return;
 
         // Keep the program name and row actions usable when the restored window
@@ -2665,15 +2609,6 @@ public partial class MainWindow : Window
         var wideFacts = e.NewSize.Width >= 1000;
         StatusFacts.MaxWidth = wideFacts ? double.PositiveInfinity : 250;
         FactsSeparator.Visibility = wideFacts ? Visibility.Visible : Visibility.Collapsed;
-
-        var showPath = e.NewSize.Width >= 1050;
-        if (showPath != (RulesPathColumn.Width.Value > 0))
-        {
-            RulesPathColumn.Width = showPath ? new GridLength(2.2, GridUnitType.Star) : new GridLength(0);
-            RulesPathHeader.Visibility = showPath ? Visibility.Visible : Visibility.Collapsed;
-            AllowColPath.Visibility = showPath ? Visibility.Visible : Visibility.Collapsed;
-            BlockColPath.Visibility = showPath ? Visibility.Visible : Visibility.Collapsed;
-        }
 
         QueueRulesColumnSync();
     }
@@ -2697,16 +2632,14 @@ public partial class MainWindow : Window
             AllowColState.Width = BlockColState.Width = new DataGridLength(RulesStateColumn.ActualWidth);
             AllowColProg.Width = BlockColProg.Width = new DataGridLength(RulesProgramColumn.ActualWidth);
             AllowColActivity.Width = BlockColActivity.Width = new DataGridLength(RulesActivityColumn.ActualWidth);
-            AllowColPath.Width = BlockColPath.Width = new DataGridLength(RulesPathColumn.ActualWidth);
-            AllowColAction.Width = BlockColAction.Width = new DataGridLength(RulesActionColumn.ActualWidth);
-            AllowColCountry.Width = BlockColCountry.Width = new DataGridLength(RulesCountryColumn.ActualWidth);
+                AllowColCountry.Width = BlockColCountry.Width = new DataGridLength(RulesCountryColumn.ActualWidth);
             AllowColDir.Width = BlockColDir.Width = new DataGridLength(RulesDirectionColumn.ActualWidth);
         }));
     }
 
     private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (TabFirewallText == null || WfpBadge == null)
+        if (TabFirewallText == null)
             return;
 
         var compact = e.NewSize.Width < 980;
@@ -2715,8 +2648,6 @@ public partial class MainWindow : Window
         TabTrafficText.Visibility = textVisibility;
         TabConnectionsText.Visibility = textVisibility;
         TabStatsText.Visibility = textVisibility;
-        SubtitleText.Visibility = textVisibility;
-        WfpBadge.Visibility = textVisibility;
 
         var padding = compact ? new Thickness(8, 0, 8, 0) : new Thickness(14, 0, 14, 0);
         TabFirewallBtn.Padding = padding;
@@ -3122,22 +3053,20 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (e.Key == System.Windows.Input.Key.C && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        if (Keyboard.Modifiers == ModifierKeys.None && grid.SelectedItem is AppRuleRow keyRow &&
+            e.OriginalSource is not System.Windows.Controls.Primitives.TextBoxBase)
         {
-            var isShift = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
-            var r = (grid.SelectedItem as AppRuleRow)?.Rule ?? (grid.SelectedItem as AppRule);
-            var path = r?.AppPath;
-            if (!string.IsNullOrEmpty(path))
+            if (e.Key == System.Windows.Input.Key.Enter)
             {
-                var textToCopy = isShift ? System.IO.Path.GetFileName(path) : path;
-                if (!string.IsNullOrEmpty(textToCopy))
-                {
-                    try { System.Windows.Clipboard.SetText(textToCopy); } catch { }
-                    var disp = textToCopy.Length > 45 ? textToCopy[..20] + "…" + textToCopy[^22..] : textToCopy;
-                    ShowCopyFeedback($"{Strings.T("CopiedPrefix")}: {disp}");
-                    e.Handled = true;
-                    return;
-                }
+                e.Handled = true;
+                OpenEditRule(keyRow.Rule, keyRow.Geo);
+                return;
+            }
+            if (e.Key == System.Windows.Input.Key.Delete)
+            {
+                e.Handled = true;
+                ConfirmAndRemove(keyRow.Rule);
+                return;
             }
         }
 
@@ -3256,20 +3185,13 @@ public partial class MainWindow : Window
         {
             if (e.OriginalSource is not System.Windows.Controls.Primitives.TextBoxBase)
             {
-                var isShift = (modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
-                var r = (AllowedGrid.SelectedItem as AppRuleRow)?.Rule ?? (BlockedGrid.SelectedItem as AppRuleRow)?.Rule;
-                var path = r?.AppPath;
+                var path = (AllowedGrid.SelectedItem as AppRuleRow ?? BlockedGrid.SelectedItem as AppRuleRow)?.AppPath;
                 if (!string.IsNullOrEmpty(path))
                 {
-                    var textToCopy = isShift ? System.IO.Path.GetFileName(path) : path;
-                    if (!string.IsNullOrEmpty(textToCopy))
-                    {
-                        try { System.Windows.Clipboard.SetText(textToCopy); } catch { }
-                        var disp = textToCopy.Length > 45 ? textToCopy[..20] + "…" + textToCopy[^22..] : textToCopy;
-                        ShowCopyFeedback($"{Strings.T("CopiedPrefix")}: {disp}");
-                        e.Handled = true;
-                        return;
-                    }
+                    // Ctrl+Shift+C copies only the file name.
+                    CopyWithFeedback((modifiers & ModifierKeys.Shift) != 0 ? Path.GetFileName(path) : path);
+                    e.Handled = true;
+                    return;
                 }
             }
         }

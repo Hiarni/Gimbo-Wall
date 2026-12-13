@@ -179,6 +179,7 @@ public partial class App : System.Windows.Application
 
         Strings.Current = Settings.Language;
         ThemeManager.Apply(Settings.Theme);
+        UiScale.Initialize(Settings.UiScale);
         RenderStabilityManager.Instance.Attach(this);
 
         base.OnStartup(e);

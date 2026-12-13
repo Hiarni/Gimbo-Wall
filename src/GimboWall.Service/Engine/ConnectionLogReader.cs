@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
 using System.IO;
 using System.Text;
 using GimboWall.Common;
@@ -21,7 +22,24 @@ public sealed class ConnectionLogEntry
     public string RemoteAddress { get; set; } = "";
     public int RemotePort { get; set; }
     public string ProcessId { get; set; } = "";
-    public string RawLine { get; set; } = "";
+    public string Protocol { get; set; } = "";
+    public int LocalPort { get; set; }
+    public LogDecision Decision { get; set; }
+
+    private string? _rawLine;
+
+    /// <summary>
+    /// The line as written. Rebuilt from the fields on every read instead of being kept,
+    /// which roughly halves the memory of a 30 day log; read it only when needed (copying).
+    /// Old six-field lines come back unchanged.
+    /// </summary>
+    public string RawLine
+    {
+        get => _rawLine ?? (Protocol.Length == 0 && LocalPort == 0 && Decision == LogDecision.Unknown
+            ? $"{TimestampText} | {Verdict} | {Direction} | {AppPath} | {RemoteEndpoint} | {ProcessId}"
+            : $"{TimestampText} | {Verdict} | {Direction} | {AppPath} | {RemoteEndpoint} | {ProcessId} | {Protocol} | L{LocalPort} | {Decision}");
+        set => _rawLine = value;
+    }
 
     /// <summary>Country of the destination, resolved by the user interface layer.</summary>
     public GeoResult Geo { get; set; } = GeoResult.Unknown;
@@ -48,7 +66,11 @@ public static class ConnectionLogReader
     private static bool _loaded;
 
     /// <summary>Upper bound for the cache, so a log that never gets trimmed cannot grow without limit.</summary>
-    private const int MaxCachedEntries = 50000;
+    private const int MaxCachedEntries = 300000;
+
+    // Paths, names, endpoints and PIDs repeat across thousands of lines: every value is kept once.
+    private static readonly HashSet<string> SharedText = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, string> DisplayNames = new(StringComparer.Ordinal);
 
     /// <summary>Overrides the log location. Only used by the tests.</summary>
     internal static string? PathOverride { get; set; }
@@ -107,6 +129,7 @@ public static class ConnectionLogReader
     private static void ClearCache()
     {
         Entries.Clear();
+        ClearShared();
         _snapshot = Array.Empty<ConnectionLogEntry>();
         _offset = 0;
         _firstLine = "";
@@ -116,6 +139,7 @@ public static class ConnectionLogReader
     private static void Reload(string path)
     {
         Entries.Clear();
+        ClearShared();
         _offset = 0;
         _firstLine = "";
 
@@ -271,11 +295,18 @@ public static class ConnectionLogReader
         var timestampText = parts[0];
         var endpoint = parts[4];
 
-        var address = NetworkEndpoint.ExtractAddress(endpoint) ?? "";
+        // The port follows the last colon. New lines bracket IPv6 ("[::1]:53"), old ones did not ("::1:53").
         var port = 0;
         var colon = endpoint.LastIndexOf(':');
-        if (colon >= 0 && int.TryParse(endpoint[(colon + 1)..], out var parsedPort))
+        if (colon >= 0 && int.TryParse(endpoint.AsSpan(colon + 1), out var parsedPort))
             port = parsedPort;
+        var host = colon > 0 ? endpoint[..colon] : endpoint;
+        if (host.Length > 2 && host[0] == '[' && host[^1] == ']') host = host[1..^1];
+        var address = IPAddress.TryParse(host, out _) ? host : "";
+
+        var appPath = Share(parts[3]);
+        if (!DisplayNames.TryGetValue(appPath, out var displayName))
+            DisplayNames[appPath] = displayName = SafeFileName(appPath);
 
         entry = new ConnectionLogEntry
         {
@@ -283,15 +314,30 @@ public static class ConnectionLogReader
             TimestampText = timestampText,
             Verdict = parts[1].Equals("Block", StringComparison.OrdinalIgnoreCase) ? Verdict.Block : Verdict.Allow,
             Direction = parts[2].Equals("Inbound", StringComparison.OrdinalIgnoreCase) ? Direction.Inbound : Direction.Outbound,
-            AppPath = parts[3],
-            DisplayName = SafeFileName(parts[3]),
-            RemoteEndpoint = endpoint,
-            RemoteAddress = address,
+            AppPath = appPath,
+            DisplayName = displayName,
+            RemoteEndpoint = Share(endpoint),
+            RemoteAddress = Share(address),
             RemotePort = port,
-            ProcessId = parts.Length > 5 ? parts[5] : "",
-            RawLine = line,
+            ProcessId = parts.Length > 5 ? Share(parts[5]) : "",
+            Protocol = parts.Length > 6 ? Share(parts[6]) : "",
+            LocalPort = parts.Length > 7 && parts[7].StartsWith('L') && int.TryParse(parts[7].AsSpan(1), out var localPort) ? localPort : 0,
+            Decision = parts.Length > 8 && Enum.TryParse<LogDecision>(parts[8], ignoreCase: true, out var decision) && Enum.IsDefined(decision) ? decision : LogDecision.Unknown,
         };
         return true;
+    }
+
+    private static string Share(string text)
+    {
+        if (SharedText.TryGetValue(text, out var shared)) return shared;
+        SharedText.Add(text);
+        return text;
+    }
+
+    private static void ClearShared()
+    {
+        SharedText.Clear();
+        DisplayNames.Clear();
     }
 
     private static DateTime ParseTimestamp(string text)

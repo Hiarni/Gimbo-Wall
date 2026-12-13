@@ -492,6 +492,7 @@ public partial class AppInfoToast : Window
 
         SizeToContent = SizeToContent.Height;
         UpdateLayout();
+        UiScale.FitToWorkArea(this, CardsScrollViewer);
         PopupWindowHelper.PositionWindow(this, App.Settings.NotificationPosition, App.Settings.NotificationMonitor);
     }
 

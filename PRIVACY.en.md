@@ -10,6 +10,8 @@ Gimbo Wall runs on your PC and keeps your data on your PC. It has **no account, 
 
 Everything it knows is stored in `%ProgramData%\GimboWall\`: settings, rules, notifications, the connection log, the local country table and backups. Updates are downloaded to `%ProgramData%\GimboWall\Updates\` and removed after updating. The uninstaller restores the firewall policy and removes its scheduled tasks and rules, but it does not delete that folder. Delete it manually if you want the history gone.
 
+For each connection the log records the time, allowed or blocked, direction, program, destination address and port, process ID, protocol (TCP, UDP or ICMP), local port and what decided (a rule, a prompt, a prompt that timed out, the mode, the lockdown or a temporary allow). It keeps the last 30 days and at most 20 MB; Gimbo Wall deletes older entries by itself. You can clear it at any time in the log or statistics view.
+
 ## When Gimbo Wall goes online
 
 These are all the connections Gimbo Wall makes by itself. None of them sends your connection history or rules. Like any request on the internet, the server sees your IP address.

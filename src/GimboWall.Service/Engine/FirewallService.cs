@@ -373,14 +373,27 @@ public sealed class FirewallService : IDisposable
 
     public void RecordBlockedActivity(ConnectionEvent ev)
     {
-        BlockedLog.Append(ev, Verdict.Block);
+        BlockedLog.Append(ev, Verdict.Block, DecisionFor(ev, Verdict.Block));
         OnBlockedActivity?.Invoke(ev);
     }
 
     public void RecordAllowedActivity(ConnectionEvent ev)
     {
-        BlockedLog.Append(ev, Verdict.Allow);
+        BlockedLog.Append(ev, Verdict.Allow, DecisionFor(ev, Verdict.Allow));
         OnAllowedActivity?.Invoke(ev);
+    }
+
+    /// <summary>
+    /// What made the engine let a connection through or stop it without asking, for the log.
+    /// A block nothing else explains came from the mode: the default-deny holds undecided apps.
+    /// </summary>
+    internal LogDecision DecisionFor(ConnectionEvent ev, Verdict verdict)
+    {
+        if (verdict == Verdict.Block && Mode == FirewallMode.Killswitch) return LogDecision.Killswitch;
+        if (Store.TryGet(ev.AppPath, out var rule) && rule.GetVerdictFor(ev.Direction) == verdict)
+            return rule.ExpiresUtc != null ? LogDecision.Temporary : LogDecision.Rule;
+        if (TryGetSession(ev.AppPath, ev.ProcessId, out var session) && session == verdict) return LogDecision.Temporary;
+        return verdict == Verdict.Block ? LogDecision.Mode : LogDecision.Unknown;
     }
 
     public void HoldPending(ConnectionEvent ev)
@@ -453,18 +466,19 @@ public sealed class FirewallService : IDisposable
         }
     }
 
-    public void SetVerdict(string appPath, Verdict verdict, bool permanent, ConnectionEvent? ev = null)
+    /// <param name="decision">Who decided, logged with <paramref name="ev"/>.</param>
+    public void SetVerdict(string appPath, Verdict verdict, bool permanent, ConnectionEvent? ev = null, LogDecision decision = LogDecision.Unknown)
     {
         if (verdict == Verdict.Allow && permanent)
         {
             // Allowing from the rule list or a notification opens outbound only; an inbound allow set before stays.
-            if (ev != null) BlockedLog.Append(ev, verdict);
+            if (ev != null) BlockedLog.Append(ev, verdict, decision);
             var keepInbound = Store.TryGet(appPath, out var saved) && saved.InboundVerdict == Verdict.Allow;
             UpdateRule(appPath, keepInbound ? Verdict.Allow : Verdict.Block, Verdict.Allow, ev?.ProcessId ?? 0,
                 inboundUndecided: !keepInbound);
             return;
         }
-        if (ev != null) BlockedLog.Append(ev, verdict);
+        if (ev != null) BlockedLog.Append(ev, verdict, decision);
         var key = SafeKey(appPath);
         lock (_pendingLock) _pendingHolds.Remove(key);
         var pid = ev?.ProcessId ?? 0;
@@ -486,20 +500,22 @@ public sealed class FirewallService : IDisposable
             _syncedRuleKeys.Add(key);
         }
         ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
-        Store.Upsert(new AppRule
+        Store.Upsert(Rewrite(appPath) with
         {
-            AppPath = appPath,
             Verdict = verdict,
             Direction = Direction.Both,
             InboundVerdict = verdict,
             OutboundVerdict = verdict,
             PackageFamilyName = string.IsNullOrEmpty(pfn) ? null : pfn,
-            LastKnownSigner = KnownSigner(appPath)
+            ExpiresUtc = null,
+            PreviousInboundVerdict = null,
+            PreviousOutboundVerdict = null
         });
     }
 
-    // A rewritten rule keeps the signer seen before, so a later swap of the program is still caught.
-    private string? KnownSigner(string appPath) => Store.TryGet(appPath, out var old) ? old.LastKnownSigner : null;
+    // A rewritten rule keeps what was learned about the program (created date, version, signer, file data),
+    // so the details stay right and a later swap of the program is still caught.
+    private AppRule Rewrite(string appPath) => Store.TryGet(appPath, out var old) ? old : new AppRule { AppPath = appPath };
 
     /// <summary>
     /// Allows only the direction of the request. The other direction keeps the value of a
@@ -512,7 +528,7 @@ public sealed class FirewallService : IDisposable
         var inbound = ev.Direction == Direction.Inbound;
         var inVerdict = inbound || alsoInbound ? Verdict.Allow : existing?.EffectiveInboundVerdict ?? Verdict.Block;
         var outVerdict = inbound ? existing?.EffectiveOutboundVerdict ?? Verdict.Block : Verdict.Allow;
-        BlockedLog.Append(ev, Verdict.Allow);
+        BlockedLog.Append(ev, Verdict.Allow, permanent ? LogDecision.Prompt : LogDecision.Temporary);
         if (permanent)
         {
             UpdateRule(ev.AppPath, inVerdict, outVerdict, ev.ProcessId,
@@ -654,17 +670,19 @@ public sealed class FirewallService : IDisposable
     /// "Block" on a prompt blocks that direction. A direction the user allowed before stays allowed;
     /// without one the whole program is blocked as before.
     /// </summary>
-    public void BlockRequest(ConnectionEvent ev)
+    /// <param name="timedOut">The prompt ran out and blocked on its own.</param>
+    public void BlockRequest(ConnectionEvent ev, bool timedOut = false)
     {
+        var decision = timedOut ? LogDecision.Timeout : LogDecision.Prompt;
         var inbound = ev.Direction == Direction.Inbound;
         if (Store.TryGet(ev.AppPath, out var r)
             && (inbound ? r.EffectiveOutboundVerdict : r.EffectiveInboundVerdict) == Verdict.Allow)
         {
-            BlockedLog.Append(ev, Verdict.Block);
+            BlockedLog.Append(ev, Verdict.Block, decision);
             UpdateRule(ev.AppPath, inbound ? Verdict.Block : Verdict.Allow, inbound ? Verdict.Allow : Verdict.Block, ev.ProcessId);
             return;
         }
-        SetVerdict(ev.AppPath, Verdict.Block, true, ev);
+        SetVerdict(ev.AppPath, Verdict.Block, true, ev, decision);
     }
 
     public void UpdateRule(string appPath, Verdict inVerdict, Verdict outVerdict, int pid = 0, DateTime? expiresUtc = null,
@@ -691,9 +709,8 @@ public sealed class FirewallService : IDisposable
             : (inVerdict == Verdict.Allow ? Direction.Inbound : Direction.Outbound);
 
         var previous = Store.TryGet(appPath, out var existing) ? existing : null;
-        Store.Upsert(new AppRule
+        Store.Upsert(Rewrite(appPath) with
         {
-            AppPath = appPath,
             Verdict = overallVerdict,
             Direction = direction,
             // null = never decided: the direction stays blocked but asks on its first attempt (AppRule.AsksFor).
@@ -701,7 +718,6 @@ public sealed class FirewallService : IDisposable
             OutboundVerdict = outboundUndecided ? null : outVerdict,
             PackageFamilyName = string.IsNullOrEmpty(pfn) ? null : pfn,
             ExpiresUtc = expiresUtc,
-            LastKnownSigner = previous?.LastKnownSigner,
             // A temporary allow edited before it expires must still bring back what it replaced.
             PreviousInboundVerdict = expiresUtc != null ? previous?.PreviousInboundVerdict : null,
             PreviousOutboundVerdict = expiresUtc != null ? previous?.PreviousOutboundVerdict : null

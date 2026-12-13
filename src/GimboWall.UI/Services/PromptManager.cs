@@ -13,6 +13,8 @@ public class PromptManager
     public static PromptManager Instance => _instance ??= new PromptManager();
 
     private FirewallService? _svc;
+    /// <summary>The engine, for views that only read rule state (traffic list).</summary>
+    internal FirewallService? Firewall => _svc;
     private MainWindow? _mainWindow;
     private PromptStackWindow? _activeStack;
     private readonly HashSet<string> _pendingKeys = new(StringComparer.OrdinalIgnoreCase);
@@ -128,7 +130,7 @@ public class PromptManager
                         _svc.AllowRequest(ev, alsoInbound, permanent: false);
                         break;
                     case PopupDecision.BlockAlways:
-                        _svc.BlockRequest(ev);
+                        _svc.BlockRequest(ev, timedOut);
                         _mainWindow?.Dispatcher.BeginInvoke(() => _mainWindow.RefreshRules());
                         if (timedOut)
                         {

@@ -1,47 +1,28 @@
+using System.Diagnostics;
 using System.Globalization;
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using GimboWall.Common;
 using GimboWall.Common.Geo;
 using GimboWall.Common.I18n;
-using GimboWall.Common.Models;
 using GimboWall.Service.Engine;
-using GimboWall.UI.Dialogs;
 using GimboWall.UI.Services;
 using UserControl = System.Windows.Controls.UserControl;
 using ComboBoxItem = System.Windows.Controls.ComboBoxItem;
 
 namespace GimboWall.UI.Views;
 
-public enum StatPeriod
-{
-    Today,
-    Last24Hours,
-    Last7Days,
-    Last30Days,
-    AllTime
-}
-
-public enum StatVerdictFilter
-{
-    All,
-    BlockedOnly,
-    AllowedOnly
-}
-
 public class StatItem
 {
     public string Name { get; set; } = "";
     public string Subtitle { get; set; } = "";
+    public string SubtitleText => string.IsNullOrEmpty(Subtitle) ? "" : "  ·  " + Subtitle;
     public string IconPath { get; set; } = "";
     public string CountryCode { get; set; } = "";
     public bool HasCountry { get; set; }
     public string CountryLabel { get; set; } = "";
     public int Count { get; set; }
-    public int BlockedCount { get; set; }
-    public int AllowedCount { get; set; }
     public double Percentage { get; set; }
     public string PercentageFormatted => $"{Percentage:F1}%";
     public string CountFormatted => Count.ToString("N0", CultureInfo.CurrentCulture);
@@ -55,6 +36,8 @@ public partial class StatisticsView : UserControl
     private bool _isActive;
     private StatVerdictFilter _verdictFilter = StatVerdictFilter.All;
     private readonly DispatcherTimer _autoRefreshTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private int _computeVersion;
+    private LogSummary? _summary;
 
     public StatisticsView()
     {
@@ -81,7 +64,7 @@ public partial class StatisticsView : UserControl
         _autoRefreshTimer.Stop();
     }
 
-    private void AutoRefreshTick()
+    private async void AutoRefreshTick()
     {
         if (!_isActive) return;
         UpdateSessionVolume();
@@ -89,14 +72,12 @@ public partial class StatisticsView : UserControl
         {
             // The reader returns the same snapshot when nothing was appended, so the
             // dashboard is only recomputed when there is something new.
-            var entries = ConnectionLogReader.Refresh();
+            var entries = await Task.Run(ConnectionLogReader.Refresh);
             if (ReferenceEquals(entries, _entries)) return;
-
             _entries = entries;
-            ConnectionLogGeo.Resolve(_entries);
             ComputeDashboard();
         }
-        catch { }
+        catch (Exception ex) { Debug.WriteLine($"StatisticsView: {ex.Message}"); }
     }
 
     private void UpdateSessionVolume()
@@ -141,14 +122,20 @@ public partial class StatisticsView : UserControl
         CardVolumeTitle.Text = Strings.T("StatsDataVolume");
         CardScopeTitle.Text = Strings.T("StatsGlobalScope");
 
+        TimelineTitle.Text = Strings.T("StatsTimeline");
+        LegendAllowed.Text = Strings.T("StatsAllowed");
+        LegendBlocked.Text = Strings.T("StatsBlocked");
         TopAppsTitle.Text = Strings.T("StatsTopApps");
+        TopCountriesTitle.Text = Strings.T("StatsTopCountries");
+        ServicesTitle.Text = Strings.T("StatsTopServices");
+        TargetsTitle.Text = Strings.T("StatsTopTargets");
+        MostBlockedTitle.Text = Strings.T("StatsMostBlocked");
+        NewAppsTitle.Text = Strings.T("StatsNewApps");
+        foreach (var list in new[] { TopAppsList, TopCountriesList, ServicesList, TargetsList, MostBlockedList, NewAppsList })
+            list.Tag = Strings.T("StatsNothing");
         TrafficDirTitle.Text = Strings.T("StatsTrafficDirection");
         OutboundLbl.Text = Strings.T("StatsOutbound");
         InboundLbl.Text = Strings.T("StatsInbound");
-
-        TopCountriesTitle.Text = Strings.T("StatsTopCountries");
-        ClearStatsBtnText.Text = Strings.T("StatsResetBtn");
-        ClearStatsBtn.ToolTip = Strings.T("StatsResetTooltip");
         EmptyMsg.Text = Strings.T("StatsNoDataPeriod");
 
         UpdateSessionVolume();
@@ -156,80 +143,72 @@ public partial class StatisticsView : UserControl
         var curIdx = PeriodCombo.SelectedIndex;
         PopulatePeriods();
         PeriodCombo.SelectedIndex = curIdx >= 0 ? curIdx : 1;
+        if (_summary != null) Apply(_summary);
     }
 
     private void OnGeoUpdated()
     {
         if (!_isActive) return;
-        Dispatcher.BeginInvoke(() =>
-        {
-            ConnectionLogGeo.Resolve(_entries, force: true);
-            ComputeDashboard();
-        });
+        Dispatcher.BeginInvoke(() => ComputeDashboard(forceGeo: true));
     }
 
-    public void LoadAndComputeStats(bool silent = false)
+    private async void LoadAndComputeStats()
     {
         if (_isInitializing) return;
-
-        _entries = ConnectionLogReader.Refresh();
-        ConnectionLogGeo.Resolve(_entries);
-
         UpdateSessionVolume();
-        ComputeDashboard();
+        try
+        {
+            _entries = await Task.Run(ConnectionLogReader.Refresh);
+            ComputeDashboard();
+        }
+        catch (Exception ex) { Debug.WriteLine($"StatisticsView: {ex.Message}"); }
     }
 
-    private void ComputeDashboard()
+    /// <summary>Counts off the UI thread; a newer request makes an older result obsolete.</summary>
+    private async void ComputeDashboard(bool forceGeo = false)
     {
-        var selectedItem = PeriodCombo.SelectedItem as ComboBoxItem;
-        var period = (selectedItem?.Tag as StatPeriod?) ?? StatPeriod.Last24Hours;
-
-        var now = DateTime.Now;
-        DateTime cutoff = period switch
+        var entries = _entries;
+        var period = (PeriodCombo.SelectedItem as ComboBoxItem)?.Tag as StatPeriod? ?? StatPeriod.Last24Hours;
+        var filter = _verdictFilter;
+        var version = ++_computeVersion;
+        LogSummary summary;
+        try
         {
-            StatPeriod.Today => now.Date,
-            StatPeriod.Last24Hours => now.AddHours(-24),
-            StatPeriod.Last7Days => now.AddDays(-7),
-            StatPeriod.Last30Days => now.AddDays(-30),
-            StatPeriod.AllTime => DateTime.MinValue,
-            _ => now.AddHours(-24)
-        };
-
-        // Everything is counted in a single pass over the entries.
-        int totalCount = 0;
-        int blockedCount = 0;
-        int outboundCount = 0;
-        var uniqueIps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var appCounts = new Dictionary<string, (string DisplayName, string AppPath, int Count)>(StringComparer.OrdinalIgnoreCase);
-        var countryCounts = new Dictionary<string, (GeoResult Geo, int Count)>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var e in _entries)
-        {
-            if (e.Timestamp < cutoff) continue;
-            if (_verdictFilter == StatVerdictFilter.BlockedOnly && e.Verdict != Verdict.Block) continue;
-            if (_verdictFilter == StatVerdictFilter.AllowedOnly && e.Verdict != Verdict.Allow) continue;
-
-            totalCount++;
-            if (e.Verdict == Verdict.Block) blockedCount++;
-            if (e.Direction == Direction.Outbound) outboundCount++;
-            if (!string.IsNullOrEmpty(e.RemoteAddress)) uniqueIps.Add(e.RemoteAddress);
-
-            var appKey = string.IsNullOrWhiteSpace(e.AppPath) ? e.DisplayName : e.AppPath;
-            if (appCounts.TryGetValue(appKey, out var appInfo))
-                appCounts[appKey] = (appInfo.DisplayName, appInfo.AppPath, appInfo.Count + 1);
-            else
-                appCounts[appKey] = (e.DisplayName, e.AppPath, 1);
-
-            if (e.Geo.HasCountry && e.Geo.Iso2 is { Length: 2 } iso)
+            summary = await Task.Run(() =>
             {
-                if (countryCounts.TryGetValue(iso, out var countryInfo))
-                    countryCounts[iso] = (countryInfo.Geo, countryInfo.Count + 1);
-                else
-                    countryCounts[iso] = (e.Geo, 1);
-            }
+                ConnectionLogGeo.Resolve(entries, forceGeo);
+                return LogStats.Compute(entries, period, filter, DateTime.Now);
+            });
         }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"StatisticsView: {ex.Message}");
+            return;
+        }
+        if (version != _computeVersion) return;
+        _summary = summary;
+        Apply(summary);
+        _ = ResolveTargetNamesAsync(summary);
+    }
 
-        if (totalCount == 0)
+    private static string Plural(int n, string one, string many) => Strings.T(n == 1 ? one : many, n);
+
+    private static double Share(int count, int total) => total == 0 ? 0 : count * 100.0 / total;
+
+    private static StatItem AppItem(RankRow r, int total, string subtitle) => new()
+    {
+        Name = string.IsNullOrWhiteSpace(r.Name) ? Strings.T("UnknownApp") : r.Name,
+        Subtitle = subtitle,
+        IconPath = r.AppPath,
+        Count = r.Count,
+        Percentage = Share(r.Count, total),
+        TooltipText = r.AppPath
+    };
+
+    private void Apply(LogSummary s)
+    {
+        var total = s.Total;
+        if (total == 0)
         {
             DashboardView.Visibility = Visibility.Collapsed;
             EmptyState.Visibility = Visibility.Visible;
@@ -242,70 +221,88 @@ public partial class StatisticsView : UserControl
         DashboardView.Visibility = Visibility.Visible;
         EmptyState.Visibility = Visibility.Collapsed;
 
-        int allowedCount = totalCount - blockedCount;
+        var culture = CultureInfo.CurrentCulture;
+        int allowed = total - s.Blocked;
+        TotalEventsVal.Text = total.ToString("N0", culture);
+        BlockedEventsVal.Text = s.Blocked.ToString("N0", culture);
+        BlockedPctVal.Text = $" ({Share(s.Blocked, total):F0}%)";
+        AllowedEventsVal.Text = allowed.ToString("N0", culture);
+        AllowedPctVal.Text = $" ({Share(allowed, total):F0}%)";
 
-        double blockedPct = blockedCount * 100.0 / totalCount;
-        double allowedPct = allowedCount * 100.0 / totalCount;
+        ScopeVal.Text = Plural(s.UniqueCountries, "StatsCountryOne", "StatsCountriesCount");
+        CardScopeDesc.Text = Strings.T("StatsScopeDetail", s.UniqueApps, s.UniqueIps);
 
-        TotalEventsVal.Text = totalCount.ToString("N0", CultureInfo.CurrentCulture);
-        BlockedEventsVal.Text = blockedCount.ToString("N0", CultureInfo.CurrentCulture);
-        BlockedPctVal.Text = $" ({blockedPct:F0}%)";
-        AllowedEventsVal.Text = allowedCount.ToString("N0", CultureInfo.CurrentCulture);
-        AllowedPctVal.Text = $" ({allowedPct:F0}%)";
-
-        int uniqueApps = appCounts.Count;
-        int uniqueCountries = countryCounts.Count;
-
-        ScopeVal.Text = Strings.T("StatsCountriesCount", uniqueCountries);
-        CardScopeDesc.Text = Strings.T("StatsScopeDetail", uniqueApps, uniqueIps.Count);
-
-        // Direction stats
-        int inbound = totalCount - outboundCount;
-        double outPct = outboundCount * 100.0 / totalCount;
-        double inPct = inbound * 100.0 / totalCount;
-
-        OutboundCountVal.Text = outboundCount.ToString("N0", CultureInfo.CurrentCulture);
+        int inbound = total - s.Outbound;
+        double outPct = Share(s.Outbound, total), inPct = Share(inbound, total);
+        OutboundCountVal.Text = s.Outbound.ToString("N0", culture);
         OutboundPctVal.Text = $" ({outPct:F0}%)";
-        InboundCountVal.Text = inbound.ToString("N0", CultureInfo.CurrentCulture);
+        InboundCountVal.Text = inbound.ToString("N0", culture);
         InboundPctVal.Text = $" ({inPct:F0}%)";
-
         ColOutboundBar.Width = new GridLength(Math.Max(1, outPct), GridUnitType.Star);
         ColInboundBar.Width = new GridLength(Math.Max(1, inPct), GridUnitType.Star);
 
-        // Top Apps
-        var topApps = appCounts
-            .Select(kv => new StatItem
+        Timeline.Buckets = s.Timeline;
+        Timeline.Hourly = s.Hourly;
+
+        TopAppsList.ItemsSource = s.Apps.Select(r => AppItem(r, total, "")).ToList();
+        TopCountriesList.ItemsSource = s.Countries.Select(c => new StatItem
+        {
+            Name = CountryDisplay.Label(c.Geo),
+            CountryCode = c.Geo.Iso2 ?? "",
+            HasCountry = true,
+            CountryLabel = CountryDisplay.Label(c.Geo),
+            Count = c.Count,
+            Percentage = Share(c.Count, total)
+        }).ToList();
+        ServicesList.ItemsSource = s.Services.Select(r =>
+        {
+            var port = int.Parse(r.Key, CultureInfo.InvariantCulture);
+            var name = ServiceNames.Get(port);
+            var programs = Plural(r.Distinct, "StatsProgramsOne", "StatsProgramsMany");
+            return new StatItem
             {
-                Name = string.IsNullOrWhiteSpace(kv.Value.DisplayName) ? Strings.T("UnknownApp") : kv.Value.DisplayName,
-                IconPath = kv.Value.AppPath,
-                Count = kv.Value.Count,
-                Percentage = (kv.Value.Count * 100.0) / totalCount,
-                TooltipText = kv.Value.AppPath
-            })
-            .OrderByDescending(x => x.Count)
-            .Take(5)
-            .ToList();
+                Name = name ?? $"Port {port}",
+                Subtitle = name != null ? $"Port {port}  ·  {programs}" : programs,
+                Count = r.Count,
+                Percentage = Share(r.Count, total)
+            };
+        }).ToList();
+        ApplyTargets(s);
+        MostBlockedList.ItemsSource = s.MostBlocked
+            .Select(r => AppItem(r, s.BlockedTotal, Plural(r.Distinct, "StatsTargetsOne", "StatsTargetsMany"))).ToList();
+        // Shares among the new programs; against all events they would all read 0 %.
+        var newTotal = s.NewApps.Sum(r => r.Count);
+        NewAppsList.ItemsSource = s.NewApps
+            .Select(r => AppItem(r, newTotal, Strings.T("StatsFirstSeen", r.First.ToString("g", LogStats.UiCulture)))).ToList();
+    }
 
-        TopAppsList.ItemsSource = topApps;
-
-        // Top Countries
-        var topCountries = countryCounts
-            .Select(kv => new StatItem
+    private void ApplyTargets(LogSummary s)
+    {
+        TargetsList.ItemsSource = s.Targets.Select(r =>
+        {
+            var geo = GeoCountry.Lookup(r.Key);
+            var host = HostNames.Known(r.Key);
+            return new StatItem
             {
-                Name = CountryDisplay.Label(kv.Value.Geo),
-                CountryCode = kv.Value.Geo.Iso2 ?? "",
-                HasCountry = true,
-                CountryLabel = CountryDisplay.Label(kv.Value.Geo),
-                Count = kv.Value.Count,
-                Percentage = (kv.Value.Count * 100.0) / totalCount
-            })
-            .OrderByDescending(x => x.Count)
-            .Take(10)
-            .ToList();
+                Name = host ?? r.Key,
+                Subtitle = Plural(r.Distinct, "StatsProgramsOne", "StatsProgramsMany"),
+                CountryCode = geo.HasCountry ? geo.Iso2 ?? "" : "",
+                HasCountry = geo.HasCountry,
+                CountryLabel = CountryDisplay.Label(geo),
+                Count = r.Count,
+                Percentage = Share(r.Count, s.Total),
+                TooltipText = host != null ? $"{host} ({r.Key})" : r.Key
+            };
+        }).ToList();
+    }
 
-        TopCountriesList.ItemsSource = topCountries;
-
-        TopCountriesList.ItemsSource = topCountries;
+    /// <summary>Looks up the names of the top targets once and shows them when they arrive.</summary>
+    private async Task ResolveTargetNamesAsync(LogSummary s)
+    {
+        var missing = s.Targets.Where(r => HostNames.Known(r.Key) == null).Select(r => HostNames.ResolveAsync(r.Key)).ToList();
+        if (missing.Count == 0) return;
+        var names = await Task.WhenAll(missing);
+        if (names.Any(n => n != null) && ReferenceEquals(s, _summary)) ApplyTargets(s);
     }
 
     private void PeriodCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -331,23 +328,5 @@ public partial class StatisticsView : UserControl
     private void Refresh_Click(object sender, RoutedEventArgs e)
     {
         LoadAndComputeStats();
-    }
-
-    private void ClearStats_Click(object sender, RoutedEventArgs e)
-    {
-        var parent = Window.GetWindow(this);
-        var res = ConfirmDialog.Show(
-            parent,
-            Strings.T("StatsResetTitle"),
-            Strings.T("StatsResetConfirm"),
-            Strings.T("StatsResetBtn"),
-            Strings.T("Cancel"));
-
-        if (res)
-        {
-            BlockedLog.Clear();
-            ConnectionLogReader.Reset();
-            LoadAndComputeStats();
-        }
     }
 }

@@ -252,6 +252,21 @@
 
                                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,14"/>
 
+                                <!-- Text size -->
+                                <Grid Margin="0,2,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="220"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                        <TextBlock x:Name="UiScaleLbl" Text="Text size" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="UiScaleDescLbl" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <ComboBox x:Name="UiScaleBox" Grid.Column="1" Height="35" Style="{StaticResource ModernComboBox}" SelectionChanged="UiScaleBox_SelectionChanged"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,14"/>
+
                                 <!-- Theme Selection -->
                                 <StackPanel Margin="0,0,0,4">
                                     <TextBlock x:Name="ThemeLbl" Text="Tema de la aplicación" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"/>
@@ -698,7 +713,7 @@
                                                      VerticalContentAlignment="Center" HorizontalContentAlignment="Center" FontSize="12.5"
                                                      Foreground="{DynamicResource TextBrush}"
                                                      CaretBrush="{DynamicResource AccentBrush}"
-                                                     controls:TextFieldContextMenu.Enabled="True"
+                                                     controls:TextFieldContextMenu.ClearOnly="True"
                                                      GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
                                                      LostKeyboardFocus="HotkeyBox_LostKeyboardFocus"
                                                      PreviewKeyDown="HotkeyBox_PreviewKeyDown"
@@ -736,7 +751,7 @@
                                                      VerticalContentAlignment="Center" HorizontalContentAlignment="Center" FontSize="12.5"
                                                      Foreground="{DynamicResource TextBrush}"
                                                      CaretBrush="{DynamicResource AccentBrush}"
-                                                     controls:TextFieldContextMenu.Enabled="True"
+                                                     controls:TextFieldContextMenu.ClearOnly="True"
                                                      GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
                                                      LostKeyboardFocus="HotkeyBox_LostKeyboardFocus"
                                                      PreviewKeyDown="HotkeyBox_PreviewKeyDown"

@@ -29,7 +29,9 @@
 
                 <StackPanel Grid.Column="1" Margin="0,0,8,0">
                     <TextBlock x:Name="TitleLbl" Style="{StaticResource PopupTitle}"/>
-                    <Grid Margin="0,3,0,0">
+                    <!-- Target: the host name once known, the address until then -->
+                    <TextBlock x:Name="TargetLbl" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
+                    <Grid Margin="0,2,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>

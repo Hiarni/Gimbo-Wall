@@ -212,6 +212,7 @@ public partial class PromptStackWindow : Window
 
         SizeToContent = SizeToContent.Height;
         UpdateLayout();
+        UiScale.FitToWorkArea(this, CardsScrollViewer);
 
         var settings = App.Settings;
         var pos = settings?.NotificationPosition ?? PopupPosition.BottomRight;

@@ -1,0 +1,111 @@
+using GimboWall.Common;
+using GimboWall.Common.I18n;
+using GimboWall.Common.Models;
+using GimboWall.Service.Engine;
+using GimboWall.UI.Views;
+
+namespace GimboWall.Tests;
+
+public class LogStatsTests
+{
+    private static readonly DateTime Now = new(2026, 12, 13, 15, 30, 0);
+
+    private static ConnectionLogEntry E(DateTime t, string app, string ip, int port, Verdict v = Verdict.Allow,
+        Direction d = Direction.Outbound, int localPort = 0) => new()
+    {
+        Timestamp = t, AppPath = app, DisplayName = Path.GetFileName(app), RemoteAddress = ip, RemotePort = port,
+        Verdict = v, Direction = d, LocalPort = localPort,
+    };
+
+    [Theory]
+    [InlineData(443, "HTTPS")]
+    [InlineData(53, "DNS")]
+    [InlineData(587, "SMTP")]
+    [InlineData(3389, "RDP")]
+    [InlineData(5353, "mDNS")]
+    [InlineData(68, "DHCP")]
+    public void WellKnownPortsHaveAName(int port, string name) => Assert.Equal(name, ServiceNames.Get(port));
+
+    [Fact]
+    public void UnknownPortsShowTheNumberAndZeroShowsNothing()
+    {
+        Assert.Null(ServiceNames.Get(6881));
+        Assert.Equal("6881", ServiceNames.Label(6881));
+        Assert.Equal("", ServiceNames.Label(0));
+    }
+
+    [Fact]
+    public void CutoffsAreWholeHoursAndDays()
+    {
+        Assert.Equal(Now.Date, LogStats.Cutoff(StatPeriod.Today, Now));
+        Assert.Equal(new DateTime(2026, 12, 12, 16, 0, 0), LogStats.Cutoff(StatPeriod.Last24Hours, Now));
+        Assert.Equal(new DateTime(2026, 12, 7), LogStats.Cutoff(StatPeriod.Last7Days, Now));
+        Assert.Equal(DateTime.MinValue, LogStats.Cutoff(StatPeriod.AllTime, Now));
+    }
+
+    [Fact]
+    public void TimelineCountsEveryEntryOfThePeriodOnce()
+    {
+        var entries = new[]
+        {
+            E(Now.Date.AddHours(1), @"C:\a.exe", "1.1.1.1", 443),
+            E(Now.Date.AddHours(1).AddMinutes(59), @"C:\a.exe", "1.1.1.1", 443, Verdict.Block),
+            E(Now, @"C:\a.exe", "1.1.1.1", 443),
+        };
+        var (hours, hourly) = LogStats.Timeline(entries, StatPeriod.Today, Now);
+        Assert.True(hourly);
+        Assert.Equal(24, hours.Count);
+        Assert.Equal((1, 1), (hours[1].Allowed, hours[1].Blocked));
+        Assert.Equal(1, hours[15].Allowed);
+
+        var (days, daily) = LogStats.Timeline(entries.Append(E(Now.Date.AddDays(-6), @"C:\a.exe", "1.1.1.1", 443)).ToList(), StatPeriod.Last7Days, Now);
+        Assert.False(daily);
+        Assert.Equal(7, days.Count);
+        Assert.Equal(1, days[0].Allowed);
+        Assert.Equal(3, days[6].Allowed + days[6].Blocked);
+    }
+
+    [Fact]
+    public void ComputeRespectsPeriodAndVerdictAndFindsNewApps()
+    {
+        var entries = new List<ConnectionLogEntry>
+        {
+            E(Now.AddDays(-3), @"C:\old.exe", "8.8.8.8", 53),
+            E(Now.AddHours(-1), @"C:\old.exe", "8.8.8.8", 53),
+            E(Now.AddHours(-2), @"C:\new.exe", "1.1.1.1", 443, Verdict.Block),
+            E(Now.AddHours(-1), @"C:\new.exe", "9.9.9.9", 443, Verdict.Block),
+            E(Now.AddMinutes(-5), @"C:\server.exe", "5.5.5.5", 50000, Verdict.Allow, Direction.Inbound, localPort: 3389),
+        };
+
+        var s = LogStats.Compute(entries, StatPeriod.Today, StatVerdictFilter.All, Now);
+        Assert.Equal(4, s.Total);
+        Assert.Equal(2, s.Blocked);
+        Assert.Equal("443", s.Services[0].Key);
+        Assert.Equal(2, s.Services[0].Count);
+        Assert.Contains(s.Services, r => r.Key == "3389"); // inbound counts the local port
+        var blocked = Assert.Single(s.MostBlocked);
+        Assert.Equal((@"C:\new.exe", 2, 2), (blocked.AppPath, blocked.Count, blocked.Distinct));
+        Assert.Equal(new[] { @"C:\server.exe", @"C:\new.exe" }, s.NewApps.Select(r => r.AppPath));
+
+        var allowedOnly = LogStats.Compute(entries, StatPeriod.Today, StatVerdictFilter.AllowedOnly, Now);
+        Assert.Equal(2, allowedOnly.Total);
+        Assert.Empty(allowedOnly.MostBlocked);
+        Assert.Equal(new[] { @"C:\server.exe" }, allowedOnly.NewApps.Select(r => r.AppPath));
+    }
+
+    [Fact]
+    public void DayLabelsAndAgoAreReadable()
+    {
+        var previous = Strings.Current;
+        try
+        {
+            Strings.Current = Lang.De;
+            Assert.Equal("Heute", LogStats.DayLabel(Now.AddHours(-3), Now));
+            Assert.Equal("Gestern", LogStats.DayLabel(Now.AddDays(-1), Now));
+            Assert.Equal("Freitag, 11. Dezember", LogStats.DayLabel(Now.AddDays(-2), Now));
+            Assert.Equal("vor 5 Min.", LogStats.Ago(Now.AddMinutes(-5), Now));
+            Assert.Equal("am 10.12.2026", LogStats.Ago(Now.AddDays(-3), Now));
+        }
+        finally { Strings.Current = previous; }
+    }
+}

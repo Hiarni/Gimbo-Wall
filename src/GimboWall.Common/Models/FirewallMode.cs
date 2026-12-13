@@ -30,3 +30,15 @@ public enum PopupDecision
     BlockAlways,
     Dismiss
 }
+
+/// <summary>What decided a connection in the log. Written by name, so the order may change.</summary>
+public enum LogDecision
+{
+    Unknown = 0,
+    Rule,
+    Prompt,
+    Timeout,
+    Mode,
+    Killswitch,
+    Temporary
+}

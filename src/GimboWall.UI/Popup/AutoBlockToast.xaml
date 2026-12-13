@@ -34,7 +34,7 @@
                         <TextBlock x:Name="TitleLbl" Style="{StaticResource PopupTitle}"/>
                         <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
                             <Border Style="{StaticResource PopupTag}" Background="{DynamicResource BadgeBlockBgBrush}" BorderBrush="{DynamicResource BadgeBlockFgBrush}">
-                                <TextBlock x:Name="BadgeLbl" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BadgeBlockFgBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="BadgeLbl" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource BadgeBlockFgBrush}" VerticalAlignment="Center"/>
                             </Border>
                         </StackPanel>
                     </StackPanel>
