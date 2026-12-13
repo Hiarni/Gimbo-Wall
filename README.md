@@ -19,15 +19,16 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 ![Firewall](docs/screenshots/firewall.png)
 
 > Gimbo Wall stellt die Windows-Firewall auf **„alles blockieren, was nicht erlaubt ist“**. Nach dem ersten Einschalten fragt es
-> deshalb bei jedem Programm, das ins Netz will (Modus **Ask to connect**). Am besten die wichtigsten Programme gleich beim
-> ersten Mal mit **Allow always** dauerhaft erlauben.
+> deshalb bei jedem Programm, das ins Netz will (Modus **Vor dem Verbinden fragen**). Am besten die wichtigsten Programme gleich beim
+> ersten Mal mit **Immer erlauben** dauerhaft erlauben.
 
 ## Schnellstart
 
 1. **Setup** (empfohlen): `Gimbo-Wall-Setup-v….exe` aus [Releases](../../releases/latest) ausführen. Es installiert unter „Programme“, legt einen Startmenü-Eintrag an und lässt sich unter „Apps“ wieder entfernen (dabei stellt es die Windows-Firewall auf den Ausgangszustand zurück und entfernt seine Regeln und Aufgaben).
    **Portabel**: `Gimbo-Wall-v…-Portable-win-x64.zip` entpacken und `GimboWall.exe` starten. Beide brauchen Administratorrechte, sonst kann keine Firewall Regeln setzen.
-2. Beim Start ist der Schutz an und der Modus **Ask to connect**: Will ein Programm ohne Regel ins Netz, erscheint eine Karte mit Name, Pfad, Ziel und Richtung.
-3. **Allow always** für Programme, denen du vertraust, **Block** für den Rest, **Allow once** zum Ausprobieren (gilt nur für diese Sitzung).
+   **winget**: `winget install Hiarni.GimboWall` installiert das Setup (sobald Microsoft das Paket freigegeben hat).
+2. Beim Start ist der Schutz an und der Modus **Vor dem Verbinden fragen**: Will ein Programm ohne Regel ins Netz, erscheint eine Karte mit Name, Pfad, Ziel und Richtung.
+3. **Immer erlauben** für Programme, denen du vertraust, **Blockieren** für den Rest, **Einmal erlauben** zum Ausprobieren (gilt nur für diese Sitzung).
 4. Alle Entscheidungen stehen auf der Seite **Firewall** und lassen sich dort umschalten, bearbeiten oder löschen.
 
 > Zeigt Windows eine SmartScreen-Warnung (das Setup ist nicht signiert): *Weitere Informationen* → *Trotzdem ausführen*.
@@ -39,7 +40,7 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 |---|---|
 | **Nachfragen** | Blockiert Windows eine Verbindung eines Programms ohne Regel, erscheint sofort eine Karte (Ecke wählbar, auf Wunsch mit einem von sechs Tönen oder eigener Datei): Programm, Pfad, Ziel mit Land, Richtung (`↑ ausgehend` / `↓ eingehend`). Erkennt auch kurzlebige Befehlszeilen-Programme wie `curl`, `git`, `ssh` oder `dotnet` innerhalb von Millisekunden. Zeigt, ob das Programm auf Verbindungen von außen wartet (mit Ports); „Erlauben“ öffnet nur die angefragte Richtung, „Auch von außen erreichbar machen“ ist ein eigenes Häkchen. „Einmal erlauben“ endet mit dem Programm. Wartezeit bis unbegrenzt; geschlossene Anfragen kommen auf Wunsch nach einer gewählten Zeit wieder |
 | **Regeln** | Je Programm erlauben oder blockieren, getrennt für ausgehend und eingehend. Liste mit Suche (Treffer hervorgehoben), Sortierung, Länder-Filter und Schaltern zum schnellen Umschalten; Microsoft-Store-Apps über ihren Paketnamen. Befristet erlauben (15 Minuten, 1 Stunde, bis Mitternacht). Wechselt ein erlaubtes Programm den Herausgeber, wird die Freigabe zurückgenommen |
-| **Modi** | *Ask to connect* (nachfragen), *Block without asking* (alles ohne Regel still blockieren) und *Lockdown* (alles sperren). Der Schalter links oben schaltet den Schutz aus; die Grundregeln für DNS, DHCP, NTP und localhost bleiben dann stehen. DNS, DHCP und Zeitabgleich gelten nur für die zuständigen Windows-Dienste |
+| **Modi** | *Vor dem Verbinden fragen*, *Ohne Nachfrage blockieren* (alles ohne Regel still blockieren) und *Komplettsperre* (alles sperren). Der Schalter links oben schaltet den Schutz aus; die Grundregeln für DNS, DHCP, NTP und localhost bleiben dann stehen. DNS, DHCP und Zeitabgleich gelten nur für die zuständigen Windows-Dienste |
 | **Werkzeug-Ketten** | Erlaubt bei Programmpaketen wie Git die nötigen Helfer gleich mit (`git-remote-https.exe`, `ssh.exe` …) |
 | **Datenverkehr** | Live-Kurve für Download und Upload (1, 5 oder 10 Minuten), Spitzenwerte, Sitzungsmenge und die Programme mit dem meisten Verkehr, jeweils mit Knopf zum Blockieren. Netzwerkadapter automatisch oder fest wählbar |
 | **Verbindungen** | Protokoll aller erlaubten und blockierten Verbindungen mit Zeit, Richtung, Programm, Ziel, Land und Prozess-ID; Filter nach Programm, IP, Port oder PID, Kopieren in die Zwischenablage |
@@ -93,7 +94,7 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 ## Häufige Fragen
 
 **Nach dem Einschalten geht bei einem Programm nichts mehr ins Internet.**
-Das ist der Sinn der Sache: Ohne Regel wird blockiert. Im Modus *Ask to connect* kommt beim nächsten Versuch die Karte, sonst auf der Seite
+Das ist der Sinn der Sache: Ohne Regel wird blockiert. Im Modus *Vor dem Verbinden fragen* kommt beim nächsten Versuch die Karte, sonst auf der Seite
 *Connections* den Eintrag suchen und dort erlauben. Wer die Karte weggeklickt hat, findet das Programm unter *Blocked*.
 
 **Warum braucht Gimbo Wall Administratorrechte?**
