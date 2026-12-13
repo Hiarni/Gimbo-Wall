@@ -291,7 +291,7 @@
                                 </DataGridTemplateColumn>
 
                                 <!-- Direction -->
-                                <DataGridTemplateColumn x:Name="ColDir" Header="Dirección" Width="85" CanUserSort="True" SortMemberPath="Direction">
+                                <DataGridTemplateColumn x:Name="ColDir" Header="Dirección" Width="100" CanUserSort="True" SortMemberPath="Direction">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Border Background="{DynamicResource CardSecondaryBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="5" Height="20" Padding="5,1" Margin="4,0" VerticalAlignment="Center" HorizontalAlignment="Left">
@@ -314,7 +314,7 @@
                                 </DataGridTemplateColumn>
 
                                 <!-- Destination (IP:Port) -->
-                                <DataGridTemplateColumn x:Name="ColCountry" Header="País" Width="56" CanUserSort="True" SortMemberPath="CountryLabel">
+                                <DataGridTemplateColumn x:Name="ColCountry" Header="País" Width="64" CanUserSort="True" SortMemberPath="CountryLabel">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <ctrl:CountryFlagMark CountryCode="{Binding CountryCode}" HasCountry="{Binding HasCountry}" ToolTip="{Binding CountryLabel}" HorizontalAlignment="Center" VerticalAlignment="Center"/>

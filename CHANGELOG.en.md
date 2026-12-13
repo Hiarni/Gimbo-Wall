@@ -6,6 +6,41 @@
 
 # Changelog
 
+## 1.2.0
+
+- Six prompt sounds to choose from (chime, two-tone, drop, glass, double beep, soft) or a file of your own, with preview
+- Prompt timeout from 30 seconds to 1 hour, or no limit
+- “Ask again”: a prompt closed without a decision comes back after 5, 15, 30 or 60 minutes, even if the program does not try again
+- Prompt with decision help: a check box shows signature, reachability from outside, destination and path, followed by the verdict “Nothing unusual” or “Take a closer look before you allow”
+- On-screen alerts and the update window in the same card style as the prompt
+- Home page with a large status line: “Protected” with the number of allowed and blocked programs
+- Looks like the other Gimbo apps: settings in tabs (general, prompts, alerts, system, backups), grey icons, indigo accent like the app icon
+- “More Gimbo apps” removed (tray menu, About page, setting)
+- Tray menu tidied up: settings and help now sit together at the bottom
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-13.svg" alt="13 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Autostart-0EA5E9?style=flat-square" alt="Autostart"></picture> | Autostart could not be turned on for the installed Gimbo Wall (“Autostart not possible”), and 1.1.0 removed an existing autostart task: the protection of the program folder was misread |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | “Allow temporarily” on a permanently allowed rule turned it into one that ran out and was then deleted; the entry now only appears on blocked or already time-limited rules |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Windows programs such as ping or notepad were trusted only because of their folder; Gimbo Wall now checks their real signature in the Windows catalog and shows the publisher |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Long program paths on the prompt cut off the program name itself, the path now wraps |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The description in the Notifications header was cut off in German |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Direction, PID and country in the connection list were cut off (“Outbou…”) |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | In a small window the entry count of the connection log disappeared, the search box now gives way |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Setting titles (such as “Widget shortcut”) were cut off in a small window, they now wrap |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The “apps · IPs” line in the statistics and the first-connection alert were cut off |
+| <picture><img src="https://img.shields.io/badge/Language-F59E0B?style=flat-square" alt="Language"></picture> | Help and FAQ always opened the English page, now the one in the interface language; “Changelog” shows the whole history instead of only the newest release |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | With the Windows service running, the home page showed “Protection off” with a green dot; it now shows “Protected” with “Controlled by the service” |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The footer always said “Admin privileges active”, even without admin privileges |
+| <picture><img src="https://img.shields.io/badge/Language-F59E0B?style=flat-square" alt="Language"></picture> | Statistics showed “Outbound (Outbound)”; it now simply reads “Outbound” and “Inbound” |
+
+</details>
+
 ## 1.1.0
 
 - German UI: German and English to choose from (instead of English and Spanish), on German Windows Gimbo Wall starts in German

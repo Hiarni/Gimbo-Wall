@@ -12,7 +12,6 @@ using GimboWall.Common.Models;
 using GimboWall.Service.Wfp;
 using GimboWall.UI.Services;
 using Brush = System.Windows.Media.Brush;
-using Color = System.Windows.Media.Color;
 using UserControl = System.Windows.Controls.UserControl;
 
 namespace GimboWall.UI.Popup;
@@ -36,7 +35,7 @@ public partial class PromptCardControl : UserControl
         DataContext = this;
 
         _identity = isPreview
-            ? new AppIdentityInfo("DemoApp.exe", "Demo App", "Demo Software", true, false, false)
+            ? new AppIdentityInfo("DemoApp.exe", "Demo App", "Demo Software", true)
             : AppIdentity.Resolve(ev.AppPath);
 
         _feedbackTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.6) };
@@ -47,7 +46,7 @@ public partial class PromptCardControl : UserControl
         };
 
         ApplyCopy();
-        ApplyIdentity(ev.AppPath);
+        ApplyIdentity();
         ApplyDirection(ev);
         ApplyEndpoint(ev);
         ApplyButtonRoles(ev.Direction == Direction.Inbound);
@@ -111,109 +110,72 @@ public partial class PromptCardControl : UserControl
                 ProcessIdentity.GetImagePath(pid) == null ? null : ProcessIdentity.GetListeningPorts(pid)).ConfigureAwait(true);
             if (ports == null || !IsLoaded) return;
 
-            if (ports.Count == 0)
-            {
-                NoListenLbl.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                var shown = string.Join(", ", ports.Take(4).Select(p => $"{p.Protocol} {p.Port}"));
-                if (ports.Count > 4) shown += $", +{ports.Count - 4}";
-                ListenWarnLbl.Text = Strings.T("ListensForInbound", shown);
-                ListenWarn.Visibility = Visibility.Visible;
-                AlsoInboundChk.Visibility = Visibility.Visible;
-            }
+            var shown = string.Join(", ", ports.Take(4).Select(p => $"{p.Protocol} {p.Port}"));
+            if (ports.Count > 4) shown += $", +{ports.Count - 4}";
+            ApplyListening(ports.Count, shown);
             // The card grew under the pointer: reposition the stack and hold the allow buttons off.
             (Window.GetWindow(this) as PromptStackWindow)?.RecalculateLayoutAndPosition();
         }
         catch { }
     }
 
-    private void ApplyIdentity(string appPath)
+    private void ApplyListening(int count, string shown)
     {
-        _identity = IsPreview
-            ? new AppIdentityInfo("DemoApp.exe", "Demo App", "Demo Software", true, false, false)
-            : AppIdentity.Resolve(appPath);
+        _listens = count > 0;
+        NoListenRow.Visibility = _listens ? Visibility.Collapsed : Visibility.Visible;
+        ListenWarn.Visibility = AlsoInboundChk.Visibility = _listens ? Visibility.Visible : Visibility.Collapsed;
+        if (_listens) ListenWarnLbl.Text = Strings.T("ListensForInbound", shown);
+        UpdateRecommendation();
+    }
 
-        TitleLbl.Text = _identity.ProductName;
+    private bool _trusted;
+    private bool _listens;
 
+    private void ApplyIdentity()
+    {
         var inbound = Event.Direction == Direction.Inbound;
-        var sameName = _identity.ProductName.Equals(_identity.FileName, StringComparison.OrdinalIgnoreCase);
-        if (sameName)
-            AppLbl.Text = inbound ? Strings.T("WantsInbound") : Strings.T("WantsToConnect");
-        else if (inbound)
-            AppLbl.Text = Strings.T("AppWantsInbound", _identity.FileName);
-        else
-            AppLbl.Text = Strings.T("AppWantsToConnect", _identity.FileName);
+        TitleLbl.Text = Strings.T(inbound ? "AppWantsInbound" : "AppWantsToConnect", _identity.ProductName);
 
-        string badge;
-        bool trusted = _identity.IsMicrosoft || _identity.IsSystemPath || _identity.IsSigned;
-        if (_identity.IsMicrosoft && _identity.IsSigned)
-            badge = Strings.T("SignedMicrosoft");
-        else if (_identity.IsSystemPath)
-            badge = Strings.T("WindowsSystem");
-        else if (_identity.IsSigned && !string.IsNullOrEmpty(_identity.Publisher))
-            badge = Strings.T("SignedBy", Truncate(_identity.Publisher!, 36));
+        // Green only for a verified signature, embedded or from a signed Windows catalog.
+        _trusted = _identity.IsSigned;
+        if (_identity.IsSigned && !string.IsNullOrEmpty(_identity.Publisher))
+            PublisherLbl.Text = Strings.T("SignedBy", _identity.Publisher!);
         else if (_identity.IsSigned)
-            badge = Strings.T("Signed");
+            PublisherLbl.Text = Strings.T("Signed");
         else
-            badge = Strings.T("Unsigned");
+            PublisherLbl.Text = Strings.T("NoValidSignature");
+        SetState(SigIcon, null, _trusted);
+        PublisherLbl.SetResourceReference(TextBlock.ForegroundProperty, _trusted ? "TextBrush" : "BadgeWarnFgBrush");
+        UpdateRecommendation();
+    }
 
-        PublisherLbl.Text = badge;
-        var isLight = App.Settings?.Theme == GimboWall.Common.Settings.AppTheme.Light;
-        if (trusted)
-        {
-            var fgColor = isLight ? Color.FromRgb(29, 78, 216) : Color.FromRgb(0, 229, 255);
-            var fgBrush = new SolidColorBrush(fgColor);
-            PublisherPill.Background = new SolidColorBrush(Color.FromArgb(isLight ? (byte)30 : (byte)40, fgColor.R, fgColor.G, fgColor.B));
-            PublisherPill.BorderBrush = new SolidColorBrush(Color.FromArgb(isLight ? (byte)90 : (byte)80, fgColor.R, fgColor.G, fgColor.B));
-            PublisherPill.BorderThickness = new Thickness(1);
-            PublisherLbl.Foreground = fgBrush;
-        }
-        else
-        {
-            PublisherPill.Background = (Brush)FindResource("BadgeWarnBgBrush");
-            PublisherPill.BorderBrush = (Brush)FindResource("BadgeWarnFgBrush");
-            PublisherPill.BorderThickness = new Thickness(1);
-            PublisherLbl.Foreground = (Brush)FindResource("BadgeWarnFgBrush");
-        }
+    private void UpdateRecommendation()
+    {
+        var harmless = _trusted && !_listens && Event.Direction != Direction.Inbound;
+        RecommendLbl.Text = Strings.T(harmless ? "PromptLooksFine" : "PromptLookCloser");
+        SetState(RecommendIcon, RecommendLbl, harmless);
+    }
 
-        if (inbound)
-            AppLbl.Foreground = (Brush)FindResource("BadgeBlockFgBrush");
+    /// <summary>Green check or orange warning, from the theme brushes so every design follows.</summary>
+    private void SetState(System.Windows.Shapes.Path icon, TextBlock? label, bool ok)
+    {
+        var brush = ok ? "BadgeAllowFgBrush" : "BadgeWarnFgBrush";
+        icon.Data = (Geometry)FindResource(ok ? "CheckGeo" : "WarnGeo");
+        icon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, brush);
+        label?.SetResourceReference(TextBlock.ForegroundProperty, brush);
     }
 
     private void ApplyDirection(ConnectionEvent ev)
     {
-        var isLight = App.Settings?.Theme == GimboWall.Common.Settings.AppTheme.Light;
-
-        if (ev.Direction == Direction.Inbound)
-        {
-            var fgColor = isLight ? Color.FromRgb(126, 34, 206) : Color.FromRgb(192, 132, 252);
-            var fg = new SolidColorBrush(fgColor);
-            DirectionPill.Background = new SolidColorBrush(Color.FromArgb(isLight ? (byte)30 : (byte)45, fgColor.R, fgColor.G, fgColor.B));
-            DirectionPill.BorderBrush = new SolidColorBrush(Color.FromArgb(isLight ? (byte)90 : (byte)90, fgColor.R, fgColor.G, fgColor.B));
-            DirectionPill.BorderThickness = new Thickness(1);
-            DirectionPillText.Foreground = fg;
-            DirectionPillText.Text = Strings.T("Inbound");
-            DirectionArrow.Stroke = fg;
-            DirectionArrow.Fill = System.Windows.Media.Brushes.Transparent;
-            DirectionArrow.Data = Geometry.Parse("M 5 1.5 L 5 11 M 5 11 L 1.6 6.7 M 5 11 L 8.4 6.7");
-            InboundWarn.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            var fgColor = isLight ? Color.FromRgb(29, 78, 216) : Color.FromRgb(0, 229, 255);
-            var fgBrush = new SolidColorBrush(fgColor);
-            DirectionPill.Background = new SolidColorBrush(Color.FromArgb(isLight ? (byte)30 : (byte)40, fgColor.R, fgColor.G, fgColor.B));
-            DirectionPill.BorderBrush = new SolidColorBrush(Color.FromArgb(isLight ? (byte)90 : (byte)80, fgColor.R, fgColor.G, fgColor.B));
-            DirectionPill.BorderThickness = new Thickness(1);
-            DirectionPillText.Foreground = fgBrush;
-            DirectionPillText.Text = Strings.T("Outbound");
-            DirectionArrow.Stroke = fgBrush;
-            DirectionArrow.Fill = System.Windows.Media.Brushes.Transparent;
-            DirectionArrow.Data = Geometry.Parse("M 5 11 L 5 1.5 M 5 1.5 L 1.6 5.8 M 5 1.5 L 8.4 5.8");
-            InboundWarn.Visibility = Visibility.Collapsed;
-        }
+        var inbound = ev.Direction == Direction.Inbound;
+        var brush = inbound ? "BadgeBlockFgBrush" : "AccentBrush";
+        DirectionPillText.SetResourceReference(TextBlock.ForegroundProperty, brush);
+        DirectionArrow.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, brush);
+        DirectionPillText.Text = Strings.T(inbound ? "Inbound" : "Outbound");
+        DirectionArrow.Data = Geometry.Parse(inbound
+            ? "M 5 1.5 L 5 11 M 5 11 L 1.6 6.7 M 5 11 L 8.4 6.7"
+            : "M 5 11 L 5 1.5 M 5 1.5 L 1.6 5.8 M 5 1.5 L 8.4 5.8");
+        InboundWarn.Visibility = inbound ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ApplyEndpoint(ConnectionEvent ev, string? host = null)
@@ -345,7 +307,4 @@ public partial class PromptCardControl : UserControl
         _feedbackTimer.Stop();
         _feedbackTimer.Start();
     }
-
-    private static string Truncate(string value, int max) =>
-        value.Length <= max ? value : value[..(max - 1)] + "…";
 }

@@ -94,7 +94,10 @@ public class PromptManager
         {
             // "Not now": keep the app pending (the engine already holds its traffic)
             // but save no verdict, so the next connection attempt asks again later.
-            _snoozeUntil[key] = DateTime.UtcNow + RepromptCooldown;
+            var minutes = App.Settings.PromptReminderMinutes;
+            var due = DateTime.UtcNow + (minutes > 0 ? TimeSpan.FromMinutes(minutes) : RepromptCooldown);
+            _snoozeUntil[key] = due;
+            if (minutes > 0) ScheduleReminder(card.Event, key, due);
         }
         else
         {
@@ -145,6 +148,40 @@ public class PromptManager
                 _verdictGate.Release();
             }
         });
+    }
+
+    /// <summary>
+    /// Shows the prompt again once the reminder time is up, even if the app made no new attempt.
+    /// A decision in between, a later "not now" (new due time) or the app having quit cancels it.
+    /// </summary>
+    private void ScheduleReminder(ConnectionEvent ev, string key, DateTime due)
+    {
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = due - DateTime.UtcNow };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (!_snoozeUntil.TryGetValue(key, out var current) || current != due) return;
+            if (_svc == null || !IsStillUndecided(_svc, ev)) return;
+            _snoozeUntil.Remove(key);
+            Enqueue(ev);
+        };
+        timer.Start();
+    }
+
+    private static bool IsStillUndecided(FirewallService svc, ConnectionEvent ev)
+    {
+        if (svc.Store.TryGet(ev.AppPath, out var rule) && !rule.AsksFor(ev.Direction)) return false;
+        if (svc.TryGetSession(ev.AppPath, ev.ProcessId, out _)) return false;
+        try
+        {
+            // shortcut: a reused PID of another program would still count as running; harmless, the prompt names the app.
+            using var p = System.Diagnostics.Process.GetProcessById(ev.ProcessId);
+            return !p.HasExited;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public void ShowPreview(PopupPosition position, int monitorIndex)

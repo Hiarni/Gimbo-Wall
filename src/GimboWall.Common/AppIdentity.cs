@@ -11,9 +11,7 @@ public sealed record AppIdentityInfo(
     string FileName,
     string ProductName,
     string? Publisher,
-    bool IsSigned,
-    bool IsMicrosoft,
-    bool IsSystemPath);
+    bool IsSigned);
 
 public static class AppIdentity
 {
@@ -23,9 +21,6 @@ public static class AppIdentity
     // forge both, upgrade to a content hash if that ever matters.
     private static readonly ConcurrentDictionary<string, (DateTime WriteTime, long Length, bool Signed, string? Publisher)> Signatures = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The folders only Windows can write to. %WINDIR% itself is not one of them (Temp, Tasks…).</summary>
-    private static readonly string[] SystemFolders = BuildSystemFolders();
-
     /// <summary>
     /// Full identity including the verified signature. Checking the signature hashes the
     /// whole file, so lists use <see cref="ResolveName"/> instead.
@@ -33,20 +28,19 @@ public static class AppIdentity
     public static AppIdentityInfo Resolve(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
-            return new AppIdentityInfo("unknown", "unknown", null, false, false, false);
+            return new AppIdentityInfo("unknown", "unknown", null, false);
 
         try
         {
             var (fileName, productName) = Names.GetOrAdd(path, ReadNames);
-            var systemPath = IsWindowsSystemPath(path);
             var (signed, publisher) = GetSignature(path);
-            return new AppIdentityInfo(fileName, productName, publisher, signed, signed && IsMicrosoftSigner(publisher), systemPath);
+            return new AppIdentityInfo(fileName, productName, publisher, signed);
         }
         catch
         {
             var fn = Path.GetFileName(path);
             if (string.IsNullOrEmpty(fn)) fn = path;
-            return new AppIdentityInfo(fn, fn, null, false, false, false);
+            return new AppIdentityInfo(fn, fn, null, false);
         }
     }
 
@@ -122,14 +116,27 @@ public static class AppIdentity
         var writeTime = File.GetLastWriteTimeUtc(file.SafeFileHandle);
         var length = file.Length;
         var signed = HasTrustedEmbeddedSignature(path, file.SafeFileHandle);
-        var publisher = signed ? TryExtractSigner(path) : null;
+        string? publisher;
+        if (signed)
+        {
+            publisher = TryExtractSigner(path);
+        }
+        else
+        {
+            // Most Windows files carry no signature of their own; a signed system catalog vouches for their hash.
+            var catalog = FindTrustedCatalog(path, file.SafeFileHandle);
+            signed = catalog != null;
+            publisher = catalog != null ? TryExtractSigner(catalog) : null;
+        }
+        // One name for the Windows signer, embedded or via catalog, so a file moving between the two is no signer change.
+        if (string.Equals(publisher, "Microsoft Windows Publisher", StringComparison.OrdinalIgnoreCase)) publisher = "Microsoft Windows";
         Signatures[path] = (writeTime, length, signed, publisher);
         return (signed, publisher);
     }
 
     /// <summary>
     /// WinVerifyTrust on the embedded Authenticode signature, offline (no revocation or URL
-    /// fetch). Catalog-signed Windows files report false here; they are shown via the system path.
+    /// fetch). Catalog-signed Windows files report false here; <see cref="FindTrustedCatalog"/> covers them.
     /// </summary>
     internal static bool HasTrustedEmbeddedSignature(string path, SafeFileHandle handle)
     {
@@ -148,18 +155,7 @@ public static class AppIdentity
             fileInfoPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WINTRUST_FILE_INFO>());
             Marshal.StructureToPtr(fileInfo, fileInfoPtr, false);
 
-            var data = new WINTRUST_DATA
-            {
-                cbStruct = (uint)Marshal.SizeOf<WINTRUST_DATA>(),
-                dwUIChoice = WTD_UI_NONE,
-                fdwRevocationChecks = WTD_REVOKE_NONE,
-                dwUnionChoice = WTD_CHOICE_FILE,
-                pFile = fileInfoPtr,
-                dwStateAction = WTD_STATEACTION_IGNORE,
-                dwProvFlags = WTD_REVOCATION_CHECK_NONE | WTD_CACHE_ONLY_URL_RETRIEVAL,
-            };
-            var action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
-            return WinVerifyTrust(IntPtr.Zero, ref action, ref data) == 0;
+            return Verify(WTD_CHOICE_FILE, fileInfoPtr);
         }
         catch
         {
@@ -173,9 +169,98 @@ public static class AppIdentity
         }
     }
 
-    private static bool IsMicrosoftSigner(string? publisher) =>
-        string.Equals(publisher, "Microsoft Corporation", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(publisher, "Microsoft Windows", StringComparison.OrdinalIgnoreCase);
+    private static bool Verify(uint unionChoice, IntPtr info)
+    {
+        var data = new WINTRUST_DATA
+        {
+            cbStruct = (uint)Marshal.SizeOf<WINTRUST_DATA>(),
+            dwUIChoice = WTD_UI_NONE,
+            fdwRevocationChecks = WTD_REVOKE_NONE,
+            dwUnionChoice = unionChoice,
+            pFile = info,
+            dwStateAction = WTD_STATEACTION_IGNORE,
+            dwProvFlags = WTD_REVOCATION_CHECK_NONE | WTD_CACHE_ONLY_URL_RETRIEVAL,
+        };
+        var action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
+        return WinVerifyTrust(IntPtr.Zero, ref action, ref data) == 0;
+    }
+
+    /// <summary>
+    /// Path of a system catalog that lists the file's hash and whose signature WinVerifyTrust
+    /// accepts, or null. Tries SHA256 catalogs first, then the older SHA1 ones.
+    /// </summary>
+    internal static string? FindTrustedCatalog(string path, SafeFileHandle handle)
+    {
+        foreach (var algorithm in new[] { "SHA256", "SHA1" })
+        {
+            IntPtr admin = IntPtr.Zero, catInfo = IntPtr.Zero;
+            try
+            {
+                if (!CryptCATAdminAcquireContext2(out admin, IntPtr.Zero, algorithm, IntPtr.Zero, 0)) continue;
+                uint size = 0;
+                CryptCATAdminCalcHashFromFileHandle2(admin, handle, ref size, null, 0);
+                if (size == 0) continue;
+                var hash = new byte[size];
+                if (!CryptCATAdminCalcHashFromFileHandle2(admin, handle, ref size, hash, 0)) continue;
+
+                var prev = IntPtr.Zero;
+                catInfo = CryptCATAdminEnumCatalogFromHash(admin, hash, size, 0, ref prev);
+                if (catInfo == IntPtr.Zero) continue;
+                var cat = new CATALOG_INFO { cbStruct = (uint)Marshal.SizeOf<CATALOG_INFO>() };
+                if (!CryptCATCatalogInfoFromContext(catInfo, ref cat, 0)) continue;
+
+                if (VerifyCatalogMember(cat.wszCatalogFile, path, handle, hash, admin)) return cat.wszCatalogFile;
+            }
+            catch
+            {
+                // Unreadable file or missing catalog service: not proven, try the next algorithm.
+            }
+            finally
+            {
+                if (catInfo != IntPtr.Zero) CryptCATAdminReleaseCatalogContext(admin, catInfo, 0);
+                if (admin != IntPtr.Zero) CryptCATAdminReleaseContext(admin, 0);
+            }
+        }
+        return null;
+    }
+
+    private static bool VerifyCatalogMember(string catalogPath, string path, SafeFileHandle handle, byte[] hash, IntPtr admin)
+    {
+        var catPtr = Marshal.StringToHGlobalUni(catalogPath);
+        var tagPtr = Marshal.StringToHGlobalUni(Convert.ToHexString(hash));
+        var pathPtr = Marshal.StringToHGlobalUni(path);
+        var hashPtr = Marshal.AllocHGlobal(hash.Length);
+        var infoPtr = IntPtr.Zero;
+        var added = false;
+        try
+        {
+            handle.DangerousAddRef(ref added);
+            Marshal.Copy(hash, 0, hashPtr, hash.Length);
+            var info = new WINTRUST_CATALOG_INFO
+            {
+                cbStruct = (uint)Marshal.SizeOf<WINTRUST_CATALOG_INFO>(),
+                pcwszCatalogFilePath = catPtr,
+                pcwszMemberTag = tagPtr,
+                pcwszMemberFilePath = pathPtr,
+                hMemberFile = handle.DangerousGetHandle(),
+                pbCalculatedFileHash = hashPtr,
+                cbCalculatedFileHash = (uint)hash.Length,
+                hCatAdmin = admin,
+            };
+            infoPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WINTRUST_CATALOG_INFO>());
+            Marshal.StructureToPtr(info, infoPtr, false);
+            return Verify(WTD_CHOICE_CATALOG, infoPtr);
+        }
+        finally
+        {
+            if (infoPtr != IntPtr.Zero) Marshal.FreeHGlobal(infoPtr);
+            Marshal.FreeHGlobal(hashPtr);
+            Marshal.FreeHGlobal(pathPtr);
+            Marshal.FreeHGlobal(tagPtr);
+            Marshal.FreeHGlobal(catPtr);
+            if (added) handle.DangerousRelease();
+        }
+    }
 
     private static string? TryExtractSigner(string path)
     {
@@ -189,7 +274,7 @@ public static class AppIdentity
             bool ok = CryptQueryObject(
                 CERT_QUERY_OBJECT_FILE,
                 path,
-                CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED,
+                CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED | CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED | CERT_QUERY_CONTENT_FLAG_CTL,
                 CERT_QUERY_FORMAT_FLAG_ALL,
                 0,
                 out _, out _, out _,
@@ -266,39 +351,6 @@ public static class AppIdentity
         product.Equals("Microsoft Windows Operating System", StringComparison.OrdinalIgnoreCase) ||
         product.Equals("Microsoft® Windows® Operating System", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// True only below System32, SysWOW64 or WinSxS. A plain substring test would also match
-    /// C:\Users\x\Windows\System32\, and %WINDIR% as a whole includes writable folders like Temp.
-    /// </summary>
-    internal static bool IsWindowsSystemPath(string path)
-    {
-        string full;
-        try { full = Path.GetFullPath(path); }
-        catch { return false; }
-        foreach (var folder in SystemFolders)
-        {
-            if (full.StartsWith(folder, StringComparison.OrdinalIgnoreCase)) return true;
-        }
-        return false;
-    }
-
-    private static string[] BuildSystemFolders()
-    {
-        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-        var folders = new List<string>();
-        foreach (var dir in new[]
-                 {
-                     Environment.SystemDirectory,
-                     string.IsNullOrEmpty(windows) ? "" : Path.Combine(windows, "SysWOW64"),
-                     string.IsNullOrEmpty(windows) ? "" : Path.Combine(windows, "WinSxS"),
-                 })
-        {
-            if (string.IsNullOrEmpty(dir)) continue;
-            folders.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir)) + Path.DirectorySeparatorChar);
-        }
-        return folders.ToArray();
-    }
-
     private static string? Clean(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
@@ -311,6 +363,7 @@ public static class AppIdentity
     private const uint WTD_UI_NONE = 2;
     private const uint WTD_REVOKE_NONE = 0;
     private const uint WTD_CHOICE_FILE = 1;
+    private const uint WTD_CHOICE_CATALOG = 2;
     private const uint WTD_STATEACTION_IGNORE = 0;
     private const uint WTD_REVOCATION_CHECK_NONE = 0x10;
     private const uint WTD_CACHE_ONLY_URL_RETRIEVAL = 0x1000;
@@ -342,13 +395,56 @@ public static class AppIdentity
         public IntPtr pSignatureSettings;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WINTRUST_CATALOG_INFO
+    {
+        public uint cbStruct;
+        public uint dwCatalogVersion;
+        public IntPtr pcwszCatalogFilePath;
+        public IntPtr pcwszMemberTag;
+        public IntPtr pcwszMemberFilePath;
+        public IntPtr hMemberFile;
+        public IntPtr pbCalculatedFileHash;
+        public uint cbCalculatedFileHash;
+        public IntPtr pcCatalogContext;
+        public IntPtr hCatAdmin;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct CATALOG_INFO
+    {
+        public uint cbStruct;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string wszCatalogFile;
+    }
+
     [DllImport("wintrust.dll", ExactSpelling = true)]
     private static extern int WinVerifyTrust(IntPtr hwnd, ref Guid pgActionID, ref WINTRUST_DATA pWVTData);
+
+    [DllImport("wintrust.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern bool CryptCATAdminAcquireContext2(out IntPtr phCatAdmin, IntPtr pgSubsystem, string pwszHashAlgorithm, IntPtr pStrongHashPolicy, uint dwFlags);
+
+    [DllImport("wintrust.dll", ExactSpelling = true)]
+    private static extern bool CryptCATAdminCalcHashFromFileHandle2(IntPtr hCatAdmin, SafeFileHandle hFile, ref uint pcbHash, byte[]? pbHash, uint dwFlags);
+
+    [DllImport("wintrust.dll", ExactSpelling = true)]
+    private static extern IntPtr CryptCATAdminEnumCatalogFromHash(IntPtr hCatAdmin, byte[] pbHash, uint cbHash, uint dwFlags, ref IntPtr phPrevCatInfo);
+
+    [DllImport("wintrust.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern bool CryptCATCatalogInfoFromContext(IntPtr hCatInfo, ref CATALOG_INFO psCatInfo, uint dwFlags);
+
+    [DllImport("wintrust.dll", ExactSpelling = true)]
+    private static extern bool CryptCATAdminReleaseCatalogContext(IntPtr hCatAdmin, IntPtr hCatInfo, uint dwFlags);
+
+    [DllImport("wintrust.dll", ExactSpelling = true)]
+    private static extern bool CryptCATAdminReleaseContext(IntPtr hCatAdmin, uint dwFlags);
     #endregion
 
     #region Win32 Crypto P/Invoke
     private const int CERT_QUERY_OBJECT_FILE = 1;
     private const int CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED = 1 << 10;
+    private const int CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED = 1 << 8;
+    private const int CERT_QUERY_CONTENT_FLAG_CTL = 1 << 5;
     private const int CERT_QUERY_FORMAT_FLAG_ALL = 0x0E;
     private const int CMSG_SIGNER_CERT_INFO_PARAM = 7;
     private const int X509_ASN_ENCODING = 0x00000001;

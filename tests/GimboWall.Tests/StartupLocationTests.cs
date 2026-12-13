@@ -8,7 +8,7 @@ public class StartupLocationTests
     // Like %ProgramFiles%: administrators, SYSTEM and TrustedInstaller change it, users only read and run.
     private const string ProgramFiles =
         "O:BAG:BAD:(A;;FA;;;BA)(A;OICIIO;GA;;;BA)(A;;FA;;;SY)(A;OICIIO;GA;;;SY)(A;OICIIO;GA;;;CO)" +
-        "(A;;0x1200a9;;;BU)(A;OICIIO;GXGR;;;BU)(A;;FA;;;S-1-5-80-956008885-3418522649-1831038044-1850803111-3612291000)";
+        "(A;;0x1200a9;;;BU)(A;OICIIO;GXGR;;;BU)(A;;FA;;;S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464)";
 
     private static bool IsProtected(string sddl)
     {
@@ -21,6 +21,15 @@ public class StartupLocationTests
     public void AFolderOnlyAdministratorsCanChangeIsSafe()
     {
         Assert.True(IsProtected(ProgramFiles));
+    }
+
+    // The SDDL above is hand-written; only the real folder proves the TrustedInstaller SID (1.1.0 had a wrong one
+    // and removed the autostart task of every installed copy).
+    [Fact]
+    public void TheRealProgramFilesFolderIsSafe()
+    {
+        var programFiles = new DirectoryInfo(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
+        Assert.True(StartupHelper.IsProtectedFromNonAdmins(programFiles.GetAccessControl()));
     }
 
     [Fact]

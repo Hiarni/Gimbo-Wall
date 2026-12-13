@@ -22,6 +22,7 @@ public partial class PromptStackWindow : Window
     private readonly DispatcherTimer _countdownTimer;
     private readonly Action _guardAllowButtons;
     private readonly bool _autoBlockEnabled;
+    private readonly int _timeoutSeconds; // 0 = waits until the user decides
     private int _remaining = DefaultTimeoutSeconds;
     private bool _countdownPaused;
     private bool _isClosing;
@@ -38,9 +39,9 @@ public partial class PromptStackWindow : Window
         Title = Strings.T("WindowNetworkPrompts");
 
         var settings = App.Settings;
-        var timeoutSeconds = Math.Clamp(settings?.PopupAutoBlockSeconds ?? DefaultTimeoutSeconds, 15, 3600);
-        _autoBlockEnabled = !isPreview && (settings?.PopupAutoBlockEnabled ?? false);
-        _remaining = timeoutSeconds;
+        _timeoutSeconds = AppSettings.NormalizePromptTimeout(settings?.PopupAutoBlockSeconds ?? DefaultTimeoutSeconds);
+        _autoBlockEnabled = !isPreview && _timeoutSeconds > 0 && (settings?.PopupAutoBlockEnabled ?? false);
+        _remaining = _timeoutSeconds;
 
         SourceInitialized += (_, _) => PopupWindowHelper.ApplyNoActivateChrome(this);
         Loaded += OnLoaded;
@@ -62,6 +63,10 @@ public partial class PromptStackWindow : Window
         if (IsPreview)
         {
             SettingsBtn.Visibility = Visibility.Collapsed;
+            CountdownBadge.Visibility = Visibility.Collapsed;
+        }
+        else if (_timeoutSeconds == 0)
+        {
             CountdownBadge.Visibility = Visibility.Collapsed;
         }
         else
@@ -89,7 +94,7 @@ public partial class PromptStackWindow : Window
     {
         RecalculateLayoutAndPosition();
         if (IsPreview) return;
-        if (!_countdownTimer.IsEnabled)
+        if (!_countdownTimer.IsEnabled && _timeoutSeconds > 0)
             _countdownTimer.Start();
     }
 
@@ -110,7 +115,7 @@ public partial class PromptStackWindow : Window
         // Reset countdown to give full time for newly added items
         if (!IsPreview)
         {
-            _remaining = Math.Clamp(App.Settings?.PopupAutoBlockSeconds ?? DefaultTimeoutSeconds, 15, 3600);
+            _remaining = _timeoutSeconds;
             UpdateCountdownLabel();
         }
 

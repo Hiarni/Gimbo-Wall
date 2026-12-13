@@ -1,81 +1,73 @@
 <Window x:Class="GimboWall.UI.Popup.FirstActivityToast"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:conv="clr-namespace:GimboWall.UI.Converters"
-        Title="Gimbo Wall" Height="180" Width="460" WindowStyle="None" ResizeMode="NoResize"
+        Title="Gimbo Wall" Width="460" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize"
         Topmost="True" Background="Transparent" AllowsTransparency="True" ShowInTaskbar="False" WindowStartupLocation="Manual"
         TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" TextOptions.TextHintingMode="Fixed"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         FontFamily="Segoe UI Variable Text, Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, sans-serif">
     <Window.Resources>
-        <conv:PathToIconConverter x:Key="PathToIconConverter"/>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/GimboWall;component/Popup/PopupStyles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </Window.Resources>
 
-    <!-- Outer buffer for clean anti-aliased corners -->
+    <!-- Outer buffer for the shadow and clean anti-aliased corners -->
     <Grid>
-        <Border Margin="20" CornerRadius="14" Background="{DynamicResource CardBrush}" IsHitTestVisible="False">
+        <Border Margin="20" CornerRadius="12" Background="{DynamicResource CardBrush}" IsHitTestVisible="False">
             <Border.Effect>
                 <DropShadowEffect Color="Black" Opacity="0.5" BlurRadius="16" ShadowDepth="4"/>
             </Border.Effect>
         </Border>
-        <Border Margin="20" CornerRadius="14" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderLightBrush}" BorderThickness="1" Padding="0" SnapsToDevicePixels="True" UseLayoutRounding="True">
-        <Grid Margin="14,12">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-
-            <!-- Top Header: GlassWire style NEW badge + Title + Timestamp + Close -->
-            <Grid Grid.Row="0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <!-- GlassWire style circular green NEW badge -->
-                <Border CornerRadius="6" Background="#2E7D32" BorderBrush="#81C784" BorderThickness="1" Padding="6,2" VerticalAlignment="Center" Margin="0,0,10,0">
-                    <TextBlock x:Name="NewBadgeLbl" Text="NEW" FontSize="9" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Border>
-
-                <!-- Title -->
-                <TextBlock x:Name="TitleLbl" Grid.Column="1" Text="Primera Actividad de Red" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
-
-                <!-- Timestamp -->
-                <TextBlock x:Name="TimeLbl" Grid.Column="2" Text="Ahora" FontSize="11" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-
-                <!-- Close Button -->
-                <Button x:Name="CloseBtn" Grid.Column="3" Content="✕" Width="22" Height="22" Background="Transparent" Foreground="{DynamicResource SubTextBrush}" BorderThickness="0" Cursor="Hand" Click="Close_Click"/>
-            </Grid>
-
-            <!-- Body: App Activity Details Card -->
-            <Border Grid.Row="1" Background="{DynamicResource CardSecondaryBrush}" CornerRadius="8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="10,8" Margin="0,10,0,0" VerticalAlignment="Center">
+        <Border Margin="20" Style="{StaticResource PopupCard}">
+            <StackPanel>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-
-                    <!-- App Icon -->
-                    <Image Source="{Binding Event.AppPath, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource PathToIconConverter}}" Width="24" Height="24" VerticalAlignment="Center" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
-
-                    <!-- Description & Network Endpoint -->
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock x:Name="DescLbl" Text="Primera conexión iniciada por el programa." Foreground="{DynamicResource TextBrush}" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <Image Style="{StaticResource PopupAppIcon}"
+                           Source="{Binding Event.AppPath, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource PathToIconConverter}}"/>
+                    <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                        <TextBlock x:Name="TitleLbl" Style="{StaticResource PopupTitle}"/>
                         <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
-                            <Border x:Name="DirectionPill" CornerRadius="4" Padding="5,1" Margin="0,0,6,0" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <Path x:Name="DirectionArrow" Width="10" Height="11" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,4,0" Fill="Transparent" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 5 11 L 5 1.5 M 5 1.5 L 1.6 5.8 M 5 1.5 L 8.4 5.8"/>
-                                    <TextBlock x:Name="DirectionPillText" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
-                                </StackPanel>
+                            <Border Style="{StaticResource PopupTag}" Background="{DynamicResource BadgeAllowBgBrush}" BorderBrush="{DynamicResource BadgeAllowFgBrush}">
+                                <TextBlock x:Name="NewBadgeLbl" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BadgeAllowFgBrush}" VerticalAlignment="Center"/>
                             </Border>
-                            <TextBlock x:Name="EndpointLbl" Text="TCP • 142.250.190.46:443" Foreground="{DynamicResource SubTextBrush}" FontSize="10.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="TimeLbl" Style="{StaticResource PopupSubLine}"/>
                         </StackPanel>
                     </StackPanel>
+                    <Button x:Name="CloseBtn" Grid.Column="2" Style="{StaticResource PopupGhostButton}" Margin="0,-3,-6,0" Click="Close_Click">
+                        <Path Width="9" Height="9" Stretch="Uniform" Data="M 1 1 L 9 9 M 9 1 L 1 9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                    </Button>
                 </Grid>
-            </Border>
-        </Grid>
+
+                <Border Style="{StaticResource PopupCheckPanel}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="22"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Path Style="{StaticResource PopupStateIcon}" Data="{StaticResource InfoGeo}"/>
+                            <TextBlock x:Name="DescLbl" Grid.Column="1" Style="{StaticResource PopupCheckText}"/>
+                        </Grid>
+                        <Grid Margin="0,7,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="22"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Path x:Name="DirectionArrow" Width="8" Height="10" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="3,3,0,0" Fill="Transparent" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                            <TextBlock x:Name="DirectionPillText" Grid.Column="1" Style="{StaticResource PopupCheckText}" FontWeight="SemiBold" Margin="0,0,5,0"/>
+                            <TextBlock x:Name="EndpointLbl" Grid.Column="2" Style="{StaticResource PopupCheckText}" Foreground="{DynamicResource SubTextBrush}"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </Border>
     </Grid>
 </Window>

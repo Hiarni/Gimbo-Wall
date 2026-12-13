@@ -31,7 +31,6 @@
     <Resource Include="GimboWall.ico" />
     <Resource Include="Assets\GimboWall.ico" />
     <Resource Include="Assets\GimboWall.png" />
-    <Resource Include="Assets\Suite\*.png" />
   </ItemGroup>
 
 </Project>

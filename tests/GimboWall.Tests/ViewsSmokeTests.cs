@@ -169,7 +169,7 @@ public class ViewsSmokeTests
     }
 
     [Fact]
-    public void AboutView_InlineUpdateBannerAndRecommendationsVisibilityWorkOnSta()
+    public void AboutView_InlineUpdateBannerWorksOnSta()
     {
         RunOnSta(() =>
         {
@@ -178,12 +178,8 @@ public class ViewsSmokeTests
             var view = new AboutView(settings);
             view.Activate();
 
-            Assert.Equal(Visibility.Visible, view.SuiteSection.Visibility);
             Assert.Equal(Visibility.Collapsed, view.UpdateStatusBanner.Visibility);
 
-            settings.ShowAppRecommendations = false;
-            view.Activate();
-            Assert.Equal(Visibility.Collapsed, view.SuiteSection.Visibility);
 
             var current = UpdateService.GetCurrentVersion();
             view.ApplyCheckResult(new UpdateCheckResult(
@@ -245,7 +241,7 @@ public class ViewsSmokeTests
                     ### <img src="gb.svg" width="18" alt="GB"> English
                     * **Faster** searches
                     """);
-                var root = Assert.IsType<Border>(notice.Content);
+                var root = notice.CardRoot;
 
                 foreach (var theme in Enum.GetValues<AppTheme>())
                 {
@@ -281,7 +277,7 @@ public class ViewsSmokeTests
                         root.Arrange(new Rect(0, 0, 480, root.DesiredSize.Height));
                         root.UpdateLayout();
                         var surface = Assert.IsType<System.Windows.Media.SolidColorBrush>(root.Background);
-                        var expected = System.Windows.Media.ColorConverter.ConvertFromString(ThemeManager.Get(theme).CardSecondary);
+                        var expected = System.Windows.Media.ColorConverter.ConvertFromString(ThemeManager.Get(theme).Card);
                         Assert.Equal(expected, surface.Color);
                         Assert.True(notice.PrimaryButton.ActualWidth > 0);
                     }
@@ -291,7 +287,7 @@ public class ViewsSmokeTests
                     UpdatePhase.Available, default, false, false, null);
                 Assert.False(notice.PrimaryButton.IsEnabled);
                 Assert.Equal(Visibility.Visible, notice.NotesUnavailable.Visibility);
-                Assert.Equal(Visibility.Visible, notice.ErrorText.Visibility);
+                Assert.Equal(Visibility.Visible, notice.ErrorRow.Visibility);
             }
             finally
             {

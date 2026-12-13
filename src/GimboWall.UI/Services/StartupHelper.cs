@@ -85,7 +85,7 @@ public static class StartupHelper
         new(WellKnownSidType.BuiltinAdministratorsSid, null),
         new(WellKnownSidType.LocalSystemSid, null),
         new(WellKnownSidType.CreatorOwnerSid, null),
-        new("S-1-5-80-956008885-3418522649-1831038044-1850803111-3612291000"), // TrustedInstaller
+        new("S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"), // TrustedInstaller
     ];
 
     // Write, append, delete, change permissions, take ownership, plus GENERIC_WRITE and GENERIC_ALL.

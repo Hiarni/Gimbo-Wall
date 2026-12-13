@@ -49,8 +49,8 @@ public partial class AppInfoToast : Window
         public required TextBlock CardTitleLbl { get; init; }
         public required Grid IconHost { get; init; }
         public required TextBlock DescLbl { get; init; }
-        public required Grid ProcessActionsPanel { get; init; }
-        public required Border FilePillBorder { get; init; }
+        public required StackPanel ActionsPanel { get; init; }
+        public required Border PathBox { get; init; }
         public required TextBlock PathLbl { get; init; }
         public required Button CopyPathBtn { get; init; }
     }
@@ -147,15 +147,9 @@ public partial class AppInfoToast : Window
     {
         var cardRoot = new Border
         {
-            CornerRadius = new CornerRadius(11),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(12, 10, 12, 10),
-            SnapsToDevicePixels = true,
-            UseLayoutRounding = true,
+            Style = (Style)FindResource("PopupCard"),
             Cursor = System.Windows.Input.Cursors.Hand
         };
-        cardRoot.SetResourceReference(Border.BackgroundProperty, "CardBrush");
-        cardRoot.SetResourceReference(Border.BorderBrushProperty, "BorderLightBrush");
 
         var outerGrid = new Grid();
         outerGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -222,124 +216,79 @@ public partial class AppInfoToast : Window
         Grid.SetRow(cardHeaderRow, 0);
         outerGrid.Children.Add(cardHeaderRow);
 
-        // Main card body (Icon + Message + Process Actions)
+        // Main card body: icon, message and quiet tools like the prompt card; the path goes into the check box.
         var bodyGrid = new Grid();
         bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var iconSquircle = new Border
-        {
-            Width = 42,
-            Height = 42,
-            CornerRadius = new CornerRadius(10),
-            BorderThickness = new Thickness(1),
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 12, 0),
-            SnapsToDevicePixels = true
-        };
-        iconSquircle.SetResourceReference(Border.BackgroundProperty, "CardSecondaryBrush");
-        iconSquircle.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+        bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        bodyGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        bodyGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var iconHost = new Grid
         {
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
+            Width = 22,
+            Height = 22,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 0, 10, 0)
         };
-        iconSquircle.Child = iconHost;
-        Grid.SetColumn(iconSquircle, 0);
-        bodyGrid.Children.Add(iconSquircle);
-
-        var rightGrid = new Grid { VerticalAlignment = VerticalAlignment.Center };
-        rightGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        rightGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        bodyGrid.Children.Add(iconHost);
 
         var descLbl = new TextBlock
         {
             FontSize = 12,
             FontWeight = FontWeights.Normal,
             TextWrapping = TextWrapping.Wrap,
-            LineHeight = 17
+            LineHeight = 17,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0)
         };
         descLbl.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        Grid.SetRow(descLbl, 0);
-        rightGrid.Children.Add(descLbl);
-
-        var processActionsPanel = new Grid { Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
-        processActionsPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        processActionsPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var filePillBorder = new Border
-        {
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(7, 3, 7, 3),
-            VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Left
-        };
-        filePillBorder.SetResourceReference(Border.BackgroundProperty, "CardSecondaryBrush");
-        filePillBorder.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
-
-        var filePillStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        var fileIconPath = new WpfPath
-        {
-            Data = Geometry.Parse("M 4 2 H 13 L 18 7 V 20 C 18 21.1 17.1 22 16 22 H 4 C 2.9 22 2 21.1 2 20 V 4 C 2 2.9 2.9 2 4 2 Z M 13 2 V 7 H 18"),
-            StrokeThickness = 1.2,
-            Width = 10,
-            Height = 11,
-            Stretch = Stretch.Uniform,
-            Margin = new Thickness(0, 0, 5, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Fill = System.Windows.Media.Brushes.Transparent
-        };
-        fileIconPath.SetResourceReference(Shape.StrokeProperty, "SubTextBrush");
-        filePillStack.Children.Add(fileIconPath);
-
-        var pathLbl = new TextBlock
-        {
-            FontSize = 10.5,
-            FontWeight = FontWeights.Medium,
-            VerticalAlignment = VerticalAlignment.Center,
-            MaxWidth = 180,
-            TextTrimming = TextTrimming.CharacterEllipsis
-        };
-        pathLbl.SetResourceReference(TextBlock.ForegroundProperty, "SubTextBrush");
-        filePillStack.Children.Add(pathLbl);
-        filePillBorder.Child = filePillStack;
-        Grid.SetColumn(filePillBorder, 0);
-        processActionsPanel.Children.Add(filePillBorder);
+        Grid.SetColumn(descLbl, 1);
+        bodyGrid.Children.Add(descLbl);
 
         var actionsStack = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(6, 0, 0, 0)
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, -3, -6, 0)
         };
-
         var searchBtn = CreateActionIconButton(
             "M6,1.2 C3.4,1.2 1.2,3.4 1.2,6 C1.2,8.6 3.4,10.8 6,10.8 C7.1,10.8 8.1,10.4 8.9,9.8 L11.1,12 L12,11.1 L9.8,8.9 C10.4,8.1 10.8,7.1 10.8,6 C10.8,3.4 8.6,1.2 6,1.2 Z M6,2.6 A3.4,3.4 0 1 0 6,9.4 A3.4,3.4 0 1 0 6,2.6 Z",
-            Strings.T("SearchOnline"),
-            new Thickness(0, 0, 4, 0));
+            Strings.T("SearchOnline"));
         var copyPathBtn = CreateActionIconButton(
             "M4.2,3.4 H9.6 V9.2 H4.2 Z M6.2,1.6 H11.6 V7.4 H10.2 V3 H6.2 Z",
-            Strings.T("CopyPath"),
-            new Thickness(0, 0, 4, 0));
+            Strings.T("CopyPath"));
         var openFolderBtn = CreateActionIconButton(
             "M1,3 L1,10 L11,10 L11,5 L6.2,5 L5.2,3 Z",
-            Strings.T("OpenFolder"),
-            new Thickness(0));
-
+            Strings.T("OpenFolder"));
         actionsStack.Children.Add(searchBtn);
         actionsStack.Children.Add(copyPathBtn);
         actionsStack.Children.Add(openFolderBtn);
-        Grid.SetColumn(actionsStack, 1);
-        processActionsPanel.Children.Add(actionsStack);
+        Grid.SetColumn(actionsStack, 2);
+        bodyGrid.Children.Add(actionsStack);
 
-        Grid.SetRow(processActionsPanel, 1);
-        rightGrid.Children.Add(processActionsPanel);
-
-        Grid.SetColumn(rightGrid, 1);
-        bodyGrid.Children.Add(rightGrid);
+        var pathBox = new Border { Style = (Style)FindResource("PopupCheckPanel") };
+        var pathRow = new Grid();
+        pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
+        pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        pathRow.Children.Add(new WpfPath
+        {
+            Style = (Style)FindResource("PopupStateIcon"),
+            Data = (Geometry)FindResource("FolderGeo")
+        });
+        var pathLbl = new TextBlock
+        {
+            Style = (Style)FindResource("PopupCheckText"),
+            FontSize = 10.5,
+            Margin = new Thickness(0, 1, 0, 0)
+        };
+        pathLbl.SetResourceReference(TextBlock.ForegroundProperty, "SubTextBrush");
+        Grid.SetColumn(pathLbl, 1);
+        pathRow.Children.Add(pathLbl);
+        pathBox.Child = pathRow;
+        Grid.SetRow(pathBox, 1);
+        Grid.SetColumnSpan(pathBox, 3);
+        bodyGrid.Children.Add(pathBox);
 
         Grid.SetRow(bodyGrid, 1);
         outerGrid.Children.Add(bodyGrid);
@@ -359,8 +308,8 @@ public partial class AppInfoToast : Window
             CardTitleLbl = cardTitleLbl,
             IconHost = iconHost,
             DescLbl = descLbl,
-            ProcessActionsPanel = processActionsPanel,
-            FilePillBorder = filePillBorder,
+            ActionsPanel = actionsStack,
+            PathBox = pathBox,
             PathLbl = pathLbl,
             CopyPathBtn = copyPathBtn
         };
@@ -391,23 +340,22 @@ public partial class AppInfoToast : Window
         return entry;
     }
 
-    private Button CreateActionIconButton(string pathData, string tooltip, Thickness margin)
+    private Button CreateActionIconButton(string pathData, string tooltip)
     {
         var btn = new Button
         {
-            Style = (Style)FindResource("ToastIconButton"),
-            ToolTip = tooltip,
-            Margin = margin
+            Style = (Style)FindResource("PopupGhostButton"),
+            ToolTip = tooltip
         };
         AutomationProperties.SetName(btn, tooltip);
         var path = new WpfPath
         {
             Data = Geometry.Parse(pathData),
             Stretch = Stretch.Uniform,
-            Width = 10,
-            Height = 10
+            Width = 11,
+            Height = 11
         };
-        path.SetResourceReference(Shape.FillProperty, "SubTextBrush");
+        path.SetBinding(Shape.FillProperty, new System.Windows.Data.Binding(nameof(Button.Foreground)) { Source = btn });
         btn.Content = path;
         return btn;
     }
@@ -419,16 +367,12 @@ public partial class AppInfoToast : Window
         PopulateIconHost(entry.IconHost, entry.AppPath, entry.BadgeType);
         FormatDescriptionText(entry.DescLbl, entry.Message);
 
-        if (!string.IsNullOrWhiteSpace(entry.AppPath))
+        var hasPath = !string.IsNullOrWhiteSpace(entry.AppPath);
+        entry.ActionsPanel.Visibility = entry.PathBox.Visibility = hasPath ? Visibility.Visible : Visibility.Collapsed;
+        if (hasPath)
         {
-            entry.ProcessActionsPanel.Visibility = Visibility.Visible;
-            entry.PathLbl.Text = Path.GetFileName(entry.AppPath);
-            entry.FilePillBorder.ToolTip = entry.AppPath;
+            entry.PathLbl.Text = entry.AppPath;
             entry.CopyPathBtn.ToolTip = Strings.T("CopyPath");
-        }
-        else
-        {
-            entry.ProcessActionsPanel.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -594,8 +538,8 @@ public partial class AppInfoToast : Window
             {
                 var img = new Image
                 {
-                    Width = 28,
-                    Height = 28,
+                    Width = 22,
+                    Height = 22,
                     Source = icon
                 };
                 RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);

@@ -27,12 +27,10 @@ public partial class AboutView : UserControl
         CheckError
     }
 
-    private const string RepoUrl = "https://github.com/Hiarni/Gimbo-Wall";
-    private const string WebsiteUrl = "https://github.com/Hiarni";
-    private const string WikiUrl = "https://github.com/Hiarni/Gimbo-Wall/blob/main/README.en.md";
+    private const string RepoUrl = HelpLinks.Repo;
+    private const string WebsiteUrl = HelpLinks.Website;
 
     private readonly AppSettings _settings;
-    private readonly IReadOnlyList<SuiteApp> _suiteApps = SuiteCatalog.Pick(5);
     private bool _isChecking;
     private InlineUpdateState _inlineState;
     private UpdateCheckResult? _lastResult;
@@ -70,7 +68,6 @@ public partial class AboutView : UserControl
 
     private void LoadContent()
     {
-        SuiteSection.Visibility = _settings.ShowAppRecommendations ? Visibility.Visible : Visibility.Collapsed;
         RefreshLanguage();
     }
 
@@ -84,9 +81,6 @@ public partial class AboutView : UserControl
         BackBtnText.Text = Strings.T("Back");
         AutomationProperties.SetName(BackBtn, Strings.T("Back"));
 
-        SuiteSectionLbl.Text = Strings.T("MoreAppsFromGimbo");
-        SuiteMoreBtn.Content = Strings.T("SeeMoreApps");
-        RefreshSuiteApps();
 
         UpdatesSectionLbl.Text = Strings.T("UpdatesMaintenance");
         CheckUpdateTitleLbl.Text = Strings.T("CheckUpdates");
@@ -116,41 +110,6 @@ public partial class AboutView : UserControl
         AutomationProperties.SetName(AboutFooterReleasesBtn, Strings.T("ViewReleases"));
     }
 
-    private void RefreshSuiteApps()
-    {
-        SuiteAppsHost.Children.Clear();
-        foreach (var app in _suiteApps)
-        {
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.UriSource = new Uri($"pack://application:,,,/GimboWall;component/Assets/Suite/{app.Slug}.png", UriKind.Absolute);
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.DecodePixelWidth = 96;
-            bitmap.EndInit();
-            bitmap.Freeze();
-
-            var image = new System.Windows.Controls.Image
-            {
-                Width = 28, Height = 28, Source = bitmap,
-                Stretch = Stretch.Uniform, Opacity = 0.78, IsHitTestVisible = false
-            };
-            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-            var button = new System.Windows.Controls.Button
-            {
-                Style = (Style)FindResource("SuiteAppButton"), Content = image,
-                ToolTip = $"{app.Name}: {Strings.T(app.PitchKey)}"
-            };
-            AutomationProperties.SetName(button, app.Name);
-            void UpdateOpacity() => image.Opacity = button.IsMouseOver || button.IsKeyboardFocused ? 1 : 0.78;
-            button.MouseEnter += (_, _) => UpdateOpacity();
-            button.MouseLeave += (_, _) => UpdateOpacity();
-            button.GotKeyboardFocus += (_, _) => UpdateOpacity();
-            button.LostKeyboardFocus += (_, _) => UpdateOpacity();
-            button.Click += (_, _) => OpenUrl(app.Site);
-            SuiteAppsHost.Children.Add(button);
-        }
-    }
-
     public void CheckUpdatesNow()
     {
         if (_isChecking) return;
@@ -165,7 +124,6 @@ public partial class AboutView : UserControl
 
     private void BackBtn_Click(object sender, RoutedEventArgs e) => BackRequested?.Invoke(this, EventArgs.Empty);
 
-    private void SuiteMoreBtn_Click(object sender, RoutedEventArgs e) => OpenUrl("https://github.com/Hiarni");
 
     private async void UpdateCheckButton_Click(object sender, RoutedEventArgs e)
     {
@@ -272,7 +230,7 @@ public partial class AboutView : UserControl
 
     private void AboutFooterWebsiteBtn_Click(object sender, RoutedEventArgs e) => OpenUrl(WebsiteUrl);
 
-    private void AboutFooterDocs_Click(object sender, RoutedEventArgs e) => OpenUrl(WikiUrl);
+    private void AboutFooterDocs_Click(object sender, RoutedEventArgs e) => OpenUrl(HelpLinks.Docs);
 
     private void AboutFooterGithub_Click(object sender, RoutedEventArgs e) => OpenUrl(RepoUrl);
 

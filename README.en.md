@@ -37,7 +37,7 @@ Prompt for every new program · rules per program and direction · live traffic 
 
 | Area | What it does |
 |---|---|
-| **Prompts** | When Windows blocks a connection of a program without a rule, a card appears right away (corner of your choice, optional sound): program, path, destination with country, direction (`↑ outbound` / `↓ inbound`). Short-lived command-line tools such as `curl`, `git`, `ssh` or `dotnet` are caught within milliseconds. Shows whether the program waits for connections from outside (with ports); "Allow" opens only the requested direction, "Also make reachable from outside" is a checkbox of its own. "Allow once" ends with the program |
+| **Prompts** | When Windows blocks a connection of a program without a rule, a card appears right away (corner of your choice, optionally with one of six sounds or a file of your own): program, path, destination with country, direction (`↑ outbound` / `↓ inbound`). Short-lived command-line tools such as `curl`, `git`, `ssh` or `dotnet` are caught within milliseconds. Shows whether the program waits for connections from outside (with ports); "Allow" opens only the requested direction, "Also make reachable from outside" is a checkbox of its own. "Allow once" ends with the program. Timeout up to no limit; closed prompts can come back after a time you choose |
 | **Rules** | Allow or block per program, separately for outbound and inbound. List with search (matches highlighted), sorting, country filter and switches; Microsoft Store apps by their package name. Allow for a while (15 minutes, 1 hour, until midnight). If an allowed program changes its publisher, the permission is withdrawn |
 | **Modes** | *Ask to connect*, *Block without asking* (silently block everything without a rule) and *Lockdown* (block everything). The switch at the top left turns protection off; the core rules for DNS, DHCP, NTP and localhost stay in place. DNS, DHCP and time sync only apply to the responsible Windows services |
 | **Tool chains** | Allows the helpers of suites such as Git together with the main program (`git-remote-https.exe`, `ssh.exe` …) |
@@ -69,10 +69,10 @@ Prompt for every new program · rules per program and direction · live traffic 
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/en/statistics.png" alt="Statistics"><br><sub><b>Statistics · programs and destination countries</b></sub></td>
-<td width="50%"><img src="docs/screenshots/en/settings.png" alt="Settings"><br><sub><b>Settings · themes</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/settings.png" alt="Settings"><br><sub><b>Settings · sounds · timeout</b></sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/en/about.png" alt="About"><br><sub><b>About · updates · more Gimbo apps</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/about.png" alt="About"><br><sub><b>About · updates · links</b></sub></td>
 <td width="50%"><img src="docs/screenshots/en/firewall.png" alt="Rules"><br><sub><b>Rules per program and direction</b></sub></td>
 </tr>
 </table>

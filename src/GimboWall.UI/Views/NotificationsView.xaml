@@ -201,7 +201,7 @@
                         </Border>
                     </StackPanel>
                     <TextBlock x:Name="SubtitleLbl" Text="Alertas de seguridad, decisiones pendientes e historial de actualizaciones"
-                               FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                               FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">

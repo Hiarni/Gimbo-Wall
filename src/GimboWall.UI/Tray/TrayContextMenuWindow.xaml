@@ -506,16 +506,6 @@
                                     </Grid>
                                 </Button>
 
-                                <!-- Settings -->
-                                <Button x:Name="SettingsBtn" Style="{StaticResource MenuActionButtonStyle}" Click="Settings_Click" MouseEnter="MainAction_MouseEnter">
-                                    <StackPanel Orientation="Horizontal">
-                                        <ContentControl Style="{StaticResource MenuRowIcon}">
-                                            <Path Data="M 12 15 C 10.3 15 9 13.7 9 12 C 9 10.3 10.3 9 12 9 C 13.7 9 15 10.3 15 12 C 15 13.7 13.7 15 12 15 Z M 19.4 13 C 19.5 12.7 19.5 12.3 19.5 12 C 19.5 11.7 19.5 11.3 19.4 11 L 21.5 9.4 C 21.7 9.2 21.8 8.9 21.6 8.7 L 19.6 5.2 C 19.5 5 19.2 4.9 19 5 L 16.5 6 C 16 5.6 15.4 5.3 14.8 5.1 L 14.4 2.4 C 14.4 2.2 14.2 2 13.9 2 L 10.1 2 C 9.8 2 9.6 2.2 9.6 2.4 L 9.2 5.1 C 8.6 5.3 8 5.6 7.5 6 L 5 5 C 4.8 4.9 4.5 5 4.4 5.2 L 2.4 8.7 C 2.2 8.9 2.3 9.2 2.5 9.4 L 4.6 11 C 4.5 11.3 4.5 11.7 4.5 12 C 4.5 12.3 4.5 12.7 4.6 13 L 2.5 14.6 C 2.3 14.8 2.2 15.1 2.4 15.3 L 4.4 18.8 C 4.5 19 4.8 19.1 5 19 L 7.5 18 C 8 18.4 8.6 18.7 9.2 18.9 L 9.6 21.6 C 9.6 21.8 9.8 22 10.1 22 L 13.9 22 C 14.2 22 14.4 21.8 14.4 21.6 L 14.8 18.9 C 15.4 18.7 16 18.4 16.5 18 L 19 19 C 19.2 19.1 19.5 19 19.6 18.8 L 21.6 15.3 C 21.8 15.1 21.7 14.8 21.5 14.6 L 19.4 13 Z" Fill="{DynamicResource SubTextBrush}" Width="13" Height="13" Stretch="Uniform"/>
-                                        </ContentControl>
-                                        <TextBlock x:Name="SettingsText" Text="Configuración" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Button>
-
                                 <!-- Blocked Log -->
                                 <Button x:Name="LogBtn" Style="{StaticResource MenuActionButtonStyle}" Click="Log_Click" MouseEnter="MainAction_MouseEnter">
                                     <StackPanel Orientation="Horizontal">
@@ -548,6 +538,16 @@
 
                                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="4,4,4,4" Opacity="0.75"/>
 
+                                <!-- Settings -->
+                                <Button x:Name="SettingsBtn" Style="{StaticResource MenuActionButtonStyle}" Click="Settings_Click" MouseEnter="MainAction_MouseEnter">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ContentControl Style="{StaticResource MenuRowIcon}">
+                                            <Path Data="M 12 15 C 10.3 15 9 13.7 9 12 C 9 10.3 10.3 9 12 9 C 13.7 9 15 10.3 15 12 C 15 13.7 13.7 15 12 15 Z M 19.4 13 C 19.5 12.7 19.5 12.3 19.5 12 C 19.5 11.7 19.5 11.3 19.4 11 L 21.5 9.4 C 21.7 9.2 21.8 8.9 21.6 8.7 L 19.6 5.2 C 19.5 5 19.2 4.9 19 5 L 16.5 6 C 16 5.6 15.4 5.3 14.8 5.1 L 14.4 2.4 C 14.4 2.2 14.2 2 13.9 2 L 10.1 2 C 9.8 2 9.6 2.2 9.6 2.4 L 9.2 5.1 C 8.6 5.3 8 5.6 7.5 6 L 5 5 C 4.8 4.9 4.5 5 4.4 5.2 L 2.4 8.7 C 2.2 8.9 2.3 9.2 2.5 9.4 L 4.6 11 C 4.5 11.3 4.5 11.7 4.5 12 C 4.5 12.3 4.5 12.7 4.6 13 L 2.5 14.6 C 2.3 14.8 2.2 15.1 2.4 15.3 L 4.4 18.8 C 4.5 19 4.8 19.1 5 19 L 7.5 18 C 8 18.4 8.6 18.7 9.2 18.9 L 9.6 21.6 C 9.6 21.8 9.8 22 10.1 22 L 13.9 22 C 14.2 22 14.4 21.8 14.4 21.6 L 14.8 18.9 C 15.4 18.7 16 18.4 16.5 18 L 19 19 C 19.2 19.1 19.5 19 19.6 18.8 L 21.6 15.3 C 21.8 15.1 21.7 14.8 21.5 14.6 L 19.4 13 Z" Fill="{DynamicResource SubTextBrush}" Width="13" Height="13" Stretch="Uniform"/>
+                                        </ContentControl>
+                                        <TextBlock x:Name="SettingsText" Text="Configuración" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+
                                 <!-- Help (opens Help flyout) -->
                                 <Button x:Name="HelpBtn" Style="{StaticResource MenuActionButtonStyle}" HorizontalContentAlignment="Stretch"
                                         Click="Help_Click" MouseEnter="HelpBtn_MouseEnter" MouseLeave="FlyoutTrigger_MouseLeave">
@@ -572,26 +572,6 @@
                                     </Grid>
                                 </Button>
 
-                                <!-- More Gimbo apps (opens Suite flyout) -->
-                                <Button x:Name="SuiteBtn" Style="{StaticResource MenuActionButtonStyle}" HorizontalContentAlignment="Stretch"
-                                        Click="Suite_Click" MouseEnter="SuiteBtn_MouseEnter" MouseLeave="FlyoutTrigger_MouseLeave">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ContentControl Style="{StaticResource MenuRowIcon}">
-                                                <Path Data="M 6 3 H 18 L 22 9 L 12 21 L 2 9 Z M 2 9 H 22 M 9 3 L 7 9 L 12 21 L 17 9 L 15 3"
-                                                      Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.4"
-                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                                      Width="14" Height="14" Stretch="Uniform" Fill="Transparent"/>
-                                            </ContentControl>
-                                            <TextBlock x:Name="SuiteMenuText" Text="Más aplicaciones Gimbo" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                        <Control x:Name="SuiteChevron" Grid.Column="1" Style="{StaticResource MenuNavChevron}"/>
-                                    </Grid>
-                                </Button>
                             </StackPanel>
 
                             <!-- 4. Separator -->
@@ -787,51 +767,6 @@
                     </Border>
                 </Grid>
 
-                <!-- FLYOUT 3: GIMBO APPS -->
-                <Grid x:Name="SuiteFlyout" VerticalAlignment="Bottom" Visibility="Hidden" IsHitTestVisible="False" Opacity="0">
-                    <Border CornerRadius="14" Background="{DynamicResource CardBrush}" IsHitTestVisible="False">
-                        <Border.Effect>
-                            <DropShadowEffect Color="Black" Opacity="0.55" BlurRadius="18" ShadowDepth="4"/>
-                        </Border.Effect>
-                    </Border>
-                    <Border CornerRadius="14" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderLightBrush}" BorderThickness="1.5" SnapsToDevicePixels="True">
-                        <StackPanel Margin="12,12,12,10">
-                            <Grid Margin="0,0,0,6">
-                                <Button x:Name="SuiteWebsiteBtn" HorizontalAlignment="Left" Style="{StaticResource SubHeaderLinkButtonStyle}" Click="SubWebsite_Click">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <ContentControl Style="{StaticResource MenuRowIcon}" Width="14" Height="14" Margin="0,0,6,0">
-                                            <Path Data="M 6 3 H 18 L 22 9 L 12 21 L 2 9 Z M 2 9 H 22 M 9 3 L 7 9 L 12 21 L 17 9 L 15 3"
-                                                  Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.6"
-                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                                  Width="14" Height="14" Stretch="Uniform" Fill="Transparent"/>
-                                        </ContentControl>
-                                        <TextBlock Text="Gimbo" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Button>
-                            </Grid>
-
-                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,6"/>
-
-                            <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <StackPanel x:Name="SuiteAppsPanel"/>
-                            </ScrollViewer>
-
-                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="4,6,4,6"/>
-
-                            <Button x:Name="SuiteMoreBtn" Style="{StaticResource MenuActionButtonStyle}"
-                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                    Background="{DynamicResource CardSecondaryBrush}"
-                                    HorizontalContentAlignment="Center" Padding="10,7" Click="SuiteMore_Click">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ContentControl Style="{StaticResource MenuRowIcon}" Width="13" Height="13" Margin="0,0,7,0">
-                                        <Path Data="M 5 12 H 19 M 13 6 L 19 12 L 13 18" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="12" Height="12" Stretch="Uniform"/>
-                                    </ContentControl>
-                                    <TextBlock x:Name="SuiteMoreText" Text="Más detalles en línea..." FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
-                    </Border>
-                </Grid>
             </Grid>
         </Grid>
     </Grid>

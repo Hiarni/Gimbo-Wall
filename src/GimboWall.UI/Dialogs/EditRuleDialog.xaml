@@ -310,7 +310,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                                     <StackPanel Orientation="Horizontal">
-                                        <Border Width="18" Height="18" CornerRadius="4" Background="#2600E5FF" BorderBrush="#5500E5FF" BorderThickness="1" Margin="0,0,6,0" VerticalAlignment="Center">
+                                        <Border Width="18" Height="18" CornerRadius="4" Background="{DynamicResource AccentGlowBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" Margin="0,0,6,0" VerticalAlignment="Center">
                                             <Path Data="M 5 11 L 5 1.5 M 5 1.5 L 1.6 5.8 M 5 1.5 L 8.4 5.8" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5" Width="8" Height="9" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Border>
                                         <TextBlock x:Name="OutgoingTitleLbl" Text="Tráfico saliente" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>

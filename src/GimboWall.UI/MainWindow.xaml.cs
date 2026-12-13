@@ -501,7 +501,8 @@ public partial class MainWindow : Window
             AutomationProperties.SetName(BrandingPanel, Strings.T("WindowAbout"));
             AutomationProperties.SetAcceleratorKey(BrandingPanel, KeyboardShortcuts.About);
         }
-        FooterStatusText.Text = Strings.T("StatusFooter");
+        var admin = new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+        FooterStatusText.Text = string.Format(Strings.T("StatusFooter"), Strings.T(admin ? "FooterAdmin" : "FooterNoAdmin"));
         UpdateNotifPauseIndicator();
         AutomationProperties.SetName(NotifBtn, Strings.T("Notifications"));
         AutomationProperties.SetAcceleratorKey(NotifBtn, KeyboardShortcuts.Notifications);
@@ -1443,11 +1444,18 @@ public partial class MainWindow : Window
 
     private void UpdateExpanderHeaders()
     {
+        var allowed = _all.Count(r => r.Verdict == Verdict.Allow);
+        var blocked = _all.Count(r => r.Verdict == Verdict.Block);
         if (AllowedExpander != null)
-            AllowedExpander.Header = $"{Strings.T("Allowed")} ({_all.Count(r => r.Verdict == Verdict.Allow)})";
+            AllowedExpander.Header = $"{Strings.T("Allowed")} ({allowed})";
         if (BlockedExpander != null)
-            BlockedExpander.Header = $"{Strings.T("Blocked")} ({_all.Count(r => r.Verdict == Verdict.Block)})";
+            BlockedExpander.Header = $"{Strings.T("Blocked")} ({blocked})";
+        RuleCountsText.Text = RuleCountsLine(allowed, blocked);
     }
+
+    internal static string RuleCountsLine(int allowed, int blocked) =>
+        string.Format(Strings.T(allowed == 1 ? "HomeAllowedOne" : "HomeAllowedMany"), allowed) + " · " +
+        string.Format(Strings.T("HomeBlockedCount"), blocked);
 
     private void RememberLastRemote(ConnectionEvent ev, bool isBlocked = false)
     {
@@ -1770,8 +1778,8 @@ public partial class MainWindow : Window
             {
                 MasterToggle.IsChecked = true;
                 MasterToggle.IsEnabled = false;
-                MasterLabel.Text = Strings.T("ProtectionEnabling");
-                StatusDot.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x38, 0xBD, 0xF8));
+                MasterLabel.Text = Strings.T("HomeProtectionStarting");
+                SetShieldTone("Warn");
                 ModeBox.IsEnabled = false;
                 _trafficWidget?.SetFirewallState(true, App.Settings.FirewallMode);
                 StatusText.Text = Strings.T("StatusEnabling");
@@ -1786,8 +1794,8 @@ public partial class MainWindow : Window
                 // The Windows service owns the engine, this instance must not touch the firewall.
                 MasterToggle.IsChecked = false;
                 MasterToggle.IsEnabled = false;
-                MasterLabel.Text = Strings.T("ProtectionDisabled");
-                StatusDot.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x4A, 0xDE, 0x80));
+                MasterLabel.Text = Strings.T("HomeProtected");
+                SetShieldTone("Allow");
                 ModeBox.IsEnabled = false;
                 // The service does enforce the policy, so the traffic surfaces must report
                 // protection as active: traffic keeps flowing and speeds are real.
@@ -1799,12 +1807,13 @@ public partial class MainWindow : Window
 
             var on = _svc.IsMasterOn;
             MasterToggle.IsChecked = on;
-            MasterLabel.Text = on ? Strings.T("ProtectionActive") : Strings.T("ProtectionDisabled");
-            StatusDot.Fill = on ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x4A, 0xDE, 0x80)) : new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xEF, 0x44, 0x44));
+            var real = _svc.Wfp.IsRealBlock;
+            MasterLabel.Text = Strings.T(on ? "HomeProtected" : "HomeProtectionOff");
+            SetShieldTone(!on ? "Block" : real ? "Allow" : "Warn");
             ModeBox.IsEnabled = on;
             _trafficWidget?.SetFirewallState(on, _svc.Mode);
-            var simSuffix = _svc.Wfp.IsRealBlock ? string.Empty : (Strings.Current == Lang.De ? " (simuliert)" : " (simulated)");
-            if (!on) StatusText.Text = Strings.T("StatusDisabled") + simSuffix;
+            // The title and the mode box already say it all, the line below only reports a simulated filter.
+            if (!on || real) StatusText.Text = string.Empty;
             else
             {
                 var statusKey = _svc.Mode switch
@@ -1813,7 +1822,7 @@ public partial class MainWindow : Window
                     FirewallMode.Killswitch => "StatusEnabledKillswitch",
                     _ => "StatusEnabledAsk"
                 };
-                StatusText.Text = Strings.T(statusKey) + simSuffix;
+                StatusText.Text = Strings.T(statusKey) + (Strings.Current == Lang.De ? " (simuliert)" : " (simulated)");
             }
             _tray?.UpdateState();
         }
@@ -1821,6 +1830,13 @@ public partial class MainWindow : Window
         {
             _updatingStatus = false;
         }
+    }
+
+    /// <summary>Colors the state shield with the theme's badge pair: Allow, Warn or Block.</summary>
+    private void SetShieldTone(string tone)
+    {
+        StatusShield.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, $"Badge{tone}FgBrush");
+        StatusShieldTile.SetResourceReference(Border.BackgroundProperty, $"Badge{tone}BgBrush");
     }
 
     internal void OnNetworkSpeedUpdated(NetworkSpeedSnapshot snapshot)
@@ -1842,11 +1858,7 @@ public partial class MainWindow : Window
 
     private void OnRenderPausedChanged(bool paused)
     {
-        if (paused)
-        {
-            StopStatusDotAnimation();
-            return;
-        }
+        if (paused) return;
 
         if (IsFirewallTelemetryVisible)
         {
@@ -1863,49 +1875,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private bool _isStatusDotPulsing;
-    private void UpdateStatusDotAnimation(NetworkSpeedSnapshot snapshot)
-    {
-        if (StatusDot == null) return;
-        var canAnimate = IsVisible && WindowState != WindowState.Minimized && !RenderStabilityManager.Instance.IsRenderPaused;
-        var on = _svc.IsMasterOn;
-        var hasActiveTraffic = canAnimate && on && (snapshot.DownloadBps > 500 || snapshot.UploadBps > 500);
-
-        if (hasActiveTraffic && !_isStatusDotPulsing)
-        {
-            _isStatusDotPulsing = true;
-            var anim = new System.Windows.Media.Animation.DoubleAnimation
-            {
-                From = 1.0,
-                To = 0.45,
-                Duration = TimeSpan.FromMilliseconds(700),
-                AutoReverse = true,
-                RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
-                EasingFunction = new System.Windows.Media.Animation.SineEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut }
-            };
-            StatusDot.BeginAnimation(UIElement.OpacityProperty, anim);
-        }
-        else if (!hasActiveTraffic && _isStatusDotPulsing)
-        {
-            StopStatusDotAnimation();
-        }
-    }
-
-    private void StopStatusDotAnimation()
-    {
-        if (StatusDot == null || !_isStatusDotPulsing) return;
-        _isStatusDotPulsing = false;
-        StatusDot.BeginAnimation(UIElement.OpacityProperty, null);
-        StatusDot.Opacity = 1.0;
-    }
-
     private void UpdateStatusDotState()
     {
-        if (!IsVisible || WindowState == WindowState.Minimized || RenderStabilityManager.Instance.IsRenderPaused)
-        {
-            StopStatusDotAnimation();
-        }
-        else if (CurrentTab == MainTab.Firewall)
+        if (IsVisible && WindowState != WindowState.Minimized && !RenderStabilityManager.Instance.IsRenderPaused &&
+            CurrentTab == MainTab.Firewall)
         {
             UpdateFirewallTelemetry();
             OnActivityUpdated();
@@ -1926,7 +1899,6 @@ public partial class MainWindow : Window
         }
 
         UpdateFirewallScaleText();
-        UpdateStatusDotAnimation(snapshot);
     }
 
     private void OnPreferredAdapterChanged(string _)
@@ -2260,6 +2232,14 @@ public partial class MainWindow : Window
         _notifications.Add(AppNotificationKind.StartupTaskRemoved);
     }
 
+    private void RuleRowContextMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ContextMenu menu || menu.Items[1] is not MenuItem tempAllow) return;
+        var rule = (menu.DataContext as AppRuleRow)?.Rule ?? menu.DataContext as AppRule;
+        // A time limit on a permanent allow would turn it into one that runs out and is deleted.
+        tempAllow.Visibility = rule is { Verdict: Verdict.Allow, ExpiresUtc: null } ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private void ContextTempAllow_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not MenuItem item) return;
@@ -2516,16 +2496,16 @@ public partial class MainWindow : Window
     }
 
     private void MoreDocs_Click(object sender, RoutedEventArgs e)
-        => OpenExternalUrl("https://github.com/Hiarni/Gimbo-Wall/blob/main/README.en.md");
+        => OpenExternalUrl(HelpLinks.Docs);
 
     private void MoreFaq_Click(object sender, RoutedEventArgs e)
-        => OpenExternalUrl("https://github.com/Hiarni/Gimbo-Wall/blob/main/README.en.md#faq");
+        => OpenExternalUrl(HelpLinks.Faq);
 
     private void MoreChangelog_Click(object sender, RoutedEventArgs e)
-        => OpenExternalUrl("https://github.com/Hiarni/Gimbo-Wall/releases");
+        => OpenExternalUrl(HelpLinks.Changelog);
 
     private void MoreWebsite_Click(object sender, RoutedEventArgs e)
-        => OpenExternalUrl("https://github.com/Hiarni");
+        => OpenExternalUrl(HelpLinks.Website);
 
     private void MoreCheckUpdates_Click(object sender, RoutedEventArgs e)
         => OpenAbout(checkUpdatesNow: true);
@@ -2694,6 +2674,10 @@ public partial class MainWindow : Window
 
         // Keep the program name and row actions usable when the restored window
         // has fewer logical pixels on a high-DPI monitor.
+        var wideFacts = e.NewSize.Width >= 1000;
+        StatusFacts.MaxWidth = wideFacts ? double.PositiveInfinity : 250;
+        FactsSeparator.Visibility = wideFacts ? Visibility.Visible : Visibility.Collapsed;
+
         var showPath = e.NewSize.Width >= 1050;
         if (showPath != (RulesPathColumn.Width.Value > 0))
         {

@@ -6,7 +6,6 @@ using GimboWall.Common;
 using GimboWall.Common.I18n;
 using GimboWall.Common.Models;
 using GimboWall.UI.Services;
-using Color = System.Windows.Media.Color;
 
 namespace GimboWall.UI.Popup;
 
@@ -34,30 +33,14 @@ public partial class FirstActivityToast : Window
         CloseBtn.ToolTip = Strings.T("Close");
         AutomationProperties.SetName(CloseBtn, Strings.T("Close"));
 
-        if (ev.Direction == Direction.Inbound)
-        {
-            var fg = new SolidColorBrush(Color.FromRgb(192, 132, 252));
-            DirectionPill.Background = new SolidColorBrush(Color.FromArgb(45, 168, 85, 247));
-            DirectionPill.BorderBrush = new SolidColorBrush(Color.FromArgb(90, 168, 85, 247));
-            DirectionPill.BorderThickness = new Thickness(1);
-            DirectionPillText.Foreground = fg;
-            DirectionPillText.Text = Strings.T("Inbound");
-            DirectionArrow.Stroke = fg;
-            DirectionArrow.Fill = System.Windows.Media.Brushes.Transparent;
-            DirectionArrow.Data = Geometry.Parse("M 5 1.5 L 5 11 M 5 11 L 1.6 6.7 M 5 11 L 8.4 6.7");
-        }
-        else
-        {
-            var fg = new SolidColorBrush(Color.FromRgb(0, 229, 255));
-            DirectionPill.Background = new SolidColorBrush(Color.FromArgb(40, 0, 229, 255));
-            DirectionPill.BorderBrush = new SolidColorBrush(Color.FromArgb(80, 0, 229, 255));
-            DirectionPill.BorderThickness = new Thickness(1);
-            DirectionPillText.Foreground = fg;
-            DirectionPillText.Text = Strings.T("Outbound");
-            DirectionArrow.Stroke = fg;
-            DirectionArrow.Fill = System.Windows.Media.Brushes.Transparent;
-            DirectionArrow.Data = Geometry.Parse("M 5 11 L 5 1.5 M 5 1.5 L 1.6 5.8 M 5 1.5 L 8.4 5.8");
-        }
+        var inbound = ev.Direction == Direction.Inbound;
+        var brush = inbound ? "BadgeBlockFgBrush" : "AccentBrush";
+        DirectionPillText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, brush);
+        DirectionArrow.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, brush);
+        DirectionPillText.Text = Strings.T(inbound ? "Inbound" : "Outbound");
+        DirectionArrow.Data = Geometry.Parse(inbound
+            ? "M 5 1.5 L 5 11 M 5 11 L 1.6 6.7 M 5 11 L 8.4 6.7"
+            : "M 5 11 L 5 1.5 M 5 1.5 L 1.6 5.8 M 5 1.5 L 8.4 5.8");
 
         EndpointLbl.Text = NetworkEndpoint.FormatPrimary(ev.Protocol, ev.RemoteAddress, ev.RemotePort);
         PositionToast();

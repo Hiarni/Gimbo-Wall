@@ -111,7 +111,7 @@ public partial class UpdateNoticeWindow : Window
         NotesUnavailable.Visibility = VisibleWhen(notes.Length == 0);
         var error = _error ?? (available ? release.PackageError : null);
         ErrorText.Text = error is null ? "" : Strings.T(error);
-        ErrorText.Visibility = VisibleWhen(error is not null);
+        ErrorRow.Visibility = VisibleWhen(error is not null);
 
         GitHubButton.Content = Strings.T("UpdateViewGitHub");
         GitHubButton.Visibility = VisibleWhen(available);

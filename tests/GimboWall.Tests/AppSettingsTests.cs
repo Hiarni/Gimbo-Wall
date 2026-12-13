@@ -104,17 +104,25 @@ public class AppSettingsTests
         Assert.True(settings!.PopupAutoBlockEnabled);
     }
 
+    [Theory]
+    [InlineData(0, 0)]       // no limit stays no limit
+    [InlineData(-5, 0)]
+    [InlineData(5, 15)]
+    [InlineData(300, 300)]
+    [InlineData(99999, 3600)]
+    public void APromptTimeoutKeepsNoLimitAndOtherwiseStaysInRange(int stored, int expected)
+    {
+        Assert.Equal(expected, AppSettings.NormalizePromptTimeout(stored));
+    }
+
     [Fact]
-    public void ShowAppRecommendationsDefaultsTrueAndRestoresPreference()
+    public void ARestoreKeepsToneTimeoutAndReminder()
     {
         var live = new AppSettings();
-        Assert.True(live.ShowAppRecommendations);
-
-        var snapshot = JsonSerializer.Deserialize<AppSettings>("""{"ShowAppRecommendations":false,"TrafficAnimation":1}""");
-        Assert.NotNull(snapshot);
-        Assert.False(snapshot!.ShowAppRecommendations);
-
+        var snapshot = JsonSerializer.Deserialize<AppSettings>("""{"PromptSound":"glass","PopupAutoBlockSeconds":0,"PromptReminderMinutes":15}""")!;
         live.ApplyRestoredPreferences(snapshot);
-        Assert.False(live.ShowAppRecommendations);
+        Assert.Equal("glass", live.PromptSound);
+        Assert.Equal(0, live.PopupAutoBlockSeconds);
+        Assert.Equal(15, live.PromptReminderMinutes);
     }
 }

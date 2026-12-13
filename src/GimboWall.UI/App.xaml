@@ -6,13 +6,13 @@
         <SolidColorBrush x:Key="BgBrush" Color="#0B0E14"/>
         <SolidColorBrush x:Key="CardBrush" Color="#141822"/>
         <SolidColorBrush x:Key="CardSecondaryBrush" Color="#1A202D"/>
-        <SolidColorBrush x:Key="SelectionBgBrush" Color="#1E283B"/>
+        <SolidColorBrush x:Key="SelectionBgBrush" Color="#211F3A"/>
         <SolidColorBrush x:Key="BorderBrush" Color="#242F41"/>
         <SolidColorBrush x:Key="BorderLightBrush" Color="#34425A"/>
         <SolidColorBrush x:Key="TextBrush" Color="#EEF2F6"/>
         <SolidColorBrush x:Key="SubTextBrush" Color="#94A0B4"/>
-        <SolidColorBrush x:Key="AccentBrush" Color="#00E5FF"/>
-        <SolidColorBrush x:Key="AccentGlowBrush" Color="#3300E5FF"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#807CFC"/>
+        <SolidColorBrush x:Key="AccentGlowBrush" Color="#33807CFC"/>
         <SolidColorBrush x:Key="AccentFgBrush" Color="#0B0E14"/>
         <SolidColorBrush x:Key="GridAltBrush" Color="#10141C"/>
         <SolidColorBrush x:Key="HeaderBgBrush" Color="#181E2B"/>
@@ -24,7 +24,7 @@
         <SolidColorBrush x:Key="BadgeWarnFgBrush" Color="#FB923C"/>
         <SolidColorBrush x:Key="SearchBgBrush" Color="#101520"/>
         <SolidColorBrush x:Key="InputBgBrush" Color="#101520"/>
-        <SolidColorBrush x:Key="SwitchActiveBrush" Color="#00E5FF"/>
+        <SolidColorBrush x:Key="SwitchActiveBrush" Color="#807CFC"/>
         <SolidColorBrush x:Key="SwitchTrackBrush" Color="#242F41"/>
 
         <!-- Global Text Rendering & Typography Enhancement for Windows 10/11 -->

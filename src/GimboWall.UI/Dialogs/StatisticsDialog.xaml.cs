@@ -160,8 +160,8 @@ public partial class StatisticsDialog : Window
 
         TopAppsTitle.Text = Strings.T("StatsTopApps");
         TrafficDirTitle.Text = Strings.T("StatsTrafficDirection");
-        OutboundLbl.Text = Strings.T("StatsOutbound") + " (Outbound)";
-        InboundLbl.Text = Strings.T("StatsInbound") + " (Inbound)";
+        OutboundLbl.Text = Strings.T("StatsOutbound");
+        InboundLbl.Text = Strings.T("StatsInbound");
 
         TopCountriesTitle.Text = Strings.T("StatsTopCountries");
         TopPortsTitle.Text = Strings.T("StatsTopPorts");

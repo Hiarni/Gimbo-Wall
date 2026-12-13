@@ -6,6 +6,41 @@
 
 # Änderungen
 
+## 1.2.0
+
+- Sechs Töne für Anfragen zur Auswahl (Glocke, Zweiklang, Tropfen, Glas, Doppelpiep, Sanft) oder eine eigene Datei, mit Probehören
+- Wartezeit der Anfrage von 30 Sekunden bis 1 Stunde oder unbegrenzt
+- „Erneut fragen“: Eine ohne Entscheidung geschlossene Anfrage kommt nach 5, 15, 30 oder 60 Minuten wieder, auch wenn das Programm es nicht noch einmal versucht
+- Anfrage mit Entscheidungshilfe: ein Prüfkasten zeigt Signatur, Erreichbarkeit von außen, Ziel und Pfad, darunter die Einschätzung „Unauffällig“ oder „Genauer ansehen, bevor du erlaubst“
+- Hinweise am Bildschirm und das Update-Fenster im selben Kartenstil wie die Anfrage
+- Startseite mit großer Statuszeile: „Geschützt“ mit der Zahl erlaubter und blockierter Programme
+- Aussehen wie die anderen Gimbo-Apps: Einstellungen in Reitern (Allgemein, Anfragen, Hinweise, System, Sicherungen), graue Symbole, Akzentfarbe Indigo wie das App-Symbol
+- „Weitere Gimbo-Apps“ entfernt (Infobereich, Über-Seite, Einstellung)
+- Menü im Infobereich aufgeräumt: Einstellungen und Hilfe stehen zusammen unten
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-13.svg" alt="13 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Autostart-0EA5E9?style=flat-square" alt="Autostart"></picture> | Autostart ließ sich bei installiertem Gimbo Wall nicht einschalten („Autostart nicht möglich“), und 1.1.0 entfernte eine vorhandene Autostart-Aufgabe: Der Schutz des Programmordners wurde falsch erkannt |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | „Befristet erlauben“ bei einer dauerhaft erlaubten Regel machte daraus eine ablaufende Regel, die danach gelöscht wurde; der Eintrag erscheint nur noch bei gesperrten oder schon befristeten Regeln |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Windows-Programme wie ping oder notepad galten nur wegen ihres Ordners als vertrauenswürdig; jetzt prüft Gimbo Wall ihre echte Signatur im Windows-Katalog und zeigt den Herausgeber |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Lange Programmpfade auf der Abfrage schnitten ausgerechnet den Programmnamen ab, jetzt bricht der Pfad um |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Die Beschreibung im Kopf der Benachrichtigungen war auf Deutsch abgeschnitten |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Richtung, PID und Land in der Verbindungsliste waren abgeschnitten („Ausgehen…“) |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Bei kleinem Fenster verschwand die Zahl der Einträge im Verbindungsprotokoll, jetzt gibt die Suchzeile Platz ab |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Titel in den Einstellungen (etwa „Tastenkürzel für das Widget“) wurden bei kleinem Fenster abgeschnitten, jetzt brechen sie um |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Die Zeile „Programme · IPs“ in der Statistik und der Hinweis zur ersten Verbindung wurden abgeschnitten |
+| <picture><img src="https://img.shields.io/badge/Sprache-F59E0B?style=flat-square" alt="Sprache"></picture> | Hilfe und häufige Fragen öffneten immer die englische Seite, jetzt die in der Sprache der Oberfläche; „Changelog“ zeigt den ganzen Verlauf statt nur das neueste Release |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Lief der Windows-Dienst, zeigte die Startseite „Schutz aus“ mit grünem Punkt; jetzt „Geschützt“ mit „Vom Dienst gesteuert“ |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Die Fußzeile meldete immer „Administratorrechte aktiv“, auch ohne Adminrechte |
+| <picture><img src="https://img.shields.io/badge/Sprache-F59E0B?style=flat-square" alt="Sprache"></picture> | Die Statistik zeigte „Ausgehend (Outbound)“ und auf Englisch „Outbound (Outbound)“; jetzt nur noch „Ausgehend“ und „Eingehend“ |
+
+</details>
+
 ## 1.1.0
 
 - Oberfläche auf Deutsch: Deutsch und Englisch stehen zur Wahl (statt Englisch und Spanisch), auf deutschem Windows startet Gimbo Wall auf Deutsch

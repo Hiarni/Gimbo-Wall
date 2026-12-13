@@ -4,21 +4,19 @@ namespace GimboWall.Tests;
 
 public class AppIdentityTests
 {
-    private static readonly string WindowsDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-
     [Fact]
-    public void SystemPath_OnlyTheRealProtectedFoldersCount()
+    public void CatalogSignedWindowsFile_IsVerified()
     {
-        Assert.True(AppIdentity.IsWindowsSystemPath(Path.Combine(Environment.SystemDirectory, "svchost.exe")));
-        Assert.True(AppIdentity.IsWindowsSystemPath(Path.Combine(WindowsDir, "SysWOW64", "cmd.exe")));
-
-        // A look-alike folder elsewhere, writable folders below %WINDIR% and escapes via "..".
-        Assert.False(AppIdentity.IsWindowsSystemPath(@"C:\Users\x\Windows\System32\evil.exe"));
-        Assert.False(AppIdentity.IsWindowsSystemPath(@"D:\Windows\System32\evil.exe"));
-        Assert.False(AppIdentity.IsWindowsSystemPath(Path.Combine(WindowsDir, "Temp", "evil.exe")));
-        Assert.False(AppIdentity.IsWindowsSystemPath(Path.Combine(WindowsDir, "explorer.exe")));
-        Assert.False(AppIdentity.IsWindowsSystemPath(Environment.SystemDirectory + @"\..\Temp\evil.exe"));
-        Assert.False(AppIdentity.IsWindowsSystemPath(Environment.SystemDirectory + "Evil\\evil.exe"));
+        // ping.exe has no signature of its own; only a signed Windows catalog vouches for it.
+        var path = Path.Combine(Environment.SystemDirectory, "ping.exe");
+        using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.False(AppIdentity.HasTrustedEmbeddedSignature(path, file.SafeFileHandle));
+            Assert.NotNull(AppIdentity.FindTrustedCatalog(path, file.SafeFileHandle));
+        }
+        var identity = AppIdentity.Resolve(path);
+        Assert.True(identity.IsSigned);
+        Assert.Equal("Microsoft Windows", identity.Publisher);
     }
 
     [Fact]
@@ -30,8 +28,6 @@ public class AppIdentityTests
         {
             var identity = AppIdentity.Resolve(path);
             Assert.False(identity.IsSigned);
-            Assert.False(identity.IsMicrosoft);
-            Assert.False(identity.IsSystemPath);
             Assert.Null(identity.Publisher);
         }
         finally

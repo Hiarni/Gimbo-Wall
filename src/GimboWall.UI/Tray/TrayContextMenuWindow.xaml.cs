@@ -23,7 +23,7 @@ internal enum TrayFlyoutSide { Left, Right }
 
 public partial class TrayContextMenuWindow : Window
 {
-    private enum TrayFlyoutKind { None, PauseAlerts, Help, Suite }
+    private enum TrayFlyoutKind { None, PauseAlerts, Help }
 
     private const double MainCardDipWidth = 260.0;
     private const double OuterShadowMarginDip = 20.0;
@@ -157,12 +157,10 @@ public partial class TrayContextMenuWindow : Window
         FlyoutSlot.VerticalAlignment = verticalAlignment;
         PauseAlertsFlyout.VerticalAlignment = verticalAlignment;
         HelpFlyout.VerticalAlignment = verticalAlignment;
-        SuiteFlyout.VerticalAlignment = verticalAlignment;
 
         string chevronTag = side == TrayFlyoutSide.Left ? "Left" : "Right";
         PauseChevron.Tag = chevronTag;
         HelpChevron.Tag = chevronTag;
-        SuiteChevron.Tag = chevronTag;
     }
 
     internal static (int LeftPx, int TopPx, TrayFlyoutSide FlyoutSide, bool AlignBottom) ComputeFlyoutLayout(
@@ -342,8 +340,6 @@ public partial class TrayContextMenuWindow : Window
         WidgetText.Text = widgetLabel;
         AutomationProperties.SetName(WidgetSwitch, widgetLabel);
         HelpText.Text = Strings.T("Help");
-        SuiteMenuText.Text = Strings.T("MoreFromGimbo");
-        SuiteBtn.Visibility = App.Settings.ShowAppRecommendations ? Visibility.Visible : Visibility.Collapsed;
         HelpSubTitleText.Text = Strings.T("Help");
         SubHelpText.Text = Strings.T("Help");
         SubFaqText.Text = Strings.T("Faq");
@@ -351,8 +347,6 @@ public partial class TrayContextMenuWindow : Window
         SubWebsiteText.Text = Strings.T("Website");
         SubAboutText.Text = $"{Strings.T("About")}...";
         SubCheckUpdateText.Text = Strings.T("CheckForUpdates");
-        SuiteMoreText.Text = Strings.T("TraySuiteMoreDetails");
-        PopulateSuiteApps();
         ExitText.Text = Strings.T("ExitApp");
     }
 
@@ -386,7 +380,6 @@ public partial class TrayContextMenuWindow : Window
     {
         TrayFlyoutKind.PauseAlerts => PauseAlertsFlyout,
         TrayFlyoutKind.Help => HelpFlyout,
-        TrayFlyoutKind.Suite => SuiteFlyout,
         _ => null
     };
 
@@ -394,7 +387,6 @@ public partial class TrayContextMenuWindow : Window
     {
         TrayFlyoutKind.PauseAlerts => PauseAlertsBtn,
         TrayFlyoutKind.Help => HelpBtn,
-        TrayFlyoutKind.Suite => SuiteBtn,
         _ => null
     };
 
@@ -402,9 +394,6 @@ public partial class TrayContextMenuWindow : Window
     {
         _hoverCloseTimer.Stop();
         _hoverOpenTimer.Stop();
-
-        if (kind == TrayFlyoutKind.Suite && !App.Settings.ShowAppRecommendations)
-            return;
 
         if (_activeFlyout == kind)
             return;
@@ -448,9 +437,6 @@ public partial class TrayContextMenuWindow : Window
 
     private void SetActiveFlyout(TrayFlyoutKind kind)
     {
-        if (kind == TrayFlyoutKind.Suite && !App.Settings.ShowAppRecommendations)
-            kind = TrayFlyoutKind.None;
-
         if (kind == _activeFlyout)
             return;
 
@@ -458,11 +444,9 @@ public partial class TrayContextMenuWindow : Window
 
         PauseAlertsBtn.Tag = kind == TrayFlyoutKind.PauseAlerts ? "FlyoutOpen" : null;
         HelpBtn.Tag = kind == TrayFlyoutKind.Help ? "FlyoutOpen" : null;
-        SuiteBtn.Tag = kind == TrayFlyoutKind.Suite ? "FlyoutOpen" : null;
 
         HideFlyoutPanel(PauseAlertsFlyout, kind != TrayFlyoutKind.PauseAlerts);
         HideFlyoutPanel(HelpFlyout, kind != TrayFlyoutKind.Help);
-        HideFlyoutPanel(SuiteFlyout, kind != TrayFlyoutKind.Suite);
 
         var incoming = GetFlyoutPanel(kind);
         if (incoming == null)
@@ -509,12 +493,6 @@ public partial class TrayContextMenuWindow : Window
     {
         _hoveredTrigger = TrayFlyoutKind.Help;
         ScheduleFlyoutOpen(TrayFlyoutKind.Help);
-    }
-
-    private void SuiteBtn_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
-    {
-        _hoveredTrigger = TrayFlyoutKind.Suite;
-        ScheduleFlyoutOpen(TrayFlyoutKind.Suite);
     }
 
     private void FlyoutTrigger_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
@@ -720,90 +698,6 @@ public partial class TrayContextMenuWindow : Window
         SetActiveFlyout(_activeFlyout == TrayFlyoutKind.Help ? TrayFlyoutKind.None : TrayFlyoutKind.Help);
     }
 
-    private void Suite_Click(object sender, RoutedEventArgs e)
-    {
-        _hoverOpenTimer.Stop();
-        _hoverCloseTimer.Stop();
-        SetActiveFlyout(_activeFlyout == TrayFlyoutKind.Suite ? TrayFlyoutKind.None : TrayFlyoutKind.Suite);
-    }
-
-    private void SuiteMore_Click(object sender, RoutedEventArgs e)
-    {
-        CloseMenu();
-        OpenUrl("https://github.com/Hiarni");
-    }
-
-    private void PopulateSuiteApps()
-    {
-        SuiteAppsPanel.Children.Clear();
-        var rowStyle = TryFindResource("MenuCompactRowButtonStyle") as Style;
-        var iconStyle = TryFindResource("MenuRowIcon") as Style;
-        var textBrush = TryFindResource("TextBrush") as System.Windows.Media.Brush;
-        var subTextBrush = TryFindResource("SubTextBrush") as System.Windows.Media.Brush;
-
-        foreach (var app in SuiteCatalog.Others)
-        {
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.UriSource = new Uri($"pack://application:,,,/GimboWall;component/Assets/Suite/{app.Slug}.png", UriKind.Absolute);
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.DecodePixelWidth = 64;
-            bitmap.EndInit();
-            bitmap.Freeze();
-
-            var image = new System.Windows.Controls.Image
-            {
-                Width = 15,
-                Height = 15,
-                Source = bitmap,
-                Stretch = Stretch.Uniform
-            };
-            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-
-            var iconHost = new ContentControl { Content = image };
-            if (iconStyle != null) iconHost.Style = iconStyle;
-
-            var nameBlock = new TextBlock
-            {
-                Text = app.Name,
-                FontSize = 11.5,
-                FontWeight = FontWeights.SemiBold,
-                TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            if (textBrush != null) nameBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-
-            var descBlock = new TextBlock
-            {
-                Text = Strings.T(app.PitchKey),
-                FontSize = 9.8,
-                Margin = new Thickness(0, 1, 0, 0),
-                TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            if (subTextBrush != null) descBlock.SetResourceReference(TextBlock.ForegroundProperty, "SubTextBrush");
-
-            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            textStack.Children.Add(nameBlock);
-            textStack.Children.Add(descBlock);
-
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            Grid.SetColumn(iconHost, 0);
-            Grid.SetColumn(textStack, 1);
-            grid.Children.Add(iconHost);
-            grid.Children.Add(textStack);
-
-            var btn = new System.Windows.Controls.Button { Content = grid };
-            if (rowStyle != null) btn.Style = rowStyle;
-            btn.Click += (_, _) =>
-            {
-                CloseMenu();
-                OpenUrl(app.Site);
-            };
-            SuiteAppsPanel.Children.Add(btn);
-        }
-    }
-
     private void PauseAlertsMenu_Click(object sender, RoutedEventArgs e)
     {
         _hoverOpenTimer.Stop();
@@ -856,7 +750,6 @@ public partial class TrayContextMenuWindow : Window
             var focused = Keyboard.FocusedElement as DependencyObject;
             TrayFlyoutKind target = focused == PauseAlertsBtn ? TrayFlyoutKind.PauseAlerts
                 : focused == HelpBtn ? TrayFlyoutKind.Help
-                : focused == SuiteBtn ? TrayFlyoutKind.Suite
                 : TrayFlyoutKind.None;
 
             if (target != TrayFlyoutKind.None)
@@ -910,25 +803,25 @@ public partial class TrayContextMenuWindow : Window
     private void SubHelp_Click(object sender, RoutedEventArgs e)
     {
         CloseMenu();
-        OpenUrl("https://github.com/Hiarni/Gimbo-Wall/blob/main/README.en.md");
+        OpenUrl(HelpLinks.Docs);
     }
 
     private void SubFaq_Click(object sender, RoutedEventArgs e)
     {
         CloseMenu();
-        OpenUrl("https://github.com/Hiarni/Gimbo-Wall/blob/main/README.en.md#faq");
+        OpenUrl(HelpLinks.Faq);
     }
 
     private void SubChangelog_Click(object sender, RoutedEventArgs e)
     {
         CloseMenu();
-        OpenUrl("https://github.com/Hiarni/Gimbo-Wall/releases");
+        OpenUrl(HelpLinks.Changelog);
     }
 
     private void SubWebsite_Click(object sender, RoutedEventArgs e)
     {
         CloseMenu();
-        OpenUrl("https://github.com/Hiarni");
+        OpenUrl(HelpLinks.Website);
     }
 
     private void SubAbout_Click(object sender, RoutedEventArgs e)

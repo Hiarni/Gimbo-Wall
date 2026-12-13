@@ -110,8 +110,8 @@ public partial class StatisticsView : UserControl
 
         TopAppsTitle.Text = Strings.T("StatsTopApps");
         TrafficDirTitle.Text = Strings.T("StatsTrafficDirection");
-        OutboundLbl.Text = Strings.T("StatsOutbound") + " (Outbound)";
-        InboundLbl.Text = Strings.T("StatsInbound") + " (Inbound)";
+        OutboundLbl.Text = Strings.T("StatsOutbound");
+        InboundLbl.Text = Strings.T("StatsInbound");
 
         TopCountriesTitle.Text = Strings.T("StatsTopCountries");
         ClearStatsBtnText.Text = Strings.T("StatsResetBtn");

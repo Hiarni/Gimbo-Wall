@@ -32,18 +32,18 @@ public static class ThemeManager
 
     private static readonly Dictionary<AppTheme, Palette> Palettes = new()
     {
-        // GimboWall Theme: Refined Slate Navy & Electric Neon Cyan
+        // GimboWall Theme: Refined Slate Navy & Gimbo Indigo
         [AppTheme.GimboWall] = new(
             Bg: "#0B0E14",
             Card: "#141822",
             CardSecondary: "#1A202D",
-            SelectionBg: "#1E283B",
+            SelectionBg: "#211F3A",
             Border: "#242F41",
             BorderLight: "#34425A",
             Text: "#EEF2F6",
             SubText: "#94A0B4",
-            Accent: "#00E5FF",
-            AccentGlow: "#3300E5FF",
+            Accent: "#807CFC",
+            AccentGlow: "#33807CFC",
             AccentFg: "#0B0E14",
             GridAlt: "#10141C",
             HeaderBg: "#181E2B",
@@ -55,7 +55,7 @@ public static class ThemeManager
             BadgeWarnFg: "#FB923C",
             SearchBg: "#101520",
             InputBg: "#101520",
-            SwitchActive: "#00E5FF",
+            SwitchActive: "#807CFC",
             SwitchTrack: "#242F41"),
 
         // Gray Theme: Refined Neutral Charcoal, Slate & Electric Indigo
@@ -84,18 +84,18 @@ public static class ThemeManager
             SwitchActive: "#6366F1",
             SwitchTrack: "#2E2E38"),
 
-        // Light Theme: Crisp Slate, Pure White & Royal Blue
+        // Light Theme: Crisp Slate, Pure White & Indigo
         [AppTheme.Light] = new(
             Bg: "#F8FAFC",
             Card: "#FFFFFF",
             CardSecondary: "#F1F5F9",
-            SelectionBg: "#DBEAFE",
+            SelectionBg: "#E6E5FB",
             Border: "#E2E8F0",
             BorderLight: "#CBD5E1",
             Text: "#0F172A",
             SubText: "#64748B",
-            Accent: "#2563EB",
-            AccentGlow: "#222563EB",
+            Accent: "#5A55D6",
+            AccentGlow: "#225A55D6",
             AccentFg: "#FFFFFF",
             GridAlt: "#F8FAFC",
             HeaderBg: "#F1F5F9",
@@ -107,7 +107,7 @@ public static class ThemeManager
             BadgeWarnFg: "#C2410C",
             SearchBg: "#FFFFFF",
             InputBg: "#FFFFFF",
-            SwitchActive: "#2563EB",
+            SwitchActive: "#5A55D6",
             SwitchTrack: "#CBD5E1"),
     };
 

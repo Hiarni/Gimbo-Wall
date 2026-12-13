@@ -107,7 +107,8 @@
             <!-- Row 0: Filter & Action Toolbar -->
             <Grid Grid.Row="0" Margin="0,0,0,12">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="280"/>
+                    <ColumnDefinition Width="6*" MinWidth="175" MaxWidth="280"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -164,7 +165,7 @@
                 </Border>
 
                 <!-- Action Buttons -->
-                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="RefreshBtn" Style="{StaticResource LogToolbarButtonStyle}" Margin="0,0,8,0" Click="Refresh_Click">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Path Data="M 4 4 V 9 H 9 M 20 20 V 15 H 15 M 20 9 A 9 9 0 0 0 5.64 5.64 L 4 9 M 4 15 A 9 9 0 0 0 18.36 18.36 L 20 15" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center" Fill="Transparent"/>
@@ -249,7 +250,7 @@
                             </DataGridTemplateColumn>
 
                             <!-- Direction -->
-                            <DataGridTemplateColumn x:Name="ColDir" Header="Dirección" Width="85" CanUserSort="True" SortMemberPath="Direction">
+                            <DataGridTemplateColumn x:Name="ColDir" Header="Dirección" Width="100" CanUserSort="True" SortMemberPath="Direction">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <Border Background="{DynamicResource CardSecondaryBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Height="22" Padding="6,2" Margin="6,0" VerticalAlignment="Center" HorizontalAlignment="Left">
@@ -272,7 +273,7 @@
                             </DataGridTemplateColumn>
 
                             <!-- Country Flag -->
-                            <DataGridTemplateColumn x:Name="ColCountry" Header="País" Width="55" CanUserSort="True" SortMemberPath="CountryLabel">
+                            <DataGridTemplateColumn x:Name="ColCountry" Header="País" Width="64" CanUserSort="True" SortMemberPath="CountryLabel">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ctrl:CountryFlagMark CountryCode="{Binding CountryCode}" HasCountry="{Binding HasCountry}" ToolTip="{Binding CountryLabel}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -296,7 +297,7 @@
                             </DataGridTextColumn>
 
                             <!-- PID -->
-                            <DataGridTextColumn x:Name="ColPid" Header="PID" Binding="{Binding ProcessId}" Width="65" CanUserSort="True" SortMemberPath="ProcessId">
+                            <DataGridTextColumn x:Name="ColPid" Header="PID" Binding="{Binding ProcessId}" Width="74" CanUserSort="True" SortMemberPath="ProcessId">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Margin" Value="6,0"/>

@@ -127,11 +127,11 @@ public partial class SettingsView : UserControl
         StartMinimizedToggle.IsChecked = _s.StartMinimized;
         MinimizeToTrayToggle.IsChecked = _s.MinimizeToTrayOnClose;
         UpdateNotificationsToggle.IsChecked = _s.AutoCheckForUpdates;
-        ShowRecommendationsToggle.IsChecked = _s.ShowAppRecommendations;
         LoadHotkeyBox(GlobalHotkeyBox, GlobalHotkeyService.MainHotkeyId, _s.GlobalHotkey);
         LoadHotkeyBox(WidgetHotkeyBox, GlobalHotkeyService.WidgetHotkeyId, _s.WidgetHotkey);
         AutoBlockToggle.IsChecked = _s.PopupAutoBlockEnabled;
         PopulateAutoBlockWait();
+        PopulateReminder();
         UpdateAutoBlockUiState();
         AutoBackupToggle.IsChecked = _s.AutoBackupEnabled;
         PopulateBackupFrequency();
@@ -179,12 +179,9 @@ public partial class SettingsView : UserControl
 
     private void SelectPositionUi(PopupPosition position)
     {
-        var accentBrush = (WpfBrush)FindResource("AccentBrush");
-        var activeBg = (WpfBrush)FindResource("CardSecondaryBrush");
         var defaultBorderBrush = WpfBrushes.Transparent;
         var defaultBg = WpfBrushes.Transparent;
 
-        var dotActiveBrush = accentBrush;
         var dotInactiveBrush = new SolidColorBrush(WpfColor.FromArgb(64, 128, 128, 128));
 
         var blocks = new[]
@@ -204,9 +201,10 @@ public partial class SettingsView : UserControl
             if (block is null || dot is null) continue;
             if (pos == position)
             {
-                block.BorderBrush = accentBrush;
-                block.Background = activeBg;
-                dot.Background = dotActiveBrush;
+                // Resource references follow a later theme switch.
+                block.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, "AccentBrush");
+                block.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "AccentGlowBrush");
+                dot.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "AccentBrush");
             }
             else
             {
@@ -392,6 +390,11 @@ public partial class SettingsView : UserControl
         var de = Strings.Current == Lang.De;
         TitleLbl.Text = Strings.T("NavSettings");
         SubtitleLbl.Text = Strings.T("SettingsSubtitle");
+        TabGeneral.Header = Strings.T("SettingsTabGeneral");
+        TabPrompts.Header = Strings.T("SettingsTabPrompts");
+        TabAlerts.Header = Strings.T("SettingsTabAlerts");
+        TabSystem.Header = Strings.T("SystemHeader");
+        TabBackups.Header = Strings.T("SecBackups");
         SecGeneralLbl.Text = de ? "Allgemein und Aussehen" : "General & Appearance";
         LangLbl.Text = de ? "Sprache der Oberfläche" : "Interface Language";
         LangDescLbl.Text = de ? "Sprache für Fenster, Hinweise, Menüs und Messwerte." : "Language used in windows, alerts, menus, and metrics.";
@@ -403,8 +406,7 @@ public partial class SettingsView : UserControl
         LightCard.RefreshCaption(de ? "Hell" : "Light");
 
         InstantChangeLbl.Text = de ? "Wirkt sofort, ohne Neustart." : "Applied instantly without needing to restart the app.";
-        SecLocationLbl.Text = de ? "Position und Hinweise" : "Location & Alerts";
-        LocationSharedHdrLbl.Text = Strings.T("SettingsLocationSharedHdr");
+        SecLocationLbl.Text = Strings.T("SettingsPositionHdr");
         PermPromptsHdrLbl.Text = Strings.T("SettingsPermissionPromptsHdr");
         PermPromptsNoteLbl.Text = Strings.T("SettingsPermissionPromptsNote");
         PosTitleLbl.Text = Strings.T("NotificationPosition");
@@ -413,8 +415,7 @@ public partial class SettingsView : UserControl
         MonDescLbl.Text = Strings.T("MonDesc");
         SoundTitleLbl.Text = Strings.T("PromptSoundToggle");
         SoundDescLbl.Text = Strings.T("PromptSoundDesc");
-        BrowseSoundBtn.Content = Strings.T("BrowseSound");
-        ResetSoundBtn.Content = Strings.T("ResetSound");
+        SoundChoiceLbl.Text = Strings.T("SoundChoice");
         PreviewSoundBtn.ToolTip = Strings.T("PreviewSound");
         TestTitleLbl.Text = Strings.T("TestNotification");
         TestDescLbl.Text = Strings.T("TestNotifDesc");
@@ -439,8 +440,6 @@ public partial class SettingsView : UserControl
         MinimizeToTrayDescLbl.Text = Strings.T("MinimizeToTrayOnCloseDesc");
         UpdateNotificationsTitleLbl.Text = Strings.T("AutoUpdateTitle");
         UpdateNotificationsDescLbl.Text = Strings.T("AutoUpdateDesc");
-        ShowRecommendationsTitleLbl.Text = Strings.T("ShowAppRecommendations");
-        ShowRecommendationsDescLbl.Text = Strings.T("ShowAppRecommendationsDesc");
         GlobalHotkeyTitleLbl.Text = Strings.T("GlobalHotkeyTitle");
         GlobalHotkeyDescLbl.Text = Strings.T("GlobalHotkeyDesc");
         GlobalHotkeyResetBtn.Content = Strings.T("GlobalHotkeyReset");
@@ -457,9 +456,10 @@ public partial class SettingsView : UserControl
         WidgetHotkeyClearBtn.ToolTip = Strings.T("GlobalHotkeyClear");
         WidgetHotkeyBox.ToolTip = Strings.T("GlobalHotkeyCaptureHint");
         System.Windows.Automation.AutomationProperties.SetName(WidgetHotkeyBox, Strings.T("WidgetHotkeyTitle"));
-        AutoBlockTitleLbl.Text = Strings.T("PopupAutoBlock");
-        AutoBlockDescLbl.Text = Strings.T("PopupAutoBlockDesc");
         AutoBlockWaitLbl.Text = Strings.T("PopupAutoBlockWait");
+        AutoBlockWaitDescLbl.Text = Strings.T("PopupAutoBlockWaitDesc");
+        ReminderTitleLbl.Text = Strings.T("PromptReminderTitle");
+        ReminderDescLbl.Text = Strings.T("PromptReminderDesc");
         ClearAllTitleLbl.Text = Strings.T("ClearAllRules");
         ClearAllDescLbl.Text = Strings.T("ClearAllRulesDesc");
         ClearAllBtn.Content = Strings.T("ClearAllRulesShort");
@@ -480,12 +480,12 @@ public partial class SettingsView : UserControl
         BackupNowBtn.Content = Strings.T("BackupNowBtn");
         BackupRestoreBtn.Content = Strings.T("BackupRestoreBtn");
 
-        FooterVerText.Text = $"Gimbo Wall {UpdateService.GetCurrentVersionLabel()}";
-
         UpdateSoundUiState();
         UpdateStartupTogglesState();
         PopulateMonitors();
         PopulateAutoBlockWait();
+        PopulateReminder();
+        UpdateAutoBlockUiState();
         PopulateNetworkAdapters();
         PopulateBackupFrequency();
         PopulateBackupRetention();
@@ -499,16 +499,20 @@ public partial class SettingsView : UserControl
         SoundToggle.IsChecked = soundOn;
         CustomSoundRow.IsEnabled = soundOn;
         CustomSoundRow.Opacity = soundOn ? 1.0 : 0.45;
-        if (string.IsNullOrWhiteSpace(_s.CustomSoundPath))
-        {
-            SoundPathDisplay.Text = Strings.T("DefaultSound");
-            ResetSoundBtn.Visibility = Visibility.Collapsed;
-        }
-        else
-        {
-            SoundPathDisplay.Text = Path.GetFileName(_s.CustomSoundPath);
-            ResetSoundBtn.Visibility = Visibility.Visible;
-        }
+
+        var wasLoading = _loading;
+        _loading = true;
+        SoundBox.Items.Clear();
+        foreach (var (key, nameKey) in PromptSoundService.Tones)
+            SoundBox.Items.Add(new ComboBoxItem { Content = Strings.T(nameKey), Tag = key });
+        var hasFile = !string.IsNullOrWhiteSpace(_s.CustomSoundPath);
+        if (hasFile)
+            SoundBox.Items.Add(new ComboBoxItem { Content = string.Format(Strings.T("SoundOwnFile"), Path.GetFileName(_s.CustomSoundPath)), Tag = SoundFileTag });
+        SoundBox.Items.Add(new ComboBoxItem { Content = Strings.T("SoundPickFile"), Tag = SoundPickTag });
+
+        var want = hasFile ? SoundFileTag : _s.PromptSound;
+        SoundBox.SelectedItem = SoundBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == want) ?? SoundBox.Items[0];
+        _loading = wasLoading;
     }
 
     private void SoundToggle_Click(object sender, RoutedEventArgs e)
@@ -529,35 +533,38 @@ public partial class SettingsView : UserControl
         _s.Save();
     }
 
-    private void BrowseSound_Click(object sender, RoutedEventArgs e)
+    private const string SoundFileTag = "file";
+    private const string SoundPickTag = "pick";
+
+    private void SoundBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        var dlg = new Microsoft.Win32.OpenFileDialog
+        if (_loading || SoundBox.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+        if (tag == SoundFileTag) return;
+        if (tag == SoundPickTag)
         {
-            Title = Strings.T("CustomSound"),
-            Filter = Strings.T("SoundFilter"),
-            CheckFileExists = true
-        };
-        var parentWindow = Window.GetWindow(this);
-        if (dlg.ShowDialog(parentWindow) == true)
-        {
-            _s.CustomSoundPath = dlg.FileName;
-            _s.Save();
-            UpdateSoundUiState();
-            PromptSoundService.PreviewSound(_s.CustomSoundPath);
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = Strings.T("CustomSound"),
+                Filter = Strings.T("SoundFilter"),
+                CheckFileExists = true
+            };
+            if (dlg.ShowDialog(Window.GetWindow(this)) == true)
+                _s.CustomSoundPath = dlg.FileName;
         }
+        else
+        {
+            _s.CustomSoundPath = null;
+            _s.PromptSound = tag;
+        }
+        _s.Save();
+        UpdateSoundUiState(); // also puts the list back when the file dialog was cancelled
+        PromptSoundService.PreviewSound(_s.CustomSoundPath, _s.PromptSound);
     }
 
-    private void ResetSound_Click(object sender, RoutedEventArgs e)
-    {
-        _s.CustomSoundPath = null;
-        _s.Save();
-        UpdateSoundUiState();
-        PromptSoundService.PreviewSound(null);
-    }
 
     private void PreviewSound_Click(object sender, RoutedEventArgs e)
     {
-        PromptSoundService.PreviewSound(_s.CustomSoundPath);
+        PromptSoundService.PreviewSound(_s.CustomSoundPath, _s.PromptSound);
     }
 
     private void ClearAllRules_Click(object sender, RoutedEventArgs e)
@@ -616,13 +623,6 @@ public partial class SettingsView : UserControl
         _s.Save();
     }
 
-    private void ShowRecommendationsToggle_Click(object sender, RoutedEventArgs e)
-    {
-        if (_loading) return;
-        _s.ShowAppRecommendations = ShowRecommendationsToggle.IsChecked == true;
-        _s.Save();
-    }
-
     private static readonly (int Seconds, string Key)[] AutoBlockWaitOptions =
     {
         (30, "PopupAutoBlock30s"),
@@ -631,8 +631,35 @@ public partial class SettingsView : UserControl
         (300, "PopupAutoBlock5m"),
         (600, "PopupAutoBlock10m"),
         (900, "PopupAutoBlock15m"),
-        (1800, "PopupAutoBlock30m")
+        (1800, "PopupAutoBlock30m"),
+        (3600, "PopupAutoBlock1h"),
+        (0, "PopupAutoBlockUnlimited")
     };
+
+    private static readonly (int Minutes, string Key)[] ReminderOptions =
+        [(0, "PromptReminderNextTry"), (5, "PopupAutoBlock5m"), (15, "PopupAutoBlock15m"), (30, "PopupAutoBlock30m"), (60, "PopupAutoBlock1h")];
+
+    private void PopulateReminder()
+    {
+        var wasLoading = _loading;
+        _loading = true;
+        ReminderBox.Items.Clear();
+        foreach (var (minutes, key) in ReminderOptions)
+        {
+            var text = minutes == 0 ? Strings.T(key) : string.Format(Strings.T("PromptReminderAfter"), Strings.T(key));
+            ReminderBox.Items.Add(new ComboBoxItem { Content = text, Tag = minutes });
+        }
+        var index = Array.FindIndex(ReminderOptions, o => o.Minutes == _s.PromptReminderMinutes);
+        ReminderBox.SelectedIndex = index >= 0 ? index : 0;
+        _loading = wasLoading;
+    }
+
+    private void ReminderBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || ReminderBox.SelectedItem is not ComboBoxItem { Tag: int minutes }) return;
+        _s.PromptReminderMinutes = minutes;
+        _s.Save();
+    }
 
     private void PopulateAutoBlockWait()
     {
@@ -659,13 +686,16 @@ public partial class SettingsView : UserControl
 
     private void UpdateAutoBlockUiState()
     {
-        // The timeout always applies: it either blocks (auto-block on) or hides the
-        // prompt so it can be asked again (auto-block off).
-        AutoBlockWaitRow.IsEnabled = true;
-        AutoBlockWaitRow.Opacity = 1;
+        // Blocking on timeout needs a time limit; with "no limit" the prompt waits for the user.
+        var limited = _s.PopupAutoBlockSeconds > 0;
+        AutoBlockRow.IsEnabled = limited;
+        AutoBlockRow.Opacity = limited ? 1 : 0.45;
+        AutoBlockTitleLbl.Text = Strings.T("PopupAutoBlock");
+        AutoBlockDescLbl.Text = Strings.T(limited ? "PopupAutoBlockDesc" : "PopupAutoBlockNeedsLimit");
 
-        ToastAutoBlockRow.IsEnabled = _s.PopupAutoBlockEnabled;
-        ToastAutoBlockRow.Opacity = _s.PopupAutoBlockEnabled ? 1 : 0.45;
+        var autoBlocks = limited && _s.PopupAutoBlockEnabled;
+        ToastAutoBlockRow.IsEnabled = autoBlocks;
+        ToastAutoBlockRow.Opacity = autoBlocks ? 1 : 0.45;
     }
 
     private void AutoBlockToggle_Click(object sender, RoutedEventArgs e)
@@ -683,6 +713,7 @@ public partial class SettingsView : UserControl
         {
             _s.PopupAutoBlockSeconds = secs;
             _s.Save();
+            UpdateAutoBlockUiState();
         }
     }
 

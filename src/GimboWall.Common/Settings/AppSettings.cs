@@ -52,8 +52,16 @@ public sealed class AppSettings
     /// </summary>
     public string WidgetHotkey { get; set; } = "Alt+Shift+F2";
     public string? CustomSoundPath { get; set; } = null;
+    /// <summary>Built-in prompt tone; a set CustomSoundPath plays instead.</summary>
+    public string PromptSound { get; set; } = "chime";
     public bool PopupAutoBlockEnabled { get; set; } = false;
+    /// <summary>How long a prompt waits for an answer; 0 = it waits until the user decides.</summary>
     public int PopupAutoBlockSeconds { get; set; } = 300;
+    /// <summary>Minutes after which a prompt closed without a decision is shown again; 0 = only on the next connection attempt.</summary>
+    public int PromptReminderMinutes { get; set; } = 0;
+
+    /// <summary>Restores keep 0 (no limit) and otherwise the range the prompt can count down.</summary>
+    public static int NormalizePromptTimeout(int seconds) => seconds <= 0 ? 0 : Math.Clamp(seconds, 15, 3600);
 
     /// <summary>
     /// Existing installations used to auto-block unanswered prompts. This flag lets the
@@ -207,7 +215,6 @@ public sealed class AppSettings
     public string PreferredNetworkAdapterId { get; set; } = "";
     public string PreferredNetworkAdapterName { get; set; } = "";
     public NotificationSortBy NotificationsSortBy { get; set; } = NotificationSortBy.Date;
-    public bool ShowAppRecommendations { get; set; } = true;
 
     public static event Action? Saved;
 
@@ -237,7 +244,9 @@ public sealed class AppSettings
         // makes this elevated process connect to (and authenticate against) that host.
         if (!IsNetworkPath(restored.CustomSoundPath)) CustomSoundPath = restored.CustomSoundPath;
         PopupAutoBlockEnabled = restored.PopupAutoBlockEnabled;
-        PopupAutoBlockSeconds = Math.Clamp(restored.PopupAutoBlockSeconds, 10, 3600);
+        PromptSound = restored.PromptSound ?? "chime";
+        PopupAutoBlockSeconds = NormalizePromptTimeout(restored.PopupAutoBlockSeconds);
+        PromptReminderMinutes = Math.Clamp(restored.PromptReminderMinutes, 0, 1440);
         ToastAppInfoEnabled = restored.ToastAppInfoEnabled;
         ToastInternetEventsEnabled = restored.ToastInternetEventsEnabled;
         ToastProtectionEventsEnabled = restored.ToastProtectionEventsEnabled;
@@ -254,7 +263,6 @@ public sealed class AppSettings
         PreferredNetworkAdapterId = restored.PreferredNetworkAdapterId ?? "";
         PreferredNetworkAdapterName = restored.PreferredNetworkAdapterName ?? "";
         NotificationsSortBy = restored.NotificationsSortBy;
-        ShowAppRecommendations = restored.ShowAppRecommendations;
 
         // Keep existing custom backup folder if the restored one points to a missing drive/root.
         if (IsNetworkPath(restored.BackupDirectory))

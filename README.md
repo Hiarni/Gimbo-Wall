@@ -37,7 +37,7 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 
 | Bereich | Was es tut |
 |---|---|
-| **Nachfragen** | Blockiert Windows eine Verbindung eines Programms ohne Regel, erscheint sofort eine Karte (Ecke wählbar, auf Wunsch mit Ton): Programm, Pfad, Ziel mit Land, Richtung (`↑ ausgehend` / `↓ eingehend`). Erkennt auch kurzlebige Befehlszeilen-Programme wie `curl`, `git`, `ssh` oder `dotnet` innerhalb von Millisekunden. Zeigt, ob das Programm auf Verbindungen von außen wartet (mit Ports); „Erlauben“ öffnet nur die angefragte Richtung, „Auch von außen erreichbar machen“ ist ein eigenes Häkchen. „Einmal erlauben“ endet mit dem Programm |
+| **Nachfragen** | Blockiert Windows eine Verbindung eines Programms ohne Regel, erscheint sofort eine Karte (Ecke wählbar, auf Wunsch mit einem von sechs Tönen oder eigener Datei): Programm, Pfad, Ziel mit Land, Richtung (`↑ ausgehend` / `↓ eingehend`). Erkennt auch kurzlebige Befehlszeilen-Programme wie `curl`, `git`, `ssh` oder `dotnet` innerhalb von Millisekunden. Zeigt, ob das Programm auf Verbindungen von außen wartet (mit Ports); „Erlauben“ öffnet nur die angefragte Richtung, „Auch von außen erreichbar machen“ ist ein eigenes Häkchen. „Einmal erlauben“ endet mit dem Programm. Wartezeit bis unbegrenzt; geschlossene Anfragen kommen auf Wunsch nach einer gewählten Zeit wieder |
 | **Regeln** | Je Programm erlauben oder blockieren, getrennt für ausgehend und eingehend. Liste mit Suche (Treffer hervorgehoben), Sortierung, Länder-Filter und Schaltern zum schnellen Umschalten; Microsoft-Store-Apps über ihren Paketnamen. Befristet erlauben (15 Minuten, 1 Stunde, bis Mitternacht). Wechselt ein erlaubtes Programm den Herausgeber, wird die Freigabe zurückgenommen |
 | **Modi** | *Ask to connect* (nachfragen), *Block without asking* (alles ohne Regel still blockieren) und *Lockdown* (alles sperren). Der Schalter links oben schaltet den Schutz aus; die Grundregeln für DNS, DHCP, NTP und localhost bleiben dann stehen. DNS, DHCP und Zeitabgleich gelten nur für die zuständigen Windows-Dienste |
 | **Werkzeug-Ketten** | Erlaubt bei Programmpaketen wie Git die nötigen Helfer gleich mit (`git-remote-https.exe`, `ssh.exe` …) |
@@ -69,10 +69,10 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/statistics.png" alt="Statistik"><br><sub><b>Statistik · Programme und Zielländer</b></sub></td>
-<td width="50%"><img src="docs/screenshots/settings.png" alt="Einstellungen"><br><sub><b>Einstellungen · Designs</b></sub></td>
+<td width="50%"><img src="docs/screenshots/settings.png" alt="Einstellungen"><br><sub><b>Einstellungen · Töne · Wartezeit</b></sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/about.png" alt="Über"><br><sub><b>Über · Updates · weitere Gimbo-Apps</b></sub></td>
+<td width="50%"><img src="docs/screenshots/about.png" alt="Über"><br><sub><b>Über · Updates · Links</b></sub></td>
 <td width="50%"><img src="docs/screenshots/firewall.png" alt="Regeln"><br><sub><b>Regeln je Programm und Richtung</b></sub></td>
 </tr>
 </table>

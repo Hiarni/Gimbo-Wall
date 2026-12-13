@@ -37,41 +37,6 @@
             </Setter>
         </Style>
 
-        <!-- Suite App Button (more Gimbo apps) -->
-        <Style x:Key="SuiteAppButton" TargetType="Button">
-            <Setter Property="Width" Value="46"/>
-            <Setter Property="Height" Value="46"/>
-            <Setter Property="Margin" Value="5,0"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Background" Value="{DynamicResource CardSecondaryBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="12" SnapsToDevicePixels="True">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectionBgBrush}"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderLightBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectionBgBrush}"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderLightBrush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
 
         <!-- Modern Action Button matching SettingsView SecondaryButtonStyle -->
         <Style x:Key="ModernActionButton" TargetType="Button">
@@ -269,19 +234,6 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Section 2: More Gimbo apps -->
-                <StackPanel x:Name="SuiteSection">
-                    <TextBlock x:Name="SuiteSectionLbl" Text="Más aplicaciones Gimbo"
-                               Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" FontSize="14.5" Margin="0,2,0,8"/>
-                    <Border CornerRadius="12" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                            BorderThickness="1" Padding="18,12">
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <StackPanel x:Name="SuiteAppsHost" Orientation="Horizontal" VerticalAlignment="Center"/>
-                            <Button x:Name="SuiteMoreBtn" Content="Ver más..." Style="{StaticResource ModernActionButton}"
-                                    Margin="10,0,0,0" MinWidth="104" Height="34" Padding="14,0" Click="SuiteMoreBtn_Click"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
             </StackPanel>
         </ScrollViewer>
 
