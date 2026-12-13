@@ -53,7 +53,7 @@ Prompt for every new program · rules per program and direction · live traffic 
 | **Notifications** | Built-in notification center (sortable, dismiss one or all), pause for 15 minutes, 1 hour or until restart; notice when an allowed program was updated |
 | **Tray** | Start with Windows (via Task Scheduler, no UAC prompt), close to tray, menu with protection on/off and mode, global shortcuts |
 | **Optional service** | After installing with the setup, `install.ps1` in the program folder sets up a Windows service that keeps protecting while the window is closed |
-| **Updates** | Checks GitHub for a new version, shows what's new and installs only after verifying the SHA-256 checksum |
+| **Updates** | Checks GitHub for a new version (at startup or with "Check Now" under Settings → System, which also shows the changelog of every version), shows what's new and installs only after verifying the SHA-256 checksum |
 | **Look** | Three themes (Gimbo Wall dark, Gray, Light), Windows 11 window frame, German and English |
 
 ## How it works

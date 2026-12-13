@@ -1,4 +1,4 @@
-<Window x:Class="GimboWall.UI.Tray.TrayContextMenuWindow"
+﻿<Window x:Class="GimboWall.UI.Tray.TrayContextMenuWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Gimbo Wall" WindowStyle="None" AllowsTransparency="True" ShowInTaskbar="False"
@@ -781,16 +781,6 @@
                                         <Path Data="M 9 6 H 20 M 9 12 H 20 M 9 18 H 20 M 4 6 H 5 M 4 12 H 5 M 4 18 H 5" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="13" Stretch="Uniform"/>
                                     </ContentControl>
                                     <TextBlock x:Name="SubChangelogText" Text="Historial de cambios" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
-
-                            <!-- 4. Website -->
-                            <Button x:Name="SubWebsiteBtn" Style="{StaticResource MenuActionButtonStyle}" Padding="8,6" Click="SubWebsite_Click">
-                                <StackPanel Orientation="Horizontal">
-                                    <ContentControl Style="{StaticResource MenuRowIcon}">
-                                        <Path Data="M 12 2 A 10 10 0 1 0 12 22 A 10 10 0 0 0 12 2 M 2 12 H 22 M 12 2 A 15 15 0 0 0 12 22 A 15 15 0 0 0 12 2" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="13" Stretch="Uniform" Fill="Transparent"/>
-                                    </ContentControl>
-                                    <TextBlock x:Name="SubWebsiteText" Text="Sitio web" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
 

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -28,7 +28,6 @@ public partial class AboutView : UserControl
     }
 
     private const string RepoUrl = HelpLinks.Repo;
-    private const string WebsiteUrl = HelpLinks.Website;
 
     private readonly AppSettings _settings;
     private bool _isChecking;
@@ -95,9 +94,6 @@ public partial class AboutView : UserControl
         }
         RenderInlineUpdateState();
 
-        AboutFooterCopyright.ToolTip = Strings.T("VisitWebsite");
-        AboutFooterWebsiteBtn.ToolTip = Strings.T("VisitWebsite");
-        AutomationProperties.SetName(AboutFooterWebsiteBtn, Strings.T("VisitWebsite"));
         AboutFooterDocsBtn.ToolTip = Strings.T("OnlineDocs");
         AutomationProperties.SetName(AboutFooterDocsBtn, Strings.T("OnlineDocs"));
         AboutFooterGithubBtn.ToolTip = Strings.T("ViewGitHub");
@@ -221,14 +217,6 @@ public partial class AboutView : UserControl
         UpdateStatusTitle.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, titleFgKey);
         UpdateStatusIconPath.Data = Geometry.Parse(pathData);
     }
-
-    private void AboutFooterWebsite_Click(object sender, MouseButtonEventArgs e)
-    {
-        e.Handled = true;
-        OpenUrl(WebsiteUrl);
-    }
-
-    private void AboutFooterWebsiteBtn_Click(object sender, RoutedEventArgs e) => OpenUrl(WebsiteUrl);
 
     private void AboutFooterDocs_Click(object sender, RoutedEventArgs e) => OpenUrl(HelpLinks.Docs);
 

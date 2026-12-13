@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Interop;
@@ -45,6 +45,7 @@ public partial class MainWindow
             if (_updatesClosed || _manualUpdateRequested || !App.Settings.AutoCheckForUpdates) return;
 
             RecordUpdateResult(result, manual: false);
+            SettingsTabContent.ApplyUpdateResult(result);
             if (_activeUpdateResult is not null && !AppSettings.ShouldSuppressRegularFloatingAlert(App.Settings))
                 ShowUpdateNotice(activate: false);
         }
@@ -77,6 +78,9 @@ public partial class MainWindow
         if (_updatesClosed) return result;
 
         RecordUpdateResult(result, manual: true);
+        // Settings and About show the same result, whichever of the two asked.
+        SettingsTabContent.ApplyUpdateResult(result);
+        AboutTabContent.ApplyCheckResult(result);
         if (result.IsUpdateAvailable || _updatePhase != UpdatePhase.Available)
             TryOpenPendingUpdate();
         return result;

@@ -6,6 +6,24 @@
 
 # Changelog
 
+## 1.4.2
+
+- New "Program update" group under Settings → System: installed version, time of the last check, "Check Now" and, when an update is out, "Update now" with what's new
+- The changelog is built in: what's new and the fixes of every version right in the settings, even offline
+- Light theme toned down: no pure white anymore, firmer edges, darker secondary text and richer badges
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The diamond icon under About and the "Website" entry in the More menu and the tray still led to the list of all Gimbo apps; removed |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | In the light theme the caption of the selected theme tile was almost white and so invisible, and so was the border of the other tiles |
+
+</details>
+
 ## 1.4.0
 
 - Text size with a slider from 100 to 150 % in steps of 5

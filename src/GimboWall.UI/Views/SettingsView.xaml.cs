@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -456,6 +456,9 @@ public partial class SettingsView : UserControl
         StartMinimizedDescLbl.Text = Strings.T("StartMinimizedDesc");
         MinimizeToTrayTitleLbl.Text = Strings.T("MinimizeToTrayOnClose");
         MinimizeToTrayDescLbl.Text = Strings.T("MinimizeToTrayOnCloseDesc");
+        SecUpdateLbl.Text = Strings.T("UpdateGroupTitle");
+        RenderUpdateState();
+        BuildChangelog();
         UpdateNotificationsTitleLbl.Text = Strings.T("AutoUpdateTitle");
         UpdateNotificationsDescLbl.Text = Strings.T("AutoUpdateDesc");
         GlobalHotkeyTitleLbl.Text = Strings.T("GlobalHotkeyTitle");
@@ -632,6 +635,151 @@ public partial class SettingsView : UserControl
         if (Window.GetWindow(this) is MainWindow mw)
         {
             mw.UpdateCloseButtonTooltip();
+        }
+    }
+
+    internal Func<Task<UpdateCheckResult>>? CheckForUpdates { get; set; }
+    internal Func<bool>? OpenPendingUpdate { get; set; }
+    private UpdateCheckResult? _updateResult;
+    private DateTime? _updateCheckedAt;
+    private bool _updateChecking;
+
+    internal void ApplyUpdateResult(UpdateCheckResult result)
+    {
+        _updateResult = result;
+        _updateCheckedAt = DateTime.Now;
+        RenderUpdateState();
+    }
+
+    private async void CheckUpdatesBtn_Click(object sender, RoutedEventArgs e)
+    {
+        // An update that is already known opens the update card with download and install.
+        if (_updateResult?.IsUpdateAvailable == true && OpenPendingUpdate?.Invoke() == true) return;
+        if (_updateChecking || CheckForUpdates is not { } check) return;
+        _updateChecking = true;
+        RenderUpdateState();
+        try
+        {
+            ApplyUpdateResult(await check());
+        }
+        catch (Exception ex)
+        {
+            App.LogError(nameof(CheckUpdatesBtn_Click), ex);
+            ApplyUpdateResult(UpdateService.CheckFailed("UpdateCheckConnectionError"));
+        }
+        finally
+        {
+            _updateChecking = false;
+            RenderUpdateState();
+        }
+    }
+
+    private void RenderUpdateState()
+    {
+        UpdateVersionLbl.Text = "Gimbo Wall " + UpdateService.GetCurrentVersionLabel();
+        var result = _updateChecking ? null : _updateResult;
+        var (badge, bg, fg) = result switch
+        {
+            null => ((string?)null, "", ""),
+            { IsUpdateAvailable: true } => (Strings.T("UpdateBadgeAvailable", result.LatestVersionLabel), "SelectionBgBrush", "AccentBrush"),
+            { IsCheckError: true } => (Strings.T("UpdateBadgeError"), "BadgeWarnBgBrush", "BadgeWarnFgBrush"),
+            _ => (Strings.T("UpdateBadgeCurrent"), "BadgeAllowBgBrush", "BadgeAllowFgBrush")
+        };
+        UpdateBadge.Visibility = badge is null ? Visibility.Collapsed : Visibility.Visible;
+        if (badge is not null)
+        {
+            UpdateBadgeText.Text = badge;
+            UpdateBadge.SetResourceReference(Border.BackgroundProperty, bg);
+            UpdateBadgeText.SetResourceReference(TextBlock.ForegroundProperty, fg);
+        }
+
+        UpdateStatusLbl.Text = _updateChecking ? Strings.T("CheckingUpdates")
+            : result is { IsCheckError: true } ? result.StatusMessage
+            : _updateCheckedAt is { } at ? Strings.T("UpdateLastChecked", at.ToString("t"))
+            : Strings.T("UpdateNotCheckedYet");
+        CheckUpdatesBtn.IsEnabled = !_updateChecking;
+        CheckUpdatesBtn.Content = result is { IsUpdateAvailable: true } ? Strings.T("UpdateNow") : Strings.T("CheckNow");
+
+        bool available = result is { IsUpdateAvailable: true };
+        UpdateAvailablePanel.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+        if (!available) return;
+        UpdateAvailableTitle.Text = Strings.T("UpdateHighlights") + " · " + result!.LatestVersionLabel;
+        var notes = ReleaseNotes.Peek(result.ReleaseNotes, Strings.Current);
+        UpdateAvailableNotes.Text = string.Join("\n", notes.Select(n => "✓  " + n));
+        UpdateAvailableNotes.Visibility = notes.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Installed version open, earlier versions folded; each shows its main points and fixes.</summary>
+    private void BuildChangelog()
+    {
+        ChangelogPanel.Children.Clear();
+        var entries = ChangelogNotes.Load(Strings.Current);
+        for (int i = 0; i < entries.Count; i++)
+        {
+            var entry = entries[i];
+            bool current = i == 0;
+            if (i == 1)
+                ChangelogPanel.Children.Add(new TextBlock
+                {
+                    Text = Strings.T("ChangelogEarlier"), FontSize = 12, FontWeight = FontWeights.SemiBold,
+                    Margin = new Thickness(6, 12, 0, 4)
+                }.WithResource(TextBlock.ForegroundProperty, "SubTextBrush"));
+
+            var body = new StackPanel { Margin = new Thickness(26, 2, 0, current ? 0 : 8) };
+            foreach (var point in entry.Points)
+                body.Children.Add(new TextBlock
+                {
+                    Text = "✓  " + point, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2)
+                }.WithResource(TextBlock.ForegroundProperty, "TextBrush"));
+            if (entry.Fixes.Length > 0)
+            {
+                body.Children.Add(new TextBlock
+                {
+                    Text = Strings.T(entry.Fixes.Length == 1 ? "ChangelogFixesOne" : "ChangelogFixes", entry.Fixes.Length),
+                    FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 2)
+                }.WithResource(TextBlock.ForegroundProperty, "SubTextBrush"));
+                foreach (var fix in entry.Fixes)
+                    body.Children.Add(new TextBlock
+                    {
+                        Text = "•  " + fix, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 1)
+                    }.WithResource(TextBlock.ForegroundProperty, "SubTextBrush"));
+            }
+            body.Visibility = current ? Visibility.Visible : Visibility.Collapsed;
+
+            var arrow = new System.Windows.Shapes.Path
+            {
+                Width = 10, Height = 10, Margin = new Thickness(2, 0, 10, 0), Stretch = Stretch.Uniform, StrokeThickness = 1.6,
+                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
+                VerticalAlignment = VerticalAlignment.Center
+            }.WithResource(System.Windows.Shapes.Shape.StrokeProperty, "SubTextBrush");
+            var title = new TextBlock
+            {
+                Text = current ? Strings.T("ChangelogCurrent", entry.Version) : entry.Version,
+                FontSize = 13.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center
+            }.WithResource(TextBlock.ForegroundProperty, "TextBrush");
+            var teaser = new TextBlock
+            {
+                Text = current || entry.Points.Length == 0 ? "" : "  ·  " + entry.Points[0],
+                FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
+            }.WithResource(TextBlock.ForegroundProperty, "SubTextBrush");
+            var head = new DockPanel();
+            DockPanel.SetDock(arrow, Dock.Left);
+            DockPanel.SetDock(title, Dock.Left);
+            head.Children.Add(arrow);
+            head.Children.Add(title);
+            head.Children.Add(teaser);
+            void SetArrow() => arrow.Data = Geometry.Parse(body.Visibility == Visibility.Visible ? "M 1 3 L 5 7 L 9 3" : "M 3 1 L 7 5 L 3 9");
+            SetArrow();
+
+            var button = new Button { Content = head, Style = (Style)FindResource("ChangelogHeaderButton") };
+            System.Windows.Automation.AutomationProperties.SetName(button, title.Text);
+            button.Click += (_, _) =>
+            {
+                body.Visibility = body.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+                SetArrow();
+            };
+            ChangelogPanel.Children.Add(button);
+            ChangelogPanel.Children.Add(body);
         }
     }
 
@@ -1116,5 +1264,14 @@ public partial class SettingsView : UserControl
             BackupFeedbackLbl.Text = Strings.T("BackupRestoredSuccess");
             BackupFeedbackLbl.Visibility = Visibility.Visible;
         }
+    }
+}
+
+internal static class FrameworkElementResourceExtensions
+{
+    internal static T WithResource<T>(this T element, DependencyProperty property, string key) where T : FrameworkElement
+    {
+        element.SetResourceReference(property, key);
+        return element;
     }
 }

@@ -6,6 +6,24 @@
 
 # Änderungen
 
+## 1.4.2
+
+- Neue Gruppe „Programm-Update“ unter Einstellungen → System: installierte Version, Stand der letzten Prüfung, „Jetzt prüfen“ und bei einem Update „Jetzt aktualisieren“ mit den Neuerungen
+- Der Changelog ist eingebaut: Neuerungen und Fehlerbehebungen jeder Version direkt in den Einstellungen, auch ohne Internet
+- Helles Design gedämpft: kein reines Weiß mehr, klarere Ränder, dunklere Nebentexte und sattere Abzeichen
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Das Diamant-Symbol unter „Über“ und der Eintrag „Webseite“ im Mehr-Menü und im Infobereich führten noch zur Liste aller Gimbo-Apps; entfernt |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Im hellen Design war die Beschriftung der gewählten Design-Kachel fast weiß und damit unsichtbar, der Rand der übrigen Kacheln ebenso |
+
+</details>
+
 ## 1.4.0
 
 - Textgröße per Schieberegler von 100 bis 150 % in 5er-Schritten

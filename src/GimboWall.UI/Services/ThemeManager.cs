@@ -1,4 +1,4 @@
-using WApp = System.Windows.Application;
+﻿using WApp = System.Windows.Application;
 using GimboWall.Common.Settings;
 
 namespace GimboWall.UI.Services;
@@ -84,31 +84,31 @@ public static class ThemeManager
             SwitchActive: "#6366F1",
             SwitchTrack: "#2E2E38"),
 
-        // Light Theme: Crisp Slate, Pure White & Indigo
+        // Light Theme: muted slate, no pure white, firm edges
         [AppTheme.Light] = new(
-            Bg: "#F8FAFC",
-            Card: "#FFFFFF",
-            CardSecondary: "#F1F5F9",
-            SelectionBg: "#E6E5FB",
-            Border: "#E2E8F0",
-            BorderLight: "#CBD5E1",
-            Text: "#0F172A",
-            SubText: "#556275",
-            Accent: "#5A55D6",
-            AccentGlow: "#225A55D6",
+            Bg: "#DFE4EB",
+            Card: "#EEF1F5",
+            CardSecondary: "#E4E9EF",
+            SelectionBg: "#D9D7F5",
+            Border: "#C3CCD8",
+            BorderLight: "#A9B4C3",
+            Text: "#0B1220",
+            SubText: "#3E4A5C",
+            Accent: "#4A45C4",
+            AccentGlow: "#2A4A45C4",
             AccentFg: "#FFFFFF",
-            GridAlt: "#F8FAFC",
-            HeaderBg: "#F1F5F9",
-            BadgeAllowBg: "#DCFCE7",
-            BadgeAllowFg: "#15803D",
-            BadgeBlockBg: "#FEE2E2",
-            BadgeBlockFg: "#B91C1C",
-            BadgeWarnBg: "#FFEDD5",
-            BadgeWarnFg: "#C2410C",
-            SearchBg: "#FFFFFF",
-            InputBg: "#FFFFFF",
-            SwitchActive: "#5A55D6",
-            SwitchTrack: "#CBD5E1"),
+            GridAlt: "#E7EBF1",
+            HeaderBg: "#DCE2EA",
+            BadgeAllowBg: "#C9EDD6",
+            BadgeAllowFg: "#0F6B33",
+            BadgeBlockBg: "#F6CFCF",
+            BadgeBlockFg: "#9B1717",
+            BadgeWarnBg: "#F8DDBE",
+            BadgeWarnFg: "#A33A0A",
+            SearchBg: "#F6F7F9",
+            InputBg: "#F6F7F9",
+            SwitchActive: "#4A45C4",
+            SwitchTrack: "#A9B4C3"),
     };
 
     public static void Apply(AppTheme theme)

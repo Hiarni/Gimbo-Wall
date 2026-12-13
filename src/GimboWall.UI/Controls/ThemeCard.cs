@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Media;
@@ -253,18 +253,17 @@ public sealed class ThemeCard : RadioButton
             };
             _glow.Opacity = 1;
             _caption.FontWeight = FontWeights.Bold;
-            _caption.Foreground = new SolidColorBrush(WpfColor.FromRgb(240, 245, 255));
+            _caption.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         }
         else
         {
-            _card.BorderBrush = new SolidColorBrush(
-                hover ? WpfColor.FromArgb(100, 255, 255, 255) : WpfColor.FromArgb(40, 255, 255, 255));
+            _card.SetResourceReference(Border.BorderBrushProperty, hover ? "AccentBrush" : "BorderLightBrush");
             _card.BorderThickness = new Thickness(1);
             _glow.Effect = null;
             _glow.Background = Brushes.Transparent;
             _glow.Opacity = 0;
             _caption.FontWeight = FontWeights.Normal;
-            _caption.Foreground = new SolidColorBrush(WpfColor.FromRgb(140, 150, 165));
+            _caption.SetResourceReference(TextBlock.ForegroundProperty, "SubTextBrush");
         }
     }
 }

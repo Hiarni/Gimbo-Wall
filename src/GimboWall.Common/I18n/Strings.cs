@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 
 namespace GimboWall.Common.I18n;
 
@@ -315,6 +315,16 @@ public static class Strings
         ["CheckUpdates"] = ("Check for updates", "Nach Updates suchen"),
         ["CheckUpdatesDesc"] = ("Check whether a new version is available.", "Prüfen, ob eine neue Version verfügbar ist."),
         ["CheckNow"] = ("Check Now", "Jetzt prüfen"),
+        ["UpdateGroupTitle"] = ("Program update", "Programm-Update"),
+        ["UpdateBadgeCurrent"] = ("Up to date", "Aktuell"),
+        ["UpdateBadgeAvailable"] = ("{0} available", "{0} verfügbar"),
+        ["UpdateBadgeError"] = ("Check failed", "Prüfung fehlgeschlagen"),
+        ["UpdateLastChecked"] = ("Last checked at {0}", "Zuletzt geprüft um {0}"),
+        ["UpdateNotCheckedYet"] = ("Not checked yet since the app started.", "Seit dem Start noch nicht geprüft."),
+        ["ChangelogCurrent"] = ("What's new in {0}", "Neuerungen in {0}"),
+        ["ChangelogEarlier"] = ("Earlier versions", "Frühere Versionen"),
+        ["ChangelogFixesOne"] = ("{0} fix", "{0} Fehlerbehebung"),
+        ["ChangelogFixes"] = ("{0} fixes", "{0} Fehlerbehebungen"),
         ["CheckingUpdates"] = ("Checking for updates...", "Suche nach Updates …"),
         ["UpdateCheckingDetail"] = ("Current version: {0} · Checking latest release...", "Aktuelle Version: {0} · Neueste Version wird abgefragt …"),
         ["UpToDateHeadline"] = ("Gimbo Wall is up to date", "Gimbo Wall ist aktuell"),
@@ -349,7 +359,6 @@ public static class Strings
         ["UpdateOpenFolderFailed"] = ("Could not open the download folder.", "Download-Ordner konnte nicht geöffnet werden."),
         ["Update"] = ("Update", "Update"),
         ["UpdateActionTooltip"] = ("View the available update", "Verfügbares Update ansehen"),
-        ["VisitWebsite"] = ("All Gimbo apps on GitHub", "Alle Gimbo-Apps auf GitHub"),
         ["ViewGitHub"] = ("View project on GitHub", "Projekt auf GitHub ansehen"),
         ["ReportIssue"] = ("Report a bug or open an issue", "Fehler melden oder Issue anlegen"),
         ["ViewReleases"] = ("View releases and changelogs", "Releases und Changelogs ansehen"),
@@ -463,7 +472,6 @@ public static class Strings
         ["Help"] = ("Help", "Hilfe"),
         ["Faq"] = ("Frequently Asked Questions", "Häufige Fragen"),
         ["Changelog"] = ("Changelog", "Changelog"),
-        ["Website"] = ("Website", "Webseite"),
         ["CheckForUpdates"] = ("Check for updates…", "Nach Updates suchen …"),
         ["CopyPath"] = ("Copy path", "Pfad kopieren"),
         ["OpenFolder"] = ("Open folder", "Ordner öffnen"),

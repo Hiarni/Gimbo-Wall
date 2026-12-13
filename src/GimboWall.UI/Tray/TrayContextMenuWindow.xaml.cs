@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
@@ -355,7 +355,6 @@ public partial class TrayContextMenuWindow : Window
         SubHelpText.Text = Strings.T("TrayGuide");
         SubFaqText.Text = Strings.T("Faq");
         SubChangelogText.Text = Strings.T("Changelog");
-        SubWebsiteText.Text = Strings.T("Website");
         SubAboutText.Text = Strings.T("AboutGimboWall");
         SubCheckUpdateText.Text = Strings.T("CheckForUpdates");
         ExitText.Text = Strings.T("ExitApp");
@@ -855,12 +854,6 @@ public partial class TrayContextMenuWindow : Window
     {
         CloseMenu();
         OpenUrl(HelpLinks.Changelog);
-    }
-
-    private void SubWebsite_Click(object sender, RoutedEventArgs e)
-    {
-        CloseMenu();
-        OpenUrl(HelpLinks.Website);
     }
 
     private void SubAbout_Click(object sender, RoutedEventArgs e)

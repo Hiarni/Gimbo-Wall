@@ -1,4 +1,4 @@
-using GimboWall.Common.I18n;
+﻿using GimboWall.Common.I18n;
 
 namespace GimboWall.UI.Services;
 
@@ -6,7 +6,6 @@ namespace GimboWall.UI.Services;
 internal static class HelpLinks
 {
     public const string Repo = "https://github.com/Hiarni/Gimbo-Wall";
-    public const string Website = "https://github.com/Hiarni";
 
     private static bool German => Strings.Current == Lang.De;
     public static string Docs => Repo + (German ? "/blob/main/README.md" : "/blob/main/README.en.md");

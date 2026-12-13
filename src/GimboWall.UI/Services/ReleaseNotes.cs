@@ -46,7 +46,7 @@ internal static class ReleaseNotes
         return (topLevel.Count > 0 ? topLevel : nested.Count > 0 ? nested : paragraphs).Distinct().Take(4).ToArray();
     }
 
-    private static string Clean(string line)
+    internal static string Clean(string line)
     {
         line = Regex.Replace(line, @"\[([^\]]+)\]\([^)]*\)", "$1");
         line = line.Replace("**", "").Replace("__", "").Replace("`", "").Trim();

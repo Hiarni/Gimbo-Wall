@@ -53,7 +53,7 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 | **Benachrichtigungen** | Eigene Mitteilungszentrale (sortierbar, einzeln oder alle schließen), Pause für 15 Minuten, 1 Stunde oder bis zum Neustart; Hinweis, wenn ein erlaubtes Programm aktualisiert wurde |
 | **Infobereich** | Start mit Windows (über die Aufgabenplanung, ohne Rückfrage nach Adminrechten), Schließen in den Infobereich, Menü mit Schutz an/aus und Modus, globale Tastenkürzel |
 | **Optional als Dienst** | Nach der Installation mit dem Setup richtet `install.ps1` im Programmordner einen Windows-Dienst ein, der den Schutz übernimmt, solange das Fenster geschlossen ist |
-| **Updates** | Prüft GitHub auf eine neue Version, zeigt die Neuerungen und installiert erst nach Prüfung der SHA-256-Prüfsumme |
+| **Updates** | Prüft GitHub auf eine neue Version (beim Start oder per „Jetzt prüfen“ unter Einstellungen → System, dort auch der Changelog jeder Version), zeigt die Neuerungen und installiert erst nach Prüfung der SHA-256-Prüfsumme |
 | **Aussehen** | Drei Designs (Gimbo Wall dunkel, Grau, Hell), Windows-11-Fensterrahmen, Deutsch und Englisch |
 
 ## So funktioniert es

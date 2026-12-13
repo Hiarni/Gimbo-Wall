@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -194,6 +194,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         AboutTabContent.CheckForUpdates = CheckForUpdateFromAboutAsync;
+        SettingsTabContent.CheckForUpdates = CheckForUpdateFromAboutAsync;
+        SettingsTabContent.OpenPendingUpdate = TryOpenPendingUpdate;
         AboutTabContent.BackRequested += (_, _) => SelectTab(_previousTab);
         NotificationsTabContent.BackRequested += (_, _) => SelectTab(_previousTab);
         SettingsTabContent.HotkeyChangeRequested += ApplyHotkeyChange;
@@ -491,7 +493,6 @@ public partial class MainWindow : Window
             MoreDocsItem.Header = Strings.T("DocumentationWiki");
             MoreFaqItem.Header = Strings.T("Faq");
             MoreChangelogItem.Header = Strings.T("Changelog");
-            MoreWebsiteItem.Header = Strings.T("Website");
             MoreCheckUpdatesItem.Header = Strings.T("CheckForUpdates");
             MoreAboutItem.Header = Strings.T("WindowAbout");
             MoreAboutItem.InputGestureText = KeyboardShortcuts.About;
@@ -2511,9 +2512,6 @@ public partial class MainWindow : Window
 
     private void MoreChangelog_Click(object sender, RoutedEventArgs e)
         => OpenExternalUrl(HelpLinks.Changelog);
-
-    private void MoreWebsite_Click(object sender, RoutedEventArgs e)
-        => OpenExternalUrl(HelpLinks.Website);
 
     private void MoreCheckUpdates_Click(object sender, RoutedEventArgs e)
         => OpenAbout(checkUpdatesNow: true);
