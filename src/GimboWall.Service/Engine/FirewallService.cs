@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using GimboWall.Common;
+using GimboWall.Common.IO;
 using GimboWall.Common.Models;
 using GimboWall.Service.Rules;
 using GimboWall.Service.Wfp;
@@ -17,14 +18,19 @@ public sealed class FirewallService : IDisposable
     public event Action<ConnectionEvent>? OnUnknownBlocked;
     public event Action<ConnectionEvent>? OnBlockedActivity;
     public event Action<ConnectionEvent>? OnAllowedActivity;
+    /// <summary>Findings of the periodic self-check (policy restored, foreign allow rule).</summary>
+    public event Action<AppNotification>? OnSelfCheckNotice;
     private readonly HashSet<string> _pendingHolds = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _pendingLock = new();
     private readonly Dictionary<string, (Verdict Verdict, int Pid, DateTime ExpiresUtc)> _sessions = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _sessionLock = new();
+    private readonly object _stateLock = new();
     private readonly HashSet<string> _reappliedAllows = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _syncedRuleKeys = new(StringComparer.OrdinalIgnoreCase);
     private static readonly TimeSpan SessionTtl = TimeSpan.FromMinutes(10);
     private Timer? _heartbeat;
+    private int _beats;
+    private DateTime _lastBeatUtc;
     private bool _ownsEngine;
 
     /// <summary>
@@ -40,74 +46,93 @@ public sealed class FirewallService : IDisposable
 
     public bool Enable(FirewallMode mode = FirewallMode.Ask)
     {
-        if (!EngineOwnership.TryAcquire())
+        // Enable runs on a background task while Disable can come from the UI thread:
+        // interleaved, the default-deny could be applied after the policy was restored.
+        lock (_stateLock)
         {
-            OwnedByAnotherHost = true;
-            return false;
-        }
-
-        OwnedByAnotherHost = false;
-        _ownsEngine = true;
-
-        Mode = mode == FirewallMode.Disabled ? FirewallMode.Ask : mode;
-        lock (_sessionLock)
-        {
-            _reappliedAllows.Clear();
-            _syncedRuleKeys.Clear();
-            foreach (var r in Store.All)
+            if (!EngineOwnership.TryAcquire())
             {
-                _syncedRuleKeys.Add(SafeKey(r.AppPath));
+                OwnedByAnotherHost = true;
+                return false;
             }
-        }
-        BlockedLog.TryDeleteTempFile();
 
-        // The watchdog is armed before the policy switch: a crash at any point of the
-        // enable sequence must never leave the host in default-deny without recovery.
-        StartHeartbeat();
+            OwnedByAnotherHost = false;
+            _ownsEngine = true;
 
-        // Preload all saved allow rules into memory synchronously in microseconds (< 0.1ms)
-        // so running applications are immediately recognized as allowed by ConnectionMonitor
-        var rulesToSync = new List<AppRule>();
-        if (Mode != FirewallMode.Killswitch)
-        {
+            Mode = mode == FirewallMode.Disabled ? FirewallMode.Ask : mode;
+            RemoveExpiredRules();
+            lock (_sessionLock)
+            {
+                // One-time allows lost their firewall rules when the protection went off.
+                _sessions.Clear();
+                _reappliedAllows.Clear();
+                _syncedRuleKeys.Clear();
+                foreach (var r in Store.All)
+                {
+                    _syncedRuleKeys.Add(SafeKey(r.AppPath));
+                }
+            }
+            BlockedLog.TryDeleteTempFile();
+
+            // The watchdog is armed before the policy switch: a crash at any point of the
+            // enable sequence must never leave the host in default-deny without recovery.
+            StartHeartbeat();
+
+            // Preload all saved allow rules into memory synchronously in microseconds (< 0.1ms)
+            // so running applications are immediately recognized as allowed by ConnectionMonitor.
+            // Block rules are re-created as well: Disable removed them, and without them a
+            // blocked program could get through a foreign allow rule.
+            var allowRules = new List<AppRule>();
+            var blockRules = new List<AppRule>();
             lock (_sessionLock)
             {
                 foreach (var rule in Store.All)
                 {
                     if (rule.EffectiveOutboundVerdict == Verdict.Allow || rule.EffectiveInboundVerdict == Verdict.Allow)
                     {
-                        var key = SafeKey(rule.AppPath);
-                        _reappliedAllows.Add(key);
-                        rulesToSync.Add(rule);
+                        if (Mode == FirewallMode.Killswitch) continue;
+                        _reappliedAllows.Add(SafeKey(rule.AppPath));
+                        allowRules.Add(rule);
+                    }
+                    else
+                    {
+                        blockRules.Add(rule);
                     }
                 }
             }
-        }
 
-        // The saved allow rules are re-created while outbound traffic is still allowed
-        // and the default-deny only starts once every rule is in place, so no program
-        // loses connectivity during the enable.
-        var ok = Wfp.TryEnable(() =>
-        {
-            foreach (var rule in rulesToSync)
+            // The saved rules are re-created while outbound traffic is still allowed
+            // and the default-deny only starts once every rule is in place, so no program
+            // loses connectivity during the enable.
+            var ok = Wfp.TryEnable(() =>
             {
-                try
+                // After a crash the rules of one-time allows are still in place. Saved rules
+                // for the same programs are applied again right below.
+                foreach (var path in TakeLeftoverOnceAllows())
                 {
-                    Wfp.ApplyAppRule(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict);
+                    try { Wfp.RemoveApp(path); }
+                    catch { }
                 }
-                catch { }
-            }
-        });
+                foreach (var rule in allowRules.Concat(blockRules))
+                {
+                    try
+                    {
+                        Wfp.ApplyAppRule(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict);
+                    }
+                    catch { }
+                }
+            });
 
-        if (ok)
-        {
-            if (Mode == FirewallMode.Killswitch)
+            if (ok)
             {
-                Wfp.SetKillswitch(true);
+                if (Mode == FirewallMode.Killswitch)
+                {
+                    Wfp.SetKillswitch(true);
+                }
+                Monitor.Start(this);
             }
-            Monitor.Start(this);
+            return ok;
         }
-        return ok;
     }
 
     /// <summary>
@@ -116,34 +141,37 @@ public sealed class FirewallService : IDisposable
     /// </summary>
     public bool Disable()
     {
-        // Only the owner of the engine may restore the firewall policy. Another host
-        // (the Windows service) is in charge of it in that case.
-        if (!_ownsEngine) return true;
-        _ownsEngine = false;
-
-        if (Mode == FirewallMode.Killswitch)
+        lock (_stateLock)
         {
-            Wfp.SetKillswitch(false);
-        }
-        Monitor.Stop();
-        var restored = Wfp.Disable();
+            // Only the owner of the engine may restore the firewall policy. Another host
+            // (the Windows service) is in charge of it in that case.
+            if (!_ownsEngine) return true;
+            _ownsEngine = false;
 
-        if (restored)
-        {
-            // The machine is back to a usable state, the watchdog is not needed anymore.
-            StopHeartbeat();
-        }
-        else
-        {
-            // The policy could not be restored. The watchdog stays armed so it can
-            // restore it a few minutes later, and the heartbeat stops so the task
-            // does not consider the engine alive.
-            StopHeartbeatTimer();
-            Debug.WriteLine("FirewallService: the firewall policy was not restored, the recovery task stays armed.");
-        }
+            if (Mode == FirewallMode.Killswitch)
+            {
+                Wfp.SetKillswitch(false);
+            }
+            Monitor.Stop();
+            var restored = Wfp.Disable();
 
-        EngineOwnership.Release();
-        return restored;
+            if (restored)
+            {
+                // The machine is back to a usable state, the watchdog is not needed anymore.
+                StopHeartbeat();
+            }
+            else
+            {
+                // The policy could not be restored. The watchdog stays armed so it can
+                // restore it a few minutes later, and the heartbeat stops so the task
+                // does not consider the engine alive.
+                StopHeartbeatTimer();
+                Debug.WriteLine("FirewallService: the firewall policy was not restored, the recovery task stays armed.");
+            }
+
+            EngineOwnership.Release();
+            return restored;
+        }
     }
     public bool IsMasterOn => IsEnabled;
 
@@ -216,9 +244,13 @@ public sealed class FirewallService : IDisposable
         {
             PolicyRecovery.Arm();
             PolicyRecovery.WriteHeartbeat();
+            _beats = 0;
             _heartbeat = new Timer(_ =>
             {
                 try { PolicyRecovery.WriteHeartbeat(); } catch { }
+                try { SelfCheckTick(); } catch { }
+                // The expiry is compared in UTC, so the first tick after a resume or a clock change ends overdue allows.
+                try { RemoveExpiredRules(); } catch { }
             }, null, 30_000, 30_000);
         }
         catch { }
@@ -235,6 +267,31 @@ public sealed class FirewallService : IDisposable
         catch { }
     }
 
+    /// <summary>
+    /// Self-check on the heartbeat: on the first beat after the enable, every 10th beat
+    /// (5 minutes; reading all rules over COM is expensive) and after a sleep (a long gap).
+    /// </summary>
+    private void SelfCheckTick()
+    {
+        var now = DateTime.UtcNow;
+        var due = _beats++ % 10 == 0 || now - _lastBeatUtc > TimeSpan.FromMinutes(2);
+        _lastBeatUtc = now;
+        if (!due) return;
+
+        // Under the state lock: racing with Disable, the check would re-apply the default-deny after the restore.
+        if (!System.Threading.Monitor.TryEnter(_stateLock)) return;
+        try
+        {
+            if (!_ownsEngine || !Wfp.IsRealBlock) return;
+            if (RealFirewall.RestoreIfTampered(Mode == FirewallMode.Killswitch))
+                OnSelfCheckNotice?.Invoke(new AppNotification { Kind = AppNotificationKind.FirewallRestored });
+        }
+        finally { System.Threading.Monitor.Exit(_stateLock); }
+
+        foreach (var rule in ForeignRuleWatch.CheckForNew())
+            OnSelfCheckNotice?.Invoke(new AppNotification { Kind = AppNotificationKind.ForeignRule, AppPath = rule.AppPath, AppName = rule.Name });
+    }
+
     /// <summary>Stops the heartbeat timer without disarming the recovery task.</summary>
     private void StopHeartbeatTimer()
     {
@@ -244,26 +301,29 @@ public sealed class FirewallService : IDisposable
 
     public void SetMode(FirewallMode mode)
     {
-        if (mode == FirewallMode.Disabled) { Disable(); return; }
-        if (!IsEnabled)
+        lock (_stateLock)
         {
-            // Turning the engine on through the mode selector takes the same
-            // ownership and provisioning path as the master switch, so the saved
-            // allow rules are in place before the default-deny starts.
-            Enable(mode);
-            return;
-        }
+            if (mode == FirewallMode.Disabled) { Disable(); return; }
+            if (!IsEnabled)
+            {
+                // Turning the engine on through the mode selector takes the same
+                // ownership and provisioning path as the master switch, so the saved
+                // allow rules are in place before the default-deny starts.
+                Enable(mode);
+                return;
+            }
 
-        var oldMode = Mode;
-        Mode = mode;
-        if (Mode == FirewallMode.Killswitch)
-        {
-            lock (_sessionLock) _reappliedAllows.Clear();
-            Wfp.SetKillswitch(true);
-        }
-        else if (oldMode == FirewallMode.Killswitch)
-        {
-            Wfp.SetKillswitch(false);
+            var oldMode = Mode;
+            Mode = mode;
+            if (Mode == FirewallMode.Killswitch)
+            {
+                lock (_sessionLock) _reappliedAllows.Clear();
+                Wfp.SetKillswitch(true);
+            }
+            else if (oldMode == FirewallMode.Killswitch)
+            {
+                Wfp.SetKillswitch(false);
+            }
         }
     }
 
@@ -306,7 +366,12 @@ public sealed class FirewallService : IDisposable
         var key = SafeKey(appPath);
         bool first;
         lock (_sessionLock) first = _reappliedAllows.Add(key);
-        if (first) Wfp.AllowApp(appPath, pid);
+        if (!first) return;
+        // The saved direction is kept: an outbound-only allow must not open inbound too.
+        if (Store.TryGet(appPath, out var rule))
+            Wfp.ApplyAppRule(appPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict, pid);
+        else
+            Wfp.AllowApp(appPath, pid);
     }
 
     public void ReenforceBlock(string appPath, int pid)
@@ -348,11 +413,20 @@ public sealed class FirewallService : IDisposable
 
     public void SetVerdict(string appPath, Verdict verdict, bool permanent, ConnectionEvent? ev = null)
     {
+        if (verdict == Verdict.Allow && permanent)
+        {
+            // Allowing from the rule list or a notification opens outbound only; an inbound allow set before stays.
+            if (ev != null) BlockedLog.Append(ev, verdict);
+            var keepInbound = Store.TryGet(appPath, out var saved) && saved.InboundVerdict == Verdict.Allow;
+            UpdateRule(appPath, keepInbound ? Verdict.Allow : Verdict.Block, Verdict.Allow, ev?.ProcessId ?? 0,
+                inboundUndecided: !keepInbound);
+            return;
+        }
         if (ev != null) BlockedLog.Append(ev, verdict);
         var key = SafeKey(appPath);
         lock (_pendingLock) _pendingHolds.Remove(key);
         var pid = ev?.ProcessId ?? 0;
-        if (verdict == Verdict.Allow) Wfp.AllowApp(appPath, pid);
+        if (verdict == Verdict.Allow) Wfp.ApplyAppRule(appPath, Verdict.Block, Verdict.Allow, pid);
         else if (verdict == Verdict.Block) Wfp.BlockApp(appPath, pid);
         if (verdict == Verdict.Allow)
         {
@@ -381,7 +455,157 @@ public sealed class FirewallService : IDisposable
         });
     }
 
-    public void UpdateRule(string appPath, Verdict inVerdict, Verdict outVerdict, int pid = 0)
+    /// <summary>
+    /// Allows only the direction of the request. The other direction keeps the value of a
+    /// saved rule and is blocked otherwise; <paramref name="alsoInbound"/> opens inbound
+    /// for an outbound request. A one-time allow lasts until the process ends.
+    /// </summary>
+    public void AllowRequest(ConnectionEvent ev, bool alsoInbound, bool permanent)
+    {
+        var existing = Store.TryGet(ev.AppPath, out var saved) ? saved : null;
+        var inbound = ev.Direction == Direction.Inbound;
+        var inVerdict = inbound || alsoInbound ? Verdict.Allow : existing?.EffectiveInboundVerdict ?? Verdict.Block;
+        var outVerdict = inbound ? existing?.EffectiveOutboundVerdict ?? Verdict.Block : Verdict.Allow;
+        BlockedLog.Append(ev, Verdict.Allow);
+        if (permanent)
+        {
+            UpdateRule(ev.AppPath, inVerdict, outVerdict, ev.ProcessId,
+                inboundUndecided: inVerdict == Verdict.Block && existing?.InboundVerdict == null,
+                outboundUndecided: outVerdict == Verdict.Block && existing?.OutboundVerdict == null);
+            return;
+        }
+
+        var key = SafeKey(ev.AppPath);
+        var pid = ev.ProcessId;
+        lock (_pendingLock) _pendingHolds.Remove(key);
+        Wfp.ApplyAppRule(ev.AppPath, inVerdict, outVerdict, pid);
+        lock (_sessionLock)
+        {
+            _reappliedAllows.Add(key);
+            // Without a process to watch, the time limit ends the session.
+            _sessions[key] = (Verdict.Allow, pid, pid > 0 ? DateTime.MaxValue : DateTime.UtcNow.Add(SessionTtl));
+        }
+        RememberOnceAllow(ev.AppPath);
+        if (pid > 0) EndOnceAllowWhenExited(ev.AppPath, pid);
+    }
+
+    private void EndOnceAllowWhenExited(string appPath, int pid)
+    {
+        Process? process = null;
+        try
+        {
+            process = Process.GetProcessById(pid);
+            process.Exited += (_, _) =>
+            {
+                EndOnceAllow(appPath, pid);
+                process.Dispose();
+            };
+            process.EnableRaisingEvents = true;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            // The process is already gone.
+            process?.Dispose();
+            EndOnceAllow(appPath, pid);
+        }
+        catch
+        {
+            // shortcut: a process that may not be watched keeps its allow until the protection is turned off or Gimbo Wall restarts; poll its PID if that shows up.
+            process?.Dispose();
+        }
+    }
+
+    private void EndOnceAllow(string appPath, int pid)
+    {
+        var key = SafeKey(appPath);
+        lock (_sessionLock)
+        {
+            // A newer one-time allow for another instance of the program owns the rule now.
+            if (_sessions.TryGetValue(key, out var s) && s.Pid != pid) return;
+            _sessions.Remove(key);
+            _reappliedAllows.Remove(key);
+        }
+        // A saved rule is never touched.
+        if (Store.TryGet(appPath, out _)) return;
+        try { Wfp.RemoveApp(appPath); }
+        catch (Exception ex) { Debug.WriteLine(ex); }
+    }
+
+    private static readonly string OnceAllowListPath = Path.Combine(DataFolderSecurity.DataDirectory, "once-allow.txt");
+    private static readonly object _onceListLock = new();
+
+    /// <summary>Lists the program so a crash cannot leave its one-time allow in place.</summary>
+    private static void RememberOnceAllow(string appPath)
+    {
+        try
+        {
+            lock (_onceListLock) File.AppendAllText(OnceAllowListPath, appPath + Environment.NewLine);
+        }
+        catch (Exception ex) { Debug.WriteLine(ex); }
+    }
+
+    private static List<string> TakeLeftoverOnceAllows()
+    {
+        try
+        {
+            lock (_onceListLock)
+            {
+                if (!File.Exists(OnceAllowListPath)) return [];
+                var paths = File.ReadAllLines(OnceAllowListPath)
+                    .Where(l => l.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                File.Delete(OnceAllowListPath);
+                return paths;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Allows the app in the given direction until <paramref name="expiresUtc"/>. The rule is
+    /// removed afterwards, so the app asks again at its next connection.
+    /// </summary>
+    public void AllowUntil(string appPath, Direction direction, DateTime expiresUtc) =>
+        UpdateRule(appPath,
+            direction == Direction.Outbound ? Verdict.Block : Verdict.Allow,
+            direction == Direction.Inbound ? Verdict.Block : Verdict.Allow,
+            expiresUtc: expiresUtc);
+
+    /// <summary>Removes the time-limited rules that have run out.</summary>
+    public void RemoveExpiredRules()
+    {
+        var now = DateTime.UtcNow;
+        foreach (var rule in Store.All.Where(r => r.IsExpired(now)).ToList())
+        {
+            try { RemoveRule(rule.AppPath); }
+            catch { }
+        }
+    }
+
+    /// <summary>
+    /// "Block" on a prompt blocks that direction. A direction the user allowed before stays allowed;
+    /// without one the whole program is blocked as before.
+    /// </summary>
+    public void BlockRequest(ConnectionEvent ev)
+    {
+        var inbound = ev.Direction == Direction.Inbound;
+        if (Store.TryGet(ev.AppPath, out var r)
+            && (inbound ? r.EffectiveOutboundVerdict : r.EffectiveInboundVerdict) == Verdict.Allow)
+        {
+            BlockedLog.Append(ev, Verdict.Block);
+            UpdateRule(ev.AppPath, inbound ? Verdict.Block : Verdict.Allow, inbound ? Verdict.Allow : Verdict.Block, ev.ProcessId);
+            return;
+        }
+        SetVerdict(ev.AppPath, Verdict.Block, true, ev);
+    }
+
+    public void UpdateRule(string appPath, Verdict inVerdict, Verdict outVerdict, int pid = 0, DateTime? expiresUtc = null,
+        bool inboundUndecided = false, bool outboundUndecided = false)
     {
         var key = SafeKey(appPath);
         lock (_pendingLock) _pendingHolds.Remove(key);
@@ -408,9 +632,11 @@ public sealed class FirewallService : IDisposable
             AppPath = appPath,
             Verdict = overallVerdict,
             Direction = direction,
-            InboundVerdict = inVerdict,
-            OutboundVerdict = outVerdict,
-            PackageFamilyName = string.IsNullOrEmpty(pfn) ? null : pfn
+            // null = never decided: the direction stays blocked but asks on its first attempt (AppRule.AsksFor).
+            InboundVerdict = inboundUndecided ? null : inVerdict,
+            OutboundVerdict = outboundUndecided ? null : outVerdict,
+            PackageFamilyName = string.IsNullOrEmpty(pfn) ? null : pfn,
+            ExpiresUtc = expiresUtc
         });
     }
 

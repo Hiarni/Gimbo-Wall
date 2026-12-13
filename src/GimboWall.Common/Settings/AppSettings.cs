@@ -27,7 +27,7 @@ public enum NotificationSortBy { Date, Type, Apps }
 
 public sealed class AppSettings
 {
-    public Lang Language { get; set; } = Lang.Es;
+    public Lang Language { get; set; } = Lang.En;
     public AppTheme Theme { get; set; } = AppTheme.GimboWall;
     public bool FirewallEnabled { get; set; } = true;
 
@@ -60,6 +60,10 @@ public sealed class AppSettings
     /// upgrade turn that off exactly once, without undoing a later user choice.
     /// </summary>
     public bool ManualBlockDefaultApplied { get; set; } = false;
+    /// <summary>
+    /// Before 1.1.0 German Windows fell back to English automatically; switch those installs once.
+    /// </summary>
+    public bool GermanDefaultApplied { get; set; } = false;
     public bool ToastAppInfoEnabled { get; set; } = true;
     public bool ToastInternetEventsEnabled { get; set; } = true;
     public bool ToastProtectionEventsEnabled { get; set; } = true;
@@ -207,7 +211,8 @@ public sealed class AppSettings
 
     public static event Action? Saved;
 
-    private static string Path => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GimboWall", "settings.json");
+    internal static string? PathOverride { get; set; }
+    private static string Path => PathOverride ?? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GimboWall", "settings.json");
 
     /// <summary>
     /// Copies user preferences from a restored settings snapshot onto this live instance,
@@ -217,7 +222,7 @@ public sealed class AppSettings
     {
         Language = restored.Language;
         Theme = restored.Theme;
-        FirewallEnabled = restored.FirewallEnabled;
+        // FirewallEnabled is left alone: a restore must never switch protection off silently.
         FirewallMode = restored.FirewallMode;
         NotificationPosition = restored.NotificationPosition;
         NotificationMonitor = restored.NotificationMonitor;
@@ -228,7 +233,9 @@ public sealed class AppSettings
         PlaySoundOnPrompt = restored.PlaySoundOnPrompt;
         GlobalHotkey = restored.GlobalHotkey?.Trim() ?? "";
         WidgetHotkey = restored.WidgetHotkey?.Trim() ?? "";
-        CustomSoundPath = restored.CustomSoundPath;
+        // Network paths from a backup file are not taken over: merely touching them
+        // makes this elevated process connect to (and authenticate against) that host.
+        if (!IsNetworkPath(restored.CustomSoundPath)) CustomSoundPath = restored.CustomSoundPath;
         PopupAutoBlockEnabled = restored.PopupAutoBlockEnabled;
         PopupAutoBlockSeconds = Math.Clamp(restored.PopupAutoBlockSeconds, 10, 3600);
         ToastAppInfoEnabled = restored.ToastAppInfoEnabled;
@@ -250,7 +257,11 @@ public sealed class AppSettings
         ShowAppRecommendations = restored.ShowAppRecommendations;
 
         // Keep existing custom backup folder if the restored one points to a missing drive/root.
-        if (!string.IsNullOrWhiteSpace(restored.BackupDirectory))
+        if (IsNetworkPath(restored.BackupDirectory))
+        {
+            // Keep the current folder.
+        }
+        else if (!string.IsNullOrWhiteSpace(restored.BackupDirectory))
         {
             var root = System.IO.Path.GetPathRoot(restored.BackupDirectory.Trim());
             if (!string.IsNullOrEmpty(root) && Directory.Exists(root))
@@ -264,6 +275,12 @@ public sealed class AppSettings
         }
     }
 
+    private static bool IsNetworkPath(string? path)
+    {
+        var p = path?.Trim().Replace('/', '\\');
+        return p != null && p.StartsWith(@"\\", StringComparison.Ordinal);
+    }
+
     public static AppSettings Load()
     {
         try
@@ -271,18 +288,33 @@ public sealed class AppSettings
             if (File.Exists(Path))
             {
                 var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(Path)) ?? new AppSettings();
-                if (ApplyManualBlockDefault(loaded))
+                if (ApplyManualBlockDefault(loaded) | ApplyGermanDefault(loaded, SystemIsGerman))
                     loaded.Save();
                 return loaded;
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"AppSettings: could not read settings, using defaults: {ex.Message}");
+            AtomicFile.PreserveUnreadable(Path);
+        }
 
         var s = new AppSettings();
         s.ManualBlockDefaultApplied = true;
-        var sys = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "es" ? Lang.Es : Lang.En;
-        s.Language = sys;
+        s.GermanDefaultApplied = true;
+        s.Language = SystemIsGerman ? Lang.De : Lang.En;
         return s;
+    }
+
+    private static bool SystemIsGerman =>
+        System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de";
+
+    internal static bool ApplyGermanDefault(AppSettings settings, bool systemIsGerman)
+    {
+        if (settings.GermanDefaultApplied) return false;
+        if (systemIsGerman) settings.Language = Lang.De;
+        settings.GermanDefaultApplied = true;
+        return true;
     }
 
     /// <summary>

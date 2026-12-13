@@ -68,6 +68,12 @@ public partial class ConnectionsLogView : UserControl
         ColProg.Header = Strings.T("Program");
         ColCountry.Header = Strings.T("Country");
         ColDest.Header = Strings.T("Destination");
+        if (FindResource("LogItemContextMenu") is System.Windows.Controls.ContextMenu menu && menu.Items.Count >= 3)
+        {
+            if (menu.Items[0] is System.Windows.Controls.MenuItem search) search.Header = Strings.T("SearchOnline");
+            if (menu.Items[1] is System.Windows.Controls.MenuItem copy) copy.Header = Strings.T("CopyDestination");
+            if (menu.Items[2] is System.Windows.Controls.MenuItem folder) folder.Header = Strings.T("OpenFolder");
+        }
 
         FilterAllRadio.Content = Strings.T("All");
         FilterBlockedRadio.Content = Strings.T("Block");

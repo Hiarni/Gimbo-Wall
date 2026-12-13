@@ -76,10 +76,9 @@ public partial class AboutView : UserControl
 
     public void RefreshLanguage()
     {
-        var es = Strings.Current == Lang.Es;
         AboutTitleText.Text = Strings.T("AboutTitle");
         var currentVerLabel = UpdateService.GetCurrentVersionLabel();
-        AboutVersionText.Text = (es ? "Versión " : "Version ") + currentVerLabel;
+        AboutVersionText.Text = "Version " + currentVerLabel;
         AboutDescriptionText.Text = Strings.T("AboutDescription");
 
         BackBtnText.Text = Strings.T("Back");
@@ -180,6 +179,13 @@ public partial class AboutView : UserControl
         try
         {
             ApplyCheckResult(await check());
+        }
+        catch (Exception ex)
+        {
+            App.LogError(nameof(UpdateCheckButton_Click), ex);
+            _lastResult = null;
+            _inlineState = InlineUpdateState.CheckError;
+            RenderInlineUpdateState();
         }
         finally
         {

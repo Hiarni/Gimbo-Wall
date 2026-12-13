@@ -57,7 +57,7 @@ public class ViewsSmokeTests
             var enDiagTip = Assert.IsType<string>(view.AboutFooterDiagBtn.ToolTip);
             Assert.False(string.IsNullOrWhiteSpace(enDiagTip));
 
-            Strings.Current = Lang.Es;
+            Strings.Current = Lang.De;
             view.RefreshLanguage();
             Assert.NotEqual(enTitle, view.AboutTitleText.Text);
             Assert.NotEqual(enDiagTip, Assert.IsType<string>(view.AboutFooterDiagBtn.ToolTip));
@@ -103,7 +103,7 @@ public class ViewsSmokeTests
                 });
 
                 var enTooltip = items[0].DismissToolTip;
-                Strings.Current = Lang.Es;
+                Strings.Current = Lang.De;
                 view.RefreshLanguage();
                 Assert.NotEqual(enSortLabel, view.SortBtnText.Text);
                 var esItems = Assert.IsAssignableFrom<IReadOnlyList<NotificationItemVm>>(view.NotifList.ItemsSource);
@@ -213,7 +213,7 @@ public class ViewsSmokeTests
             Assert.Null(view.FindName("UpdateOpenReleaseBtn"));
             var enAvail = view.UpdateStatusTitle.Text;
 
-            Strings.Current = Lang.Es;
+            Strings.Current = Lang.De;
             view.RefreshLanguage();
             Assert.NotEqual(enAvail, view.UpdateStatusTitle.Text);
 
@@ -237,19 +237,20 @@ public class ViewsSmokeTests
                     "https://github.com/Hiarni/Gimbo-Wall/releases/tag/v2.0",
                     "https://github.com/Hiarni/Gimbo-Wall/releases/download/v2.0/Gimbo-Wall-Setup-v2.0.exe",
                     "Gimbo-Wall-Setup-v2.0.exe", new string('a', 64), null, true, null, """
-                    ### Highlights
-                    - **Faster** searches
-                    <details>
-                    <summary>Español</summary>
-                    - Búsquedas más rápidas
-                    </details>
+                    ### <img src="de.svg" width="18" alt="DE"> Deutsch
+                    * **Schnellere** Suche
+
+                    **Setup** (empfohlen): ausführen.
+
+                    ### <img src="gb.svg" width="18" alt="GB"> English
+                    * **Faster** searches
                     """);
                 var root = Assert.IsType<Border>(notice.Content);
 
                 foreach (var theme in Enum.GetValues<AppTheme>())
                 {
                     ThemeManager.Apply(theme);
-                    foreach (var language in new[] { Lang.En, Lang.Es })
+                    foreach (var language in new[] { Lang.En, Lang.De })
                     {
                         Strings.Current = language;
                         notice.Render(release, UpdatePhase.Available, default, false, false, null);
@@ -259,7 +260,7 @@ public class ViewsSmokeTests
                         Assert.Equal(Strings.T("UpdateNow"), notice.PrimaryButton.Content);
                         Assert.True(notice.PrimaryButton.IsEnabled);
                         Assert.Equal(Visibility.Collapsed, notice.DownloadPanel.Visibility);
-                        Assert.Equal(language == Lang.En ? "Faster searches" : "Búsquedas más rápidas",
+                        Assert.Equal(language == Lang.En ? "Faster searches" : "Schnellere Suche",
                             Assert.Single(notice.NotesList.Items.Cast<string>()));
 
                         notice.Render(release, UpdatePhase.Downloading, new(4_000_000, 8_000_000), false, false, null);
@@ -317,7 +318,7 @@ public class ViewsSmokeTests
             var pinnedEn = view.AdapterModeBadgeText.Text;
             Assert.Equal(Strings.T("NetworkAdapterPinnedShort"), pinnedEn);
 
-            Strings.Current = Lang.Es;
+            Strings.Current = Lang.De;
             view.RefreshLanguage();
             Assert.Equal(Strings.T("NetworkAdapterPinnedShort"), view.AdapterModeBadgeText.Text);
             Assert.NotEqual(pinnedEn, view.AdapterModeBadgeText.Text);

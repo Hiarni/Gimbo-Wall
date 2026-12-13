@@ -210,7 +210,7 @@ public sealed class BackupServiceTests : IDisposable
 
         var snapshot = new AppSettings
         {
-            Language = Lang.Es,
+            Language = Lang.De,
             Theme = AppTheme.Light,
             FirewallEnabled = true,
             FirewallMode = FirewallMode.BlockAll,
@@ -226,7 +226,7 @@ public sealed class BackupServiceTests : IDisposable
 
         live.ApplyRestoredPreferences(deserialized);
 
-        Assert.Equal(Lang.Es, live.Language);
+        Assert.Equal(Lang.De, live.Language);
         Assert.Equal(AppTheme.Light, live.Theme);
         Assert.Equal(FirewallMode.BlockAll, live.FirewallMode);
         Assert.Equal(BackupFrequency.Weekly, live.AutoBackupFrequency);
@@ -234,6 +234,70 @@ public sealed class BackupServiceTests : IDisposable
         Assert.Equal(7, live.BackupRetentionCount);
         Assert.Equal(1333, live.MainWindowWidth);
         Assert.Equal(888, live.MainWindowHeight);
+    }
+
+    [Fact]
+    public void LoadAndVerify_RebuildsSummaryFromPayload_IgnoringEditedSummary()
+    {
+        var settings = new AppSettings { BackupDirectory = _tempDir, FirewallMode = FirewallMode.Killswitch };
+        var res = BackupService.CreateBackup(SampleRules(3), settings, BackupReason.Manual, "2.4.0");
+        Assert.True(res.Success);
+
+        // The summary is not covered by the checksum, so an edit there still verifies.
+        var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(res.FilePath!))!;
+        node["Summary"]!["TotalRules"] = 0;
+        node["Summary"]!["FirewallMode"] = "Ask";
+        File.WriteAllText(res.FilePath!, node.ToJsonString());
+
+        var loaded = BackupService.LoadAndVerify(res.FilePath!);
+        Assert.True(loaded.Success);
+        Assert.Equal(3, loaded.Document!.Summary.TotalRules);
+        Assert.Equal(FirewallMode.Killswitch, loaded.Document.Summary.FirewallMode);
+    }
+
+    [Fact]
+    public void LoadAndVerify_RejectsOversizedFiles()
+    {
+        var path = Path.Combine(_tempDir, "huge" + BackupService.FileExtension);
+        using (var fs = File.Create(path)) fs.SetLength(16L * 1024 * 1024 + 1);
+
+        var loaded = BackupService.LoadAndVerify(path);
+        Assert.False(loaded.Success);
+        Assert.Equal("BackupErrInvalidFormat", loaded.ErrorKey);
+    }
+
+    [Fact]
+    public void Rotation_NeverDeletesTheBackupJustWritten_EvenWhenOlderFilesSortAfterIt()
+    {
+        var settings = new AppSettings { BackupDirectory = _tempDir, BackupRetentionCount = 1 };
+
+        // A name from "the future" (e.g. before a clock or DST change) sorts after the new one.
+        var future = Path.Combine(_tempDir, "gimbowall-auto-29991231-235959.gwbackup");
+        File.WriteAllText(future, "{}");
+        File.SetLastWriteTimeUtc(future, DateTime.UtcNow.AddDays(-1));
+
+        var res = BackupService.CreateBackup(SampleRules(1), settings, BackupReason.Auto, "2.4.0");
+        Assert.True(res.Success);
+        Assert.True(File.Exists(res.FilePath));
+        Assert.False(File.Exists(future));
+    }
+
+    [Fact]
+    public void ApplyRestoredPreferences_KeepsProtectionOn_AndIgnoresNetworkPaths()
+    {
+        var live = new AppSettings { FirewallEnabled = true, CustomSoundPath = @"C:\Sounds\ding.wav", BackupDirectory = _tempDir };
+        var snapshot = new AppSettings
+        {
+            FirewallEnabled = false,
+            CustomSoundPath = @"\\attacker\share\ding.wav",
+            BackupDirectory = @"\\attacker\share\backups"
+        };
+
+        live.ApplyRestoredPreferences(snapshot);
+
+        Assert.True(live.FirewallEnabled);
+        Assert.Equal(@"C:\Sounds\ding.wav", live.CustomSoundPath);
+        Assert.Equal(_tempDir, live.BackupDirectory);
     }
 
     [Fact]

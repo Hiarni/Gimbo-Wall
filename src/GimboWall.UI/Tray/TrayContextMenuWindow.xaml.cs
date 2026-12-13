@@ -611,11 +611,26 @@ public partial class TrayContextMenuWindow : Window
             // starts, so it runs in the background and the states are refreshed when
             // it is done.
             var mode = App.Settings.FirewallMode;
-            App.Settings.FirewallEnabled = true;
-            App.Settings.Save();
             _ = Task.Run(() =>
             {
-                _svc.Enable(mode);
+                var ok = false;
+                try
+                {
+                    ok = _svc.Enable(mode);
+                }
+                catch (Exception ex)
+                {
+                    App.LogError("Enable", ex);
+                }
+                // Only a successful enable is persisted as the intent for the next start.
+                if (ok)
+                {
+                    _mainWindow.Dispatcher.Invoke(() =>
+                    {
+                        App.Settings.FirewallEnabled = true;
+                        App.Settings.Save();
+                    });
+                }
                 _mainWindow.Dispatcher.Invoke(() => _mainWindow.RefreshStatusFromExternal());
                 Dispatcher.Invoke(UpdateProtectionState);
             });

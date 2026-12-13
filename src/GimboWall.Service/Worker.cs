@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using GimboWall.Common.Models;
+using GimboWall.Common.Notifications;
 using GimboWall.Common.Settings;
 using GimboWall.Service.Engine;
 using Microsoft.Extensions.Hosting;
@@ -19,6 +20,9 @@ public sealed class Worker : BackgroundService
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
 
     private readonly FirewallService _fw = new();
+
+    // The service only runs the engine while the app is closed; the app reads the file on its next start.
+    public Worker() => _fw.OnSelfCheckNotice += n => new NotificationStore().Add(n.Kind, n.AppPath, n.AppName, n.Detail);
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {

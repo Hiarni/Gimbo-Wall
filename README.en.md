@@ -12,11 +12,11 @@ Prompt for every new program · rules per program and direction · live traffic 
 
 [Download](../../releases/latest) · [Quick start](#quick-start) · [Features](#features) · [FAQ](#faq) · [Changelog](CHANGELOG.en.md)
 
-<sub>Windows 10/11 (64-bit) · setup or portable ZIP · no driver of its own, uses the Windows Firewall · UI in English and Spanish · three themes</sub>
+<sub>Windows 10/11 (64-bit) · setup or portable ZIP · no driver of its own, uses the Windows Firewall · UI in German and English · three themes</sub>
 
 </div>
 
-![Firewall](docs/screenshots/firewall.png)
+![Firewall](docs/screenshots/en/firewall.png)
 
 > Gimbo Wall switches the Windows Firewall to **"block everything that is not allowed"**. After it is turned on for the first
 > time it therefore asks about every program that wants to go online (mode **Ask to connect**). Allow your most important
@@ -37,21 +37,21 @@ Prompt for every new program · rules per program and direction · live traffic 
 
 | Area | What it does |
 |---|---|
-| **Prompts** | When Windows blocks a connection of a program without a rule, a card appears right away (corner of your choice, optional sound): program, path, destination with country, direction (`↑ outbound` / `↓ inbound`). Short-lived command-line tools such as `curl`, `git`, `ssh` or `dotnet` are caught within milliseconds |
-| **Rules** | Allow or block per program, separately for outbound and inbound. List with search (matches highlighted), sorting, country filter and switches; Microsoft Store apps by their package name |
-| **Modes** | *Ask to connect*, *Block without asking* (silently block everything without a rule) and *Lockdown* (block everything). The switch at the top left turns protection off; the core rules for DNS, DHCP, NTP and localhost stay in place |
+| **Prompts** | When Windows blocks a connection of a program without a rule, a card appears right away (corner of your choice, optional sound): program, path, destination with country, direction (`↑ outbound` / `↓ inbound`). Short-lived command-line tools such as `curl`, `git`, `ssh` or `dotnet` are caught within milliseconds. Shows whether the program waits for connections from outside (with ports); "Allow" opens only the requested direction, "Also make reachable from outside" is a checkbox of its own. "Allow once" ends with the program |
+| **Rules** | Allow or block per program, separately for outbound and inbound. List with search (matches highlighted), sorting, country filter and switches; Microsoft Store apps by their package name. Allow for a while (15 minutes, 1 hour, until midnight). If an allowed program changes its publisher, the permission is withdrawn |
+| **Modes** | *Ask to connect*, *Block without asking* (silently block everything without a rule) and *Lockdown* (block everything). The switch at the top left turns protection off; the core rules for DNS, DHCP, NTP and localhost stay in place. DNS, DHCP and time sync only apply to the responsible Windows services |
 | **Tool chains** | Allows the helpers of suites such as Git together with the main program (`git-remote-https.exe`, `ssh.exe` …) |
 | **Traffic** | Live download and upload graph (1, 5 or 10 minutes), peaks, session totals and the programs with the most traffic, each with a block button. Network adapter automatic or fixed |
 | **Connections** | Log of all allowed and blocked connections with time, direction, program, destination, country and process ID; filter by program, IP, port or PID, copy to clipboard |
 | **Statistics** | Events, blocked/allowed share, data volume, the most active programs and the top destination countries for today, 24 hours, 7 or 30 days or all time |
 | **Floating widget** | Small window with the traffic graph, compact or detailed, optionally always on top |
-| **Crash safety** | While protection is on, a scheduled task watches a heartbeat. If Gimbo Wall stops unexpectedly, it restores the original firewall policy and removes the rules: the PC is never left without internet |
+| **Crash safety** | While protection is on, a scheduled task watches a heartbeat. If Gimbo Wall stops unexpectedly, it restores the original firewall policy and removes the rules: the PC is never left without internet. Plus a self-check every 5 minutes: it restores a firewall changed from outside and reports new allow rules of other programs |
 | **Backups** | Rules and settings as `.gwbackup` with checksum, automatically daily, weekly or on change (1 to 7 copies, folder of your choice), a safety copy before every restore |
 | **Notifications** | Built-in notification center (sortable, dismiss one or all), pause for 15 minutes, 1 hour or until restart; notice when an allowed program was updated |
 | **Tray** | Start with Windows (via Task Scheduler, no UAC prompt), close to tray, menu with protection on/off and mode, global shortcuts |
 | **Optional service** | `install.ps1` in the program folder sets up a Windows service that keeps protecting while the window is closed |
 | **Updates** | Checks GitHub for a new version, shows what's new and installs only after verifying the SHA-256 checksum |
-| **Look** | Three themes (Gimbo Wall dark, Gray, Light), Windows 11 window frame, English and Spanish |
+| **Look** | Three themes (Gimbo Wall dark, Gray, Light), Windows 11 window frame, German and English |
 
 ## How it works
 
@@ -64,16 +64,16 @@ Prompt for every new program · rules per program and direction · live traffic 
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/traffic.png" alt="Traffic"><br><sub><b>Live traffic · most active programs</b></sub></td>
-<td width="50%"><img src="docs/screenshots/connections.png" alt="Connections"><br><sub><b>Connection log with countries</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/traffic.png" alt="Traffic"><br><sub><b>Live traffic · most active programs</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/connections.png" alt="Connections"><br><sub><b>Connection log with countries</b></sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/statistics.png" alt="Statistics"><br><sub><b>Statistics · programs and destination countries</b></sub></td>
-<td width="50%"><img src="docs/screenshots/settings.png" alt="Settings"><br><sub><b>Settings · themes</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/statistics.png" alt="Statistics"><br><sub><b>Statistics · programs and destination countries</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/settings.png" alt="Settings"><br><sub><b>Settings · themes</b></sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/about.png" alt="About"><br><sub><b>About · updates · more Gimbo apps</b></sub></td>
-<td width="50%"><img src="docs/screenshots/firewall.png" alt="Rules"><br><sub><b>Rules per program and direction</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/about.png" alt="About"><br><sub><b>About · updates · more Gimbo apps</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/firewall.png" alt="Rules"><br><sub><b>Rules per program and direction</b></sub></td>
 </tr>
 </table>
 
@@ -106,8 +106,8 @@ A scheduled task (`GimboWall Recovery`) notices the missing heartbeat and restor
 **Can I use Gimbo Wall together with CyberWall?**
 No, both control the same Windows Firewall. Uninstall CyberWall first.
 
-**Why is there no German UI?**
-Gimbo Wall comes from CyberWall, which ships English and Spanish. German is coming in one of the next versions.
+**Which languages are there?**
+German and English, switchable under Settings → General. On first launch Gimbo Wall follows the Windows display language.
 
 ## Origin
 

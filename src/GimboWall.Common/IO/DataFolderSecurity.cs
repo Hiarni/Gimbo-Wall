@@ -1,0 +1,173 @@
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
+
+namespace GimboWall.Common.IO;
+
+/// <summary>
+/// Locks down %ProgramData%\GimboWall. The folder inherits the ProgramData defaults, where
+/// every user may create files and whoever creates the folder first owns it. It holds the
+/// recovery script that runs as SYSTEM and all rules and settings, so only SYSTEM and
+/// administrators may change it; users keep read access.
+/// </summary>
+public static class DataFolderSecurity
+{
+    public static string DataDirectory =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GimboWall");
+
+    private static readonly SecurityIdentifier Administrators = new(WellKnownSidType.BuiltinAdministratorsSid, null);
+    private static readonly SecurityIdentifier LocalSystem = new(WellKnownSidType.LocalSystemSid, null);
+    private static readonly SecurityIdentifier Users = new(WellKnownSidType.BuiltinUsersSid, null);
+
+    /// <summary>Does nothing without administrator rights. Never throws.</summary>
+    public static void Harden() => Harden(DataDirectory);
+
+    internal static void Harden(string root)
+    {
+        try
+        {
+            using (var identity = WindowsIdentity.GetCurrent())
+            {
+                if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) return;
+            }
+
+            // A folder planted by another account may deny administrators every right but
+            // the one to take ownership, which needs this privilege.
+            EnableTakeOwnershipPrivilege();
+
+            var info = new DirectoryInfo(root);
+            // A planted junction would redirect the changes below to its target.
+            if (info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint)) info.Delete();
+            info.Create();
+
+            // Owner first: only the owner is sure to be allowed to rewrite the DACL.
+            var owner = new DirectorySecurity();
+            owner.SetOwner(Administrators);
+            info.SetAccessControl(owner);
+
+            var dacl = new DirectorySecurity();
+            dacl.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            const InheritanceFlags inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+            dacl.AddAccessRule(new FileSystemAccessRule(LocalSystem, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
+            dacl.AddAccessRule(new FileSystemAccessRule(Administrators, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
+            dacl.AddAccessRule(new FileSystemAccessRule(Users, FileSystemRights.ReadAndExecute, inherit, PropagationFlags.None, AccessControlType.Allow));
+
+            // Writing the DACL also pushes it down to existing entries; a planted entry
+            // that denies administrators makes that fail until it has been reset too.
+            bool daclSet;
+            try
+            {
+                info.SetAccessControl(dacl);
+                daclSet = true;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"DataFolderSecurity: first DACL write failed, retrying after the reset: {ex.Message}");
+                daclSet = false;
+            }
+
+            ResetChildren(info);
+            if (!daclSet) info.SetAccessControl(dacl);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"DataFolderSecurity: could not secure '{root}': {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Gives every existing entry to the administrators and drops its explicit entries,
+    /// so only the folder's inherited permissions apply.
+    /// </summary>
+    private static void ResetChildren(DirectoryInfo dir)
+    {
+        foreach (var entry in dir.EnumerateFileSystemInfos())
+        {
+            try
+            {
+                if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    // Removes the link itself, never its target.
+                    entry.Delete();
+                    continue;
+                }
+
+                if (entry is DirectoryInfo sub)
+                {
+                    var owner = new DirectorySecurity();
+                    owner.SetOwner(Administrators);
+                    sub.SetAccessControl(owner);
+                    var sec = sub.GetAccessControl();
+                    ClearExplicitRules(sec);
+                    sub.SetAccessControl(sec);
+                    ResetChildren(sub);
+                }
+                else if (entry is FileInfo file)
+                {
+                    var owner = new FileSecurity();
+                    owner.SetOwner(Administrators);
+                    file.SetAccessControl(owner);
+                    var sec = file.GetAccessControl();
+                    ClearExplicitRules(sec);
+                    file.SetAccessControl(sec);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"DataFolderSecurity: could not secure '{entry.FullName}': {ex.Message}");
+            }
+        }
+    }
+
+    private static void ClearExplicitRules(FileSystemSecurity sec)
+    {
+        sec.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
+        foreach (FileSystemAccessRule rule in sec.GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier)))
+            sec.RemoveAccessRuleSpecific(rule);
+    }
+
+    private static void EnableTakeOwnershipPrivilege()
+    {
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out var token)) return;
+        try
+        {
+            if (!LookupPrivilegeValue(null, "SeTakeOwnershipPrivilege", out var luid)) return;
+            var tp = new TOKEN_PRIVILEGES { PrivilegeCount = 1, Luid = luid, Attributes = SE_PRIVILEGE_ENABLED };
+            AdjustTokenPrivileges(token, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
+        }
+        finally
+        {
+            CloseHandle(token);
+        }
+    }
+
+    private const uint TOKEN_ADJUST_PRIVILEGES = 0x0020;
+    private const uint TOKEN_QUERY = 0x0008;
+    private const uint SE_PRIVILEGE_ENABLED = 0x0002;
+
+    // Pack = 4 matches the native layout, where the 64-bit LUID follows the count directly.
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    private struct TOKEN_PRIVILEGES
+    {
+        public uint PrivilegeCount;
+        public long Luid;
+        public uint Attributes;
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr handle);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool OpenProcessToken(IntPtr processHandle, uint desiredAccess, out IntPtr tokenHandle);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool LookupPrivilegeValue(string? systemName, string name, out long luid);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool AdjustTokenPrivileges(IntPtr tokenHandle, bool disableAllPrivileges, ref TOKEN_PRIVILEGES newState, uint bufferLength, IntPtr previousState, IntPtr returnLength);
+}

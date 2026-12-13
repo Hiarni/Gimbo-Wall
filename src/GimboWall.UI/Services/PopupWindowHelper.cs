@@ -9,6 +9,32 @@ namespace GimboWall.UI.Services;
 
 public static class PopupWindowHelper
 {
+    /// <summary>
+    /// Click-jacking guard: a popup that appears or moves under the mouse pointer must not take
+    /// a click meant for what was there before, so its allow buttons wait this long.
+    /// </summary>
+    internal static readonly TimeSpan AllowClickDelay = TimeSpan.FromMilliseconds(800);
+
+    /// <summary>
+    /// Returns an action that disables the buttons through <paramref name="setEnabled"/> and
+    /// enables them again after <see cref="AllowClickDelay"/>. Calling it again restarts the wait.
+    /// </summary>
+    internal static Action CreateClickGuard(Action<bool> setEnabled)
+    {
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = AllowClickDelay };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            setEnabled(true);
+        };
+        return () =>
+        {
+            setEnabled(false);
+            timer.Stop();
+            timer.Start();
+        };
+    }
+
     private const int WS_EX_TOOLWINDOW = 0x80;
     private const int WS_EX_NOACTIVATE = 0x08000000;
     private const int GWL_EXSTYLE = -20;

@@ -64,14 +64,21 @@ public class StringsTests
     }
 
     [Fact]
-    public void EveryKeyHasAnEnglishAndASpanishTranslation()
+    public void EveryKeyHasAnEnglishAndAGermanTranslation()
     {
+        var previous = Strings.Current;
         var missing = new List<string>();
-        foreach (var key in KnownKeys())
+        try
         {
-            var value = Strings.T(key);
-            if (string.IsNullOrWhiteSpace(value) || value == key)
-                missing.Add(key);
+            foreach (var language in new[] { GimboWall.Common.I18n.Lang.En, GimboWall.Common.I18n.Lang.De })
+            {
+                Strings.Current = language;
+                missing.AddRange(KnownKeys().Where(key => string.IsNullOrWhiteSpace(Strings.T(key))).Select(key => $"{language}:{key}"));
+            }
+        }
+        finally
+        {
+            Strings.Current = previous;
         }
         Assert.Empty(missing);
     }
@@ -83,10 +90,13 @@ public class StringsTests
         var intentionallyIdentical = new HashSet<string>(StringComparer.Ordinal)
         {
             "NavFirewall",
-            "MonitorN",
-            "ChartTime1m",
-            "ChartTime5m",
-            "ChartTime10m"
+            "NotifSortApps",
+            "LegendDownload",
+            "LegendUpload",
+            "Ok",
+            "Update",
+            "SystemHeader",
+            "Changelog"
         };
 
         var previous = Strings.Current;
@@ -98,13 +108,13 @@ public class StringsTests
 
                 Strings.Current = GimboWall.Common.I18n.Lang.En;
                 var english = Strings.T(key);
-                Strings.Current = GimboWall.Common.I18n.Lang.Es;
-                var spanish = Strings.T(key);
+                Strings.Current = GimboWall.Common.I18n.Lang.De;
+                var german = Strings.T(key);
 
                 // Identical values are only acceptable for values made of symbols.
                 var meaningful = english.Any(c => char.IsLetter(c));
                 if (meaningful)
-                    Assert.True(english != spanish, $"'{key}' has the same text in both languages.");
+                    Assert.True(english != german,$"'{key}' has the same text in both languages.");
             }
         }
         finally

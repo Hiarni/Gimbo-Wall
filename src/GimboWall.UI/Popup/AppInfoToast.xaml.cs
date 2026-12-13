@@ -559,19 +559,19 @@ public partial class AppInfoToast : Window
                 badgeBorder.SetResourceReference(Border.BackgroundProperty, "BadgeAllowBgBrush");
                 badgeBorder.SetResourceReference(Border.BorderBrushProperty, "BadgeAllowFgBrush");
                 badgeLbl.SetResourceReference(TextBlock.ForegroundProperty, "BadgeAllowFgBrush");
-                badgeLbl.Text = customBadge ?? (Strings.Current == Lang.Es ? "ACTIVO" : "ONLINE");
+                badgeLbl.Text = customBadge ?? (Strings.Current == Lang.De ? "ONLINE" : "ONLINE");
                 break;
             case ToastBadgeType.Danger:
                 badgeBorder.SetResourceReference(Border.BackgroundProperty, "BadgeBlockBgBrush");
                 badgeBorder.SetResourceReference(Border.BorderBrushProperty, "BadgeBlockFgBrush");
                 badgeLbl.SetResourceReference(TextBlock.ForegroundProperty, "BadgeBlockFgBrush");
-                badgeLbl.Text = customBadge ?? (Strings.Current == Lang.Es ? "ALERTA" : "OFFLINE");
+                badgeLbl.Text = customBadge ?? (Strings.Current == Lang.De ? "OFFLINE" : "OFFLINE");
                 break;
             case ToastBadgeType.Warning:
                 badgeBorder.SetResourceReference(Border.BackgroundProperty, "BadgeWarnBgBrush");
                 badgeBorder.SetResourceReference(Border.BorderBrushProperty, "BadgeWarnFgBrush");
                 badgeLbl.SetResourceReference(TextBlock.ForegroundProperty, "BadgeWarnFgBrush");
-                badgeLbl.Text = customBadge ?? (Strings.Current == Lang.Es ? "AVISO" : "WARN");
+                badgeLbl.Text = customBadge ?? (Strings.Current == Lang.De ? "HINWEIS" : "WARN");
                 break;
             case ToastBadgeType.Info:
             default:
@@ -679,12 +679,13 @@ public partial class AppInfoToast : Window
         {
             if (Common.Settings.AppSettings.ShouldSuppressRegularFloatingAlert(App.Settings, bypassPause))
                 return;
-            if (_activeWindow == null || !_activeWindow.IsLoaded)
+            // IsLoaded is still false right after Show, so only the reference decides.
+            if (_activeWindow == null)
             {
                 _activeWindow = new AppInfoToast();
-                _activeWindow.Closed += (_, _) =>
+                _activeWindow.Closed += (sender, _) =>
                 {
-                    if (_activeWindow != null && !_activeWindow.IsLoaded)
+                    if (ReferenceEquals(_activeWindow, sender))
                         _activeWindow = null;
                 };
                 _activeWindow.AddOrUpdateItem(title, message, appPath, badgeType, badgeText);

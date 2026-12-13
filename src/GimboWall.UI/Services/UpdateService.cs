@@ -213,10 +213,33 @@ public static class UpdateService
     public static async Task<bool> VerifyDownloadAsync(string path, string? expectedSha256,
         CancellationToken cancellationToken = default)
     {
-        if (!IsSha256(expectedSha256)) return false;
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true);
-        var hash = await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
-        return string.Equals(Convert.ToHexString(hash), expectedSha256, StringComparison.OrdinalIgnoreCase);
+        await using var stream = await OpenVerifiedAsync(path, expectedSha256, cancellationToken).ConfigureAwait(false);
+        return stream is not null;
+    }
+
+    /// <summary>
+    /// Opens the package without write or delete sharing and hashes exactly that handle.
+    /// While the returned stream stays open the verified file cannot be changed, renamed or
+    /// replaced, so it must be kept open until the installer has started. Null on a mismatch.
+    /// </summary>
+    public static async Task<FileStream?> OpenVerifiedAsync(string path, string? expectedSha256,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsSha256(expectedSha256)) return null;
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true);
+        try
+        {
+            var hash = await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
+            if (string.Equals(Convert.ToHexString(hash), expectedSha256, StringComparison.OrdinalIgnoreCase))
+                return stream;
+        }
+        catch
+        {
+            await stream.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+        await stream.DisposeAsync().ConfigureAwait(false);
+        return null;
     }
 
     public static Task DownloadVerifiedAsync(string downloadUrl, string destinationPath, string? expectedSha256,

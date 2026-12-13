@@ -93,6 +93,70 @@ public class RuleStoreTests : IDisposable
     }
 
     [Fact]
+    public void AFakeWindowsAppsFolderDoesNotInheritAStoreAppRule()
+    {
+        var store = new RuleStore(_path);
+        store.Upsert(new AppRule
+        {
+            AppPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"WindowsApps\Demo_1.0.0.0_x64__publisher\Demo.exe"),
+            Verdict = Verdict.Allow,
+            PackageFamilyName = "Demo_publisher",
+        });
+
+        Assert.False(store.TryGet(@"C:\Users\Demo\AppData\Local\Temp\WindowsApps\Demo_1.0.0.0_x64__publisher\x.exe", out _));
+    }
+
+    [Fact]
+    public void OnlyTheSystemSmartScreenSharesItsRule()
+    {
+        var system = Path.Combine(Environment.SystemDirectory, "smartscreen.exe");
+        var store = new RuleStore(_path);
+        store.Upsert(new AppRule { AppPath = system, Verdict = Verdict.Allow });
+
+        Assert.True(store.TryGet(system, out _));
+        Assert.False(store.TryGet(@"C:\Users\Demo\AppData\Local\Temp\smartscreen.exe", out _));
+    }
+
+    [Fact]
+    public void UpdatingMetadataKeepsTheCurrentVerdict()
+    {
+        var store = new RuleStore(_path);
+        store.Upsert(new AppRule { AppPath = @"C:\Apps\Demo.exe", Verdict = Verdict.Allow });
+        Assert.True(store.TryGet(@"C:\Apps\Demo.exe", out var stale));
+
+        // The user blocks the program while the metadata update still holds the old copy.
+        store.Upsert(new AppRule { AppPath = @"C:\Apps\Demo.exe", Verdict = Verdict.Block });
+        store.UpdateMetadata(stale with { LastKnownVersion = "2.0", Verdict = Verdict.Allow });
+
+        Assert.True(store.TryGet(@"C:\Apps\Demo.exe", out var rule));
+        Assert.Equal(Verdict.Block, rule.Verdict);
+        Assert.Equal("2.0", rule.LastKnownVersion);
+    }
+
+    [Fact]
+    public void UpdatingMetadataDoesNotBringBackARemovedRule()
+    {
+        var store = new RuleStore(_path);
+        store.Upsert(new AppRule { AppPath = @"C:\Apps\Gone.exe", Verdict = Verdict.Allow });
+        Assert.True(store.TryGet(@"C:\Apps\Gone.exe", out var stale));
+        store.Remove(@"C:\Apps\Gone.exe");
+
+        store.UpdateMetadata(stale with { LastKnownVersion = "2.0" });
+
+        Assert.False(store.TryGet(@"C:\Apps\Gone.exe", out _));
+    }
+
+    [Fact]
+    public void ConcurrentChangesAreAllPersisted()
+    {
+        var store = new RuleStore(_path);
+        Parallel.For(0, 50, i => store.Upsert(new AppRule { AppPath = $@"C:\Apps\App{i}.exe", Verdict = Verdict.Allow }));
+
+        var reloaded = new RuleStore(_path);
+        Assert.Equal(50, reloaded.All.Count);
+    }
+
+    [Fact]
     public void RulesArePersistedAndReloaded()
     {
         var store = new RuleStore(_path);
@@ -114,6 +178,18 @@ public class RuleStoreTests : IDisposable
     }
 
     [Fact]
+    public void ABrokenRulesFileIsKeptBeforeItIsOverwritten()
+    {
+        File.WriteAllText(_path, "[{\"AppPath\": broken");
+
+        var store = new RuleStore(_path);
+        store.Upsert(new AppRule { AppPath = @"C:\Apps\New.exe", Verdict = Verdict.Allow });
+
+        var copy = Assert.Single(Directory.GetFiles(_dir, "rules.json.corrupt-*"));
+        Assert.Equal("[{\"AppPath\": broken", File.ReadAllText(copy));
+    }
+
+    [Fact]
     public void ReloadIfChangedPicksUpAFileWrittenByAnotherHost()
     {
         var store = new RuleStore(_path);
@@ -125,5 +201,31 @@ public class RuleStoreTests : IDisposable
         Assert.True(store.ReloadIfChanged());
         Assert.True(store.TryGet(@"C:\Apps\Other.exe", out var rule));
         Assert.Equal(Verdict.Block, rule.Verdict);
+    }
+
+    [Fact]
+    public void ARuleFromAnOlderFileWithoutExpiryNeverExpires()
+    {
+        File.WriteAllText(_path, "[{\"AppPath\":\"C:\\\\Apps\\\\Old.exe\",\"Verdict\":0}]");
+
+        var store = new RuleStore(_path);
+
+        Assert.True(store.TryGet(@"C:\Apps\Old.exe", out var rule));
+        Assert.Null(rule.ExpiresUtc);
+        Assert.False(rule.IsExpired(DateTime.MaxValue));
+    }
+
+    [Fact]
+    public void OnlyTheRunOutTimeLimitedRuleIsExpiredAfterReload()
+    {
+        var now = DateTime.UtcNow;
+        var store = new RuleStore(_path);
+        store.Upsert(new AppRule { AppPath = @"C:\Apps\Done.exe", Verdict = Verdict.Allow, ExpiresUtc = now.AddMinutes(-1) });
+        store.Upsert(new AppRule { AppPath = @"C:\Apps\Running.exe", Verdict = Verdict.Allow, ExpiresUtc = now.AddMinutes(14) });
+        store.Upsert(new AppRule { AppPath = @"C:\Apps\Forever.exe", Verdict = Verdict.Allow });
+
+        var expired = new RuleStore(_path).All.Where(r => r.IsExpired(now)).Select(r => r.AppPath).ToList();
+
+        Assert.Equal([@"C:\Apps\Done.exe"], expired);
     }
 }

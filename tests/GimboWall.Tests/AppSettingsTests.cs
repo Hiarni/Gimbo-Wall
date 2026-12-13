@@ -1,4 +1,5 @@
 using System.Text.Json;
+using GimboWall.Common.I18n;
 using GimboWall.Common.Models;
 using GimboWall.Common.Settings;
 
@@ -76,6 +77,22 @@ public class AppSettingsTests
 
         Assert.False(AppSettings.ApplyManualBlockDefault(settings));
         Assert.False(settings.PopupAutoBlockEnabled);
+    }
+
+    [Theory]
+    [InlineData(true, Lang.De)]
+    [InlineData(false, Lang.En)]
+    public void OldEnglishFallbackSwitchesToGermanOnceOnGermanWindows(bool systemIsGerman, Lang expected)
+    {
+        var settings = JsonSerializer.Deserialize<AppSettings>("""{"Language":1}""")!;
+        Assert.Equal(Lang.En, settings.Language);
+
+        Assert.True(AppSettings.ApplyGermanDefault(settings, systemIsGerman));
+        Assert.Equal(expected, settings.Language);
+
+        settings.Language = Lang.En;
+        Assert.False(AppSettings.ApplyGermanDefault(settings, systemIsGerman));
+        Assert.Equal(Lang.En, settings.Language);
     }
 
     [Fact]

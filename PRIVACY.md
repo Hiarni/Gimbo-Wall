@@ -20,11 +20,13 @@ Das sind alle Verbindungen, die Gimbo Wall von sich aus aufbaut. Keine davon sch
 | Beim Start und beim Öffnen von Protokoll oder Statistik | `cdn.jsdelivr.net`, ersatzweise `unpkg.com` | Öffentliche Tabelle „IP-Adresse → Land“ laden, um Verbindungen mit Ländern zu beschriften. Nachgeschlagen wird auf dem PC, Ziel-Adressen werden nicht hochgeladen | keine eigene Einstellung |
 | Alle 15 Sekunden und bei Netzwerkwechsel | `www.msftconnecttest.com`, `www.google.com`, `1.1.1.1` | Prüfen, ob das Internet erreichbar ist (Anzeige „online“) | keine eigene Einstellung |
 
+Zeigt eine Verbindungsanfrage ein Ziel an, fragt Gimbo Wall dessen Namen (Reverse-DNS) bei dem DNS-Server nach, den Windows ohnehin nutzt. Das verrät dem DNS-Server nur die Adresse, mit der sich das Programm verbinden wollte.
+
 Ein Link, den du selbst anklickst (GitHub, weitere Gimbo-Apps), ist deine eigene Aktion und keine Verbindung des Programms.
 
 ## Was Gimbo Wall auf dem PC liest
 
-Gimbo Wall liest die TCP-Verbindungstabelle, laufende Prozesse, Netzwerkadapter, Autostart-Einträge und die Einstellungen der Windows-Firewall, um dir zu zeigen, was sich verbindet, und um die Regeln umzusetzen, die du erlaubst. Diese Daten bleiben auf deinem Bildschirm. Regeln, die das System ändern, entstehen nur nach deiner Bestätigung.
+Gimbo Wall liest die TCP-Verbindungstabelle, laufende Prozesse, Netzwerkadapter, Autostart-Einträge und die Einstellungen der Windows-Firewall, um dir zu zeigen, was sich verbindet, und um die Regeln umzusetzen, die du erlaubst. Diese Daten bleiben auf deinem Bildschirm. Dazu prüft es die digitale Signatur erlaubter Programme und alle 5 Minuten die Firewall-Regeln anderer Programme; die Liste der schon bekannten Regeln liegt in `%ProgramData%\GimboWall`. Regeln, die das System ändern, entstehen nur nach deiner Bestätigung. Einzige Ausnahme: Stellt ein anderes Programm die Firewall um, setzt Gimbo Wall seine eigene Einstellung wieder her.
 
 ## Fragen
 

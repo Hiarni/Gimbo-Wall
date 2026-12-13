@@ -82,6 +82,34 @@ public class PromptStackWindowTests
     };
 
     [Fact]
+    public void NewCardHoldsAllowButtonsButNotBlock()
+    {
+        RunInSta(() =>
+        {
+            var win = new PromptStackWindow
+            {
+                Topmost = false,
+                Opacity = 0
+            };
+            win.AddCard(MakeEvent(@"C:\Tests\GuardOne.exe"));
+            win.AddCard(MakeEvent(@"C:\Tests\GuardTwo.exe"));
+            win.Show();
+
+            var cards = win.CardsContainer.Children.OfType<PromptCardControl>().ToList();
+            Assert.All(cards, card =>
+            {
+                Assert.False(card.AllowBtn.IsEnabled);
+                Assert.False(card.AllowOnceBtn.IsEnabled);
+                Assert.True(card.BlockBtn.IsEnabled);
+            });
+            Assert.False(win.AllowAllBtn.IsEnabled);
+            Assert.False(win.BlockAllBtn.IsEnabled);
+
+            win.Close();
+        });
+    }
+
+    [Fact]
     public void ExternalCloseResolvesAllPendingCardsAsDismissOnce()
     {
         RunInSta(() =>

@@ -222,6 +222,43 @@
             </Setter>
         </Style>
 
+        <!-- Same look as DialogCheckBoxStyle in BackupRestoreDialog, sized for the card. -->
+        <Style x:Key="PopupCheckBox" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent">
+                            <Border x:Name="Box" Width="16" Height="16" CornerRadius="4"
+                                    Background="{DynamicResource InputBgBrush}"
+                                    BorderBrush="{DynamicResource BorderLightBrush}" BorderThickness="1.5"
+                                    VerticalAlignment="Center" Margin="0,0,7,0">
+                                <Path x:Name="CheckMark" Data="M 3.5 8 L 6.5 11 L 12.5 4.5"
+                                      Stroke="{DynamicResource AccentFgBrush}" StrokeThickness="2"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Visibility="Collapsed"/>
+                            </Border>
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="CardDismissButton" TargetType="Button">
             <Setter Property="Width" Value="24"/>
             <Setter Property="Height" Value="24"/>
@@ -321,10 +358,19 @@
                 </Button>
             </Grid>
 
-            <!-- Inbound Warning -->
-            <Border x:Name="InboundWarn" Grid.Row="1" Visibility="Collapsed" Background="{DynamicResource BadgeBlockBgBrush}" CornerRadius="8" BorderBrush="{DynamicResource BadgeBlockFgBrush}" BorderThickness="1" Padding="9,6" Margin="0,8,0,0">
-                <TextBlock x:Name="InboundWarnLbl" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BadgeBlockFgBrush}" TextWrapping="Wrap"/>
-            </Border>
+            <StackPanel Grid.Row="1">
+                <!-- Inbound Warning -->
+                <Border x:Name="InboundWarn" Visibility="Collapsed" Background="{DynamicResource BadgeBlockBgBrush}" CornerRadius="8" BorderBrush="{DynamicResource BadgeBlockFgBrush}" BorderThickness="1" Padding="9,6" Margin="0,8,0,0">
+                    <TextBlock x:Name="InboundWarnLbl" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BadgeBlockFgBrush}" TextWrapping="Wrap"/>
+                </Border>
+
+                <!-- Outbound request: does the program also wait for connections from outside? -->
+                <TextBlock x:Name="NoListenLbl" Visibility="Collapsed" FontSize="11" Foreground="{DynamicResource BadgeAllowFgBrush}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                <Border x:Name="ListenWarn" Visibility="Collapsed" Background="{DynamicResource BadgeWarnBgBrush}" CornerRadius="8" BorderBrush="{DynamicResource BadgeWarnFgBrush}" BorderThickness="1" Padding="9,6" Margin="0,8,0,0">
+                    <TextBlock x:Name="ListenWarnLbl" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BadgeWarnFgBrush}" TextWrapping="Wrap"/>
+                </Border>
+                <CheckBox x:Name="AlsoInboundChk" Visibility="Collapsed" Style="{StaticResource PopupCheckBox}" Margin="0,7,0,0"/>
+            </StackPanel>
 
             <!-- Details Box -->
             <Border Grid.Row="2" Background="{DynamicResource CardSecondaryBrush}" CornerRadius="8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="10,8" Margin="0,9,0,0">

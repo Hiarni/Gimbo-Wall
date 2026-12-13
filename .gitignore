@@ -12,3 +12,4 @@ Gimbo-Wall-*-Portable-*.zip
 
 # Shared dependency exclusion
 node_modules/
+.claude/

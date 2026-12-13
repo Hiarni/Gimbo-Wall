@@ -6,7 +6,7 @@ public sealed record ConnectionEvent
 {
     public required string AppPath { get; init; }
     public string AppName => Path.GetFileName(AppPath);
-    public string DisplayName => AppIdentity.Resolve(AppPath).ProductName;
+    public string DisplayName => AppIdentity.ResolveName(AppPath);
     public required string RemoteAddress { get; init; }
     public int RemotePort { get; init; }
     public Direction Direction { get; init; }

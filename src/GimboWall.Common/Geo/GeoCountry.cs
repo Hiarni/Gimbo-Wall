@@ -27,6 +27,14 @@ public static class GeoCountry
     private const string V6Url = "https://cdn.jsdelivr.net/npm/@ip-location-db/geo-whois-asn-country/geo-whois-asn-country-ipv6-num.csv";
     private const string V6UrlAlt = "https://unpkg.com/@ip-location-db/geo-whois-asn-country/geo-whois-asn-country-ipv6-num.csv";
     private static readonly TimeSpan MaxAge = TimeSpan.FromDays(60);
+    private const int MaxCacheEntries = 50_000;
+    private const long MaxDownloadBytes = 64 * 1024 * 1024;
+
+    // The real lists hold several hundred thousand (v4) and tens of thousands (v6) ranges.
+    // Anything far below that is an error page or a truncated download and must not
+    // replace a good cached table.
+    private const int MinV4Rows = 100_000;
+    private const int MinV6Rows = 10_000;
 
     private static readonly Dictionary<string, string> WellKnownAnycast = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -101,7 +109,12 @@ public static class GeoCountry
         // Only store in cache if the database is actually ready in memory to avoid poisoning with transient Unknowns
         if (_ready && Volatile.Read(ref _v4).Length > 0)
         {
-            lock (Gate) Cache[key] = found;
+            lock (Gate)
+            {
+                // Remote addresses are unbounded over a long session.
+                if (Cache.Count >= MaxCacheEntries) Cache.Clear();
+                Cache[key] = found;
+            }
         }
         return found;
     }
@@ -180,10 +193,11 @@ public static class GeoCountry
             var stale = IsStale(v4Path);
             if (!v4Ok || stale)
             {
-                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(40) };
+                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(40), MaxResponseContentBufferSize = MaxDownloadBytes };
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("GimboWall");
                 var csv4 = await DownloadTextAsync(http, V4Url, V4UrlAlt).ConfigureAwait(false);
                 v4 = ParseV4(csv4);
+                if (v4.Length < MinV4Rows) throw new InvalidDataException($"IPv4 list has only {v4.Length} rows.");
                 WriteV4(v4Path, v4);
                 Volatile.Write(ref _v4, v4);
                 _ready = true;
@@ -194,6 +208,7 @@ public static class GeoCountry
                 {
                     var csv6 = await DownloadTextAsync(http, V6Url, V6UrlAlt).ConfigureAwait(false);
                     v6 = ParseV6(csv6);
+                    if (v6.Length < MinV6Rows) throw new InvalidDataException($"IPv6 list has only {v6.Length} rows.");
                     WriteV6(v6Path, v6);
                     Volatile.Write(ref _v6, v6);
                     lock (Gate) Cache.Clear();
@@ -205,6 +220,14 @@ public static class GeoCountry
         catch
         {
             // Keep whatever is already in memory.
+        }
+        finally
+        {
+            // Without a table the next Warm() tries again instead of reusing this attempt.
+            if (!_ready)
+            {
+                lock (Gate) _loadTask = null;
+            }
         }
     }
 

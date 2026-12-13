@@ -31,6 +31,28 @@ public class NotificationStoreTests
     }
 
     [Fact]
+    public void ABrokenNotificationsFileIsKeptBeforeItIsOverwritten()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "GimboWallTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, "notifications.json");
+        try
+        {
+            File.WriteAllText(path, "not json");
+
+            var store = new NotificationStore(path);
+            store.Add(AppNotificationKind.PendingDecision, @"C:\Apps\Demo.exe", "Demo");
+
+            var copy = Assert.Single(Directory.GetFiles(dir, "notifications.json.corrupt-*"));
+            Assert.Equal("not json", File.ReadAllText(copy));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
     public void RemoveRelatedOnlyRemovesTheRequestedKindAndApp()
     {
         var path = TempPath();

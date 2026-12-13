@@ -25,7 +25,7 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
     public string? AppName { get; init; }
     public bool Highlight { get; init; }
     public string TimeLabel { get; init; } = "";
-    public bool HasAppIcon => (Kind is AppNotificationKind.AutoBlocked or AppNotificationKind.SilentBlock or AppNotificationKind.AppVersionChanged or AppNotificationKind.AppExecutableChanged or AppNotificationKind.PendingDecision) && !string.IsNullOrWhiteSpace(AppPath);
+    public bool HasAppIcon => (Kind is AppNotificationKind.AutoBlocked or AppNotificationKind.SilentBlock or AppNotificationKind.AppVersionChanged or AppNotificationKind.AppExecutableChanged or AppNotificationKind.PendingDecision or AppNotificationKind.ForeignRule) && !string.IsNullOrWhiteSpace(AppPath);
     public bool IsInternetLost => Kind == AppNotificationKind.InternetLost;
     public bool IsInternetRestored => Kind == AppNotificationKind.InternetRestored;
     public bool IsProtectionOff => Kind == AppNotificationKind.ProtectionOff;
@@ -175,6 +175,17 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
             AppNotificationKind.AppExecutableChanged => (
                 Strings.T("NotifAppExecutableChangedTitle"),
                 string.IsNullOrWhiteSpace(n.Detail) ? Strings.T("NotifAppExecutableChangedDesc", name) : n.Detail),
+            AppNotificationKind.FirewallRestored => (
+                Strings.T("NotifFirewallRestoredTitle"),
+                Strings.T("NotifFirewallRestoredDesc")),
+            AppNotificationKind.ForeignRule => (
+                Strings.T("NotifForeignRuleTitle"),
+                Strings.T("NotifForeignRuleDesc",
+                    string.IsNullOrWhiteSpace(n.AppPath) ? Strings.T("NotifAnyProgram") : System.IO.Path.GetFileName(n.AppPath),
+                    n.AppName ?? "")),
+            AppNotificationKind.StartupTaskRemoved => (
+                Strings.T("UnsafeStartupTaskRemovedTitle"),
+                Strings.T("UnsafeStartupLocation")),
             _ => (
                 Strings.T("AutoBlockedTitle"),
                 Strings.T("AutoBlockedDesc", string.IsNullOrEmpty(name) ? "?" : name))
@@ -195,7 +206,7 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
             TimeLabel = FormatRelative(n.Timestamp),
             Title = title,
             Description = desc,
-            ShowAction = showAllow || isProtectionOffActionActive || (n.Kind is AppNotificationKind.UpdateAvailable && isUpdateActive) || showInternetRecheck,
+            ShowAction = showAllow || n.Kind == AppNotificationKind.ForeignRule || isProtectionOffActionActive || (n.Kind is AppNotificationKind.UpdateAvailable && isUpdateActive) || showInternetRecheck,
             ShowBlockAction = showBlock,
             ActionLabel = n.Kind switch
             {
@@ -203,6 +214,7 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
                 AppNotificationKind.UpdateAvailable => Strings.T("OpenUpdateNotice"),
                 AppNotificationKind.InternetLost => Strings.T("NotifInternetRecheck"),
                 AppNotificationKind.PendingDecision => Strings.T("Allow"),
+                AppNotificationKind.ForeignRule => Strings.T("NotifDisableRule"),
                 _ => Strings.T("AutoBlockedUndo")
             },
             BlockLabel = Strings.T("Block")

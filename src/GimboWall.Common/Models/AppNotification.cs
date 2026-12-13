@@ -10,7 +10,10 @@ public enum AppNotificationKind
     InternetRestored = 5,
     AppVersionChanged = 6,
     AppExecutableChanged = 7,
-    PendingDecision = 8
+    PendingDecision = 8,
+    StartupTaskRemoved = 9,
+    FirewallRestored = 10,
+    ForeignRule = 11
 }
 
 public sealed class AppNotification

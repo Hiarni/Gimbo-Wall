@@ -86,11 +86,15 @@ public partial class ConfirmDialog : Window
             || title.Contains("éxito", StringComparison.OrdinalIgnoreCase)
             || title.Contains("success", StringComparison.OrdinalIgnoreCase)
             || message.Contains("descargó correctamente", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("successfully downloaded", StringComparison.OrdinalIgnoreCase))
+            || message.Contains("successfully downloaded", StringComparison.OrdinalIgnoreCase)
+            || title.Contains("aktuell", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("aktuell", StringComparison.OrdinalIgnoreCase)
+            || title.Contains("erfolgreich", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("erfolgreich", StringComparison.OrdinalIgnoreCase))
         {
             CheckPath.Visibility = Visibility.Visible;
         }
-        else if (iconType == ConfirmIconType.Trash || title.Contains("Limpiar", StringComparison.OrdinalIgnoreCase) || title.Contains("Clear", StringComparison.OrdinalIgnoreCase) || title.Contains("Remove", StringComparison.OrdinalIgnoreCase) || title.Contains("Eliminar", StringComparison.OrdinalIgnoreCase))
+        else if (iconType == ConfirmIconType.Trash || title.Contains("Limpiar", StringComparison.OrdinalIgnoreCase) || title.Contains("Clear", StringComparison.OrdinalIgnoreCase) || title.Contains("Remove", StringComparison.OrdinalIgnoreCase) || title.Contains("Eliminar", StringComparison.OrdinalIgnoreCase) || title.Contains("löschen", StringComparison.OrdinalIgnoreCase) || title.Contains("leeren", StringComparison.OrdinalIgnoreCase) || title.Contains("entfernen", StringComparison.OrdinalIgnoreCase) || title.Contains("zurücksetzen", StringComparison.OrdinalIgnoreCase))
         {
             TrashPath.Visibility = Visibility.Visible;
         }

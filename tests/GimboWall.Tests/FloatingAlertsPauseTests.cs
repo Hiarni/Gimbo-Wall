@@ -94,7 +94,7 @@ public class FloatingAlertsPauseTests
 
     [Theory]
     [InlineData(Lang.En)]
-    [InlineData(Lang.Es)]
+    [InlineData(Lang.De)]
     public void StatusAndBannerCopyRenderForTimedAndPermanentPauses(Lang lang)
     {
         var prev = Strings.Current;

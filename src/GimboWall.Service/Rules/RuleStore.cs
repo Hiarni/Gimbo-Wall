@@ -11,6 +11,7 @@ public sealed class RuleStore
     private readonly string _path;
     private readonly Dictionary<string, AppRule> _rules = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _lock = new();
+    private readonly object _saveLock = new();
     private DateTime _lastWriteUtc = DateTime.MinValue;
 
     public event Action? Changed;
@@ -65,6 +66,29 @@ public sealed class RuleStore
         Save();
     }
 
+    /// <summary>
+    /// Copies only the file metadata (version, size, write time, icon hash, signer) of
+    /// <paramref name="metadata"/> onto the stored rule. The verdicts stay as they are
+    /// now, and a rule removed in the meantime is not brought back.
+    /// </summary>
+    public void UpdateMetadata(AppRule metadata)
+    {
+        lock (_lock)
+        {
+            var key = AppRule.Normalize(metadata.AppPath);
+            if (!_rules.TryGetValue(key, out var current)) return;
+            _rules[key] = current with
+            {
+                LastKnownVersion = metadata.LastKnownVersion,
+                LastKnownFileSize = metadata.LastKnownFileSize,
+                LastKnownWriteTimeUtc = metadata.LastKnownWriteTimeUtc,
+                LastKnownIconHash = metadata.LastKnownIconHash,
+                LastKnownSigner = metadata.LastKnownSigner,
+            };
+        }
+        Save();
+    }
+
     public void Remove(string appPath)
     {
         lock (_lock) _rules.Remove(AppRule.Normalize(appPath));
@@ -96,7 +120,13 @@ public sealed class RuleStore
             lock (_lock) foreach (var r in list) _rules[AppRule.Normalize(r.AppPath)] = r;
             _lastWriteUtc = new FileInfo(_path).LastWriteTimeUtc;
         }
-        catch { }
+        catch (Exception ex)
+        {
+            // The store starts empty and the next save replaces the file, so the
+            // unreadable rules are kept aside first.
+            Debug.WriteLine($"RuleStore: could not load rules: {ex.Message}");
+            AtomicFile.PreserveUnreadable(_path);
+        }
     }
 
     /// <summary>
@@ -136,11 +166,16 @@ public sealed class RuleStore
     {
         try
         {
-            List<AppRule> snap;
-            lock (_lock) snap = _rules.Values.ToList();
-            var json = JsonSerializer.Serialize(snap, new JsonSerializerOptions { WriteIndented = true });
-            AtomicFile.WriteAllText(_path, json);
-            try { _lastWriteUtc = new FileInfo(_path).LastWriteTimeUtc; } catch { }
+            // The snapshot is taken inside the write lock, so the file written last always
+            // holds the newest state and an older snapshot can never overwrite it.
+            lock (_saveLock)
+            {
+                List<AppRule> snap;
+                lock (_lock) snap = _rules.Values.ToList();
+                var json = JsonSerializer.Serialize(snap, new JsonSerializerOptions { WriteIndented = true });
+                AtomicFile.WriteAllText(_path, json);
+                try { _lastWriteUtc = new FileInfo(_path).LastWriteTimeUtc; } catch { }
+            }
             Changed?.Invoke();
         }
         catch (Exception ex)
@@ -201,8 +236,11 @@ public sealed class RuleStore
 
             if (!isDefenderBinary) return null;
 
+            // Only the system copy: a smartscreen.exe elsewhere must not borrow its rule.
             if (fileName.Equals("smartscreen.exe", StringComparison.OrdinalIgnoreCase))
-                return "security:smartscreen.exe";
+                return Path.GetFullPath(path).Equals(Path.Combine(Environment.SystemDirectory, "smartscreen.exe"), StringComparison.OrdinalIgnoreCase)
+                    ? "security:smartscreen.exe"
+                    : null;
 
             if (path.IndexOf(@"\Microsoft\Windows Defender\Platform\", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 path.IndexOf(@"\Windows Defender\", StringComparison.OrdinalIgnoreCase) >= 0)

@@ -41,6 +41,29 @@ public class FirewallRuleCleanupTests
         Assert.False(RealFirewall.IsRemovableOwnedRule(name));
     }
 
+    [Theory]
+    [InlineData("GimboWall-Allow-msedgewebview2~a1b2c3d4", true)]
+    [InlineData("GimboWall-Allow-msedgewebview2~a1b2c3d4-in", true)]
+    [InlineData("GimboWall-Block-msedgewebview2~a1b2c3d4", false)]
+    [InlineData("GimboWall-Allow-WhatsApp.Root~a1b2c3d4", false)]
+    [InlineData("GimboWall-Allow-Core-DNS-UDP", false)]
+    [InlineData(null, false)]
+    public void OnlyTheWebView2AllowRulesAreDroppedOnStart(string? name, bool expected)
+    {
+        Assert.Equal(expected, RealFirewall.IsWebView2AllowRule(name));
+    }
+
+    [Fact]
+    public void TheNetshFallbackBindsTheCoreRuleToTheWindowsService()
+    {
+        var args = RealFirewall.ServicePortRuleNetshArgs("GimboWall-Allow-Core-DNS-UDP", 53, isUdp: true, "Dnscache");
+
+        Assert.Contains($"program=\"{Path.Combine(Environment.SystemDirectory, "svchost.exe")}\"", args);
+        Assert.Contains(" service=Dnscache ", args);
+        Assert.Contains(" dir=out ", args);
+        Assert.Contains(" protocol=UDP remoteport=53 ", args);
+    }
+
     [Fact]
     public void TheCoreRuleMarkerIsMatchedRegardlessOfTheCase()
     {

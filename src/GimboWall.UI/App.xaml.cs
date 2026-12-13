@@ -1,5 +1,8 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -61,9 +64,73 @@ public partial class App : System.Windows.Application
         public string szExeFile;
     }
 
+    private static readonly string ErrorLogPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GimboWall", "error.log");
+    private const long ErrorLogMaxBytes = 1024 * 1024;
+    private static readonly object ErrorLogLock = new();
+
+    /// <summary>
+    /// Restores the firewall policy when the process is about to die. Set by the main window,
+    /// which owns the engine; without it the host could stay in default-deny until the
+    /// recovery task runs.
+    /// </summary>
+    internal static Func<bool>? RestorePolicyOnCrash;
+
+    /// <summary>Appends an error to %ProgramData%\GimboWall\error.log, kept below about 1 MB.</summary>
+    internal static void LogError(string source, Exception? exception)
+    {
+        try
+        {
+            lock (ErrorLogLock)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(ErrorLogPath)!);
+                var info = new FileInfo(ErrorLogPath);
+                if (info.Exists && info.Length > ErrorLogMaxBytes)
+                {
+                    // Keep the newer half, starting at a line break.
+                    var bytes = File.ReadAllBytes(ErrorLogPath);
+                    var start = Array.IndexOf(bytes, (byte)'\n', bytes.Length / 2) + 1;
+                    File.WriteAllBytes(ErrorLogPath, start > 0 ? bytes[start..] : []);
+                }
+                File.AppendAllText(ErrorLogPath,
+                    $"{DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture)} [{source}] {exception}{Environment.NewLine}",
+                    Encoding.UTF8);
+            }
+        }
+        catch { }
+    }
+
+    private static void RegisterGlobalErrorHandlers(System.Windows.Application app)
+    {
+        // Logged only: RenderStabilityManager decides which dispatcher errors are recoverable.
+        app.DispatcherUnhandledException += (_, args) => LogError("Dispatcher", args.Exception);
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            LogError("Task", args.Exception);
+            args.SetObserved();
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            LogError(args.IsTerminating ? "Fatal" : "AppDomain", args.ExceptionObject as Exception);
+            if (!args.IsTerminating) return;
+            try
+            {
+                if (RestorePolicyOnCrash?.Invoke() == false)
+                    LogError("Fatal", new InvalidOperationException("The firewall policy could not be restored."));
+            }
+            catch (Exception ex)
+            {
+                LogError("Fatal", ex);
+            }
+        };
+    }
+
     protected override void OnStartup(System.Windows.StartupEventArgs e)
     {
+        RegisterGlobalErrorHandlers(this);
         DpiAwarenessHelper.Initialize();
+        // Before the first read of the shared data folder; does nothing without admin rights.
+        GimboWall.Common.IO.DataFolderSecurity.Harden();
         Settings = AppSettings.Load();
 
         // The installer delegates the startup task to the application so that it does
@@ -148,7 +215,11 @@ public partial class App : System.Windows.Application
 
             try
             {
-                if (Settings.RunAtStartup || StartupHelper.IsStartupEnabled())
+                if (StartupHelper.RemoveTaskAtUnsafeLocation())
+                {
+                    mainWindow.Dispatcher.BeginInvoke(mainWindow.ReportUnsafeStartupTaskRemoved);
+                }
+                else if (Settings.RunAtStartup || StartupHelper.IsStartupEnabled())
                 {
                     StartupHelper.EnsureTaskConfigured(Settings.StartMinimized);
                 }

@@ -5,6 +5,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using GimboWall.Common;
 using GimboWall.Common.Models;
 using GimboWall.Service.Wfp;
 
@@ -135,7 +136,7 @@ public sealed class WfpBlockWatcher : IDisposable
     {
         try
         {
-            var psi = new ProcessStartInfo("auditpol", arguments)
+            var psi = new ProcessStartInfo(SystemTools.Auditpol, arguments)
             {
                 CreateNoWindow = true,
                 UseShellExecute = false,

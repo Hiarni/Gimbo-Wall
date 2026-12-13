@@ -62,6 +62,20 @@ public sealed class AppRuleRow : INotifyPropertyChanged
     public Direction Direction => Rule.Direction;
     public Verdict InboundVerdict => Rule.EffectiveInboundVerdict;
     public Verdict OutboundVerdict => Rule.EffectiveOutboundVerdict;
+    public string ExpiryText => FormatExpiry(Rule.ExpiresUtc, DateTime.UtcNow);
+
+    internal static string FormatExpiry(DateTime? expiresUtc, DateTime nowUtc)
+    {
+        if (expiresUtc is not { } end) return string.Empty;
+        var left = end - nowUtc;
+        if (left <= TimeSpan.FromHours(1))
+            return Strings.T("TempAllowMinutesLeft", Math.Max(1, (int)Math.Ceiling(left.TotalMinutes)));
+        var local = end.ToLocalTime();
+        return local.TimeOfDay == TimeSpan.Zero
+            ? Strings.T("TempAllowUntilMidnight")
+            : Strings.T("TempAllowUntil", local.ToString("t"));
+    }
+
     public bool HasCountry => Geo.HasCountry;
     public string CountryCode => Geo.HasCountry ? Geo.Iso2 ?? "" : "";
     public string CountryCountBadge => RecentCountries != null && RecentCountries.Count > 1
@@ -207,6 +221,7 @@ public sealed class AppRuleRow : INotifyPropertyChanged
         UploadBps = activity.UploadBps;
         BandwidthSpeedText = activity.FormattedSpeed;
         HasActiveBandwidth = activity.HasBandwidth;
+        if (Rule.ExpiresUtc != null) OnPropertyChanged(nameof(ExpiryText));
 
         if (!HasCountry)
         {

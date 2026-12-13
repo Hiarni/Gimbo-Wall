@@ -14,12 +14,14 @@ public partial class AutoBlockToast : Window
     private static readonly List<AutoBlockToast> _active = new();
     private readonly DispatcherTimer _autoCloseTimer;
     private readonly Action? _onUndo;
+    private readonly Action _guardUndo;
 
     public ConnectionEvent Event { get; }
 
     public AutoBlockToast(ConnectionEvent ev, Action? onUndo)
     {
         InitializeComponent();
+        _guardUndo = PopupWindowHelper.CreateClickGuard(enabled => UndoBtn.IsEnabled = enabled);
         Event = ev;
         _onUndo = onUndo;
         DataContext = this;
@@ -60,6 +62,8 @@ public partial class AutoBlockToast : Window
     {
         UpdateLayout();
         PopupWindowHelper.PositionWindow(this, App.Settings.NotificationPosition, App.Settings.NotificationMonitor);
+        // The toast may appear right under the pointer: "allow this program" waits a moment.
+        _guardUndo();
     }
 
     public static void ShowToast(ConnectionEvent ev, Action? onUndo = null)

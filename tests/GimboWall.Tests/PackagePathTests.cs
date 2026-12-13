@@ -4,6 +4,9 @@ namespace GimboWall.Tests;
 
 public class PackagePathTests
 {
+    private static readonly string WindowsApps =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps");
+
     /// <summary>
     /// The package family name is "Name_PublisherId". The architecture and the
     /// resource id of the package full name are not part of it.
@@ -11,7 +14,7 @@ public class PackagePathTests
     [Fact]
     public void ReadsTheFamilyNameFromAWindowsAppsPath()
     {
-        var path = @"C:\Program Files\WindowsApps\WhatsApp_2.2420.5.0_x64__8wekyb3d8bbwe\app\WhatsApp.exe";
+        var path = Path.Combine(WindowsApps, @"WhatsApp_2.2420.5.0_x64__8wekyb3d8bbwe\app\WhatsApp.exe");
         Assert.True(PackagePath.TryGetFamilyName(path, out var family));
         Assert.Equal("WhatsApp_8wekyb3d8bbwe", family);
     }
@@ -19,15 +22,15 @@ public class PackagePathTests
     [Fact]
     public void ReadsThePackageDirectoryFromAWindowsAppsPath()
     {
-        var path = @"C:\Program Files\WindowsApps\WhatsApp_2.2420.5.0_x64__8wekyb3d8bbwe\app\WhatsApp.exe";
+        var path = Path.Combine(WindowsApps, @"WhatsApp_2.2420.5.0_x64__8wekyb3d8bbwe\app\WhatsApp.exe");
         Assert.True(PackagePath.TryGetPackageDir(path, out var dir));
-        Assert.Equal(@"C:\Program Files\WindowsApps\WhatsApp_2.2420.5.0_x64__8wekyb3d8bbwe", dir);
+        Assert.Equal(Path.Combine(WindowsApps, "WhatsApp_2.2420.5.0_x64__8wekyb3d8bbwe"), dir);
     }
 
     [Fact]
     public void WorksWithForwardSlashes()
     {
-        var path = "C:/Program Files/WindowsApps/Demo_1.0.0.0_x64__abcdefghijklmnop/Demo.exe";
+        var path = Path.Combine(WindowsApps, "Demo_1.0.0.0_x64__abcdefghijklmnop/Demo.exe").Replace('\\', '/');
         Assert.True(PackagePath.TryGetFamilyName(path, out var family));
         Assert.Equal("Demo_abcdefghijklmnop", family);
     }
@@ -42,8 +45,8 @@ public class PackagePathTests
     [Fact]
     public void ReturnsFalseForDeletedPackageFolders()
     {
-        Assert.False(PackagePath.TryGetFamilyName(@"C:\Program Files\WindowsApps\Deleted\Demo.exe", out _));
-        Assert.False(PackagePath.TryGetFamilyName(@"C:\Program Files\WindowsApps\DeletedAllUserPackages\Demo.exe", out _));
+        Assert.False(PackagePath.TryGetFamilyName(Path.Combine(WindowsApps, @"Deleted\Demo.exe"), out _));
+        Assert.False(PackagePath.TryGetFamilyName(Path.Combine(WindowsApps, @"DeletedAllUserPackages\Demo.exe"), out _));
     }
 
     [Fact]
@@ -51,5 +54,26 @@ public class PackagePathTests
     {
         Assert.False(PackagePath.TryGetFamilyName(null, out _));
         Assert.False(PackagePath.TryGetFamilyName("   ", out _));
+    }
+
+    /// <summary>
+    /// A WindowsApps folder any program can create must not lend the identity, and so
+    /// the firewall rule, of an allowed Store app.
+    /// </summary>
+    [Theory]
+    [InlineData(@"C:\Users\Demo\AppData\Local\Temp\WindowsApps\WhatsApp_2.2420.5.0_x64__8wekyb3d8bbwe\x.exe")]
+    [InlineData(@"C:\Users\Demo\AppData\Local\Microsoft\WindowsApps\WhatsApp_2.2420.5.0_x64__8wekyb3d8bbwe\x.exe")]
+    [InlineData(@"C:\WindowsApps\WhatsApp_2.2420.5.0_x64__8wekyb3d8bbwe\x.exe")]
+    public void RejectsWindowsAppsFoldersOutsideTheProtectedRoot(string path)
+    {
+        Assert.False(PackagePath.TryGetFamilyName(path, out _));
+        Assert.False(PackagePath.TryGetPackageDir(path, out _));
+    }
+
+    [Fact]
+    public void ADotDotPathCannotEscapeTheProtectedRoot()
+    {
+        var path = Path.Combine(WindowsApps, @"..\..\Temp\WindowsApps\WhatsApp_2.2420.5.0_x64__8wekyb3d8bbwe\x.exe");
+        Assert.False(PackagePath.TryGetFamilyName(path, out _));
     }
 }

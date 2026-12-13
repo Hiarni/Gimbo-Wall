@@ -12,17 +12,17 @@ public class FirewallPolicyRestoreTests
     [Fact]
     public void TheOutboundActionIsAlwaysRestoredToAllow()
     {
-        var (outbound, _) = RealFirewall.ResolveRestoredActions(capturedOutbound: 2, capturedInbound: 2);
+        var (outbound, _) = RealFirewall.ResolveRestoredActions(capturedOutbound: 0, capturedInbound: 0);
         Assert.Equal(1, outbound);
     }
 
     [Fact]
     public void ABlockedOutboundStateIsNeverRestored()
     {
-        // 2 = Block. This is the state GimboWall applies itself, so restoring it would
+        // 0 = Block (NET_FW_ACTION_BLOCK). This is the state GimboWall applies itself, so restoring it would
         // leave the host without connectivity.
-        var (outbound, _) = RealFirewall.ResolveRestoredActions(capturedOutbound: 2, capturedInbound: 2);
-        Assert.NotEqual(2, outbound);
+        var (outbound, _) = RealFirewall.ResolveRestoredActions(capturedOutbound: 0, capturedInbound: 0);
+        Assert.NotEqual(0, outbound);
     }
 
     [Fact]
@@ -36,6 +36,6 @@ public class FirewallPolicyRestoreTests
     public void WithoutACapturedInboundActionTheWindowsDefaultIsUsed()
     {
         var (_, inbound) = RealFirewall.ResolveRestoredActions(capturedOutbound: null, capturedInbound: null);
-        Assert.Equal(2, inbound); // Block, the Windows default
+        Assert.Equal(0, inbound); // Block, the Windows default
     }
 }

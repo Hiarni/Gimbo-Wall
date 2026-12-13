@@ -238,10 +238,12 @@ public partial class MainWindow : Window
         Strings.Current = App.Settings.Language;
         ThemeManager.Apply(App.Settings.Theme);
         PromptManager.Instance.Initialize(_svc, this);
+        App.RestorePolicyOnCrash = _svc.Disable;
         _svc.OnAskConnection += OnAskConnection;
         _svc.OnUnknownBlocked += OnUnknownBlocked;
         _svc.OnBlockedActivity += OnBlockedActivity;
         _svc.OnAllowedActivity += OnAllowedActivity;
+        _svc.OnSelfCheckNotice += n => _notifications.Add(n.Kind, n.AppPath, n.AppName, n.Detail);
         _notifications.Changed += () => Dispatcher.BeginInvoke(UpdateNotifBadge);
         AllowedExpander.IsExpanded = App.Settings.AllowedRulesExpanded;
         BlockedExpander.IsExpanded = App.Settings.BlockedRulesExpanded;
@@ -253,8 +255,19 @@ public partial class MainWindow : Window
             _isEnabling = true;
             Task.Run(() =>
             {
-                var ok = _svc.Enable(App.Settings.FirewallMode);
-                _isEnabling = false;
+                var ok = false;
+                try
+                {
+                    ok = _svc.Enable(App.Settings.FirewallMode);
+                }
+                catch (Exception ex)
+                {
+                    App.LogError("Enable", ex);
+                }
+                finally
+                {
+                    _isEnabling = false;
+                }
                 if (!ok && _svc.OwnedByAnotherHost)
                 {
                     Dispatcher.BeginInvoke(StartOwnershipRetry);
@@ -267,7 +280,7 @@ public partial class MainWindow : Window
         }
         UpdateStatus();
         var isAdmin = new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
-        if (!isAdmin) StatusText.Text += "  ⚠️ " + (Strings.Current == Lang.Es ? "Ejecuta como Admin para filtrado real" : "Run as Admin for kernel filtering");
+        if (!isAdmin) StatusText.Text += "  ⚠️ " + (Strings.Current == Lang.De ? "Als Administrator starten, damit wirklich gefiltert wird" : "Run as Admin for kernel filtering");
         Closing += (_, _) =>
         {
             if (AllowedExpander != null && BlockedExpander != null)
@@ -650,9 +663,29 @@ public partial class MainWindow : Window
 
     public void ClearAllRulesFromSettings()
     {
-        _backupCoordinator?.CreateSafetyBackup(BackupReason.PreClear);
+        if (!TryCreateSafetyBackup(BackupReason.PreClear)) return;
         _svc.ClearAllRules();
         RefreshRules(SearchBox.Text);
+    }
+
+    /// <summary>
+    /// Snapshots the live state before a destructive change. Without that snapshot the
+    /// change could not be undone, so the caller aborts and the user is told why.
+    /// </summary>
+    private bool TryCreateSafetyBackup(BackupReason reason)
+    {
+        var result = _backupCoordinator?.CreateSafetyBackup(reason)
+            ?? BackupService.CreateBackup(_svc.Store.All, App.Settings, reason, UpdateService.GetCurrentVersionLabel());
+        if (result.Success) return true;
+
+        ConfirmDialog.Show(
+            this,
+            "Gimbo Wall",
+            Strings.T("SafetyBackupFailed", result.ErrorMessage ?? ""),
+            Strings.T("Ok"),
+            string.Empty,
+            ConfirmIconType.Warning);
+        return false;
     }
 
     public BackupCreateResult CreateManualBackupFromSettings()
@@ -666,12 +699,12 @@ public partial class MainWindow : Window
         _backupCoordinator?.TriggerAutoCheckSoon();
     }
 
-    public void RestoreFromBackup(BackupDocument doc, bool restoreRules, bool restoreSettings)
+    public bool RestoreFromBackup(BackupDocument doc, bool restoreRules, bool restoreSettings)
     {
-        if (doc == null) return;
+        if (doc == null) return false;
 
         // Always snapshot the live state before applying any backup.
-        _backupCoordinator?.CreateSafetyBackup(BackupReason.PreRestore);
+        if (!TryCreateSafetyBackup(BackupReason.PreRestore)) return false;
 
         if (restoreRules && doc.Payload.Rules != null)
         {
@@ -716,6 +749,7 @@ public partial class MainWindow : Window
         UpdateStatus();
         UpdateCloseButtonTooltip();
         UpdateNotifPauseIndicator();
+        return true;
     }
 
     public void RefreshStatusFromExternal()
@@ -851,7 +885,7 @@ public partial class MainWindow : Window
         });
     }
 
-    internal void RecordAutoBlock(ConnectionEvent ev)
+    internal void RecordAutoBlock(ConnectionEvent ev, bool alsoInbound = false)
     {
         RememberLastRemote(ev, isBlocked: true);
         _notifications.Add(AppNotificationKind.AutoBlocked, ev.AppPath, ev.DisplayName,
@@ -861,7 +895,7 @@ public partial class MainWindow : Window
         {
             AutoBlockToast.ShowToast(ev, () =>
             {
-                _svc.SetVerdict(ev.AppPath, Verdict.Allow, true, ev);
+                _svc.AllowRequest(ev, alsoInbound, permanent: true);
                 _notifications.MarkRelatedRead(AppNotificationKind.AutoBlocked, ev.AppPath);
                 RefreshRules(SearchBox.Text);
             });
@@ -1562,6 +1596,14 @@ public partial class MainWindow : Window
 
         if (!IsActivityGridVisible) return;
 
+        // The service tick removes them within 30 s; the visible list drops them at once.
+        var now = DateTime.UtcNow;
+        if (_all.Any(r => r.IsExpired(now)))
+        {
+            _svc.RemoveExpiredRules();
+            RefreshRules(SearchBox.Text);
+        }
+
         if (AllowedGrid.ItemsSource is IEnumerable<AppRuleRow> allowedRows)
         {
             foreach (var row in allowedRows)
@@ -1761,7 +1803,7 @@ public partial class MainWindow : Window
             StatusDot.Fill = on ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x4A, 0xDE, 0x80)) : new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xEF, 0x44, 0x44));
             ModeBox.IsEnabled = on;
             _trafficWidget?.SetFirewallState(on, _svc.Mode);
-            var simSuffix = _svc.Wfp.IsRealBlock ? string.Empty : (Strings.Current == Lang.Es ? " (simulado)" : " (simulated)");
+            var simSuffix = _svc.Wfp.IsRealBlock ? string.Empty : (Strings.Current == Lang.De ? " (simuliert)" : " (simulated)");
             if (!on) StatusText.Text = Strings.T("StatusDisabled") + simSuffix;
             else
             {
@@ -1969,24 +2011,37 @@ public partial class MainWindow : Window
             UpdateStatus();
             Task.Run(() =>
             {
-                _svc.Enable(m);
-                _isEnabling = false;
+                var ok = false;
+                try
+                {
+                    ok = _svc.Enable(m);
+                }
+                catch (Exception ex)
+                {
+                    App.LogError("Enable", ex);
+                }
+                finally
+                {
+                    _isEnabling = false;
+                }
                 Dispatcher.BeginInvoke(() =>
                 {
-                    _notifications.PurgeObsoleteProtectionOffNotifications();
-                    if (App.Settings.ToastProtectionEventsEnabled)
+                    // Only a successful enable is reported and persisted as the intent the
+                    // next start enables from; on failure the toggle falls back to off.
+                    if (ok)
                     {
-                        AppInfoToast.ShowToast(Strings.T("NotifProtectionOn"), Strings.T("NotifProtectionOnDesc"), appPath: null, ToastBadgeType.Success);
+                        App.Settings.FirewallEnabled = true;
+                        App.Settings.FirewallMode = m;
+                        App.Settings.Save();
+                        _notifications.PurgeObsoleteProtectionOffNotifications();
+                        if (App.Settings.ToastProtectionEventsEnabled)
+                        {
+                            AppInfoToast.ShowToast(Strings.T("NotifProtectionOn"), Strings.T("NotifProtectionOnDesc"), appPath: null, ToastBadgeType.Success);
+                        }
                     }
                     UpdateStatus();
                 });
             });
-
-            // The user's decision is persisted right away: the persisted state is the
-            // intent the next start enables from, exactly like the startup flow.
-            App.Settings.FirewallEnabled = true;
-            App.Settings.FirewallMode = m;
-            App.Settings.Save();
             return;
         }
 
@@ -2196,6 +2251,32 @@ public partial class MainWindow : Window
         if (r == null && AllowedGrid.SelectedItem is AppRuleRow selRow) { row = selRow; r = selRow.Rule; }
         if (r == null && BlockedGrid.SelectedItem is AppRuleRow selBlockRow) { row = selBlockRow; r = selBlockRow.Rule; }
         if (r != null) OpenEditRule(r, row?.Geo);
+    }
+
+    internal void ReportUnsafeStartupTaskRemoved()
+    {
+        App.Settings.RunAtStartup = false;
+        App.Settings.Save();
+        _notifications.Add(AppNotificationKind.StartupTaskRemoved);
+    }
+
+    private void ContextTempAllow_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem item) return;
+        var r = (item.DataContext as AppRuleRow)?.Rule ?? item.DataContext as AppRule;
+        if (r == null && (AllowedGrid.SelectedItem as AppRuleRow)?.Rule is { } selRow) r = selRow;
+        if (r == null && (BlockedGrid.SelectedItem as AppRuleRow)?.Rule is { } selBlockRow) r = selBlockRow;
+        if (r == null) return;
+
+        var expiresUtc = item.Tag as string == "midnight"
+            ? DateTime.Today.AddDays(1).ToUniversalTime()
+            : DateTime.UtcNow.AddMinutes(int.Parse((string)item.Tag));
+        // Keeps the directions the rule already allows; a blocked rule gets outbound, where apps connect.
+        var direction = r.EffectiveInboundVerdict == Verdict.Allow
+            ? (r.EffectiveOutboundVerdict == Verdict.Allow ? Direction.Both : Direction.Inbound)
+            : Direction.Outbound;
+        _svc.AllowUntil(r.AppPath, direction, expiresUtc);
+        RefreshRules(SearchBox.Text);
     }
 
     private void ContextSearch_Click(object sender, RoutedEventArgs e)
@@ -2964,6 +3045,18 @@ public partial class MainWindow : Window
 
     private async void ToggleRuleAndAdvanceSelection(System.Windows.Controls.DataGrid grid)
     {
+        try
+        {
+            await ToggleRuleAndAdvanceSelectionAsync(grid);
+        }
+        catch (Exception ex)
+        {
+            App.LogError(nameof(ToggleRuleAndAdvanceSelection), ex);
+        }
+    }
+
+    private async Task ToggleRuleAndAdvanceSelectionAsync(System.Windows.Controls.DataGrid grid)
+    {
         if (grid == null || grid.Items.Count == 0) return;
         var rowItem = grid.SelectedItem ?? grid.CurrentItem;
         var r = rowItem as AppRule ?? (rowItem as AppRuleRow)?.Rule;
@@ -2993,6 +3086,18 @@ public partial class MainWindow : Window
     }
 
     private async void SearchBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        try
+        {
+            await HandleSearchBoxKeyAsync(e);
+        }
+        catch (Exception ex)
+        {
+            App.LogError(nameof(SearchBox_PreviewKeyDown), ex);
+        }
+    }
+
+    private async Task HandleSearchBoxKeyAsync(System.Windows.Input.KeyEventArgs e)
     {
         if (e.Key == System.Windows.Input.Key.Down && string.IsNullOrEmpty(SearchBox.Text) && App.Settings.RecentSearches.Count > 0)
         {

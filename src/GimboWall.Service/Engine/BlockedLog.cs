@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using GimboWall.Common.IO;
@@ -25,7 +26,8 @@ public static class BlockedLog
             if (string.IsNullOrWhiteSpace(ev.RemoteAddress) || ev.RemoteAddress.StartsWith("0.0.0.0") || ev.RemoteAddress.StartsWith("::")) return;
 
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
-            var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} | {verdict} | {ev.Direction} | {ev.AppPath} | {ev.RemoteAddress}:{ev.RemotePort} | PID {ev.ProcessId}{Environment.NewLine}";
+            // The log reader parses the stamp with the invariant culture.
+            var line = string.Create(CultureInfo.InvariantCulture, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} | {verdict} | {ev.Direction} | {ev.AppPath} | {ev.RemoteAddress}:{ev.RemotePort} | PID {ev.ProcessId}{Environment.NewLine}");
             lock (Lock)
             {
                 // The handle is closed before the trim, so the file can be replaced.

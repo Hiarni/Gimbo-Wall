@@ -180,7 +180,7 @@
                                 <TextBlock x:Name="LangDescLbl" Text="Idioma utilizado en ventanas, notificaciones, menús y métricas." FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                             <ComboBox x:Name="LangBox" Grid.Column="1" Height="35" Style="{StaticResource ModernComboBox}" SelectionChanged="Lang_Changed">
-                                <ComboBoxItem Content="Español (Spanish)"/>
+                                <ComboBoxItem Content="Deutsch"/>
                                 <ComboBoxItem Content="English"/>
                             </ComboBox>
                         </Grid>

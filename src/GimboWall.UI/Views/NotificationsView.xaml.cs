@@ -7,6 +7,7 @@ using GimboWall.Common.I18n;
 using GimboWall.Common.Models;
 using GimboWall.Common.Notifications;
 using GimboWall.Common.Settings;
+using GimboWall.Service.Wfp;
 using GimboWall.UI.Controls;
 using GimboWall.UI.Dialogs;
 using GimboWall.UI.Services;
@@ -196,6 +197,34 @@ public partial class NotificationsView : UserControl
             case AppNotificationKind.InternetLost:
                 await CheckInternetAsync(vm);
                 break;
+            case AppNotificationKind.ForeignRule:
+                await DisableForeignRuleAsync(vm);
+                break;
+        }
+    }
+
+    private async Task DisableForeignRuleAsync(NotificationItemVm vm)
+    {
+        if (_store == null || vm.AppName is not { Length: > 0 } ruleName) return;
+        _busy = true;
+        vm.IsBusy = true;
+        try
+        {
+            // Without admin rights or once the rule is gone this fails; the button stays for another try.
+            if (!await Task.Run(() => RealFirewall.DisableForeignRule(ruleName, vm.AppPath)))
+            {
+                vm.IsBusy = false;
+                return;
+            }
+            vm.MarkResolved(Strings.T("NotifRuleDisabled"), vm.Description);
+            await Task.Delay(900);
+            _store.Remove(vm.Id);
+            _openedUnread.Remove(vm.Id);
+        }
+        finally
+        {
+            _busy = false;
+            BindList();
         }
     }
 

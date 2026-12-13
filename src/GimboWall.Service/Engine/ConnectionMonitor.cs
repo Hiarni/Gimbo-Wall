@@ -66,22 +66,32 @@ public sealed class ConnectionMonitor : IDisposable
         // Always record blocked activity for blocked apps
         _svc.RecordBlockedActivity(ev);
 
-        if (ShouldSkipPrompt(ev.AppPath, ev.ProcessId))
+        if (ShouldSkipPrompt(ev.AppPath, ev.ProcessId, ev.Direction))
         {
             // Self-healing: If an allowed app or its helper (e.g. WebView2) triggered a block in Windows Firewall,
             // immediately ensure the allow rule is applied for both the helper executable and host.
+            // This is the only place WebView2 gets allowed: a helper of a host app that is not allowed stays blocked.
+            // shortcut: Windows Firewall rules work per EXE and the WebView2 runtime is shared, so once one host app
+            // is allowed the runtime gets through for every host app until the next start; upgrade with per-process WFP filters.
+            var isHelper = !string.IsNullOrEmpty(rawPath) && !rawPath.Equals(ev.AppPath, StringComparison.OrdinalIgnoreCase);
             if (_svc.Store.TryGet(ev.AppPath, out var r) && (r.EffectiveOutboundVerdict == Verdict.Allow || r.EffectiveInboundVerdict == Verdict.Allow))
             {
-                if (!string.IsNullOrEmpty(rawPath) && !rawPath.Equals(ev.AppPath, StringComparison.OrdinalIgnoreCase))
+                // The shared helper only ever gets outbound: inbound would open it for every host app.
+                if (isHelper && r.EffectiveOutboundVerdict == Verdict.Allow)
                 {
-                    _svc.Wfp.AllowApp(rawPath, rawPid);
+                    _svc.Wfp.ApplyAppRule(rawPath, Verdict.Block, Verdict.Allow, rawPid);
                 }
                 _svc.ReenforceAllow(ev.AppPath, ev.ProcessId);
+            }
+            else if (isHelper && _svc.TryGetSession(ev.AppPath, ev.ProcessId, out var session) && session == Verdict.Allow)
+            {
+                _svc.Wfp.ApplyAppRule(rawPath, Verdict.Block, Verdict.Allow, rawPid);
             }
             return;
         }
 
-        _svc.HoldPending(ev);
+        if (!(_svc.Store.TryGet(ev.AppPath, out var asking) && asking.AsksFor(ev.Direction)))
+            _svc.HoldPending(ev);
         if (_svc.Mode == FirewallMode.BlockAll || _svc.Mode == FirewallMode.Killswitch)
         {
             _svc.NotifyUnknownBlocked(ev);
@@ -187,7 +197,8 @@ public sealed class ConnectionMonitor : IDisposable
         }
     }
 
-    private bool ShouldSkipPrompt(string path, int pid)
+    // direction is only passed where Windows reported it (block events); the connection table cannot tell.
+    private bool ShouldSkipPrompt(string path, int pid, Direction? direction = null)
     {
         if (_svc == null) return true;
         if (_svc.Mode == FirewallMode.Killswitch)
@@ -197,6 +208,8 @@ public sealed class ConnectionMonitor : IDisposable
         }
         if (_svc.Store.TryGet(path, out var existing))
         {
+            // Allowed one way, never asked about this way: ask instead of blocking silently.
+            if (direction is { } dir && existing.AsksFor(dir)) return false;
             if (existing.Verdict == Verdict.Block)
                 _svc.ReenforceBlock(path, pid);
             else

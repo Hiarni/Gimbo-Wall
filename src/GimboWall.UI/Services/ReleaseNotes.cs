@@ -13,11 +13,12 @@ internal static class ReleaseNotes
 
         const RegexOptions html = RegexOptions.IgnoreCase | RegexOptions.Singleline;
         const string details = @"<details\b[^>]*>\s*<summary\b[^>]*>(?<title>.*?)</summary>(?<notes>.*?)</details>";
-        var spanish = language == Lang.Es
-            ? Regex.Matches(body, details, html).FirstOrDefault(block =>
-                Regex.IsMatch(block.Groups["title"].Value, "español|spanish", RegexOptions.IgnoreCase))
-            : null;
-        var content = spanish?.Groups["notes"].Value ?? Regex.Replace(body, details, "", html);
+        // Gimbo release notes carry one "### … Deutsch" and one "### … English" section.
+        var (wanted, other) = language == Lang.De ? ("Deutsch", "English") : ("English", "Deutsch");
+        var section = Regex.Match(body,
+            $@"^#{{1,6}}[^\r\n]*\b{wanted}\b[^\r\n]*\r?\n(?<notes>.*?)(?=^#{{1,6}}[^\r\n]*\b{other}\b|\z)",
+            html | RegexOptions.Multiline);
+        var content = section.Success ? section.Groups["notes"].Value : Regex.Replace(body, details, "", html);
         content = Regex.Replace(content, @"<!--.*?-->|<p\b[^>]*>.*?</p>|```.*?```", "", html);
         content = Regex.Replace(content,
             @"^#{2,6}[^\S\r\n]+[^\r\n]*?(?:Before you install|Antes de instalar|Downloads|Descargas|VirusTotal|Checksums)[^\r\n]*(?:\r?\n|\z).*?(?=^#{1,6}[^\S\r\n]|\z)",

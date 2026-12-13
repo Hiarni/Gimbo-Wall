@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Security;
 using System.Text;
+using GimboWall.Common;
 
 namespace GimboWall.Service.Wfp;
 
@@ -177,7 +178,7 @@ public static class PolicyRecovery
   </Triggers>
   <Actions Context=""Author"">
     <Exec>
-      <Command>powershell.exe</Command>
+      <Command>{SecurityElement.Escape(SystemTools.PowerShell)}</Command>
       <Arguments>-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{escapedScript}""</Arguments>
     </Exec>
   </Actions>
@@ -218,7 +219,7 @@ public static class PolicyRecovery
 
             var psi = new ProcessStartInfo
             {
-                FileName = "schtasks.exe",
+                FileName = SystemTools.Schtasks,
                 CreateNoWindow = true,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
@@ -269,7 +270,7 @@ public static class PolicyRecovery
         {
             var psi = new ProcessStartInfo
             {
-                FileName = "schtasks.exe",
+                FileName = SystemTools.Schtasks,
                 CreateNoWindow = true,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,

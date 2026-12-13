@@ -260,8 +260,13 @@ public partial class MainWindow
         bool archive = Path.GetExtension(package).Equals(".zip", StringComparison.OrdinalIgnoreCase);
         try
         {
-            if (!File.Exists(package) || !await UpdateService.VerifyDownloadAsync(package, release.AssetSha256,
-                _updateLifetime.Token))
+            // The verified handle stays open until the installer runs: the per-user download
+            // folder is writable by other processes, which could otherwise swap the file
+            // between the check and the elevated start.
+            await using var verified = File.Exists(package)
+                ? await UpdateService.OpenVerifiedAsync(package, release.AssetSha256, _updateLifetime.Token)
+                : null;
+            if (verified is null)
             {
                 _verifiedPackage = null;
                 _updatePhase = UpdatePhase.Available;

@@ -58,8 +58,8 @@ public partial class TrafficHistoryDialog : Window
         var peakText = Strings.T("PeakSpeed") + " (60s)";
         var avgText = Strings.T("AvgSpeed");
         var sessionText = Strings.T("TrafficSessionIn").Replace(":", "");
-        if (sessionText.Contains("recibido", StringComparison.OrdinalIgnoreCase) || sessionText.Contains("received", StringComparison.OrdinalIgnoreCase))
-            sessionText = Strings.Current == Lang.Es ? "Sesión" : "Session";
+        if (sessionText.Contains("Empfangen", StringComparison.OrdinalIgnoreCase) || sessionText.Contains("received", StringComparison.OrdinalIgnoreCase))
+            sessionText = Strings.Current == Lang.De ? "Sitzung" : "Session";
 
         DownPeakLbl.Text = peakText;
         UpPeakLbl.Text = peakText;

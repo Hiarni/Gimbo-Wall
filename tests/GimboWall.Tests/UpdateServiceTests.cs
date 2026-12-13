@@ -91,6 +91,26 @@ public sealed class UpdateServiceTests : IDisposable
         Assert.Empty(Directory.GetFiles(_directory, "*.download"));
     }
 
+    [Fact]
+    public async Task OpenVerified_LocksThePackageUntilDisposedAndRejectsAMismatch()
+    {
+        byte[] bytes = [7, 8, 9];
+        await File.WriteAllBytesAsync(Destination, bytes);
+
+        Assert.Null(await UpdateService.OpenVerifiedAsync(Destination, new string('0', 64)));
+
+        await using (var verified = await UpdateService.OpenVerifiedAsync(Destination, Convert.ToHexString(SHA256.HashData(bytes))))
+        {
+            Assert.NotNull(verified);
+            Assert.Throws<IOException>(() => File.WriteAllBytes(Destination, [1]));
+            Assert.Throws<IOException>(() => File.Move(Destination, Destination + ".moved"));
+            Assert.Throws<IOException>(() => File.Delete(Destination));
+        }
+
+        File.Delete(Destination);
+        Assert.False(File.Exists(Destination));
+    }
+
     private static object Asset(string name, string? digest = null) =>
         new { name, browser_download_url = $"{ReleaseRoot}/download/v2.0.0/{name}", digest };
 

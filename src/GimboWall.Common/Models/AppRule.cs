@@ -6,7 +6,7 @@ namespace GimboWall.Common.Models;
 public sealed record AppRule
 {
     public required string AppPath { get; init; }
-    public string DisplayName => AppIdentity.Resolve(AppPath).ProductName;
+    public string DisplayName => AppIdentity.ResolveName(AppPath);
     public Verdict Verdict { get; init; } = Verdict.Block;
     public Direction Direction { get; init; } = Direction.Both;
     public Verdict? InboundVerdict { get; init; }
@@ -18,6 +18,11 @@ public sealed record AppRule
     public long? LastKnownFileSize { get; init; }
     public DateTime? LastKnownWriteTimeUtc { get; init; }
     public string? LastKnownIconHash { get; init; }
+    public string? LastKnownSigner { get; init; }
+    /// <summary>End of a time-limited allow; null keeps the rule for good.</summary>
+    public DateTime? ExpiresUtc { get; init; }
+
+    public bool IsExpired(DateTime nowUtc) => ExpiresUtc <= nowUtc;
 
     [JsonIgnore]
     public Verdict EffectiveInboundVerdict => InboundVerdict ?? (Direction switch
@@ -34,6 +39,14 @@ public sealed record AppRule
         Direction.Both => Verdict,
         _ => Verdict.Block
     });
+
+    /// <summary>
+    /// True when the app is allowed one way but nobody ever decided the other way: an attempt in
+    /// that direction asks instead of being blocked silently. Explicit and legacy rules never ask.
+    /// </summary>
+    public bool AsksFor(Direction dir) => dir == Direction.Inbound
+        ? InboundVerdict == null && EffectiveInboundVerdict == Verdict.Block && EffectiveOutboundVerdict == Verdict.Allow
+        : OutboundVerdict == null && EffectiveOutboundVerdict == Verdict.Block && EffectiveInboundVerdict == Verdict.Allow;
 
     public Verdict GetVerdictFor(Direction dir) => dir switch
     {

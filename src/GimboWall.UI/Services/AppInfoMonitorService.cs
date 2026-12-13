@@ -116,6 +116,12 @@ public sealed class AppInfoMonitorService
             return;
         }
 
+        if (!CheckSigner(appPath, ref rule, notifications, svc))
+        {
+            _sessionCache[key] = (cleanCurrent, currentSize, currentWriteTime);
+            return;
+        }
+
         if (!inCache)
         {
             // First time seen in this runtime session
@@ -149,7 +155,7 @@ public sealed class AppInfoMonitorService
                         LastKnownWriteTimeUtc = currentWriteTime,
                         LastKnownIconHash = iconHash ?? rule.LastKnownIconHash
                     };
-                    svc.Store.Upsert(updatedRule);
+                    svc.Store.UpdateMetadata(updatedRule);
                 }
                 else if (binaryChanged || (rule.LastKnownVersion != cleanCurrent))
                 {
@@ -169,7 +175,7 @@ public sealed class AppInfoMonitorService
                         LastKnownWriteTimeUtc = currentWriteTime,
                         LastKnownIconHash = iconHash ?? rule.LastKnownIconHash
                     };
-                    svc.Store.Upsert(updatedRule);
+                    svc.Store.UpdateMetadata(updatedRule);
                 }
                 else if (string.IsNullOrEmpty(rule.LastKnownIconHash))
                 {
@@ -178,7 +184,7 @@ public sealed class AppInfoMonitorService
                     if (!string.IsNullOrEmpty(iconHash))
                     {
                         var updatedRule = rule with { LastKnownIconHash = iconHash };
-                        svc.Store.Upsert(updatedRule);
+                        svc.Store.UpdateMetadata(updatedRule);
                     }
                 }
             }
@@ -193,7 +199,7 @@ public sealed class AppInfoMonitorService
                     LastKnownWriteTimeUtc = currentWriteTime,
                     LastKnownIconHash = iconHash
                 };
-                svc.Store.Upsert(initialRule);
+                svc.Store.UpdateMetadata(initialRule);
             }
 
             _sessionCache[key] = (cleanCurrent, currentSize, currentWriteTime);
@@ -234,12 +240,54 @@ public sealed class AppInfoMonitorService
                 LastKnownWriteTimeUtc = currentWriteTime,
                 LastKnownIconHash = liveIconHash ?? rule.LastKnownIconHash
             };
-            svc.Store.Upsert(updatedRule);
+            svc.Store.UpdateMetadata(updatedRule);
             _sessionCache[key] = (cleanCurrent, currentSize, currentWriteTime);
 
             // The executable changed on disk, so the cached publisher and signature
             // of the program are stale and have to be resolved again.
             AppIdentity.Invalidate(appPath);
+        }
+    }
+
+    public enum SignerChange { None, Remember, Revoke }
+
+    /// <summary>
+    /// Signer of an allowed program then and now (null = unsigned or never seen). A lost or
+    /// changed signature revokes the allow; a first or new signature is only remembered.
+    /// </summary>
+    internal static SignerChange EvaluateSigner(string? lastKnown, string? current)
+    {
+        if (string.Equals(lastKnown, current, StringComparison.OrdinalIgnoreCase)) return SignerChange.None;
+        return lastKnown == null ? SignerChange.Remember : SignerChange.Revoke;
+    }
+
+    /// <summary>Returns false when the allow of the program was revoked.</summary>
+    private static bool CheckSigner(string appPath, ref AppRule rule, NotificationStore notifications, FirewallService svc)
+    {
+        // Only allows are at stake; a new decision by the user stores a fresh rule without a signer.
+        if (rule.EffectiveOutboundVerdict != Verdict.Allow && rule.EffectiveInboundVerdict != Verdict.Allow) return true;
+
+        var sig = AppIdentity.TryGetSignature(appPath);
+        // Not checkable right now, or signed without a readable signer: no verdict either way.
+        if (sig is not { } s || (s.Signed && string.IsNullOrEmpty(s.Publisher))) return true;
+        var current = s.Signed ? s.Publisher : null;
+
+        switch (EvaluateSigner(rule.LastKnownSigner, current))
+        {
+            case SignerChange.Remember:
+                rule = rule with { LastKnownSigner = current };
+                svc.Store.UpdateMetadata(rule);
+                return true;
+            case SignerChange.Revoke:
+                var msg = Strings.T("NotifAppSignerChangedDesc", rule.DisplayName, rule.LastKnownSigner!, current ?? Strings.T("Unsigned"));
+                svc.RemoveRule(rule.AppPath);
+                notifications.Add(AppNotificationKind.AppExecutableChanged, rule.AppPath, rule.DisplayName, msg);
+                AppInfoToast.ShowToast(Strings.T("NotifAppSignerChangedTitle"), msg, rule.AppPath, ToastBadgeType.Danger, bypassPause: true);
+                var app = System.Windows.Application.Current;
+                app?.Dispatcher.BeginInvoke(() => (app.MainWindow as MainWindow)?.RefreshRules());
+                return false;
+            default:
+                return true;
         }
     }
 

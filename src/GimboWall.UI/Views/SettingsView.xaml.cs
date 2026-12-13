@@ -101,7 +101,7 @@ public partial class SettingsView : UserControl
     public void LoadCurrentSettings()
     {
         _loading = true;
-        LangBox.SelectedIndex = _s.Language == Lang.Es ? 0 : 1;
+        LangBox.SelectedIndex = _s.Language == Lang.De ? 0 : 1;
 
         switch (_s.Theme)
         {
@@ -389,21 +389,21 @@ public partial class SettingsView : UserControl
 
     private void UpdateTexts()
     {
-        var es = _s.Language == Lang.Es;
+        var de = Strings.Current == Lang.De;
         TitleLbl.Text = Strings.T("NavSettings");
         SubtitleLbl.Text = Strings.T("SettingsSubtitle");
-        SecGeneralLbl.Text = es ? "General y Apariencia" : "General & Appearance";
-        LangLbl.Text = es ? "Idioma de la interfaz" : "Interface Language";
-        LangDescLbl.Text = es ? "Idioma utilizado en ventanas, notificaciones, menús y métricas." : "Language used in windows, alerts, menus, and metrics.";
-        ThemeLbl.Text = es ? "Tema de la aplicación" : "Application Theme";
-        ThemeSubLbl.Text = es ? "Elige el aspecto visual característico de Gimbo Wall." : "Choose the signature visual appearance of Gimbo Wall.";
+        SecGeneralLbl.Text = de ? "Allgemein und Aussehen" : "General & Appearance";
+        LangLbl.Text = de ? "Sprache der Oberfläche" : "Interface Language";
+        LangDescLbl.Text = de ? "Sprache für Fenster, Hinweise, Menüs und Messwerte." : "Language used in windows, alerts, menus, and metrics.";
+        ThemeLbl.Text = de ? "Design" : "Application Theme";
+        ThemeSubLbl.Text = de ? "Wähle das Aussehen von Gimbo Wall." : "Choose the signature visual appearance of Gimbo Wall.";
 
         GimboWallCard.RefreshCaption("Gimbo Wall");
-        GrayCard.RefreshCaption(es ? "Gris" : "Gray");
-        LightCard.RefreshCaption(es ? "Claro" : "Light");
+        GrayCard.RefreshCaption(de ? "Grau" : "Gray");
+        LightCard.RefreshCaption(de ? "Hell" : "Light");
 
-        InstantChangeLbl.Text = es ? "Se aplica al instante sin necesidad de reiniciar la aplicación." : "Applied instantly without needing to restart the app.";
-        SecLocationLbl.Text = es ? "Ubicación y Alertas" : "Location & Alerts";
+        InstantChangeLbl.Text = de ? "Wirkt sofort, ohne Neustart." : "Applied instantly without needing to restart the app.";
+        SecLocationLbl.Text = de ? "Position und Hinweise" : "Location & Alerts";
         LocationSharedHdrLbl.Text = Strings.T("SettingsLocationSharedHdr");
         PermPromptsHdrLbl.Text = Strings.T("SettingsPermissionPromptsHdr");
         PermPromptsNoteLbl.Text = Strings.T("SettingsPermissionPromptsNote");
@@ -577,8 +577,13 @@ public partial class SettingsView : UserControl
     {
         if (_loading) return;
         var enabled = StartupToggle.IsChecked == true;
+        if (!StartupHelper.SetStartupEnabled(enabled, _s.StartMinimized))
+        {
+            enabled = false;
+            StartupToggle.IsChecked = false;
+            ConfirmDialog.Show(Window.GetWindow(this), Strings.T("UnsafeStartupLocationTitle"), Strings.T("UnsafeStartupLocation"), Strings.T("Ok"), null, ConfirmIconType.Warning);
+        }
         _s.RunAtStartup = enabled;
-        StartupHelper.SetStartupEnabled(enabled, _s.StartMinimized);
         _s.Save();
         UpdateStartupTogglesState();
     }
@@ -694,7 +699,7 @@ public partial class SettingsView : UserControl
     private void Lang_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_loading) return;
-        _s.Language = LangBox.SelectedIndex == 0 ? Lang.Es : Lang.En;
+        _s.Language = LangBox.SelectedIndex == 0 ? Lang.De : Lang.En;
         Strings.Current = _s.Language;
         _s.Save();
         UpdateTexts();
@@ -1020,7 +1025,7 @@ public partial class SettingsView : UserControl
         var dlg = new BackupRestoreDialog(_s) { Owner = mw };
         if (dlg.ShowDialog() == true && dlg.SelectedDocument != null)
         {
-            mw.RestoreFromBackup(dlg.SelectedDocument, dlg.RestoreRules, dlg.RestoreSettings);
+            if (!mw.RestoreFromBackup(dlg.SelectedDocument, dlg.RestoreRules, dlg.RestoreSettings)) return;
             LoadCurrentSettings();
             BackupFeedbackLbl.Foreground = (WpfBrush)FindResource("BadgeAllowFgBrush");
             BackupFeedbackLbl.Text = Strings.T("BackupRestoredSuccess");

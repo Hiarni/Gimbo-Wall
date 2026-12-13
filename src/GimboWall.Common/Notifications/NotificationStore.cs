@@ -41,6 +41,8 @@ public sealed class NotificationStore
             var existing = _items.FirstOrDefault(n =>
                 n.Kind == kind &&
                 string.Equals(n.AppPath ?? "", appPath ?? "", StringComparison.OrdinalIgnoreCase) &&
+                // A program can have several foreign rules; each keeps its own "disable" action.
+                (kind != AppNotificationKind.ForeignRule || n.AppName == appName) &&
                 (kind == AppNotificationKind.PendingDecision || !n.Read));
             if (existing != null)
             {
@@ -199,7 +201,11 @@ public sealed class NotificationStore
                 _items.AddRange(list.OrderByDescending(n => n.Timestamp).Take(MaxItems));
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"NotificationStore: could not load notifications: {ex.Message}");
+            AtomicFile.PreserveUnreadable(_path);
+        }
     }
 
     private void Save()

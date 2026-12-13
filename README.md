@@ -12,7 +12,7 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 
 [Download](../../releases/latest) · [Schnellstart](#schnellstart) · [Funktionen](#funktionen) · [Häufige Fragen](#häufige-fragen) · [Änderungen](CHANGELOG.md)
 
-<sub>Windows 10/11 (64 Bit) · Setup oder portable ZIP · ohne eigenen Treiber, nutzt die Windows-Firewall · Oberfläche Englisch und Spanisch · drei Designs</sub>
+<sub>Windows 10/11 (64 Bit) · Setup oder portable ZIP · ohne eigenen Treiber, nutzt die Windows-Firewall · Oberfläche Deutsch und Englisch · drei Designs</sub>
 
 </div>
 
@@ -37,21 +37,21 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 
 | Bereich | Was es tut |
 |---|---|
-| **Nachfragen** | Blockiert Windows eine Verbindung eines Programms ohne Regel, erscheint sofort eine Karte (Ecke wählbar, auf Wunsch mit Ton): Programm, Pfad, Ziel mit Land, Richtung (`↑ ausgehend` / `↓ eingehend`). Erkennt auch kurzlebige Befehlszeilen-Programme wie `curl`, `git`, `ssh` oder `dotnet` innerhalb von Millisekunden |
-| **Regeln** | Je Programm erlauben oder blockieren, getrennt für ausgehend und eingehend. Liste mit Suche (Treffer hervorgehoben), Sortierung, Länder-Filter und Schaltern zum schnellen Umschalten; Microsoft-Store-Apps über ihren Paketnamen |
-| **Modi** | *Ask to connect* (nachfragen), *Block without asking* (alles ohne Regel still blockieren) und *Lockdown* (alles sperren). Der Schalter links oben schaltet den Schutz aus; die Grundregeln für DNS, DHCP, NTP und localhost bleiben dann stehen |
+| **Nachfragen** | Blockiert Windows eine Verbindung eines Programms ohne Regel, erscheint sofort eine Karte (Ecke wählbar, auf Wunsch mit Ton): Programm, Pfad, Ziel mit Land, Richtung (`↑ ausgehend` / `↓ eingehend`). Erkennt auch kurzlebige Befehlszeilen-Programme wie `curl`, `git`, `ssh` oder `dotnet` innerhalb von Millisekunden. Zeigt, ob das Programm auf Verbindungen von außen wartet (mit Ports); „Erlauben“ öffnet nur die angefragte Richtung, „Auch von außen erreichbar machen“ ist ein eigenes Häkchen. „Einmal erlauben“ endet mit dem Programm |
+| **Regeln** | Je Programm erlauben oder blockieren, getrennt für ausgehend und eingehend. Liste mit Suche (Treffer hervorgehoben), Sortierung, Länder-Filter und Schaltern zum schnellen Umschalten; Microsoft-Store-Apps über ihren Paketnamen. Befristet erlauben (15 Minuten, 1 Stunde, bis Mitternacht). Wechselt ein erlaubtes Programm den Herausgeber, wird die Freigabe zurückgenommen |
+| **Modi** | *Ask to connect* (nachfragen), *Block without asking* (alles ohne Regel still blockieren) und *Lockdown* (alles sperren). Der Schalter links oben schaltet den Schutz aus; die Grundregeln für DNS, DHCP, NTP und localhost bleiben dann stehen. DNS, DHCP und Zeitabgleich gelten nur für die zuständigen Windows-Dienste |
 | **Werkzeug-Ketten** | Erlaubt bei Programmpaketen wie Git die nötigen Helfer gleich mit (`git-remote-https.exe`, `ssh.exe` …) |
 | **Datenverkehr** | Live-Kurve für Download und Upload (1, 5 oder 10 Minuten), Spitzenwerte, Sitzungsmenge und die Programme mit dem meisten Verkehr, jeweils mit Knopf zum Blockieren. Netzwerkadapter automatisch oder fest wählbar |
 | **Verbindungen** | Protokoll aller erlaubten und blockierten Verbindungen mit Zeit, Richtung, Programm, Ziel, Land und Prozess-ID; Filter nach Programm, IP, Port oder PID, Kopieren in die Zwischenablage |
 | **Statistik** | Ereignisse, Anteil blockiert/erlaubt, Datenmenge, die aktivsten Programme und die häufigsten Zielländer für heute, 24 Stunden, 7 oder 30 Tage oder alles |
 | **Schwebende Anzeige** | Kleines Fenster mit dem Datenverkehr als Kurve, kompakt oder ausführlich, auf Wunsch immer im Vordergrund |
-| **Sicherheit beim Absturz** | Solange der Schutz läuft, überwacht eine geplante Aufgabe ein Lebenszeichen. Endet Gimbo Wall unerwartet, stellt sie die ursprüngliche Firewall-Einstellung wieder her und entfernt die Regeln: Der PC bleibt nie ohne Internet zurück |
+| **Sicherheit beim Absturz** | Solange der Schutz läuft, überwacht eine geplante Aufgabe ein Lebenszeichen. Endet Gimbo Wall unerwartet, stellt sie die ursprüngliche Firewall-Einstellung wieder her und entfernt die Regeln: Der PC bleibt nie ohne Internet zurück. Dazu ein Selbstcheck alle 5 Minuten: Er stellt eine von außen verstellte Firewall wieder her und meldet neue Freigaberegeln anderer Programme |
 | **Sicherungen** | Regeln und Einstellungen als `.gwbackup` mit Prüfsumme, automatisch täglich, wöchentlich oder bei Änderung (1 bis 7 Kopien, Ordner wählbar), vor dem Zurückspielen eine Sicherheitskopie |
 | **Benachrichtigungen** | Eigene Mitteilungszentrale (sortierbar, einzeln oder alle schließen), Pause für 15 Minuten, 1 Stunde oder bis zum Neustart; Hinweis, wenn ein erlaubtes Programm aktualisiert wurde |
 | **Infobereich** | Start mit Windows (über die Aufgabenplanung, ohne Rückfrage nach Adminrechten), Schließen in den Infobereich, Menü mit Schutz an/aus und Modus, globale Tastenkürzel |
 | **Optional als Dienst** | `install.ps1` im Programmordner richtet einen Windows-Dienst ein, der den Schutz übernimmt, solange das Fenster geschlossen ist |
 | **Updates** | Prüft GitHub auf eine neue Version, zeigt die Neuerungen und installiert erst nach Prüfung der SHA-256-Prüfsumme |
-| **Aussehen** | Drei Designs (Gimbo Wall dunkel, Grau, Hell), Windows-11-Fensterrahmen, Englisch und Spanisch |
+| **Aussehen** | Drei Designs (Gimbo Wall dunkel, Grau, Hell), Windows-11-Fensterrahmen, Deutsch und Englisch |
 
 ## So funktioniert es
 
@@ -106,8 +106,8 @@ Eine geplante Aufgabe (`GimboWall Recovery`) bemerkt das fehlende Lebenszeichen 
 **Kann ich Gimbo Wall zusammen mit CyberWall benutzen?**
 Nein, beide steuern dieselbe Windows-Firewall. Vorher CyberWall deinstallieren.
 
-**Warum ist die Oberfläche nicht auf Deutsch?**
-Gimbo Wall stammt von CyberWall, das Englisch und Spanisch mitbringt. Deutsch kommt in einer der nächsten Versionen.
+**Welche Sprachen gibt es?**
+Deutsch und Englisch, umschaltbar unter Einstellungen → Allgemein. Beim ersten Start richtet sich Gimbo Wall nach der Sprache von Windows.
 
 ## Herkunft
 

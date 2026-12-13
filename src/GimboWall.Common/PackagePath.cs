@@ -35,19 +35,32 @@ public static class PackagePath
     private static bool TryGetPackageFullName(string? path, out string fullName)
         => TryGetWindowsAppsRootAndFullName(path, out _, out fullName);
 
+    /// <summary>
+    /// Package roots only administrators can write to. A "WindowsApps" folder anywhere
+    /// else (for example in %TEMP%) could be created by any program to borrow the
+    /// identity, and so the firewall rule, of an allowed Store app.
+    /// </summary>
+    private static readonly string[] PackageRoots =
+    {
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps") + "\\",
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SystemApps") + "\\",
+    };
+
     private static bool TryGetWindowsAppsRootAndFullName(string? path, out string appsRoot, out string fullName)
     {
         appsRoot = "";
         fullName = "";
         if (string.IsNullOrWhiteSpace(path)) return false;
 
-        var normalized = path.Replace('/', '\\');
-        const string marker = "\\windowsapps\\";
-        var idx = normalized.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
-        if (idx < 0) return false;
+        string normalized;
+        try { normalized = Path.GetFullPath(path.Replace('/', '\\')); }
+        catch { return false; }
 
-        appsRoot = normalized[..(idx + marker.Length - 1)];
-        var rest = normalized[(idx + marker.Length)..];
+        var root = PackageRoots.FirstOrDefault(r => normalized.StartsWith(r, StringComparison.OrdinalIgnoreCase));
+        if (root == null) return false;
+
+        appsRoot = normalized[..(root.Length - 1)];
+        var rest = normalized[root.Length..];
         var slash = rest.IndexOf('\\');
         fullName = slash < 0 ? rest : rest[..slash];
         if (string.IsNullOrEmpty(fullName) ||

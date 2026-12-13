@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
 using GimboWall.Common;
@@ -12,7 +13,7 @@ public static class ProcessIdentity
     private const int AppmodelErrorNoPackage = 15700;
     private const int ErrorInsufficientBuffer = 122;
     private const uint TcpStateDeleteTcb = 12;
-    private const uint TcpStateSynSent = 2;
+    private const uint TcpStateSynSent = 3;
     private const uint TcpStateEstablished = 5;
 
     public static string? GetImagePath(int pid)
@@ -204,6 +205,93 @@ public static class ProcessIdentity
         finally { CloseHandle(h); }
     }
 
+    /// <summary>mDNS, LLMNR, SSDP, WSD and NetBIOS: browsers and many apps bind them without being a server.</summary>
+    private static readonly int[] DiscoveryPorts = [137, 138, 1900, 3702, 5353, 5355];
+
+    /// <summary>
+    /// Ports on which the process waits for connections from other computers: listening
+    /// TCP and bound UDP, IPv4 and IPv6. Sorted, without duplicates.
+    /// </summary>
+    public static List<(string Protocol, int Port)> GetListeningPorts(int pid) =>
+        ReadBoundEndpoints(pid)
+            .Where(e => IsReachableFromOutside(e.Udp, e.Address, e.Port))
+            .Select(e => (Protocol: e.Udp ? "UDP" : "TCP", e.Port))
+            .Distinct()
+            .OrderBy(e => e.Protocol, StringComparer.Ordinal).ThenBy(e => e.Port)
+            .ToList();
+
+    /// <summary>Loopback is always allowed, and high UDP ports are short-lived client sockets.</summary>
+    internal static bool IsReachableFromOutside(bool udp, IPAddress address, int port) =>
+        !IPAddress.IsLoopback(address)
+        && !(udp && port >= 49152)
+        && Array.IndexOf(DiscoveryPorts, port) < 0;
+
+    internal static List<(bool Udp, IPAddress Address, int Port)> ReadBoundEndpoints(int pid)
+    {
+        var list = new List<(bool, IPAddress, int)>();
+        if (pid <= 0) return list;
+        foreach (var udp in new[] { false, true })
+            foreach (var v6 in new[] { false, true })
+                ReadBoundTable(udp, v6, pid, list);
+        return list;
+    }
+
+    private static void ReadBoundTable(bool udp, bool v6, int pid, List<(bool, IPAddress, int)> list)
+    {
+        // Row size and byte offsets of address, port and owning PID in
+        // MIB_TCPROW_OWNER_PID, MIB_TCP6ROW_OWNER_PID, MIB_UDPROW_OWNER_PID, MIB_UDP6ROW_OWNER_PID.
+        var (rowSize, addrOff, portOff, pidOff) = (udp, v6) switch
+        {
+            (false, false) => (24, 4, 8, 20),
+            (false, true) => (56, 0, 20, 52),
+            (true, false) => (12, 0, 4, 8),
+            _ => (28, 0, 20, 24),
+        };
+        var family = v6 ? 23 : 2;
+        // TCP_TABLE_OWNER_PID_LISTENER = 3, UDP_TABLE_OWNER_PID = 1
+        uint Query(nint t, ref int s) => udp
+            ? GetExtendedUdpTable(t, ref s, false, family, 1, 0)
+            : GetExtendedTcpTable(t, ref s, false, family, 3, 0);
+
+        nint table = 0;
+        try
+        {
+            int size = 0;
+            var r = Query(0, ref size);
+            // The table can grow between the size query and the read.
+            for (var i = 0; i < 3 && r == ErrorInsufficientBuffer; i++)
+            {
+                if (table != 0) Marshal.FreeHGlobal(table);
+                table = Marshal.AllocHGlobal(size);
+                r = Query(table, ref size);
+            }
+            if (r != 0 || table == 0) return;
+
+            int count = Marshal.ReadInt32(table);
+            for (int i = 0; i < count; i++)
+            {
+                var row = table + 4 + i * rowSize;
+                if (Marshal.ReadInt32(row + pidOff) != pid) continue;
+                var raw = Marshal.ReadInt32(row + portOff);
+                var port = ((raw & 0xFF) << 8) | ((raw >> 8) & 0xFF);
+                IPAddress address;
+                if (v6)
+                {
+                    var bytes = new byte[16];
+                    Marshal.Copy(row + addrOff, bytes, 0, 16);
+                    address = new IPAddress(bytes);
+                }
+                else
+                {
+                    address = new IPAddress((uint)Marshal.ReadInt32(row + addrOff));
+                }
+                list.Add((udp, address, port));
+            }
+        }
+        catch (Exception ex) { Debug.WriteLine(ex); }
+        finally { if (table != 0) Marshal.FreeHGlobal(table); }
+    }
+
     private static string? FallbackMainModule(int pid)
     {
         try { using var p = Process.GetProcessById(pid); return p.MainModule?.FileName; }
@@ -274,6 +362,9 @@ public static class ProcessIdentity
 
     [DllImport("iphlpapi.dll")]
     private static extern uint GetExtendedTcpTable(nint pTable, ref int pdwSize, bool sort, int family, int tableClass, int reserved);
+
+    [DllImport("iphlpapi.dll")]
+    private static extern uint GetExtendedUdpTable(nint pTable, ref int pdwSize, bool sort, int family, int tableClass, int reserved);
 
     [DllImport("iphlpapi.dll")]
     private static extern uint SetTcpEntry(ref MIB_TCPROW pTcpRow);

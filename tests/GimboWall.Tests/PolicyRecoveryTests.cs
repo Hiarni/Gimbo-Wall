@@ -50,7 +50,9 @@ public class PolicyRecoveryTests
         XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
 
         var command = document.Descendants(ns + "Command").Single().Value;
-        Assert.Equal("powershell.exe", command);
+        // The full path, so a powershell.exe placed on the PATH is never run as SYSTEM.
+        Assert.Equal(GimboWall.Common.SystemTools.PowerShell, command);
+        Assert.True(Path.IsPathFullyQualified(command));
 
         var arguments = document.Descendants(ns + "Arguments").Single().Value;
         Assert.Contains("recovery.ps1", arguments);

@@ -17,6 +17,7 @@ public class PromptManager
     private PromptStackWindow? _activeStack;
     private readonly HashSet<string> _pendingKeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTime> _snoozeUntil = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SemaphoreSlim _verdictGate = new(1, 1);
 
     /// <summary>
     /// Minimum time between two prompts for the same app after the user closed one
@@ -55,12 +56,15 @@ public class PromptManager
 
                 AutoBlockToast.CloseAll();
 
-                if (_activeStack == null || !_activeStack.IsLoaded)
+                // IsLoaded turns true only after Show has been processed, so a second event in
+                // between would open a second window: the reference alone decides.
+                if (_activeStack == null)
                 {
                     _activeStack = new PromptStackWindow();
                     _activeStack.CardResolved += OnCardResolved;
-                    _activeStack.Closed += (_, _) =>
+                    _activeStack.Closed += (sender, _) =>
                     {
+                        if (!ReferenceEquals(_activeStack, sender)) return;
                         _activeStack = null;
                         _pendingKeys.Clear();
                     };
@@ -100,25 +104,28 @@ public class PromptManager
         if (_svc == null) return;
 
         var ev = card.Event;
-        Task.Run(() =>
+        var alsoInbound = card.AlsoInbound;
+        Task.Run(async () =>
         {
+            // One verdict at a time: "allow all" must not race N rule writes against each other.
+            await _verdictGate.WaitAsync().ConfigureAwait(false);
             try
             {
                 switch (decision)
                 {
                     case PopupDecision.AllowAlways:
-                        _svc.SetVerdict(ev.AppPath, Verdict.Allow, true, ev);
+                        _svc.AllowRequest(ev, alsoInbound, permanent: true);
                         _mainWindow?.Dispatcher.BeginInvoke(() => _mainWindow.RefreshRules());
                         break;
                     case PopupDecision.AllowOnce:
-                        _svc.SetVerdict(ev.AppPath, Verdict.Allow, false, ev);
+                        _svc.AllowRequest(ev, alsoInbound, permanent: false);
                         break;
                     case PopupDecision.BlockAlways:
-                        _svc.SetVerdict(ev.AppPath, Verdict.Block, true, ev);
+                        _svc.BlockRequest(ev);
                         _mainWindow?.Dispatcher.BeginInvoke(() => _mainWindow.RefreshRules());
                         if (timedOut)
                         {
-                            _mainWindow?.Dispatcher.BeginInvoke(() => _mainWindow.RecordAutoBlock(ev));
+                            _mainWindow?.Dispatcher.BeginInvoke(() => _mainWindow.RecordAutoBlock(ev, alsoInbound));
                         }
                         break;
                     default:
@@ -133,6 +140,10 @@ public class PromptManager
                 }
             }
             catch { }
+            finally
+            {
+                _verdictGate.Release();
+            }
         });
     }
 

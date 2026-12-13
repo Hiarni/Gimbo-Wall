@@ -20,6 +20,7 @@ public partial class PromptStackWindow : Window
 
     private readonly List<PromptCardControl> _cards = new();
     private readonly DispatcherTimer _countdownTimer;
+    private readonly Action _guardAllowButtons;
     private readonly bool _autoBlockEnabled;
     private int _remaining = DefaultTimeoutSeconds;
     private bool _countdownPaused;
@@ -56,6 +57,7 @@ public partial class PromptStackWindow : Window
 
         _countdownTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _countdownTimer.Tick += (_, _) => TickCountdown();
+        _guardAllowButtons = PopupWindowHelper.CreateClickGuard(SetAllowButtonsEnabled);
 
         if (IsPreview)
         {
@@ -195,6 +197,26 @@ public partial class PromptStackWindow : Window
         var pos = settings?.NotificationPosition ?? PopupPosition.BottomRight;
         var mon = settings?.NotificationMonitor ?? -1;
         PopupWindowHelper.PositionWindow(this, pos, mon, explicitStackIndex: 0);
+
+        // Every add, removal or move shifts the cards under the pointer: hold the allow
+        // and bulk buttons off for a moment. Blocking a single card stays instant.
+        _guardAllowButtons();
+    }
+
+    private void SetAllowButtonsEnabled(bool enabled)
+    {
+        AllowAllBtn.IsEnabled = enabled;
+        BlockAllBtn.IsEnabled = enabled;
+        foreach (var card in _cards) card.SetAllowEnabled(enabled);
+    }
+
+    /// <summary>A card counts as seen only when it is fully inside the scroll viewport.</summary>
+    private bool IsCardFullyVisible(PromptCardControl card)
+    {
+        if (_cards.Count <= MaxVisibleCards) return true;
+        if (!card.IsVisible) return false;
+        var top = card.TransformToAncestor(CardsScrollViewer).Transform(new System.Windows.Point(0, 0)).Y;
+        return top >= -1 && top + card.ActualHeight <= CardsScrollViewer.ActualHeight + 1;
     }
 
     private void TickCountdown()
@@ -220,7 +242,14 @@ public partial class PromptStackWindow : Window
 
     private void AllowAll_Click(object sender, RoutedEventArgs e)
     {
-        ResolveAllCards(PopupDecision.AllowAlways, timedOut: false, closeWindow: true);
+        // Only what the user can see is allowed; cards scrolled out of view keep waiting.
+        var visible = _cards.Where(IsCardFullyVisible).ToList();
+        if (visible.Count == _cards.Count)
+        {
+            ResolveAllCards(PopupDecision.AllowAlways, timedOut: false, closeWindow: true);
+            return;
+        }
+        foreach (var card in visible) card.TriggerDecision(PopupDecision.AllowAlways);
     }
 
     private void BlockAll_Click(object sender, RoutedEventArgs e)

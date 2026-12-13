@@ -9,6 +9,7 @@ using GimboWall.Common;
 using GimboWall.Common.Geo;
 using GimboWall.Common.I18n;
 using GimboWall.Common.Models;
+using GimboWall.Service.Wfp;
 using GimboWall.UI.Services;
 using Brush = System.Windows.Media.Brush;
 using Color = System.Windows.Media.Color;
@@ -81,16 +82,51 @@ public partial class PromptCardControl : UserControl
             if (!IsPreview)
             {
                 _ = ResolveHostAsync(Event);
+                if (ev.Direction != Direction.Inbound) _ = ShowListeningPortsAsync(ev.ProcessId);
             }
         };
     }
+
+    /// <summary>Also open inbound for an outbound request; only offered when the program listens.</summary>
+    public bool AlsoInbound => AlsoInboundChk.IsChecked == true;
 
     private void ApplyCopy()
     {
         BlockBtn.Content = Strings.T("Block");
         AllowOnceBtn.Content = Strings.T("AllowOnce");
+        AllowOnceBtn.ToolTip = Strings.T("AllowOnceTooltip");
         AllowBtn.Content = Strings.T("AllowAlways");
-        InboundWarnLbl.Text = Strings.T("InboundWarning");
+        InboundWarnLbl.Text = Strings.T("InboundWarning") + " " + Strings.T("InboundOnlyThisDirection");
+        NoListenLbl.Text = Strings.T("NoInboundListening");
+        AlsoInboundChk.Content = Strings.T("AlsoAllowInbound");
+    }
+
+    private async Task ShowListeningPortsAsync(int pid)
+    {
+        // Nothing is claimed about a process that cannot be checked.
+        if (pid <= 0) return;
+        try
+        {
+            var ports = await Task.Run(() =>
+                ProcessIdentity.GetImagePath(pid) == null ? null : ProcessIdentity.GetListeningPorts(pid)).ConfigureAwait(true);
+            if (ports == null || !IsLoaded) return;
+
+            if (ports.Count == 0)
+            {
+                NoListenLbl.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                var shown = string.Join(", ", ports.Take(4).Select(p => $"{p.Protocol} {p.Port}"));
+                if (ports.Count > 4) shown += $", +{ports.Count - 4}";
+                ListenWarnLbl.Text = Strings.T("ListensForInbound", shown);
+                ListenWarn.Visibility = Visibility.Visible;
+                AlsoInboundChk.Visibility = Visibility.Visible;
+            }
+            // The card grew under the pointer: reposition the stack and hold the allow buttons off.
+            (Window.GetWindow(this) as PromptStackWindow)?.RecalculateLayoutAndPosition();
+        }
+        catch { }
     }
 
     private void ApplyIdentity(string appPath)
@@ -231,6 +267,13 @@ public partial class PromptCardControl : UserControl
     private void AllowOnce_Click(object s, RoutedEventArgs e) => TriggerDecision(PopupDecision.AllowOnce);
     private void Block_Click(object s, RoutedEventArgs e) => TriggerDecision(PopupDecision.BlockAlways);
     private void Dismiss_Click(object s, RoutedEventArgs e) => TriggerDecision(PopupDecision.Dismiss);
+
+    /// <summary>Allow buttons are held off while the card moves, so a click meant for another card cannot land here.</summary>
+    internal void SetAllowEnabled(bool enabled)
+    {
+        AllowBtn.IsEnabled = enabled;
+        AllowOnceBtn.IsEnabled = enabled;
+    }
 
     private bool _isHandlingDecision;
 

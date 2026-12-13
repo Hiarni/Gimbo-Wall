@@ -134,6 +134,19 @@ public sealed class BackupCoordinator : IDisposable
 
     private void TryRunAutoBackup()
     {
+        // Runs on a timer thread, where an unhandled exception ends the whole process.
+        try
+        {
+            RunAutoBackup();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"BackupCoordinator: automatic backup failed: {ex}");
+        }
+    }
+
+    private void RunAutoBackup()
+    {
         BackupCreateResult? result = null;
 
         lock (_gate)

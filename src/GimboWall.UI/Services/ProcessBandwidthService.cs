@@ -37,6 +37,7 @@ public sealed class ProcessBandwidthService : IDisposable
 
     private readonly ConcurrentDictionary<string, ProcessBandwidthUsage> _appBandwidths = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<int, (string? Path, DateTime CachedAt)> _pidPathCache = new();
+    private static readonly TimeSpan PidPathCacheTtl = TimeSpan.FromSeconds(45);
     private readonly ConcurrentDictionary<int, (ulong ReadTransfer, ulong WriteTransfer)> _lastIoCounters = new();
 
     private volatile bool _running;
@@ -120,16 +121,14 @@ public sealed class ProcessBandwidthService : IDisposable
             if (elapsedSeconds < 0.2) return;
             _lastAggregationTime = nowTime;
 
-            // Cache cleanup every 45s
+            // Drop expired PID entries: Windows reuses PIDs, and a stale path would send the
+            // quick block to the wrong program.
             var nowUtc = DateTime.UtcNow;
-            if (_pidPathCache.Count > 200)
+            foreach (var kvp in _pidPathCache)
             {
-                foreach (var kvp in _pidPathCache)
+                if (nowUtc - kvp.Value.CachedAt > PidPathCacheTtl)
                 {
-                    if ((nowUtc - kvp.Value.CachedAt).TotalSeconds > 45)
-                    {
-                        _pidPathCache.TryRemove(kvp.Key, out _);
-                    }
+                    _pidPathCache.TryRemove(kvp.Key, out _);
                 }
             }
 
@@ -254,17 +253,26 @@ public sealed class ProcessBandwidthService : IDisposable
         if (activePids.Count == 0)
         {
             _lastIoCounters.Clear();
+            _pidPathCache.Clear();
             return;
         }
 
         var activePidsSet = new HashSet<int>(activePids);
 
-        // Remove cached PIDs that are no longer active network sockets
+        // Remove cached PIDs that are no longer active network sockets. The path cache goes
+        // too: once the PID is gone it may be reused by another program.
         foreach (var key in _lastIoCounters.Keys)
         {
             if (!activePidsSet.Contains(key))
             {
                 _lastIoCounters.TryRemove(key, out _);
+            }
+        }
+        foreach (var key in _pidPathCache.Keys)
+        {
+            if (!activePidsSet.Contains(key))
+            {
+                _pidPathCache.TryRemove(key, out _);
             }
         }
 
@@ -307,7 +315,7 @@ public sealed class ProcessBandwidthService : IDisposable
 
     private string? ResolvePidToPath(int pid)
     {
-        if (_pidPathCache.TryGetValue(pid, out var cached))
+        if (_pidPathCache.TryGetValue(pid, out var cached) && DateTime.UtcNow - cached.CachedAt <= PidPathCacheTtl)
         {
             return cached.Path;
         }

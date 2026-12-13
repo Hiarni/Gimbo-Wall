@@ -12,7 +12,7 @@ public static class RealFirewall
 {
     // HNetCfg.FwPolicy2 enums (NET_FW_ACTION_TYPE / NET_FW_PROFILE_TYPE2).
     private const int ActionAllow = 1;
-    private const int ActionBlock = 2;
+    private const int ActionBlock = 0;
     private const int ProfileDomain = 1;
     private const int ProfilePrivate = 2;
     private const int ProfilePublic = 4;
@@ -26,8 +26,8 @@ public static class RealFirewall
     private const char RuleTagSeparator = '~';
 
     /// <summary>
-    /// Marker of the rules that keep the core services working (DNS, DHCP, NTP,
-    /// loopback, Defender, SmartScreen and the WebView2 runtime).
+    /// Marker of the rules that keep the core services working (DNS, DHCP and NTP of
+    /// the Windows services, and loopback).
     /// </summary>
     private const string CoreRuleMarker = "-Core-";
 
@@ -38,6 +38,13 @@ public static class RealFirewall
     /// so it can never be treated as the user's own configuration.
     /// </summary>
     private static readonly Dictionary<int, int> _originalInboundActions = new();
+
+    /// <summary>
+    /// Serializes the per-application rule changes. Each one removes and re-adds
+    /// rules, and two of them interleaved from different threads could leave an
+    /// allow and a block rule for the same program behind.
+    /// </summary>
+    private static readonly object _ruleLock = new();
 
     public static bool IsAdmin => new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
 
@@ -95,7 +102,7 @@ public static class RealFirewall
     /// <summary>
     /// Prepares the switch to default-deny: captures the policy the user had, removes
     /// the legacy rule names and provisions GimboWall itself and the core services
-    /// (DNS, DHCP, NTP, loopback, Defender and the WebView2 runtimes). The firewall
+    /// (DNS, DHCP, NTP, loopback and Defender). The firewall
     /// policy is not touched here, so nothing is cut yet.
     /// </summary>
     internal static bool PrepareDefaultDenyRules()
@@ -128,7 +135,9 @@ public static class RealFirewall
         }
 
         var ok = RunNetsh("advfirewall set allprofiles firewallpolicy blockinbound,blockoutbound");
-        if (!ok && policy == null)
+        // The firewall API writes above swallow their errors, so a failed netsh only
+        // counts as success when the policy reads back as blocking on every profile.
+        if (!ok && !IsOutboundBlocked(policy))
         {
             Debug.WriteLine("RealFirewall: unable to switch the firewall policy to default-deny.");
             return false;
@@ -328,6 +337,104 @@ public static class RealFirewall
             && output.Contains("AllowOutbound", StringComparison.OrdinalIgnoreCase);
     }
 
+    private static bool IsOutboundBlocked(dynamic? policy)
+    {
+        if (policy == null) return false;
+        try
+        {
+            foreach (var profile in ManagedProfiles)
+            {
+                if (Convert.ToInt32(policy.DefaultOutboundAction[profile]) != ActionBlock)
+                    return false;
+            }
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>
+    /// Self-check: puts the default-deny (and the killswitch) back when something outside
+    /// Gimbo Wall changed it. Returns true when it had to. A policy that cannot be read
+    /// counts as unchanged, so a COM hiccup never raises a false alarm.
+    /// </summary>
+    internal static bool RestoreIfTampered(bool killswitch)
+    {
+        if (!IsAdmin || GetFwPolicy() is not { } policy) return false;
+        bool tampered;
+        try
+        {
+            tampered = false;
+            foreach (var p in ManagedProfiles)
+                if (Convert.ToInt32(policy.DefaultOutboundAction[p]) != ActionBlock) tampered = true;
+            if (killswitch && !tampered)
+            {
+                foreach (var name in new[] { "GimboWall-Killswitch-BlockAll-Out", "GimboWall-Killswitch-BlockAll-In" })
+                {
+                    try { if (!Convert.ToBoolean(policy.Rules.Item(name).Enabled)) tampered = true; }
+                    catch { tampered = true; } // Item throws when the rule was deleted
+                }
+            }
+        }
+        catch { return false; }
+
+        if (!tampered) return false;
+        ApplyDefaultDenyPolicy();
+        if (killswitch) SetKillswitch(true);
+        return true;
+    }
+
+    /// <summary>All Windows Firewall rules in one pass (expensive over COM), or null when unreadable.</summary>
+    internal static List<Engine.FirewallRuleInfo>? ReadRules()
+    {
+        if (!IsAdmin || GetFwPolicy() is not { } policy) return null;
+        var list = new List<Engine.FirewallRuleInfo>();
+        try
+        {
+            foreach (dynamic rule in policy.Rules)
+            {
+                try
+                {
+                    string name = (string?)rule.Name ?? "";
+                    string? app = (string?)rule.ApplicationName;
+                    int direction = Convert.ToInt32(rule.Direction), action = Convert.ToInt32(rule.Action);
+                    bool enabled = Convert.ToBoolean(rule.Enabled);
+                    list.Add(new Engine.FirewallRuleInfo(name, string.IsNullOrEmpty(app) ? null : app, direction == 2, action == ActionAllow, enabled));
+                }
+                catch { }
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"RealFirewall: could not read the rules: {ex.Message}");
+            return null;
+        }
+        return list;
+    }
+
+    /// <summary>Disables (never deletes) a foreign outbound allow rule. Names are not unique, so the program must match too.</summary>
+    public static bool DisableForeignRule(string name, string? appPath)
+    {
+        if (!IsAdmin || name.StartsWith(RulePrefix, StringComparison.OrdinalIgnoreCase) || GetFwPolicy() is not { } policy) return false;
+        var done = false;
+        try
+        {
+            foreach (dynamic rule in policy.Rules)
+            {
+                try
+                {
+                    string? ruleName = (string?)rule.Name, app = (string?)rule.ApplicationName;
+                    if (ruleName != name || !string.Equals(string.IsNullOrEmpty(app) ? null : app, appPath, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (Convert.ToInt32(rule.Direction) != 2 || Convert.ToInt32(rule.Action) != ActionAllow) continue;
+                    rule.Enabled = false;
+                    done = true;
+                }
+                catch { }
+            }
+        }
+        catch (Exception ex) { Debug.WriteLine(ex); }
+        return done;
+    }
+
     public static void EnsureSelfAllowed()
     {
         if (!IsAdmin) return;
@@ -356,15 +463,19 @@ public static class RealFirewall
         if (!IsAdmin) return;
         try
         {
-            AddFwPortRule("GimboWall-Allow-Core-DNS-UDP", 53, isUdp: true, outbound: true);
-            AddFwPortRule("GimboWall-Allow-Core-DNS-TCP", 53, isUdp: false, outbound: true);
-            AddFwPortRule("GimboWall-Allow-Core-DHCP-Out", 67, isUdp: true, outbound: true);
-            AddFwPortRule("GimboWall-Allow-Core-DHCP-Client-Out", 68, isUdp: true, outbound: true);
-            AddFwPortRule("GimboWall-Allow-Core-NTP-Out", 123, isUdp: true, outbound: true);
+            // Bound to the Windows services, so other programs cannot use DNS or NTP to
+            // get data past the firewall. The names stay, so an update replaces the
+            // earlier rules that were open to every program.
+            AddFwServicePortRule("GimboWall-Allow-Core-DNS-UDP", 53, isUdp: true, "Dnscache");
+            AddFwServicePortRule("GimboWall-Allow-Core-DNS-TCP", 53, isUdp: false, "Dnscache");
+            AddFwServicePortRule("GimboWall-Allow-Core-DHCP-Out", 67, isUdp: true, "Dhcp");
+            AddFwServicePortRule("GimboWall-Allow-Core-DHCPv6-Out", 547, isUdp: true, "Dhcp");
+            AddFwServicePortRule("GimboWall-Allow-Core-NTP-Out", 123, isUdp: true, "W32Time");
 
             // Clean up legacy rule names if any exist
             RemoveRule("GimboWall-Allow-Core-Loopback-Out");
             RemoveRule("GimboWall-Allow-Core-Loopback-In");
+            RemoveRule("GimboWall-Allow-Core-DHCP-Client-Out");
 
             // IPv4 Loopback (127.0.0.0/8 covers all local IPC communication)
             AddFwIpRule("GimboWall-Allow-Core-Loopback4-Out", "127.0.0.0/8", outbound: true);
@@ -376,54 +487,8 @@ public static class RealFirewall
 
             // Ensure Windows security, Defender antimalware and SmartScreen are allowed
             EnsureDefenderServicesAllowed();
-
-            // Ensure Microsoft Edge WebView2 runtimes (WhatsApp Desktop, Teams, Office, etc.) are allowed
-            EnsureWebView2Allowed();
         }
         catch { }
-    }
-
-    public static List<string> GetInstalledWebView2Paths()
-    {
-        var results = new List<string>();
-        var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-
-        foreach (var pf in new[] { programFilesX86, programFiles })
-        {
-            if (string.IsNullOrEmpty(pf)) continue;
-            var edgeApp = Path.Combine(pf, "Microsoft", "EdgeWebView", "Application");
-            if (!Directory.Exists(edgeApp)) continue;
-
-            try
-            {
-                foreach (var dir in Directory.GetDirectories(edgeApp))
-                {
-                    var exe = Path.Combine(dir, "msedgewebview2.exe");
-                    if (File.Exists(exe))
-                    {
-                        results.Add(exe);
-                    }
-                }
-            }
-            catch { }
-        }
-        return results;
-    }
-
-    private static void EnsureWebView2Allowed()
-    {
-        try
-        {
-            foreach (var exe in GetInstalledWebView2Paths())
-            {
-                ApplySingleAllow(exe);
-            }
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-        }
     }
 
     private static void EnsureDefenderServicesAllowed()
@@ -511,11 +576,14 @@ public static class RealFirewall
         if (!IsAdmin) return;
         ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
         var paths = GetCompanionBinaries(appPath);
-        foreach (var p in paths)
+        lock (_ruleLock)
         {
-            ApplySingleCustomRule(p, inVerdict, outVerdict);
+            foreach (var p in paths)
+            {
+                ApplySingleCustomRule(p, inVerdict, outVerdict);
+            }
+            if (!string.IsNullOrEmpty(pfn)) ApplyPackageRuleWithDirection(pfn, inVerdict, outVerdict);
         }
-        if (!string.IsNullOrEmpty(pfn)) ApplyPackageRuleWithDirection(pfn, inVerdict, outVerdict);
 
         if (inVerdict != Verdict.Allow && outVerdict != Verdict.Allow)
         {
@@ -611,9 +679,12 @@ public static class RealFirewall
     {
         if (!IsAdmin) return;
         ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
-        if (!string.IsNullOrEmpty(pfn))
-            ApplyPackageBlock(pfn);
-        ApplySingleBlock(appPath);
+        lock (_ruleLock)
+        {
+            if (!string.IsNullOrEmpty(pfn))
+                ApplyPackageBlock(pfn);
+            ApplySingleBlock(appPath);
+        }
     }
 
     /// <summary>
@@ -629,18 +700,21 @@ public static class RealFirewall
     {
         ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
         var paths = GetCompanionBinaries(appPath);
-        foreach (var p in paths)
+        lock (_ruleLock)
         {
-            try
+            foreach (var p in paths)
             {
-                RemoveRule(RuleName("Allow", p, inbound: false));
-                RemoveRule(RuleName("Allow", p, inbound: true));
-                RemoveRule(RuleName("Block", p, inbound: false));
-                RemoveRule(RuleName("Block", p, inbound: true));
+                try
+                {
+                    RemoveRule(RuleName("Allow", p, inbound: false));
+                    RemoveRule(RuleName("Allow", p, inbound: true));
+                    RemoveRule(RuleName("Block", p, inbound: false));
+                    RemoveRule(RuleName("Block", p, inbound: true));
+                }
+                catch { }
             }
-            catch { }
+            if (!string.IsNullOrEmpty(pfn)) RemovePackageRules(pfn);
         }
-        if (!string.IsNullOrEmpty(pfn)) RemovePackageRules(pfn);
     }
 
     /// <summary>
@@ -712,7 +786,8 @@ public static class RealFirewall
 
     /// <summary>
     /// Removes the per-application rules created by previous versions, which used the bare
-    /// executable name and therefore collided between programs sharing the same file name.
+    /// executable name and therefore collided between programs sharing the same file name,
+    /// and the WebView2 allow rules (see <see cref="IsWebView2AllowRule"/>).
     /// </summary>
     private static void RemoveLegacyRules()
     {
@@ -727,6 +802,7 @@ public static class RealFirewall
                 {
                     var name = (string?)rule.Name;
                     if (string.IsNullOrEmpty(name)) continue;
+                    if (IsWebView2AllowRule(name)) { names.Add(name); continue; }
                     if (!name.StartsWith(RulePrefix + "Allow-", StringComparison.OrdinalIgnoreCase) &&
                         !name.StartsWith(RulePrefix + "Block-", StringComparison.OrdinalIgnoreCase)) continue;
                     if (name.Contains(RuleTagSeparator)) continue;            // current naming scheme
@@ -744,7 +820,16 @@ public static class RealFirewall
         catch (Exception ex) { Debug.WriteLine(ex); }
     }
 
-    private static readonly Type? FwPolicyType = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
+    /// <summary>
+    /// Allow rules of the shared WebView2 runtime. Earlier versions allowed it for every
+    /// program; now it is dropped on every start, the saved rules are re-applied right
+    /// after, and the self-healing in ConnectionMonitor allows it again as soon as an
+    /// allowed host app uses it.
+    /// </summary>
+    internal static bool IsWebView2AllowRule(string? name)
+        => name != null && name.StartsWith($"{RulePrefix}Allow-msedgewebview2{RuleTagSeparator}", StringComparison.OrdinalIgnoreCase);
+
+    private static readonly Type? FwPolicyType =Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
     private static readonly Type? FwRuleType = Type.GetTypeFromProgID("HNetCfg.FWRule");
     private static dynamic? _cachedPolicy;
     private static readonly object _policyLock = new();
@@ -854,7 +939,10 @@ public static class RealFirewall
         RunPowerShell($"New-NetFirewallRule -DisplayName '{EscapePs(name)}' -Direction {psDir} -Action Allow -RemoteAddress '{EscapePs(ipAddresses)}' -Profile Any -ErrorAction SilentlyContinue | Out-Null");
     }
 
-    private static void AddFwPortRule(string name, int port, bool isUdp, bool outbound)
+    private static string SvchostPath => Path.Combine(Environment.SystemDirectory, "svchost.exe");
+
+    /// <summary>Outbound allow for one remote port, limited to one Windows service in svchost.</summary>
+    private static void AddFwServicePortRule(string name, int port, bool isUdp, string service)
     {
         RemoveRule(name);
         try
@@ -863,10 +951,12 @@ public static class RealFirewall
             if (tRule != null && GetFwPolicy() is { } policy && Activator.CreateInstance(tRule) is { } rule)
             {
                 ((dynamic)rule).Name = name;
+                ((dynamic)rule).ApplicationName = SvchostPath;
+                ((dynamic)rule).serviceName = service;
                 ((dynamic)rule).Protocol = isUdp ? 17 : 6; // 17 = UDP, 6 = TCP
                 ((dynamic)rule).RemotePorts = port.ToString();
                 ((dynamic)rule).Action = 1; // Allow
-                ((dynamic)rule).Direction = outbound ? 2 : 1; // 2 = Out, 1 = In
+                ((dynamic)rule).Direction = 2; // Out
                 ((dynamic)rule).Profiles = 0x7FFFFFFF;
                 ((dynamic)rule).Enabled = true;
                 ((dynamic)policy).Rules.Add(rule);
@@ -875,10 +965,12 @@ public static class RealFirewall
         }
         catch (Exception ex) { Debug.WriteLine(ex); }
 
-        var proto = isUdp ? "UDP" : "TCP";
-        var dir = outbound ? "out" : "in";
-        RunNetsh($"advfirewall firewall add rule name=\"{name}\" dir={dir} action=allow protocol={proto} remoteport={port} enable=yes profile=any");
+        RunNetsh(ServicePortRuleNetshArgs(name, port, isUdp, service));
     }
+
+    internal static string ServicePortRuleNetshArgs(string name, int port, bool isUdp, string service)
+        => $"advfirewall firewall add rule name=\"{name}\" dir=out action=allow program=\"{SvchostPath}\" service={service} " +
+           $"protocol={(isUdp ? "UDP" : "TCP")} remoteport={port} enable=yes profile=any";
 
     private static List<string> GetCompanionBinaries(string appPath)
     {
@@ -941,18 +1033,8 @@ public static class RealFirewall
                     }
                 }
             }
-            // If app is WhatsApp or uses WebView2, add installed WebView2 runtime paths
-            bool isWhatsApp = fileName.Equals("WhatsApp.Root", StringComparison.OrdinalIgnoreCase) ||
-                              fileName.Equals("WhatsApp", StringComparison.OrdinalIgnoreCase) ||
-                              appPath.IndexOf("WhatsApp", StringComparison.OrdinalIgnoreCase) >= 0;
-
-            if (isWhatsApp)
-            {
-                foreach (var wv in GetInstalledWebView2Paths())
-                {
-                    result.Add(wv);
-                }
-            }
+            // The shared WebView2 runtime is no companion: a block or a removal here would
+            // hit every host app. ConnectionMonitor allows it for allowed host apps.
         }
         catch { }
 
@@ -1046,7 +1128,7 @@ public static class RealFirewall
         {
             var psi = new ProcessStartInfo
             {
-                FileName = "powershell.exe",
+                FileName = SystemTools.PowerShell,
                 CreateNoWindow = true,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
@@ -1068,7 +1150,7 @@ public static class RealFirewall
     {
         try
         {
-            var psi = new ProcessStartInfo("netsh", args) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+            var psi = new ProcessStartInfo(SystemTools.Netsh, args) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
             using var p = Process.Start(psi)!;
             if (!p.WaitForExit(8000)) { try { p.Kill(); } catch { } return false; }
             return p.ExitCode == 0;
@@ -1080,7 +1162,7 @@ public static class RealFirewall
     {
         try
         {
-            var psi = new ProcessStartInfo("netsh", args) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+            var psi = new ProcessStartInfo(SystemTools.Netsh, args) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
             using var p = Process.Start(psi);
             if (p == null) return null;
             var output = p.StandardOutput.ReadToEnd();
@@ -1096,7 +1178,7 @@ public static class RealFirewall
         {
             var psi = new ProcessStartInfo
             {
-                FileName = "powershell.exe",
+                FileName = SystemTools.PowerShell,
                 CreateNoWindow = true,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -16,6 +17,7 @@ public static partial class BackupService
     public const int CurrentSchemaVersion = 1;
     public const int MaxSafetySnapshots = 3;
     public const string FileExtension = ".gwbackup";
+    private const long MaxBackupFileBytes = 16 * 1024 * 1024;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -171,9 +173,6 @@ public static partial class BackupService
             using var payloadDoc = JsonDocument.Parse(payloadJson);
             var contentHash = ComputeCanonicalElementSha256(payloadDoc.RootElement);
 
-            int allowed = sortedRules.Count(r => r.EffectiveOutboundVerdict == Verdict.Allow || r.EffectiveInboundVerdict == Verdict.Allow);
-            int blocked = sortedRules.Count - allowed;
-
             var doc = new BackupDocument
             {
                 SchemaVersion = CurrentSchemaVersion,
@@ -181,13 +180,7 @@ public static partial class BackupService
                 CreatedUtc = now,
                 Reason = reason,
                 ContentSha256 = contentHash,
-                Summary = new BackupSummary
-                {
-                    TotalRules = sortedRules.Count,
-                    AllowedCount = allowed,
-                    BlockedCount = blocked,
-                    FirewallMode = settings.FirewallMode
-                },
+                Summary = BuildSummary(payload),
                 Payload = payload
             };
 
@@ -199,11 +192,11 @@ public static partial class BackupService
             {
                 if (reason == BackupReason.Auto)
                 {
-                    PruneMatchingBackups(dir, AutoBackupNameRegex(), settings.BackupRetentionCount);
+                    PruneMatchingBackups(dir, AutoBackupNameRegex(), settings.BackupRetentionCount, targetPath);
                 }
                 else if (reason is BackupReason.PreClear or BackupReason.PreRestore)
                 {
-                    PruneMatchingBackups(dir, SafetyBackupNameRegex(), MaxSafetySnapshots);
+                    PruneMatchingBackups(dir, SafetyBackupNameRegex(), MaxSafetySnapshots, targetPath);
                 }
             }
 
@@ -233,6 +226,9 @@ public static partial class BackupService
 
         try
         {
+            if (new FileInfo(filePath).Length > MaxBackupFileBytes)
+                return new BackupLoadResult { Success = false, ErrorKey = "BackupErrInvalidFormat" };
+
             var rawJson = File.ReadAllText(filePath, Encoding.UTF8);
             using var jsonDoc = JsonDocument.Parse(rawJson);
             var root = jsonDoc.RootElement;
@@ -262,6 +258,9 @@ public static partial class BackupService
             doc.Payload.Rules = doc.Payload.Rules
                 .Where(r => r != null && !string.IsNullOrWhiteSpace(r.AppPath))
                 .ToList();
+
+            // The stored summary is outside the checksum, so it is rebuilt from the verified payload.
+            doc.Summary = BuildSummary(doc.Payload);
 
             return new BackupLoadResult
             {
@@ -357,21 +356,43 @@ public static partial class BackupService
         return ComputeCanonicalElementSha256(doc.RootElement);
     }
 
-    internal static void PruneMatchingBackups(string directory, Regex pattern, int keepCount)
+    internal static void PruneMatchingBackups(string directory, Regex pattern, int keepCount, string? justWritten = null)
     {
         if (!Directory.Exists(directory)) return;
         int keep = Math.Clamp(keepCount, 1, AppSettings.MaxBackupRetention);
 
+        // File names carry local time, which jumps back at the end of daylight saving time,
+        // so the age comes from the file system instead.
         var matching = Directory.EnumerateFiles(directory, $"*{FileExtension}", SearchOption.TopDirectoryOnly)
             .Where(p => pattern.IsMatch(Path.GetFileName(p)))
-            .OrderByDescending(p => Path.GetFileName(p), StringComparer.OrdinalIgnoreCase)
-            .ThenByDescending(File.GetLastWriteTimeUtc)
+            .OrderByDescending(File.GetLastWriteTimeUtc)
+            .ThenByDescending(p => Path.GetFileName(p), StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+        if (justWritten != null)
+        {
+            var full = Path.GetFullPath(justWritten);
+            if (matching.RemoveAll(p => string.Equals(Path.GetFullPath(p), full, StringComparison.OrdinalIgnoreCase)) > 0)
+                keep--;
+        }
 
         for (int i = keep; i < matching.Count; i++)
         {
             try { File.Delete(matching[i]); } catch { }
         }
+    }
+
+    private static BackupSummary BuildSummary(BackupPayload payload)
+    {
+        var rules = payload.Rules ?? new List<AppRule>();
+        int allowed = rules.Count(r => r.EffectiveOutboundVerdict == Verdict.Allow || r.EffectiveInboundVerdict == Verdict.Allow);
+        return new BackupSummary
+        {
+            TotalRules = rules.Count,
+            AllowedCount = allowed,
+            BlockedCount = rules.Count - allowed,
+            FirewallMode = payload.Settings?.FirewallMode ?? FirewallMode.Ask
+        };
     }
 
     private static List<AppRule> NormalizeRulesSnapshot(IEnumerable<AppRule> rules)
@@ -419,7 +440,7 @@ public static partial class BackupService
             _ => "gimbowall-manual"
         };
 
-        var stamp = localNow.ToString("yyyyMMdd-HHmmss");
+        var stamp = localNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         var candidate = Path.Combine(dir, $"{prefix}-{stamp}{FileExtension}");
         int suffix = 2;
         while (File.Exists(candidate))

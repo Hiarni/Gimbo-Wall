@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 namespace GimboWall.Common;
 
@@ -16,8 +17,19 @@ public sealed record AppIdentityInfo(
 
 public static class AppIdentity
 {
-    private static readonly ConcurrentDictionary<string, AppIdentityInfo> Cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, (string FileName, string ProductName)> Names = new(StringComparer.OrdinalIgnoreCase);
 
+    // shortcut: keyed on path + write time + size like Explorer; a user who can write the file could
+    // forge both, upgrade to a content hash if that ever matters.
+    private static readonly ConcurrentDictionary<string, (DateTime WriteTime, long Length, bool Signed, string? Publisher)> Signatures = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The folders only Windows can write to. %WINDIR% itself is not one of them (Temp, Tasks…).</summary>
+    private static readonly string[] SystemFolders = BuildSystemFolders();
+
+    /// <summary>
+    /// Full identity including the verified signature. Checking the signature hashes the
+    /// whole file, so lists use <see cref="ResolveName"/> instead.
+    /// </summary>
     public static AppIdentityInfo Resolve(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -25,13 +37,31 @@ public static class AppIdentity
 
         try
         {
-            return Cache.GetOrAdd(path, ResolveCore);
+            var (fileName, productName) = Names.GetOrAdd(path, ReadNames);
+            var systemPath = IsWindowsSystemPath(path);
+            var (signed, publisher) = GetSignature(path);
+            return new AppIdentityInfo(fileName, productName, publisher, signed, signed && IsMicrosoftSigner(publisher), systemPath);
         }
         catch
         {
             var fn = Path.GetFileName(path);
             if (string.IsNullOrEmpty(fn)) fn = path;
             return new AppIdentityInfo(fn, fn, null, false, false, false);
+        }
+    }
+
+    /// <summary>Display name of a program, without the signature check.</summary>
+    public static string ResolveName(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return "unknown";
+        try
+        {
+            return Names.GetOrAdd(path, ReadNames).ProductName;
+        }
+        catch
+        {
+            var fn = Path.GetFileName(path);
+            return string.IsNullOrEmpty(fn) ? path : fn;
         }
     }
 
@@ -42,56 +72,113 @@ public static class AppIdentity
     public static void Invalidate(string? path)
     {
         if (string.IsNullOrWhiteSpace(path)) return;
-        Cache.TryRemove(path, out _);
+        Names.TryRemove(path, out _);
+        Signatures.TryRemove(path, out _);
     }
 
-    private static AppIdentityInfo ResolveCore(string path)
-    {
-        try
-        {
-            return ResolveCoreUnsafe(path);
-        }
-        catch
-        {
-            var fn = Path.GetFileName(path);
-            if (string.IsNullOrEmpty(fn)) fn = path;
-            return new AppIdentityInfo(fn, fn, null, false, false, false);
-        }
-    }
-
-    private static AppIdentityInfo ResolveCoreUnsafe(string path)
+    private static (string FileName, string ProductName) ReadNames(string path)
     {
         var fileName = Path.GetFileName(path);
         if (string.IsNullOrEmpty(fileName)) fileName = path;
 
         string? description = null;
         string? product = null;
-        if (File.Exists(path))
+        try
         {
-            try
+            if (File.Exists(path))
             {
                 var info = FileVersionInfo.GetVersionInfo(path);
                 description = Clean(info.FileDescription);
                 product = Clean(info.ProductName);
             }
-            catch { }
         }
+        catch { }
 
-        var (signed, publisher) = TryExtractSigner(path);
-
-        var systemPath = IsWindowsSystemPath(path);
-        var microsoft = systemPath
-            || ContainsMicrosoft(publisher)
-            || ContainsMicrosoft(product);
-
-        var hero = PickHero(fileName, description, product);
-        return new AppIdentityInfo(fileName, hero, publisher, signed, microsoft, systemPath);
+        return (fileName, PickHero(fileName, description, product));
     }
 
-    private static (bool isSigned, string? publisher) TryExtractSigner(string path)
+    /// <summary>
+    /// Verified signature of a file, or null when it could not be checked (locked by an
+    /// installer, unreadable). Unlike <see cref="Resolve"/> a failed check never reads as unsigned.
+    /// </summary>
+    public static (bool Signed, string? Publisher)? TryGetSignature(string path)
     {
-        if (!File.Exists(path)) return (false, null);
+        try { return File.Exists(path) ? GetSignature(path) : null; }
+        catch { return null; }
+    }
 
+    private static (bool Signed, string? Publisher) GetSignature(string path)
+    {
+        var info = new FileInfo(path);
+        if (!info.Exists) return (false, null);
+        if (Signatures.TryGetValue(path, out var cached) &&
+            cached.WriteTime == info.LastWriteTimeUtc && cached.Length == info.Length)
+        {
+            return (cached.Signed, cached.Publisher);
+        }
+
+        // No write or delete sharing: the file that is verified is the one whose signer is read.
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var writeTime = File.GetLastWriteTimeUtc(file.SafeFileHandle);
+        var length = file.Length;
+        var signed = HasTrustedEmbeddedSignature(path, file.SafeFileHandle);
+        var publisher = signed ? TryExtractSigner(path) : null;
+        Signatures[path] = (writeTime, length, signed, publisher);
+        return (signed, publisher);
+    }
+
+    /// <summary>
+    /// WinVerifyTrust on the embedded Authenticode signature, offline (no revocation or URL
+    /// fetch). Catalog-signed Windows files report false here; they are shown via the system path.
+    /// </summary>
+    internal static bool HasTrustedEmbeddedSignature(string path, SafeFileHandle handle)
+    {
+        var pathPtr = Marshal.StringToHGlobalUni(path);
+        var fileInfoPtr = IntPtr.Zero;
+        var added = false;
+        try
+        {
+            handle.DangerousAddRef(ref added);
+            var fileInfo = new WINTRUST_FILE_INFO
+            {
+                cbStruct = (uint)Marshal.SizeOf<WINTRUST_FILE_INFO>(),
+                pcwszFilePath = pathPtr,
+                hFile = handle.DangerousGetHandle(),
+            };
+            fileInfoPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WINTRUST_FILE_INFO>());
+            Marshal.StructureToPtr(fileInfo, fileInfoPtr, false);
+
+            var data = new WINTRUST_DATA
+            {
+                cbStruct = (uint)Marshal.SizeOf<WINTRUST_DATA>(),
+                dwUIChoice = WTD_UI_NONE,
+                fdwRevocationChecks = WTD_REVOKE_NONE,
+                dwUnionChoice = WTD_CHOICE_FILE,
+                pFile = fileInfoPtr,
+                dwStateAction = WTD_STATEACTION_IGNORE,
+                dwProvFlags = WTD_REVOCATION_CHECK_NONE | WTD_CACHE_ONLY_URL_RETRIEVAL,
+            };
+            var action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
+            return WinVerifyTrust(IntPtr.Zero, ref action, ref data) == 0;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            if (fileInfoPtr != IntPtr.Zero) Marshal.FreeHGlobal(fileInfoPtr);
+            Marshal.FreeHGlobal(pathPtr);
+            if (added) handle.DangerousRelease();
+        }
+    }
+
+    private static bool IsMicrosoftSigner(string? publisher) =>
+        string.Equals(publisher, "Microsoft Corporation", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(publisher, "Microsoft Windows", StringComparison.OrdinalIgnoreCase);
+
+    private static string? TryExtractSigner(string path)
+    {
         IntPtr hCertStore = IntPtr.Zero;
         IntPtr hMsg = IntPtr.Zero;
         IntPtr pCertContext = IntPtr.Zero;
@@ -111,15 +198,15 @@ public static class AppIdentity
                 out _);
 
             if (!ok || hMsg == IntPtr.Zero || hCertStore == IntPtr.Zero)
-                return (false, null);
+                return null;
 
             int cbData = 0;
             if (!CryptMsgGetParam(hMsg, CMSG_SIGNER_CERT_INFO_PARAM, 0, IntPtr.Zero, ref cbData) || cbData <= 0)
-                return (false, null);
+                return null;
 
             pSignerCertInfo = Marshal.AllocHGlobal(cbData);
             if (!CryptMsgGetParam(hMsg, CMSG_SIGNER_CERT_INFO_PARAM, 0, pSignerCertInfo, ref cbData))
-                return (false, null);
+                return null;
 
             pCertContext = CertFindCertificateInStore(
                 hCertStore,
@@ -130,21 +217,15 @@ public static class AppIdentity
                 IntPtr.Zero);
 
             if (pCertContext == IntPtr.Zero)
-                return (false, null);
+                return null;
 
             var sb = new StringBuilder(256);
             int len = CertGetNameString(pCertContext, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, IntPtr.Zero, sb, sb.Capacity);
-            if (len > 1)
-            {
-                var pub = Clean(sb.ToString());
-                return (!string.IsNullOrEmpty(pub), pub);
-            }
-
-            return (true, null);
+            return len > 1 ? Clean(sb.ToString()) : null;
         }
         catch
         {
-            return (false, null);
+            return null;
         }
         finally
         {
@@ -185,22 +266,37 @@ public static class AppIdentity
         product.Equals("Microsoft Windows Operating System", StringComparison.OrdinalIgnoreCase) ||
         product.Equals("Microsoft® Windows® Operating System", StringComparison.OrdinalIgnoreCase);
 
-    private static bool ContainsMicrosoft(string? value) =>
-        !string.IsNullOrEmpty(value) &&
-        value.Contains("Microsoft", StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsWindowsSystemPath(string path)
+    /// <summary>
+    /// True only below System32, SysWOW64 or WinSxS. A plain substring test would also match
+    /// C:\Users\x\Windows\System32\, and %WINDIR% as a whole includes writable folders like Temp.
+    /// </summary>
+    internal static bool IsWindowsSystemPath(string path)
     {
-        try
+        string full;
+        try { full = Path.GetFullPath(path); }
+        catch { return false; }
+        foreach (var folder in SystemFolders)
         {
-            var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-            if (!string.IsNullOrEmpty(windows) && path.StartsWith(windows, StringComparison.OrdinalIgnoreCase))
-                return true;
+            if (full.StartsWith(folder, StringComparison.OrdinalIgnoreCase)) return true;
         }
-        catch { }
-        return path.Contains(@"\Windows\System32\", StringComparison.OrdinalIgnoreCase)
-            || path.Contains(@"\Windows\SysWOW64\", StringComparison.OrdinalIgnoreCase)
-            || path.Contains(@"\Windows\WinSxS\", StringComparison.OrdinalIgnoreCase);
+        return false;
+    }
+
+    private static string[] BuildSystemFolders()
+    {
+        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        var folders = new List<string>();
+        foreach (var dir in new[]
+                 {
+                     Environment.SystemDirectory,
+                     string.IsNullOrEmpty(windows) ? "" : Path.Combine(windows, "SysWOW64"),
+                     string.IsNullOrEmpty(windows) ? "" : Path.Combine(windows, "WinSxS"),
+                 })
+        {
+            if (string.IsNullOrEmpty(dir)) continue;
+            folders.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir)) + Path.DirectorySeparatorChar);
+        }
+        return folders.ToArray();
     }
 
     private static string? Clean(string? value)
@@ -209,6 +305,46 @@ public static class AppIdentity
         var trimmed = value.Trim();
         return trimmed.Length == 0 ? null : trimmed;
     }
+
+    #region WinVerifyTrust P/Invoke
+    private static readonly Guid WINTRUST_ACTION_GENERIC_VERIFY_V2 = new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
+    private const uint WTD_UI_NONE = 2;
+    private const uint WTD_REVOKE_NONE = 0;
+    private const uint WTD_CHOICE_FILE = 1;
+    private const uint WTD_STATEACTION_IGNORE = 0;
+    private const uint WTD_REVOCATION_CHECK_NONE = 0x10;
+    private const uint WTD_CACHE_ONLY_URL_RETRIEVAL = 0x1000;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WINTRUST_FILE_INFO
+    {
+        public uint cbStruct;
+        public IntPtr pcwszFilePath;
+        public IntPtr hFile;
+        public IntPtr pgKnownSubject;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WINTRUST_DATA
+    {
+        public uint cbStruct;
+        public IntPtr pPolicyCallbackData;
+        public IntPtr pSIPClientData;
+        public uint dwUIChoice;
+        public uint fdwRevocationChecks;
+        public uint dwUnionChoice;
+        public IntPtr pFile;
+        public uint dwStateAction;
+        public IntPtr hWVTStateData;
+        public IntPtr pwszURLReference;
+        public uint dwProvFlags;
+        public uint dwUIContext;
+        public IntPtr pSignatureSettings;
+    }
+
+    [DllImport("wintrust.dll", ExactSpelling = true)]
+    private static extern int WinVerifyTrust(IntPtr hwnd, ref Guid pgActionID, ref WINTRUST_DATA pWVTData);
+    #endregion
 
     #region Win32 Crypto P/Invoke
     private const int CERT_QUERY_OBJECT_FILE = 1;

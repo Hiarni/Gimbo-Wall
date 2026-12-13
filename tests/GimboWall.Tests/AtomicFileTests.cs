@@ -56,6 +56,49 @@ public class AtomicFileTests : IDisposable
     }
 
     [Fact]
+    public void ConcurrentWritersAllSucceedAndLeaveOneCompleteFile()
+    {
+        var path = Path.Combine(_dir, "state.json");
+        var contents = Enumerable.Range(0, 16).Select(i => new string((char)('a' + i), 10_000 + i)).ToArray();
+
+        Parallel.For(0, contents.Length, new ParallelOptions { MaxDegreeOfParallelism = 8 },
+            i => AtomicFile.WriteAllText(path, contents[i]));
+
+        Assert.Contains(File.ReadAllText(path), contents);
+        Assert.Single(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public void AForeignTemporaryFileDoesNotBlockOrLeakIntoTheWrite()
+    {
+        var path = Path.Combine(_dir, "state.json");
+        Directory.CreateDirectory(_dir);
+        var planted = path + ".tmp";
+        File.WriteAllText(planted, "planted");
+        using (new FileStream(planted, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            AtomicFile.WriteAllText(path, "real");
+        }
+
+        Assert.Equal("real", File.ReadAllText(path));
+        Assert.Equal("planted", File.ReadAllText(planted));
+    }
+
+    [Fact]
+    public void AnUnreadableFileIsCopiedAsideOnce()
+    {
+        var path = Path.Combine(_dir, "state.json");
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(path, "{ broken");
+
+        AtomicFile.PreserveUnreadable(path);
+        AtomicFile.PreserveUnreadable(path);
+
+        var copy = Assert.Single(Directory.GetFiles(_dir, "state.json.corrupt-*"));
+        Assert.Equal("{ broken", File.ReadAllText(copy));
+    }
+
+    [Fact]
     public void BinaryContentIsWrittenAndReadBack()
     {
         var path = Path.Combine(_dir, "data.bin");

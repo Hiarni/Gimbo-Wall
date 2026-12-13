@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -7,37 +9,14 @@ namespace GimboWall.Common.IO;
 /// Writes state files without leaving them truncated. A crash or a concurrent write
 /// during a plain <see cref="File.WriteAllText(string, string)"/> can leave a half
 /// written JSON file behind, which silently discards every stored rule or setting.
+/// Failures are thrown so the caller knows the content was not stored.
 /// </summary>
 public static class AtomicFile
 {
     public static void WriteAllText(string path, string contents, Encoding? encoding = null)
     {
-        var directory = Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-
         var enc = encoding ?? new UTF8Encoding(false);
-        var temp = path + ".tmp";
-        File.WriteAllText(temp, contents, enc);
-        try
-        {
-            File.Move(temp, path, overwrite: true);
-        }
-        catch (IOException)
-        {
-            // The destination is open in another process, so it cannot be replaced.
-            // The content is written in place instead of being left in the temporary
-            // file, otherwise the update would be silently lost.
-            try
-            {
-                File.WriteAllText(path, contents, enc);
-            }
-            catch
-            {
-                // The temporary file is kept: it still holds the content.
-                return;
-            }
-            try { if (File.Exists(temp)) File.Delete(temp); } catch { }
-        }
+        WriteAllBytes(path, [.. enc.GetPreamble(), .. enc.GetBytes(contents)]);
     }
 
     public static void WriteAllBytes(string path, byte[] contents)
@@ -45,8 +24,56 @@ public static class AtomicFile
         var directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
 
-        var temp = path + ".tmp";
-        File.WriteAllBytes(temp, contents);
-        File.Move(temp, path, overwrite: true);
+        // A unique name cannot be planted in advance by another account and keeps
+        // concurrent writers from sharing one temporary file.
+        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            using (var fs = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                fs.Write(contents);
+                fs.Flush(flushToDisk: true);
+            }
+
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    File.Move(temp, path, overwrite: true);
+                    return;
+                }
+                catch (Exception ex) when (attempt < 10 && ex is IOException or UnauthorizedAccessException)
+                {
+                    // A reader or a concurrent writer holds the destination for a moment.
+                    Thread.Sleep(20 * attempt);
+                }
+            }
+        }
+        catch
+        {
+            try { File.Delete(temp); } catch { }
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Keeps a copy of a state file that could not be read, before the defaults that
+    /// replace it are saved over it.
+    /// </summary>
+    public static void PreserveUnreadable(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return;
+            // Named after the file's own write time, so loading the same broken file
+            // again (the service does it every few seconds) keeps a single copy.
+            var stamp = File.GetLastWriteTimeUtc(path).ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
+            var copy = $"{path}.corrupt-{stamp}";
+            if (!File.Exists(copy)) File.Copy(path, copy);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"AtomicFile: could not keep a copy of '{path}': {ex.Message}");
+        }
     }
 }

@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using System.IO;
 using System.Security;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using GimboWall.Common;
 using Microsoft.Win32;
 
 namespace GimboWall.UI.Services;
@@ -36,7 +39,11 @@ public static class StartupHelper
         }
     }
 
-    public static void SetStartupEnabled(bool enable, bool startMinimized = true)
+    /// <summary>
+    /// Returns false when no task was created because the app lies in a folder that
+    /// programs without administrator rights may write to.
+    /// </summary>
+    public static bool SetStartupEnabled(bool enable, bool startMinimized = true)
     {
         try
         {
@@ -49,7 +56,7 @@ public static class StartupHelper
                 if (!string.IsNullOrEmpty(exePath) && File.Exists(exePath))
                 {
                     // Elevated apps require a Scheduled Task with HIGHEST runlevel to start at logon without UAC prompts
-                    CreateScheduledTask(exePath, startMinimized);
+                    return CreateScheduledTask(exePath, startMinimized);
                 }
             }
             else
@@ -58,6 +65,63 @@ public static class StartupHelper
             }
         }
         catch { }
+        return true;
+    }
+
+    /// <summary>
+    /// Removes a logon task that starts the app from an unsafe folder, as 1.0.0 created
+    /// them without checking. Returns true when it removed one.
+    /// </summary>
+    public static bool RemoveTaskAtUnsafeLocation()
+    {
+        var command = GetScheduledTaskCommand();
+        if (command == null || IsSecureLocation(command)) return false;
+        DeleteScheduledTask();
+        return true;
+    }
+
+    private static readonly SecurityIdentifier[] TrustedWriters =
+    [
+        new(WellKnownSidType.BuiltinAdministratorsSid, null),
+        new(WellKnownSidType.LocalSystemSid, null),
+        new(WellKnownSidType.CreatorOwnerSid, null),
+        new("S-1-5-80-956008885-3418522649-1831038044-1850803111-3612291000"), // TrustedInstaller
+    ];
+
+    // Write, append, delete, change permissions, take ownership, plus GENERIC_WRITE and GENERIC_ALL.
+    private const int ReplaceRights = 0x2 | 0x4 | 0x40 | 0x10000 | 0x40000 | 0x80000 | 0x40000000 | 0x10000000;
+
+    /// <summary>
+    /// A task with highest rights runs whatever file sits at its path. The file and its folder
+    /// (which covers the DLLs next to it) must only be changeable by administrators.
+    /// </summary>
+    internal static bool IsSecureLocation(string exePath)
+    {
+        try
+        {
+            return IsProtectedFromNonAdmins(new FileInfo(exePath).GetAccessControl()) &&
+                   IsProtectedFromNonAdmins(new DirectoryInfo(Path.GetDirectoryName(exePath)!).GetAccessControl());
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// False when an allow entry lets anyone but administrators, SYSTEM, TrustedInstaller or
+    /// CREATOR OWNER change, replace or re-permission the entry. Inherit-only entries count
+    /// too: on a folder they reach the files inside it.
+    /// </summary>
+    internal static bool IsProtectedFromNonAdmins(FileSystemSecurity security)
+    {
+        foreach (FileSystemAccessRule rule in security.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier)))
+        {
+            if (rule.AccessControlType != AccessControlType.Allow) continue;
+            if (((int)rule.FileSystemRights & ReplaceRights) == 0) continue;
+            if (!TrustedWriters.Contains(rule.IdentityReference)) return false;
+        }
+        return true;
     }
 
     /// <summary>
@@ -180,7 +244,7 @@ public static class StartupHelper
         {
             var psi = new ProcessStartInfo
             {
-                FileName = "schtasks.exe",
+                FileName = SystemTools.Schtasks,
                 CreateNoWindow = true,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
@@ -201,20 +265,42 @@ public static class StartupHelper
         }
     }
 
-    private static void CreateScheduledTask(string exePath, bool startMinimized = true)
+    /// <summary>Returns false when the location of <paramref name="exePath"/> is not safe.</summary>
+    private static bool CreateScheduledTask(string exePath, bool startMinimized = true)
     {
+        if (!IsSecureLocation(exePath)) return false;
         try
         {
             var xml = BuildTaskXml(exePath, startMinimized);
 
             // 1. Try Windows Task Scheduler COM API (fastest, in-process, zero CLI parsing glitches)
             if (TryRegisterViaCom(xml))
-                return;
+                return true;
 
             // 2. Fallback to schtasks.exe using native /XML parameter
             TryRegisterViaSchtasks(xml);
         }
         catch { }
+        return true;
+    }
+
+    /// <summary>Program the existing logon task starts, or null when there is none or it cannot be read.</summary>
+    private static string? GetScheduledTaskCommand()
+    {
+        try
+        {
+            var serviceType = Type.GetTypeFromProgID("Schedule.Service");
+            if (serviceType == null) return null;
+            dynamic service = Activator.CreateInstance(serviceType)!;
+            service.Connect();
+            dynamic task = service.GetFolder(@"\").GetTask(TaskName);
+            string path = task.Definition.Actions.Item(1).Path;
+            return Environment.ExpandEnvironmentVariables(path).Trim().Trim('"');
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static string BuildTaskXml(string exePath, bool startMinimized)
@@ -285,7 +371,7 @@ public static class StartupHelper
 
             var psi = new ProcessStartInfo
             {
-                FileName = "schtasks.exe",
+                FileName = SystemTools.Schtasks,
                 CreateNoWindow = true,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
@@ -341,7 +427,7 @@ public static class StartupHelper
         {
             var psi = new ProcessStartInfo
             {
-                FileName = "schtasks.exe",
+                FileName = SystemTools.Schtasks,
                 CreateNoWindow = true,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
