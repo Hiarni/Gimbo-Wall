@@ -45,11 +45,11 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 | **Verbindungen** | Protokoll aller erlaubten und blockierten Verbindungen mit Zeit, Richtung, Programm, Ziel, Land und Prozess-ID; Filter nach Programm, IP, Port oder PID, Kopieren in die Zwischenablage |
 | **Statistik** | Ereignisse, Anteil blockiert/erlaubt, Datenmenge, die aktivsten Programme und die häufigsten Zielländer für heute, 24 Stunden, 7 oder 30 Tage oder alles |
 | **Schwebende Anzeige** | Kleines Fenster mit dem Datenverkehr als Kurve, kompakt oder ausführlich, auf Wunsch immer im Vordergrund |
-| **Sicherheit beim Absturz** | Solange der Schutz läuft, überwacht eine geplante Aufgabe ein Lebenszeichen. Endet Gimbo Wall unerwartet, stellt sie die ursprüngliche Firewall-Einstellung wieder her und entfernt die Regeln: Der PC bleibt nie ohne Internet zurück. Dazu ein Selbstcheck alle 5 Minuten: Er stellt eine von außen verstellte Firewall wieder her und meldet neue Freigaberegeln anderer Programme |
+| **Sicherheit beim Absturz** | Solange der Schutz läuft, überwacht eine geplante Aufgabe ein Lebenszeichen. Endet Gimbo Wall unerwartet, setzt sie die Firewall nach spätestens etwa 5 Minuten auf den Windows-Standard zurück (eingehend blockieren, ausgehend erlauben) und entfernt die Sperrregeln von Gimbo Wall. So bleibt der PC nicht dauerhaft ohne Internet. Dazu ein Selbstcheck alle 5 Minuten: Er stellt eine von außen verstellte Firewall wieder her und meldet neue Freigaberegeln anderer Programme |
 | **Sicherungen** | Regeln und Einstellungen als `.gwbackup` mit Prüfsumme, automatisch täglich, wöchentlich oder bei Änderung (1 bis 7 Kopien, Ordner wählbar), vor dem Zurückspielen eine Sicherheitskopie |
 | **Benachrichtigungen** | Eigene Mitteilungszentrale (sortierbar, einzeln oder alle schließen), Pause für 15 Minuten, 1 Stunde oder bis zum Neustart; Hinweis, wenn ein erlaubtes Programm aktualisiert wurde |
 | **Infobereich** | Start mit Windows (über die Aufgabenplanung, ohne Rückfrage nach Adminrechten), Schließen in den Infobereich, Menü mit Schutz an/aus und Modus, globale Tastenkürzel |
-| **Optional als Dienst** | `install.ps1` im Programmordner richtet einen Windows-Dienst ein, der den Schutz übernimmt, solange das Fenster geschlossen ist |
+| **Optional als Dienst** | Nach der Installation mit dem Setup richtet `install.ps1` im Programmordner einen Windows-Dienst ein, der den Schutz übernimmt, solange das Fenster geschlossen ist |
 | **Updates** | Prüft GitHub auf eine neue Version, zeigt die Neuerungen und installiert erst nach Prüfung der SHA-256-Prüfsumme |
 | **Aussehen** | Drei Designs (Gimbo Wall dunkel, Grau, Hell), Windows-11-Fensterrahmen, Deutsch und Englisch |
 
@@ -58,7 +58,7 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 - **Kein eigener Treiber.** Gimbo Wall installiert nichts im Kernel. Blockierte Verbindungen meldet die Windows Filtering Platform über das Sicherheitsprotokoll (Ereignis 5157), die Entscheidungen werden als Regeln der Windows-Firewall gesetzt (`HNetCfg.FwPolicy2`, ersatzweise `netsh` und PowerShell). Nach einem Windows-Update kann also nichts „kaputtgehen“.
 - **Standardmäßig blockiert.** Ein- und ausgehend gilt: Was keine Regel hat, kommt nicht durch. Alle Regeln heißen `GimboWall-…` und lassen sich auch in der Windows-Firewall finden.
 - **Nichts bleibt zurück.** Ausschalten lässt die Grundregeln für DNS, DHCP, NTP und localhost stehen; Deinstallieren setzt die Firewall auf den Windows-Standard zurück und entfernt Regeln und Aufgaben.
-- **Daten bleiben auf dem PC.** Alles liegt in `%ProgramData%\GimboWall\` (Einstellungen, Regeln, Protokoll, Länderliste, Sicherungen). Details in [PRIVACY.md](PRIVACY.md).
+- **Daten bleiben auf dem PC.** Alles liegt in `%ProgramData%\GimboWall\` (Einstellungen, Regeln, Protokoll, Länderliste, Sicherungen, Update-Downloads). Details in [PRIVACY.md](PRIVACY.md).
 
 ## Screenshots
 
@@ -101,7 +101,8 @@ Regeln der Windows-Firewall und das Sicherheitsprotokoll lassen sich nur mit Adm
 Programm nur an („simulated“) und blockiert nichts.
 
 **Was passiert, wenn Gimbo Wall abstürzt?**
-Eine geplante Aufgabe (`GimboWall Recovery`) bemerkt das fehlende Lebenszeichen und stellt die ursprüngliche Firewall-Einstellung wieder her.
+Eine geplante Aufgabe (`GimboWall Recovery`) prüft alle 2 Minuten das Lebenszeichen. Fehlt es länger als 3 Minuten, setzt sie die Firewall auf den Windows-Standard zurück (eingehend blockieren, ausgehend erlauben) und entfernt die Sperrregeln von Gimbo Wall. Nach spätestens etwa 5 Minuten ist das Internet also wieder da.
+Hattest du vorher eine eigene Einstellung in der Windows-Firewall, setzt du sie danach selbst wieder.
 
 **Kann ich Gimbo Wall zusammen mit CyberWall benutzen?**
 Nein, beide steuern dieselbe Windows-Firewall. Vorher CyberWall deinstallieren.
@@ -112,8 +113,8 @@ Deutsch und Englisch, umschaltbar unter Einstellungen → Allgemein. Beim ersten
 ## Herkunft
 
 Gimbo Wall ist ein Fork von [CyberWall](https://github.com/CyberGems/CyberWall) 2.5.5 von CyberGems und wird seit Dezember 2026
-von Hiarni als Teil der Gimbo-Familie weiterentwickelt. Geändert wurden bisher Name, Icon, Update-Quelle, Datenordner und die
-Liste der weiteren Apps; alle Änderungen stehen im [Changelog](CHANGELOG.md) und in der Commit-Historie. Danke an CyberGems für
+von Hiarni als Teil der Gimbo-Familie weiterentwickelt. Geändert wurden unter anderem Name, Icon, Update-Quelle und Datenordner;
+alle Änderungen stehen im [Changelog](CHANGELOG.md) und in der Commit-Historie. Danke an CyberGems für
 die Grundlage.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Wall"></p>

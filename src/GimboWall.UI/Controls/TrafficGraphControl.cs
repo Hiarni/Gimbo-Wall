@@ -230,7 +230,6 @@ public class TrafficGraphControl : AnimatedHistoryGraph
     private static readonly Pen GridPen = CreatePen(GridBrush, 1.0);
     private static readonly SolidColorBrush AxisTextBrush = CreateBrush(Color.FromRgb(139, 162, 196));
     private static readonly Pen ClockPen = CreatePen(AxisTextBrush, 1.1);
-    private static readonly SolidColorBrush AxisAccentBrush = CreateBrush(Color.FromRgb(0, 229, 255));
     private static readonly SolidColorBrush TooltipBgBrush = CreateBrush(Color.FromArgb(235, 12, 20, 36));
     private static readonly SolidColorBrush TooltipBorderBrush = CreateBrush(Color.FromArgb(120, 42, 67, 106));
     private static readonly Pen TooltipBorderPen = CreatePen(TooltipBorderBrush, 1.0);
@@ -576,7 +575,9 @@ public class TrafficGraphControl : AnimatedHistoryGraph
 
             // Ahora / Now
             string nowLabel = Strings.T("TimeNow");
-            var ftNow = new FormattedText(nowLabel, CultureInfo.CurrentCulture, System.Windows.FlowDirection.LeftToRight, AxisBoldTypeface, 9.5, AxisAccentBrush, dpi);
+            // Drawn below the plot on the card background, so it follows the theme text colour.
+            var nowBrush = TryFindResource("TextBrush") as Brush ?? AxisTextBrush;
+            var ftNow = new FormattedText(nowLabel, CultureInfo.CurrentCulture, System.Windows.FlowDirection.LeftToRight, AxisBoldTypeface, 9.5, nowBrush, dpi);
             dc.DrawText(ftNow, new Point(plotRect.Right - ftNow.Width - 4, textY));
         }
 

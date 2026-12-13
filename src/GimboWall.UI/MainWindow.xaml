@@ -1018,13 +1018,13 @@
                     <!-- Right: Window Controls, Notifications, Settings, About -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button x:Name="UpdateAvailableBtn" Style="{StaticResource UpdateActionButtonStyle}" Visibility="Collapsed" Margin="0,0,8,0" Click="UpdateAvailableBtn_Click" MouseEnter="UpdateAvailableBtn_MouseEnter" MouseLeave="UpdateAvailableBtn_MouseLeave">
-                            <Border x:Name="UpdateBtnBorder" Height="32" CornerRadius="16" Background="#1D2636" BorderBrush="#2D3A4E" BorderThickness="1" SnapsToDevicePixels="True">
+                            <Border x:Name="UpdateBtnBorder" Height="32" CornerRadius="16" Background="{DynamicResource CardSecondaryBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" SnapsToDevicePixels="True">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
                                     <Grid x:Name="UpdateTextWrapper" Width="0" Opacity="0" ClipToBounds="True">
-                                        <TextBlock x:Name="UpdateBtnText" Text="Actualizar" FontWeight="SemiBold" FontSize="12" Foreground="#6C9BFF" VerticalAlignment="Center" Margin="12,0,5,0"/>
+                                        <TextBlock x:Name="UpdateBtnText" Text="Actualizar" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="12,0,5,0"/>
                                     </Grid>
                                     <Border Width="30" Height="30" Background="Transparent" SnapsToDevicePixels="True">
-                                        <Path x:Name="UpdateBtnArrow" Data="M 11 3.5 L 11 14.5 M 6.5 10 L 11 14.5 L 15.5 10" Stroke="#6C9BFF" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="11" Height="12" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <Path x:Name="UpdateBtnArrow" Data="M 11 3.5 L 11 14.5 M 6.5 10 L 11 14.5 L 15.5 10" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="11" Height="12" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
                                 </StackPanel>
                             </Border>
@@ -1717,7 +1717,7 @@
                         <!-- Allowed Section -->
                         <Border x:Name="AllowedSectionBorder" Grid.Row="0" Background="Transparent" BorderThickness="0" Margin="0,0,0,4" Visibility="Collapsed">
                             <Expander x:Name="AllowedExpander" Style="{StaticResource ModernExpander}" Header="Permitidas (0)" Foreground="{DynamicResource TextBrush}" FontWeight="Bold" FontSize="13" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Expanded="Expander_StateChanged" Collapsed="Expander_StateChanged">
-                                <DataGrid x:Name="AllowedGrid" Tag="{Binding Text, ElementName=SearchBox}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="None" Background="Transparent" Foreground="{DynamicResource TextBrush}" BorderThickness="0" GridLinesVisibility="None" CanUserAddRows="False" CanUserSortColumns="True" AlternationCount="2" Margin="0" HorizontalAlignment="Stretch" FocusVisualStyle="{x:Null}" SelectionMode="Single" SelectionUnit="FullRow" IsSynchronizedWithCurrentItem="True"
+                                <DataGrid x:Name="AllowedGrid" Tag="{Binding Text, ElementName=SearchBox}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="None" Background="Transparent" Foreground="{DynamicResource TextBrush}" BorderThickness="0" GridLinesVisibility="None" CanUserAddRows="False" CanUserSortColumns="True" AlternationCount="2" Margin="0" HorizontalAlignment="Stretch" FocusVisualStyle="{x:Null}" SelectionMode="Single" SelectionUnit="FullRow"
                                           EnableRowVirtualization="True" EnableColumnVirtualization="False"
                                           VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                                           VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True"
@@ -1967,7 +1967,7 @@
                         <!-- Blocked Section -->
                         <Border x:Name="BlockedSectionBorder" Grid.Row="1" Background="Transparent" BorderThickness="0" Margin="0,4,0,0" Visibility="Collapsed">
                             <Expander x:Name="BlockedExpander" Style="{StaticResource ModernExpander}" Header="Bloqueadas (0)" Foreground="{DynamicResource TextBrush}" FontWeight="Bold" FontSize="13" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Expanded="Expander_StateChanged" Collapsed="Expander_StateChanged">
-                                <DataGrid x:Name="BlockedGrid" Tag="{Binding Text, ElementName=SearchBox}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="None" Background="Transparent" Foreground="{DynamicResource TextBrush}" BorderThickness="0" GridLinesVisibility="None" CanUserAddRows="False" CanUserSortColumns="True" AlternationCount="2" Margin="0" HorizontalAlignment="Stretch" FocusVisualStyle="{x:Null}" SelectionMode="Single" SelectionUnit="FullRow" IsSynchronizedWithCurrentItem="True"
+                                <DataGrid x:Name="BlockedGrid" Tag="{Binding Text, ElementName=SearchBox}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="None" Background="Transparent" Foreground="{DynamicResource TextBrush}" BorderThickness="0" GridLinesVisibility="None" CanUserAddRows="False" CanUserSortColumns="True" AlternationCount="2" Margin="0" HorizontalAlignment="Stretch" FocusVisualStyle="{x:Null}" SelectionMode="Single" SelectionUnit="FullRow"
                                           EnableRowVirtualization="True" EnableColumnVirtualization="False"
                                           VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                                           VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True"

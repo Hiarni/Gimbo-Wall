@@ -97,14 +97,17 @@ public sealed class RuleStore
 
     public void ReplaceAll(IEnumerable<AppRule> rules)
     {
+        var next = new Dictionary<string, AppRule>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in rules)
+        {
+            if (r == null || string.IsNullOrWhiteSpace(r.AppPath)) continue;
+            try { next[AppRule.Normalize(r.AppPath)] = r; }
+            catch (Exception ex) { Debug.WriteLine($"RuleStore: skipped unusable rule path: {ex.Message}"); }
+        }
         lock (_lock)
         {
             _rules.Clear();
-            foreach (var r in rules)
-            {
-                if (r == null || string.IsNullOrWhiteSpace(r.AppPath)) continue;
-                _rules[AppRule.Normalize(r.AppPath)] = r;
-            }
+            foreach (var kv in next) _rules[kv.Key] = kv.Value;
         }
         Save();
     }
@@ -114,7 +117,7 @@ public sealed class RuleStore
         try
         {
             if (!File.Exists(_path)) return;
-            var json = File.ReadAllText(_path);
+            var json = AtomicFile.ReadAllTextRetrying(_path);
             var list = JsonSerializer.Deserialize<List<AppRule>>(json);
             if (list == null) return;
             lock (_lock) foreach (var r in list) _rules[AppRule.Normalize(r.AppPath)] = r;
@@ -242,18 +245,28 @@ public sealed class RuleStore
                     ? "security:smartscreen.exe"
                     : null;
 
-            if (path.IndexOf(@"\Microsoft\Windows Defender\Platform\", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                path.IndexOf(@"\Windows Defender\", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                return $"defender:{fileName.ToLowerInvariant()}";
-            }
-
-            return null;
+            // Only the admin-protected install folders: a copy elsewhere must not borrow the rule.
+            return IsUnder(path, DefenderPlatformRoot) || IsUnder(path, DefenderProgramRoot)
+                ? $"defender:{fileName.ToLowerInvariant()}"
+                : null;
         }
         catch
         {
             return null;
         }
+    }
+
+    internal static string DefenderPlatformRoot => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Microsoft", "Windows Defender", "Platform") + @"\";
+
+    private static string DefenderProgramRoot => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Windows Defender") + @"\";
+
+    /// <summary>True when the full path lies below <paramref name="root"/>, which ends with a backslash.</summary>
+    internal static bool IsUnder(string path, string root)
+    {
+        try { return Path.GetFullPath(path).StartsWith(root, StringComparison.OrdinalIgnoreCase); }
+        catch { return false; }
     }
 
     private static string? StableWebViewPath(string path)

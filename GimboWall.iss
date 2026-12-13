@@ -29,6 +29,8 @@ OutputBaseFilename=Gimbo-Wall-Setup-v{#AppVersion}
 SetupIconFile=.\src\GimboWall.UI\Assets\GimboWall.ico
 ; Without this, Inno leaves DisplayIcon empty and Windows shows a generic icon in Apps.
 UninstallDisplayIcon={app}\GimboWall.exe,0
+; Name without version in Apps, like the other Gimbo apps; the version shows in the details.
+UninstallDisplayName={#AppName}
 WizardSmallImageFile=.\installer\installerWizardSmall.bmp
 WizardImageFile=.\installer\installerWizard.bmp
 LicenseFile=.\LICENSE
@@ -63,8 +65,9 @@ english.StopServiceBeforeUninstall=The Gimbo Wall Firewall service is still runn
 english.ServiceStatusUnknownBeforeUninstall=The uninstaller could not verify that the Gimbo Wall Firewall service has stopped. Check its status in the Windows Services app, then click Retry.
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:GimboWallShortcut}"; GroupDescription: "{cm:CreateShortcutGroup}"
-Name: "startup"; Description: "{cm:RunAtStartup}"; GroupDescription: "{cm:OptionsGroup}"
+; Only offered on a fresh install: an update keeps what the user changed since (deleted icon, autostart turned off).
+Name: "desktopicon"; Description: "{cm:GimboWallShortcut}"; GroupDescription: "{cm:CreateShortcutGroup}"; Check: not WasInstalled
+Name: "startup"; Description: "{cm:RunAtStartup}"; GroupDescription: "{cm:OptionsGroup}"; Check: not WasInstalled
 
 [Files]
 Source: ".\publish-win64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -83,7 +86,9 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags
 ; The startup task and the self-allow firewall rules are created by the application:
 ; spawning schtasks.exe or netsh.exe from the installer is what makes heuristic
 ; engines read the setup as a dropper.
-Filename: "{app}\{#AppExeName}"; Parameters: "--register-startup"; Tasks: startup; Flags: runhidden
+Filename: "{app}\{#AppExeName}"; Parameters: "--register-startup"; Tasks: startup; Flags: runhidden; Check: not WasInstalled
+; The optional service was stopped for the update (PrepareToInstall); bring it back.
+Filename: "{sys}\sc.exe"; Parameters: "start GimboWall"; Flags: runhidden; Check: ServiceWasRunning
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall shellexec runascurrentuser
 
 [UninstallRun]
@@ -102,6 +107,7 @@ const
   SERVICE_QUERY_STATUS = 4;
   SERVICE_STOPPED = 1;
   ERROR_SERVICE_DOES_NOT_EXIST = 1060;
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{5044DAB7-1127-4A6D-8FF9-42E1027A7276}_is1';
 
 type
   TServiceStatus = record
@@ -114,14 +120,18 @@ type
     WaitHint: Cardinal;
   end;
 
+var
+  PreviousInstall: Boolean;
+  ServiceStoppedForUpdate: Boolean;
+
 function OpenSCManager(MachineName, DatabaseName: LongWord; DesiredAccess: Cardinal): THandle;
-  external 'OpenSCManagerW@advapi32.dll stdcall uninstallonly';
+  external 'OpenSCManagerW@advapi32.dll stdcall';
 function OpenService(Manager: THandle; ServiceName: String; DesiredAccess: Cardinal): THandle;
-  external 'OpenServiceW@advapi32.dll stdcall uninstallonly';
+  external 'OpenServiceW@advapi32.dll stdcall';
 function QueryServiceStatus(Service: THandle; var Status: TServiceStatus): Integer;
-  external 'QueryServiceStatus@advapi32.dll stdcall uninstallonly';
+  external 'QueryServiceStatus@advapi32.dll stdcall';
 function CloseServiceHandle(Handle: THandle): Integer;
-  external 'CloseServiceHandle@advapi32.dll stdcall uninstallonly';
+  external 'CloseServiceHandle@advapi32.dll stdcall';
 
 function GimboWallServiceState: Cardinal;
 var
@@ -163,10 +173,59 @@ begin
   end;
 end;
 
+{ Asks the optional service to stop and waits up to 15 seconds. Returns the last known state. }
+function StopGimboWallService: Cardinal;
+var
+  ResultCode, I: Integer;
+begin
+  Exec(ExpandConstant('{sys}\sc.exe'), 'stop GimboWall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := GimboWallServiceState;
+  I := 0;
+  while (Result <> SERVICE_STOPPED) and (I < 30) do
+  begin
+    Sleep(500);
+    Result := GimboWallServiceState;
+    I := I + 1;
+  end;
+end;
+
+function WasInstalled: Boolean;
+begin
+  Result := PreviousInstall;
+end;
+
+function ServiceWasRunning: Boolean;
+begin
+  Result := ServiceStoppedForUpdate;
+end;
+
+function InitializeSetup: Boolean;
+begin
+  { 64-bit install mode writes the uninstall key to the 64-bit view; also look at the 32-bit one. }
+  PreviousInstall := RegKeyExists(HKLM64, UninstallKey) or RegKeyExists(HKLM32, UninstallKey);
+  Result := True;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ServiceState: Cardinal;
+begin
+  Result := '';
+  { The running service keeps its files locked; stop it and start it again after the update. }
+  ServiceState := GimboWallServiceState;
+  if (ServiceState <> SERVICE_STOPPED) and (ServiceState <> 0) then
+  begin
+    ServiceStoppedForUpdate := True;
+    if StopGimboWallService <> SERVICE_STOPPED then
+      Log('The GimboWall service did not stop in time.');
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  BlockMessage: String;
+  BlockMessage, AuditMarker: String;
   ServiceState: Cardinal;
+  ResultCode: Integer;
 begin
   if CurUninstallStep <> usUninstall then
     Exit;
@@ -179,8 +238,10 @@ begin
     else
     begin
       ServiceState := GimboWallServiceState;
+      if ServiceState <> SERVICE_STOPPED then
+        ServiceState := StopGimboWallService;
       if ServiceState = SERVICE_STOPPED then
-        Exit;
+        Break;
       if ServiceState = 0 then
         BlockMessage := CustomMessage('ServiceStatusUnknownBeforeUninstall')
       else
@@ -193,4 +254,13 @@ begin
     if MsgBox(BlockMessage, mbInformation, MB_RETRYCANCEL) <> IDRETRY then
       Abort;
   end;
+
+  { After a crash the audit setting for dropped packets stays on; only the recovery task, removed below, would undo it. }
+  AuditMarker := ExpandConstant('{commonappdata}\GimboWall\restore-audit.txt');
+  if FileExists(AuditMarker) then
+    if Exec(ExpandConstant('{sys}\auditpol.exe'), '/set /subcategory:"{0CCE9226-69AE-11D9-BED3-505054503030}" /failure:disable',
+       '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+      DeleteFile(AuditMarker)
+    else
+      Log('Could not restore the audit policy. Result ' + IntToStr(ResultCode));
 end;

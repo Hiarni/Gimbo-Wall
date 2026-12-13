@@ -17,9 +17,10 @@
 - Looks like the other Gimbo apps: settings in tabs (general, prompts, alerts, system, backups), grey icons, indigo accent like the app icon
 - “More Gimbo apps” removed (tray menu, About page, setting)
 - Tray menu tidied up: settings and help now sit together at the bottom
+- Deep audit of the whole program: firewall service, rules, prompts, backups, update and installer, every finding fixed (list below)
 
 <details>
-<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-13.svg" alt="13 bug fixes – Show list"></picture></summary>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-50.svg" alt="50 bug fixes – Show list"></picture></summary>
 
 <br>
 
@@ -38,6 +39,43 @@
 | <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | With the Windows service running, the home page showed “Protection off” with a green dot; it now shows “Protected” with “Controlled by the service” |
 | <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The footer always said “Admin privileges active”, even without admin privileges |
 | <picture><img src="https://img.shields.io/badge/Language-F59E0B?style=flat-square" alt="Language"></picture> | Statistics showed “Outbound (Outbound)”; it now simply reads “Outbound” and “Inbound” |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | A prompt for svchost.exe blocked the Windows service host entirely: DNS, DHCP and time sync failed for every program and a Remote Desktop session dropped. The service host is never blocked wholesale anymore |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | The app and the service could both believe they controlled the firewall, and allowed rules got lost |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | With Windows Firewall itself turned off or overridden by Group Policy, Gimbo Wall still showed “Protected”; it now turns it back on or warns |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | After sleep, the emergency recovery could remove every block while protection was running |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Handing over between the app and the service left the PC open for a moment, and if the app gave up after a minute nobody protected it |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | After turning protection off and on, held programs were no longer blocked while their prompt was open |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | A program named like a Defender file inside any folder called “Windows Defender” was allowed without a prompt |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Programs on a second volume (such as volume 10 instead of 1) or a freshly plugged USB stick got the wrong path |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Accepted inbound connections were asked about as outbound, so allowing opened the wrong direction |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | A blocked Store app also cut the connections of another program with the same file name |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | “Allow temporarily” on a blocked rule deleted the block when it ran out; the block now comes back |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Saving the edit dialog made a time-limited allow permanent and turned a direction that should ask on first use into a silent block |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | After closing the app, the service could save an outdated rule list and wipe the rules of the whole session |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The mode selector showed “Ask” after every start, so turning protection off and on silently lifted lockdown |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Space paused the chart instead of toggling switches and rules |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | After every refresh the selection jumped to the first row, so Ctrl+C copied the wrong path |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Settings froze when opening, and restoring a backup froze the window for a few seconds |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The update button stayed dark in the light theme, the PID column sorted as text, and a one-letter search kept the old filter |
+| <picture><img src="https://img.shields.io/badge/Language-F59E0B?style=flat-square" alt="Language"></picture> | “None”, “Offline”, “Unknown” and “apps” were still English in the German interface |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | When a program allowed during the running session was later swapped, its allow stayed in place |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Right after a decision, a second prompt appeared for the same program |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | “Ask again” showed the prompt even in lockdown or with protection off |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | The prompt said “Looks fine” before everything was checked, and checking the signature of large programs made the window stutter |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Cards still changed height after the click guard, sliding buttons under the pointer |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | An unknown theme from a backup made Gimbo Wall crash on every start |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | A backup could sneak in a network path by a detour and silently set protection to “Off” |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | Restoring a backup with only settings deleted all rules |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | A file locked for a moment (antivirus, backup tool) counted as corrupt and was overwritten with defaults |
+| <picture><img src="https://img.shields.io/badge/Update-3B82F6?style=flat-square" alt="Update"></picture> | The portable version silently installed a second copy under Program Files when updating; it now downloads the ZIP |
+| <picture><img src="https://img.shields.io/badge/Update-3B82F6?style=flat-square" alt="Update"></picture> | Updates were downloaded to a folder any program can change and never deleted; they now go to the protected data folder and old ones are removed |
+| <picture><img src="https://img.shields.io/badge/Update-3B82F6?style=flat-square" alt="Update"></picture> | Links opened the browser with administrator rights |
+| <picture><img src="https://img.shields.io/badge/Autostart-0EA5E9?style=flat-square" alt="Autostart"></picture> | The autostart check missed the folder owner and parent folders others could rename |
+| <picture><img src="https://img.shields.io/badge/Installer-14B8A6?style=flat-square" alt="Installer"></picture> | install.ps1 set up the SYSTEM service even from a writable folder and reported success when it failed |
+| <picture><img src="https://img.shields.io/badge/Installer-14B8A6?style=flat-square" alt="Installer"></picture> | Every update turned autostart and the desktop icon back on and left a running service stopped |
+| <picture><img src="https://img.shields.io/badge/Installer-14B8A6?style=flat-square" alt="Installer"></picture> | Uninstalling with the service running aborted, and after a crash a Windows audit setting stayed on |
+| <picture><img src="https://img.shields.io/badge/Installer-14B8A6?style=flat-square" alt="Installer"></picture> | Installed apps showed the version in the name; it is now only in the details, like the other Gimbo apps |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Gimbo Wall allowed any “GimboWall*.exe” file in its folder, not just itself |
 
 </details>
 

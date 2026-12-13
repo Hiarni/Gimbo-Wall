@@ -22,6 +22,16 @@ public class RuleStoreTests : IDisposable
     }
 
     [Fact]
+    public void ReplaceAll_SkipsAnUnusablePath_AndKeepsTheOthers()
+    {
+        var store = new RuleStore(_path);
+        store.ReplaceAll([new AppRule { AppPath = @"C:\Apps\Good.exe" }, new AppRule { AppPath = "C:\\Bad\0.exe" }]);
+
+        Assert.True(store.TryGet(@"C:\Apps\Good.exe", out _));
+        Assert.Single(store.All);
+    }
+
+    [Fact]
     public void AnUnknownPathHasNoRule()
     {
         var store = new RuleStore(_path);
@@ -90,6 +100,24 @@ public class RuleStoreTests : IDisposable
 
         Assert.True(store.TryGet(@"C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.24011.3-0\MsMpEng.exe", out var rule));
         Assert.Equal(Verdict.Allow, rule.Verdict);
+    }
+
+    [Fact]
+    public void AFakeDefenderFolderDoesNotInheritTheDefenderRule()
+    {
+        var programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        var store = new RuleStore(_path);
+        store.Upsert(new AppRule
+        {
+            AppPath = Path.Combine(programData, @"Microsoft\Windows Defender\Platform\4.18.24010.2-0\MsMpEng.exe"),
+            Verdict = Verdict.Allow,
+        });
+
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        Assert.False(store.TryGet(Path.Combine(localAppData, @"Windows Defender\MsMpEng.exe"), out _));
+        Assert.False(store.TryGet(Path.Combine(localAppData, @"Microsoft\Windows Defender\Platform\1.0\MsMpEng.exe"), out _));
+        Assert.False(store.TryGet(Path.Combine(programData, @"Microsoft\Windows Defender\Platform\..\..\..\Evil\MsMpEng.exe"), out _));
+        Assert.True(store.TryGet(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Windows Defender\MsMpEng.exe"), out _));
     }
 
     [Fact]

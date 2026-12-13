@@ -83,6 +83,17 @@ public class PolicyRecoveryTests
     }
 
     [Fact]
+    public void TheRecoveryScriptDoesNothingWhileAnEngineOwnsTheFirewall()
+    {
+        // After a sleep the heartbeat is stale although the engine is alive: the ownership decides.
+        var script = PolicyRecovery.BuildRecoveryScript();
+        var check = script.IndexOf(@"TryOpenExisting('Global\GimboWall_Engine_Ownership'", StringComparison.Ordinal);
+        Assert.True(check >= 0);
+        Assert.True(check < script.IndexOf("netsh advfirewall", StringComparison.Ordinal));
+        Assert.True(check < script.IndexOf("Remove-NetFirewallRule", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void TheRecoveryScriptRestoresTheAuditPolicyOnlyWhenGimboWallChangedIt()
     {
         var script = PolicyRecovery.BuildRecoveryScript();

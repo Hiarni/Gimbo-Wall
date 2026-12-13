@@ -21,6 +21,9 @@ public sealed record AppRule
     public string? LastKnownSigner { get; init; }
     /// <summary>End of a time-limited allow; null keeps the rule for good.</summary>
     public DateTime? ExpiresUtc { get; init; }
+    /// <summary>Verdicts a time-limited allow goes back to when it runs out; null when there was no rule before.</summary>
+    public Verdict? PreviousInboundVerdict { get; init; }
+    public Verdict? PreviousOutboundVerdict { get; init; }
 
     public bool IsExpired(DateTime nowUtc) => ExpiresUtc <= nowUtc;
 

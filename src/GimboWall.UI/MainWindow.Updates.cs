@@ -28,6 +28,7 @@ public partial class MainWindow
 
     internal async void CheckForUpdatesOnStartup()
     {
+        _ = Task.Run(UpdateService.PurgeOldDownloads);
         _notifications.PurgeObsoleteUpdateNotifications(UpdateService.GetCurrentVersion());
         if (Version.TryParse(App.Settings.SkippedUpdateVersion, out var skipped))
             _notifications.PurgeObsoleteUpdateNotifications(skipped);
@@ -163,8 +164,9 @@ public partial class MainWindow
     private void OpenUpdateRelease()
     {
         if (_activeUpdateResult is not { } result || !UpdateService.IsGitHubUrl(result.ReleaseUrl)) return;
-        try { Process.Start(new ProcessStartInfo(result.ReleaseUrl) { UseShellExecute = true })?.Dispose(); }
-        catch (Exception ex) { ReportUpdateError(ex, "UpdateOpenReleaseFailed"); }
+        if (ShellOpen.Url(result.ReleaseUrl)) return;
+        _updateError = "UpdateOpenReleaseFailed";
+        RenderUpdateNotice();
     }
 
     private void SkipPendingUpdate()
@@ -217,8 +219,7 @@ public partial class MainWindow
 
         try
         {
-            var destination = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "GimboWall", "Updates", release.LatestVersion!.ToString(), release.AssetName!);
+            var destination = Path.Combine(UpdateService.DownloadRoot, release.LatestVersion!.ToString(), release.AssetName!);
             await UpdateService.DownloadVerifiedAsync(release.DownloadUrl!, destination, release.AssetSha256, progress,
                 download.Token);
             _verifiedPackage = destination;
@@ -260,9 +261,8 @@ public partial class MainWindow
         bool archive = Path.GetExtension(package).Equals(".zip", StringComparison.OrdinalIgnoreCase);
         try
         {
-            // The verified handle stays open until the installer runs: the per-user download
-            // folder is writable by other processes, which could otherwise swap the file
-            // between the check and the elevated start.
+            // The verified handle stays open until the installer runs, so the file cannot be
+            // swapped between the check and the elevated start.
             await using var verified = File.Exists(package)
                 ? await UpdateService.OpenVerifiedAsync(package, release.AssetSha256, _updateLifetime.Token)
                 : null;

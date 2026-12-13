@@ -15,6 +15,39 @@ using ComboBoxItem = System.Windows.Controls.ComboBoxItem;
 
 namespace GimboWall.UI.Views;
 
+public enum StatPeriod
+{
+    Today,
+    Last24Hours,
+    Last7Days,
+    Last30Days,
+    AllTime
+}
+
+public enum StatVerdictFilter
+{
+    All,
+    BlockedOnly,
+    AllowedOnly
+}
+
+public class StatItem
+{
+    public string Name { get; set; } = "";
+    public string Subtitle { get; set; } = "";
+    public string IconPath { get; set; } = "";
+    public string CountryCode { get; set; } = "";
+    public bool HasCountry { get; set; }
+    public string CountryLabel { get; set; } = "";
+    public int Count { get; set; }
+    public int BlockedCount { get; set; }
+    public int AllowedCount { get; set; }
+    public double Percentage { get; set; }
+    public string PercentageFormatted => $"{Percentage:F1}%";
+    public string CountFormatted => Count.ToString("N0", CultureInfo.CurrentCulture);
+    public string TooltipText { get; set; } = "";
+}
+
 public partial class StatisticsView : UserControl
 {
     private IReadOnlyList<ConnectionLogEntry> _entries = Array.Empty<ConnectionLogEntry>();
@@ -243,7 +276,7 @@ public partial class StatisticsView : UserControl
         var topApps = appCounts
             .Select(kv => new StatItem
             {
-                Name = string.IsNullOrWhiteSpace(kv.Value.DisplayName) ? "Unknown" : kv.Value.DisplayName,
+                Name = string.IsNullOrWhiteSpace(kv.Value.DisplayName) ? Strings.T("UnknownApp") : kv.Value.DisplayName,
                 IconPath = kv.Value.AppPath,
                 Count = kv.Value.Count,
                 Percentage = (kv.Value.Count * 100.0) / totalCount,

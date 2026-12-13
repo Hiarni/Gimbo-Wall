@@ -216,7 +216,7 @@ public partial class TrafficMonitorView : UserControl
         UpCurrentSpeedVal.Text = NetworkSpeedService.FormatSpeed(snapshot.UploadBps);
         DownTotalVal.Text = NetworkSpeedService.FormatBytes(snapshot.TotalBytesReceived);
         UpTotalVal.Text = NetworkSpeedService.FormatBytes(snapshot.TotalBytesSent);
-        AdapterValueLbl.Text = string.IsNullOrWhiteSpace(snapshot.AdapterName) ? "None" : snapshot.AdapterName;
+        AdapterValueLbl.Text = string.IsNullOrWhiteSpace(snapshot.AdapterName) ? Strings.T("AdapterNone") : snapshot.AdapterName;
 
         var adapterName = snapshot.AdapterName ?? string.Empty;
         bool isWifi = adapterName.Contains("wi-fi", StringComparison.OrdinalIgnoreCase) ||
@@ -285,7 +285,7 @@ public partial class TrafficMonitorView : UserControl
         bool hasConsumers = top.Count > 0;
         ConsumersList.Visibility = hasConsumers ? Visibility.Visible : Visibility.Collapsed;
         EmptyStateBorder.Visibility = hasConsumers ? Visibility.Collapsed : Visibility.Visible;
-        AppsActiveCountVal.Text = $"{top.Count} apps";
+        AppsActiveCountVal.Text = Strings.T("TrafficActiveAppsCount", top.Count);
         TotalThroughputText.Text = $"↓ {NetworkSpeedService.FormatSpeed(snapshot.DownloadBps)}  ↑ {NetworkSpeedService.FormatSpeed(snapshot.UploadBps)}";
 
         // Update live graph
@@ -317,7 +317,7 @@ public partial class TrafficMonitorView : UserControl
         }
 
         PauseBtnIcon.Data = _isChartPaused ? PlayGeometry : PauseGeometry;
-        PauseBtnIcon.Fill = _isChartPaused ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("SubTextBrush");
+        PauseBtnIcon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, _isChartPaused ? "AccentBrush" : "SubTextBrush");
         PauseChartBtn.ToolTip = _isChartPaused ? Strings.T("ChartResumeTooltip") : Strings.T("ChartPauseTooltip");
     }
 
@@ -365,12 +365,7 @@ public partial class TrafficMonitorView : UserControl
         var item = GetItemFromMenuSender(sender);
         if (item != null && !string.IsNullOrWhiteSpace(item.DisplayName))
         {
-            try
-            {
-                var query = Uri.EscapeDataString($"{item.DisplayName} process windows");
-                Process.Start(new ProcessStartInfo($"https://www.google.com/search?q={query}") { UseShellExecute = true });
-            }
-            catch { }
+            ShellOpen.Url($"https://www.google.com/search?q={Uri.EscapeDataString($"{item.DisplayName} process windows")}");
         }
     }
 

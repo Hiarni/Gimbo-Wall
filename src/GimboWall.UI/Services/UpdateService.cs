@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using GimboWall.Common.I18n;
+using GimboWall.Common.IO;
 
 namespace GimboWall.UI.Services;
 
@@ -81,7 +82,7 @@ public static class UpdateService
                 $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest",
                 cancellationToken).ConfigureAwait(false);
 
-            return ParseRelease(json, currentVersion);
+            return ParseRelease(json, currentVersion, IsInstalledCopy);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -97,7 +98,10 @@ public static class UpdateService
     internal static UpdateCheckResult CheckFailed(string errorKey) =>
         new(GetCurrentVersion(), null, GetCurrentVersionLabel(), "", null, null, null, null, false, errorKey);
 
-    internal static UpdateCheckResult ParseRelease(string json, Version currentVersion)
+    /// <summary>Only the installed copy has the uninstaller next to it; a portable copy updates from the ZIP.</summary>
+    internal static bool IsInstalledCopy => File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe"));
+
+    internal static UpdateCheckResult ParseRelease(string json, Version currentVersion, bool installedCopy)
     {
         try
         {
@@ -128,7 +132,7 @@ public static class UpdateService
                     if (!IsPackageName(name)) continue;
                     var candidate = asset.GetProperty("browser_download_url").GetString();
                     if (!IsGitHubUrl(candidate)) continue;
-                    int priority = PackagePriority(name!);
+                    int priority = PackagePriority(name!, installedCopy);
                     if (priority >= bestPriority) continue;
 
                     bestPriority = priority;
@@ -148,12 +152,14 @@ public static class UpdateService
         }
     }
 
-    private static int PackagePriority(string name)
+    private static int PackagePriority(string name, bool installed)
     {
         var channel = GetRuntimeChannel();
         bool matchesChannel = name.Contains(channel, StringComparison.OrdinalIgnoreCase);
         if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-            return matchesChannel ? 2 : int.MaxValue;
+            return !matchesChannel ? int.MaxValue : installed ? 2 : 0;
+        // The setup would install a second copy next to the portable one.
+        if (!installed) return int.MaxValue;
         if (matchesChannel) return 0;
         return name.Contains("win-", StringComparison.OrdinalIgnoreCase) ? int.MaxValue : 1;
     }
@@ -302,6 +308,51 @@ public static class UpdateService
             {
                 Debug.WriteLine($"Cannot remove the partial update: {ex}");
             }
+        }
+    }
+
+    /// <summary>
+    /// Packages go to the data folder only administrators can change: the installer starts
+    /// elevated, and a user-writable folder would let anyone plant DLLs next to it.
+    /// </summary>
+    public static string DownloadRoot => Path.Combine(DataFolderSecurity.DataDirectory, "Updates");
+
+    private static string LegacyDownloadRoot =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GimboWall", "Updates");
+
+    /// <summary>Removes the packages of versions already installed and the old per-user download folder. Never throws.</summary>
+    public static void PurgeOldDownloads()
+    {
+        PurgeDownloads(DownloadRoot, GetCurrentVersion());
+        try
+        {
+            // Directory.Delete removes links inside without following them.
+            if (Directory.Exists(LegacyDownloadRoot)) Directory.Delete(LegacyDownloadRoot, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Debug.WriteLine($"Cannot remove the old update folder: {ex.Message}");
+        }
+    }
+
+    internal static void PurgeDownloads(string root, Version current)
+    {
+        try
+        {
+            if (!Directory.Exists(root)) return;
+            foreach (var dir in Directory.EnumerateDirectories(root))
+            {
+                if (!Version.TryParse(Path.GetFileName(dir), out var version) || version > current) continue;
+                try { Directory.Delete(dir, recursive: true); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Debug.WriteLine($"Cannot remove the old update '{dir}': {ex.Message}");
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Debug.WriteLine($"Cannot clean up the updates: {ex.Message}");
         }
     }
 

@@ -45,11 +45,11 @@ Prompt for every new program · rules per program and direction · live traffic 
 | **Connections** | Log of all allowed and blocked connections with time, direction, program, destination, country and process ID; filter by program, IP, port or PID, copy to clipboard |
 | **Statistics** | Events, blocked/allowed share, data volume, the most active programs and the top destination countries for today, 24 hours, 7 or 30 days or all time |
 | **Floating widget** | Small window with the traffic graph, compact or detailed, optionally always on top |
-| **Crash safety** | While protection is on, a scheduled task watches a heartbeat. If Gimbo Wall stops unexpectedly, it restores the original firewall policy and removes the rules: the PC is never left without internet. Plus a self-check every 5 minutes: it restores a firewall changed from outside and reports new allow rules of other programs |
+| **Crash safety** | While protection is on, a scheduled task watches a heartbeat. If Gimbo Wall stops unexpectedly, it resets the firewall to the Windows default (block inbound, allow outbound) within about 5 minutes and removes the Gimbo Wall block rules, so the PC is not left without internet for good. Plus a self-check every 5 minutes: it restores a firewall changed from outside and reports new allow rules of other programs |
 | **Backups** | Rules and settings as `.gwbackup` with checksum, automatically daily, weekly or on change (1 to 7 copies, folder of your choice), a safety copy before every restore |
 | **Notifications** | Built-in notification center (sortable, dismiss one or all), pause for 15 minutes, 1 hour or until restart; notice when an allowed program was updated |
 | **Tray** | Start with Windows (via Task Scheduler, no UAC prompt), close to tray, menu with protection on/off and mode, global shortcuts |
-| **Optional service** | `install.ps1` in the program folder sets up a Windows service that keeps protecting while the window is closed |
+| **Optional service** | After installing with the setup, `install.ps1` in the program folder sets up a Windows service that keeps protecting while the window is closed |
 | **Updates** | Checks GitHub for a new version, shows what's new and installs only after verifying the SHA-256 checksum |
 | **Look** | Three themes (Gimbo Wall dark, Gray, Light), Windows 11 window frame, German and English |
 
@@ -58,7 +58,7 @@ Prompt for every new program · rules per program and direction · live traffic 
 - **No driver of its own.** Gimbo Wall installs nothing in the kernel. Blocked connections are reported by the Windows Filtering Platform through the security log (event 5157), decisions are applied as Windows Firewall rules (`HNetCfg.FwPolicy2`, falling back to `netsh` and PowerShell). Nothing can "break" after a Windows update.
 - **Blocked by default.** Inbound and outbound: whatever has no rule does not get through. All rules are named `GimboWall-…` and can be found in the Windows Firewall too.
 - **Nothing left behind.** Turning it off keeps the core rules for DNS, DHCP, NTP and localhost; uninstalling resets the firewall to the Windows default and removes rules and tasks.
-- **Data stays on your PC.** Everything lives in `%ProgramData%\GimboWall\` (settings, rules, log, country table, backups). Details in [PRIVACY.en.md](PRIVACY.en.md).
+- **Data stays on your PC.** Everything lives in `%ProgramData%\GimboWall\` (settings, rules, log, country table, backups, update downloads). Details in [PRIVACY.en.md](PRIVACY.en.md).
 
 ## Screenshots
 
@@ -101,7 +101,8 @@ Windows Firewall rules and the security log can only be changed or read with adm
 ("simulated") and blocks nothing.
 
 **What happens if Gimbo Wall crashes?**
-A scheduled task (`GimboWall Recovery`) notices the missing heartbeat and restores the original firewall policy.
+A scheduled task (`GimboWall Recovery`) checks the heartbeat every 2 minutes. If it is older than 3 minutes, the task resets the firewall to the Windows default (block inbound, allow outbound) and removes the Gimbo Wall block rules, so internet access is back within about 5 minutes.
+If you had your own Windows Firewall policy before, set it again afterwards.
 
 **Can I use Gimbo Wall together with CyberWall?**
 No, both control the same Windows Firewall. Uninstall CyberWall first.
@@ -112,8 +113,8 @@ German and English, switchable under Settings → General. On first launch Gimbo
 ## Origin
 
 Gimbo Wall is a fork of [CyberWall](https://github.com/CyberGems/CyberWall) 2.5.5 by CyberGems and has been developed further by
-Hiarni as part of the Gimbo family since December 2026. So far the name, icon, update source, data folder and the list of other
-apps have changed; every change is in the [changelog](CHANGELOG.en.md) and the commit history. Thanks to CyberGems for the base.
+Hiarni as part of the Gimbo family since December 2026. Among other things, the name, icon, update source and data folder
+have changed; every change is in the [changelog](CHANGELOG.en.md) and the commit history. Thanks to CyberGems for the base.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Wall"></p>
 

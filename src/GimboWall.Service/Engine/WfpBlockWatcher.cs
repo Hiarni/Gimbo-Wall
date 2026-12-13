@@ -4,7 +4,6 @@ using System.Diagnostics.Eventing.Reader;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Text.RegularExpressions;
 using GimboWall.Common;
 using GimboWall.Common.Models;
 using GimboWall.Service.Wfp;
@@ -163,13 +162,9 @@ public sealed class WfpBlockWatcher : IDisposable
             var parsed = ParseEventXml(xml);
             if (parsed == null) return;
 
+            // Null for "System", "-" and volumes that cannot be mapped to a drive.
             var resolvedPath = ResolveNtDevicePath(parsed.AppPath);
-            if (string.IsNullOrWhiteSpace(resolvedPath) || !File.Exists(resolvedPath))
-            {
-                // If it's a valid path but File.Exists failed, test if resolvedPath without quotes works
-                if (string.IsNullOrWhiteSpace(resolvedPath) || resolvedPath == "-" || resolvedPath.Equals("System", StringComparison.OrdinalIgnoreCase))
-                    return;
-            }
+            if (string.IsNullOrWhiteSpace(resolvedPath)) return;
 
             // Exclude GimboWall binaries
             if (resolvedPath.Contains("GimboWall", StringComparison.OrdinalIgnoreCase)) return;
@@ -287,11 +282,12 @@ public sealed class WfpBlockWatcher : IDisposable
         return xml.Substring(start, end - start).Trim();
     }
 
-    private void RefreshDeviceMap()
+    /// <param name="afterMiss">A path matched no volume: refresh sooner (a drive was just added), but at most every 10 seconds.</param>
+    private void RefreshDeviceMap(bool afterMiss = false)
     {
         lock (_mapLock)
         {
-            if ((DateTime.UtcNow - _lastMapRefresh).TotalMinutes < 5 && _deviceMap.Count > 0)
+            if (DateTime.UtcNow - _lastMapRefresh < (afterMiss ? TimeSpan.FromSeconds(10) : TimeSpan.FromMinutes(5)) && _deviceMap.Count > 0)
                 return;
 
             _deviceMap.Clear();
@@ -314,36 +310,35 @@ public sealed class WfpBlockWatcher : IDisposable
         }
     }
 
-    private string ResolveNtDevicePath(string path)
+    /// <summary>Drive letter path of an NT device path, or null when no known volume matches (never guessed).</summary>
+    private string? ResolveNtDevicePath(string path)
     {
         if (string.IsNullOrWhiteSpace(path)) return path;
         if (path.Length >= 2 && path[1] == ':') return path; // Already a drive letter path
+        if (!path.StartsWith(@"\Device\", StringComparison.OrdinalIgnoreCase)) return null; // "System", "-"
 
         RefreshDeviceMap();
+        string? resolved;
+        lock (_mapLock) resolved = MapDevicePath(path, _deviceMap);
+        if (resolved != null) return resolved;
 
-        lock (_mapLock)
+        RefreshDeviceMap(afterMiss: true);
+        lock (_mapLock) return MapDevicePath(path, _deviceMap);
+    }
+
+    /// <summary>
+    /// Maps \Device\HarddiskVolumeN\... to its drive. The prefix must end at a backslash:
+    /// HarddiskVolume1 must not match HarddiskVolume10.
+    /// </summary>
+    internal static string? MapDevicePath(string path, IReadOnlyDictionary<string, string> deviceMap)
+    {
+        foreach (var (devicePrefix, driveLetter) in deviceMap)
         {
-            foreach (var (devicePrefix, driveLetter) in _deviceMap)
-            {
-                if (path.StartsWith(devicePrefix, StringComparison.OrdinalIgnoreCase))
-                {
-                    var relative = path.Substring(devicePrefix.Length);
-                    return driveLetter + (relative.StartsWith("\\") ? relative : "\\" + relative);
-                }
-            }
+            var prefix = devicePrefix.TrimEnd('\\') + "\\";
+            if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return driveLetter + path[(prefix.Length - 1)..];
         }
-
-        // Fallback: check if path contains "HarddiskVolume" pattern
-        var match = Regex.Match(path, @"^\\Device\\HarddiskVolume\d+(.*)$", RegexOptions.IgnoreCase);
-        if (match.Success)
-        {
-            var suffix = match.Groups[1].Value;
-            var systemDrive = Path.GetPathRoot(Environment.SystemDirectory)?.TrimEnd('\\') ?? "C:";
-            var candidate = systemDrive + suffix;
-            if (File.Exists(candidate)) return candidate;
-        }
-
-        return path;
+        return null;
     }
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Auto)]

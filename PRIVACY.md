@@ -8,7 +8,7 @@
 
 Gimbo Wall läuft auf deinem PC und behält deine Daten auf deinem PC. Es gibt **kein Konto, keine Telemetrie, keine Analyse und keine Werbung**. Verbindungsverlauf, Regeln und Einstellungen gehen weder an den Entwickler noch an sonst jemanden.
 
-Alles liegt in `%ProgramData%\GimboWall\`: Einstellungen, Regeln, Benachrichtigungen, das Verbindungsprotokoll, die Länderliste und Sicherungen. Die Deinstallation stellt die Firewall wieder her und entfernt Aufgaben und Regeln, löscht diesen Ordner aber nicht. Wer den Verlauf loswerden will, löscht ihn von Hand.
+Alles liegt in `%ProgramData%\GimboWall\`: Einstellungen, Regeln, Benachrichtigungen, das Verbindungsprotokoll, die Länderliste und Sicherungen. Updates lädt Gimbo Wall nach `%ProgramData%\GimboWall\Updates\` und löscht sie nach dem Aktualisieren wieder. Die Deinstallation stellt die Firewall wieder her und entfernt Aufgaben und Regeln, löscht diesen Ordner aber nicht. Wer den Verlauf loswerden will, löscht ihn von Hand.
 
 ## Wann Gimbo Wall ins Internet geht
 
@@ -22,7 +22,7 @@ Das sind alle Verbindungen, die Gimbo Wall von sich aus aufbaut. Keine davon sch
 
 Zeigt eine Verbindungsanfrage ein Ziel an, fragt Gimbo Wall dessen Namen (Reverse-DNS) bei dem DNS-Server nach, den Windows ohnehin nutzt. Das verrät dem DNS-Server nur die Adresse, mit der sich das Programm verbinden wollte.
 
-Ein Link, den du selbst anklickst (GitHub, weitere Gimbo-Apps), ist deine eigene Aktion und keine Verbindung des Programms.
+Ein Link, den du selbst anklickst (etwa zu GitHub), ist deine eigene Aktion und keine Verbindung des Programms.
 
 ## Was Gimbo Wall auf dem PC liest
 

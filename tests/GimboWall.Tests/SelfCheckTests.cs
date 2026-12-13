@@ -1,4 +1,6 @@
+using GimboWall.Common.Models;
 using GimboWall.Service.Engine;
+using GimboWall.Service.Rules;
 using GimboWall.UI.Services;
 using Change = GimboWall.UI.Services.AppInfoMonitorService.SignerChange;
 
@@ -53,4 +55,31 @@ public class SelfCheckTests
     [InlineData("Contoso Ltd", null, Change.Revoke)]           // lost its signature
     public void SignerChangeOfAnAllowedProgram(string? lastKnown, string? current, Change expected)
         => Assert.Equal(expected, AppInfoMonitorService.EvaluateSigner(lastKnown, current));
+
+    [Fact]
+    public void AnAllowWithoutSignerGetsItsBaselineAndABlockDoesNot()
+    {
+        var dir = Directory.CreateTempSubdirectory("GimboWall-signer-").FullName;
+        try
+        {
+            // ping.exe is signed through the Windows catalog, so it has a readable signer.
+            var allowed = Path.Combine(Environment.SystemDirectory, "ping.exe");
+            var blocked = Path.Combine(Environment.SystemDirectory, "tracert.exe");
+            var store = new RuleStore(Path.Combine(dir, "rules.json"));
+            store.Upsert(new AppRule { AppPath = allowed, Verdict = Verdict.Allow });
+            store.Upsert(new AppRule { AppPath = blocked, Verdict = Verdict.Block });
+
+            AppInfoMonitorService.RecordMissingSigner(allowed, store);
+            AppInfoMonitorService.RecordMissingSigner(blocked, store);
+
+            Assert.True(store.TryGet(allowed, out var a));
+            Assert.False(string.IsNullOrEmpty(a.LastKnownSigner));
+            Assert.True(store.TryGet(blocked, out var b));
+            Assert.Null(b.LastKnownSigner);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
 }

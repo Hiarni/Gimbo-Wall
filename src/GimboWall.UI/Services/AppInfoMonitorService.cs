@@ -97,6 +97,8 @@ public sealed class AppInfoMonitorService
         bool inCache = _sessionCache.TryGetValue(key, out var cached);
         if (inCache && cached.FileSize == currentSize && cached.WriteTime == currentWriteTime)
         {
+            // A rule written during this session has no signer yet; without one a later swap is never caught.
+            RecordMissingSigner(appPath, svc.Store);
             return;
         }
 
@@ -261,10 +263,22 @@ public sealed class AppInfoMonitorService
         return lastKnown == null ? SignerChange.Remember : SignerChange.Revoke;
     }
 
+    /// <summary>
+    /// Remembers the signer of an allowed program whose rule has none yet. Never revokes:
+    /// without a known signer there is nothing to compare against.
+    /// </summary>
+    internal static void RecordMissingSigner(string appPath, GimboWall.Service.Rules.RuleStore store)
+    {
+        if (!store.TryGet(appPath, out var rule) || rule.LastKnownSigner != null) return;
+        if (rule.EffectiveOutboundVerdict != Verdict.Allow && rule.EffectiveInboundVerdict != Verdict.Allow) return;
+        if (AppIdentity.TryGetSignature(appPath) is { Signed: true, Publisher: { Length: > 0 } publisher })
+            store.UpdateMetadata(rule with { LastKnownSigner = publisher });
+    }
+
     /// <summary>Returns false when the allow of the program was revoked.</summary>
     private static bool CheckSigner(string appPath, ref AppRule rule, NotificationStore notifications, FirewallService svc)
     {
-        // Only allows are at stake; a new decision by the user stores a fresh rule without a signer.
+        // Only allows are at stake; a rewritten rule keeps the signer known before (FirewallService).
         if (rule.EffectiveOutboundVerdict != Verdict.Allow && rule.EffectiveInboundVerdict != Verdict.Allow) return true;
 
         var sig = AppIdentity.TryGetSignature(appPath);

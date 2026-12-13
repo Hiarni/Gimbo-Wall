@@ -73,7 +73,7 @@ public sealed class NetworkSpeedService
         }
     }
 
-    public NetworkSpeedSnapshot CurrentSnapshot { get; private set; } = new(0, 0, 0, 0, "None", false);
+    public NetworkSpeedSnapshot CurrentSnapshot { get; private set; } = new(0, 0, 0, 0, "", false);
 
     public string PreferredAdapterId
     {
@@ -226,7 +226,7 @@ public sealed class NetworkSpeedService
                     _lastBytesReceived = -1;
                     _lastBytesSent = -1;
 
-                    var offlineAdapterName = "Offline";
+                    var offlineAdapterName = Common.I18n.Strings.T("AdapterOffline");
                     if (!string.IsNullOrWhiteSpace(preferredId))
                     {
                         var pinnedNic = nics.FirstOrDefault(n => string.Equals(n.Id, preferredId, StringComparison.OrdinalIgnoreCase));

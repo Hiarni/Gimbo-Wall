@@ -600,11 +600,13 @@ public partial class TrayContextMenuWindow : Window
                 {
                     App.LogError("Enable", ex);
                 }
-                // Only a successful enable is persisted as the intent for the next start.
+                // Only a successful enable is persisted as the intent for the next start, and
+                // only while it is still on: a quick switch back off has already saved false.
                 if (ok)
                 {
                     _mainWindow.Dispatcher.Invoke(() =>
                     {
+                        if (!_svc.IsMasterOn) return;
                         App.Settings.FirewallEnabled = true;
                         App.Settings.Save();
                     });
@@ -836,14 +838,7 @@ public partial class TrayContextMenuWindow : Window
         _mainWindow.Dispatcher.Invoke(() => _mainWindow.OpenAbout(checkUpdatesNow: true));
     }
 
-    private static void OpenUrl(string url)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-        }
-        catch { }
-    }
+    private static void OpenUrl(string url) => ShellOpen.Url(url);
 
     private void Exit_Click(object sender, RoutedEventArgs e)
     {

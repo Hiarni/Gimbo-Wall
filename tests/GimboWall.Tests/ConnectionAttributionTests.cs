@@ -1,0 +1,48 @@
+using GimboWall.Service.Engine;
+using GimboWall.Service.Wfp;
+
+namespace GimboWall.Tests;
+
+/// <summary>
+/// A blocked connection has to be pinned on the right program: the right volume for the
+/// NT device path, and only the same program when its connections are cut.
+/// </summary>
+public class ConnectionAttributionTests
+{
+    private static readonly Dictionary<string, string> Volumes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [@"\Device\HarddiskVolume1"] = "C:",
+        [@"\Device\HarddiskVolume10"] = "D:",
+    };
+
+    [Theory]
+    [InlineData(@"\Device\HarddiskVolume1\Apps\a.exe", @"C:\Apps\a.exe")]
+    [InlineData(@"\device\harddiskvolume10\Apps\a.exe", @"D:\Apps\a.exe")]
+    public void TheDevicePathMapsToItsOwnVolume(string device, string expected)
+    {
+        Assert.Equal(expected, WfpBlockWatcher.MapDevicePath(device, Volumes));
+    }
+
+    [Fact]
+    public void AnUnknownVolumeIsNotGuessed()
+    {
+        Assert.Null(WfpBlockWatcher.MapDevicePath(@"\Device\HarddiskVolume3\Apps\a.exe", Volumes));
+    }
+
+    [Fact]
+    public void OnlyTheSameProgramCountsAsTheSameApp()
+    {
+        Assert.True(ProcessIdentity.IsSameApp(@"C:\Apps\tool.exe", null, @"c:\apps\TOOL.exe", null));
+        Assert.False(ProcessIdentity.IsSameApp(@"C:\Other\tool.exe", null, @"C:\Apps\tool.exe", null));
+        Assert.False(ProcessIdentity.IsSameApp(null, null, @"C:\Apps\tool.exe", null));
+    }
+
+    [Fact]
+    public void AStoreAppMatchesByItsPackageFamily()
+    {
+        Assert.True(ProcessIdentity.IsSameApp(@"C:\Program Files\WindowsApps\A_1.0_x64__abc\app.exe", "A_abc",
+            @"C:\Program Files\WindowsApps\A_2.0_x64__abc\app.exe", "A_abc"));
+        Assert.False(ProcessIdentity.IsSameApp(@"C:\Program Files\WindowsApps\B_1.0_x64__xyz\app.exe", "B_xyz",
+            @"C:\Program Files\WindowsApps\A_2.0_x64__abc\app.exe", "A_abc"));
+    }
+}

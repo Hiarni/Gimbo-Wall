@@ -78,7 +78,8 @@ public static class ConnectionLogReader
             try
             {
                 var length = new FileInfo(path).Length;
-                if (!_loaded || length < _offset)
+                // A trim can leave the file longer than the old offset: a new first line gives it away.
+                if (!_loaded || length < _offset || ReadFirstLine(path) != _firstLine)
                 {
                     // The file was cleared or trimmed: it has to be read again.
                     Reload(path);
@@ -173,23 +174,34 @@ public static class ConnectionLogReader
         {
             if (pending != null)
             {
-                consumed += Consume(pending, target, ref firstLine, newlineBytes);
+                if (consumed == 0) firstLine = pending;
+                consumed += Consume(pending, target, newlineBytes);
             }
             pending = line;
         }
 
         if (pending != null && endsWithNewline)
         {
-            consumed += Consume(pending, target, ref firstLine, newlineBytes);
+            if (consumed == 0) firstLine = pending;
+            consumed += Consume(pending, target, newlineBytes);
         }
 
         newOffset = consumed;
     }
 
-    /// <summary>Adds a parsed line to the target and returns the bytes it used.</summary>
-    private static int Consume(string line, List<ConnectionLogEntry> target, ref string firstLine, int newlineBytes)
+    /// <summary>The first complete line, read like <see cref="LoadRange"/> does; empty when there is none.</summary>
+    private static string ReadFirstLine(string path)
     {
-        if (target.Count == 0 && firstLine.Length == 0) firstLine = line;
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        var complete = EndsWithNewline(fs);
+        using var sr = new StreamReader(fs, Encoding.UTF8);
+        var first = sr.ReadLine() ?? "";
+        return complete || sr.Peek() >= 0 ? first : "";
+    }
+
+    /// <summary>Adds a parsed line to the target and returns the bytes it used.</summary>
+    private static int Consume(string line, List<ConnectionLogEntry> target, int newlineBytes)
+    {
         if (TryParse(line, out var entry) && entry != null) target.Add(entry);
         return Encoding.UTF8.GetByteCount(line) + newlineBytes;
     }

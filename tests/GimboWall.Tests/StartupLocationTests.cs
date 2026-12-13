@@ -64,6 +64,56 @@ public class StartupLocationTests
     }
 
     [Fact]
+    public void AnOwnerOtherThanAdministratorsOrSystemMakesItUnsafe()
+    {
+        // The owner may always rewrite the permissions, whatever they say.
+        Assert.False(IsProtected("O:S-1-5-21-1000000000-2000000000-3000000000-1001" + ProgramFiles[4..]));
+        Assert.True(IsProtected("O:SY" + ProgramFiles[4..]));
+    }
+
+    // Like C:\: users may create folders in it and get rights on what they create, but cannot move anything away.
+    private const string DriveRoot =
+        "O:SYG:SYD:(A;;LC;;;AU)(A;OICIIO;SDGXGWGR;;;AU)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)";
+
+    private static bool IsSafeParent(string sddl)
+    {
+        var sec = new DirectorySecurity();
+        sec.SetSecurityDescriptorSddlForm(sddl);
+        return StartupHelper.IsSafeParent(sec);
+    }
+
+    [Fact]
+    public void AParentWhereUsersOnlyCreateFoldersIsSafe()
+    {
+        Assert.True(IsSafeParent(DriveRoot));
+        Assert.True(IsSafeParent(ProgramFiles));
+    }
+
+    [Theory]
+    [InlineData("0x40")]     // delete child: the folder below can be renamed away
+    [InlineData("SD")]       // delete: the parent itself can be renamed away
+    [InlineData("WD")]
+    [InlineData("WO")]
+    [InlineData("GA")]
+    public void AParentUsersCanMoveThingsOutOfIsUnsafe(string rights)
+    {
+        Assert.False(IsSafeParent(DriveRoot + $"(A;;{rights};;;AU)"));
+    }
+
+    [Fact]
+    public void AParentOwnedByAUserIsUnsafe()
+    {
+        Assert.False(IsSafeParent("O:S-1-5-21-1000000000-2000000000-3000000000-1001" + DriveRoot[4..]));
+    }
+
+    [Fact]
+    public void AWindowsProgramIsASafeLocation()
+    {
+        // The whole real chain: file, folder, C:\Windows and the drive root.
+        Assert.True(StartupHelper.IsSecureLocation(Path.Combine(Environment.SystemDirectory, "cmd.exe")));
+    }
+
+    [Fact]
     public void AMissingFileIsNeverASafeLocation()
     {
         Assert.False(StartupHelper.IsSecureLocation(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "GimboWall.exe")));

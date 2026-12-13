@@ -13,12 +13,20 @@ namespace GimboWall.Service.Engine;
 /// </summary>
 public static class EngineOwnership
 {
-    private const string OwnershipMutexName = @"Global\GimboWall_Engine_Ownership";
+    /// <summary>
+    /// A semaphore, not a mutex: ownership is taken and given back on arbitrary pool threads,
+    /// and a mutex is tied to its thread (abandoned when that thread ends). The recovery
+    /// script checks the same name to tell whether an engine is alive.
+    /// </summary>
+    internal const string DefaultName = @"Global\GimboWall_Engine_Ownership";
+
+    /// <summary>Overrides the name. Only used by the tests.</summary>
+    internal static string Name { get; set; } = DefaultName;
 
     /// <summary>Mutex the desktop application holds while it is running.</summary>
     private const string UiMutexName = @"Global\GimboWall_SingleInstance_Mutex";
 
-    private static Mutex? _mutex;
+    private static Semaphore? _owner;
 
     /// <summary>
     /// Tries to become the owner of the engine. Returns false when another host
@@ -28,36 +36,24 @@ public static class EngineOwnership
     {
         lock (typeof(EngineOwnership))
         {
-            if (_mutex != null) return true;
+            if (_owner != null) return true;
 
             try
             {
-                var mutex = new Mutex(false, OwnershipMutexName);
-                bool acquired;
-                try
+                // The object dies with the last handle, so a crashed owner frees it for the next one.
+                var owner = new Semaphore(1, 1, Name);
+                if (!owner.WaitOne(timeout ?? TimeSpan.Zero))
                 {
-                    acquired = timeout.HasValue
-                        ? mutex.WaitOne(timeout.Value)
-                        : mutex.WaitOne(0);
-                }
-                catch (AbandonedMutexException)
-                {
-                    // The previous owner died without releasing: the mutex is ours now.
-                    acquired = true;
-                }
-
-                if (!acquired)
-                {
-                    mutex.Dispose();
+                    owner.Dispose();
                     return false;
                 }
 
-                _mutex = mutex;
+                _owner = owner;
                 return true;
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"EngineOwnership: could not acquire the engine mutex: {ex.Message}");
+                Debug.WriteLine($"EngineOwnership: could not acquire the engine ownership: {ex.Message}");
                 return false;
             }
         }
@@ -67,14 +63,14 @@ public static class EngineOwnership
     {
         lock (typeof(EngineOwnership))
         {
-            if (_mutex == null) return;
-            try { _mutex.ReleaseMutex(); } catch { }
-            try { _mutex.Dispose(); } catch { }
-            _mutex = null;
+            if (_owner == null) return;
+            try { _owner.Release(); } catch { }
+            try { _owner.Dispose(); } catch { }
+            _owner = null;
         }
     }
 
-    public static bool IsOwned => _mutex != null;
+    public static bool IsOwned => _owner != null;
 
     /// <summary>
     /// Reports whether the desktop application is running. The service uses it to

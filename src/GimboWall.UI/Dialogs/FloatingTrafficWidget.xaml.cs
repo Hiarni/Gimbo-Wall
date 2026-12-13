@@ -253,7 +253,7 @@ public partial class FloatingTrafficWidget : Window
     private bool IsMuted =>
         !_snapshot.IsConnected ||
         !_online ||
-        _firewallMode == FirewallMode.Killswitch;
+        (_firewallActive && _firewallMode == FirewallMode.Killswitch);
 
     private void UpdateValues()
     {

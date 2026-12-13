@@ -297,7 +297,7 @@
                             </DataGridTextColumn>
 
                             <!-- PID -->
-                            <DataGridTextColumn x:Name="ColPid" Header="PID" Binding="{Binding ProcessId}" Width="74" CanUserSort="True" SortMemberPath="ProcessId">
+                            <DataGridTextColumn x:Name="ColPid" Header="PID" Binding="{Binding ProcessId}" Width="74" CanUserSort="True" SortMemberPath="Pid">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Margin" Value="6,0"/>

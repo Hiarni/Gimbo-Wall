@@ -17,9 +17,10 @@
 - Aussehen wie die anderen Gimbo-Apps: Einstellungen in Reitern (Allgemein, Anfragen, Hinweise, System, Sicherungen), graue Symbole, Akzentfarbe Indigo wie das App-Symbol
 - „Weitere Gimbo-Apps“ entfernt (Infobereich, Über-Seite, Einstellung)
 - Menü im Infobereich aufgeräumt: Einstellungen und Hilfe stehen zusammen unten
+- Tiefenprüfung des ganzen Programms: Firewall-Dienst, Regeln, Anfragen, Sicherungen, Update und Installer, alle Funde behoben (Liste unten)
 
 <details>
-<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-13.svg" alt="13 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-50.svg" alt="50 Fehlerbehebungen – Liste anzeigen"></picture></summary>
 
 <br>
 
@@ -38,6 +39,43 @@
 | <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Lief der Windows-Dienst, zeigte die Startseite „Schutz aus“ mit grünem Punkt; jetzt „Geschützt“ mit „Vom Dienst gesteuert“ |
 | <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Die Fußzeile meldete immer „Administratorrechte aktiv“, auch ohne Adminrechte |
 | <picture><img src="https://img.shields.io/badge/Sprache-F59E0B?style=flat-square" alt="Sprache"></picture> | Die Statistik zeigte „Ausgehend (Outbound)“ und auf Englisch „Outbound (Outbound)“; jetzt nur noch „Ausgehend“ und „Eingehend“ |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Eine Anfrage von svchost.exe sperrte den Windows-Diensthost ganz: DNS, DHCP und Zeitabgleich fielen für alle Programme aus, eine Remotedesktop-Verbindung riss ab. Der Diensthost wird nie mehr pauschal gesperrt |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Programm und Dienst konnten gleichzeitig glauben, die Firewall zu steuern; dabei gingen erlaubte Regeln verloren |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | War die Windows-Firewall selbst ausgeschaltet oder per Gruppenrichtlinie übersteuert, zeigte Gimbo Wall trotzdem „Geschützt“; jetzt schaltet es sie wieder ein oder warnt |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Nach dem Ruhezustand konnte die Notfall-Wiederherstellung bei laufendem Schutz alle Sperren löschen |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Beim Wechsel zwischen Programm und Dienst stand der PC kurz offen, und gab das Programm nach einer Minute auf, schützte niemand mehr |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Nach Aus und Ein wurden zurückgehaltene Programme nicht mehr gesperrt, solange ihre Anfrage offen war |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Ein Programm mit dem Namen einer Defender-Datei in einem beliebigen Ordner „Windows Defender“ wurde ohne Anfrage erlaubt |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Programme auf einem zweiten Laufwerk (etwa Volume 10 statt 1) oder einem frischen USB-Stick bekamen den falschen Pfad |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Angenommene Verbindungen von außen wurden als ausgehend abgefragt, die Freigabe öffnete dann die falsche Richtung |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Eine gesperrte Store-App trennte auch die Verbindungen eines gleichnamigen anderen Programms |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | „Befristet erlauben“ bei einer gesperrten Regel löschte die Sperre nach Ablauf; jetzt kommt die Sperre zurück |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | „Speichern“ im Bearbeiten-Fenster machte eine befristete Freigabe dauerhaft und eine Richtung, die beim ersten Versuch fragen sollte, zur stillen Sperre |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Nach dem Schließen des Programms konnte der Dienst eine veraltete Regelliste speichern und die Regeln der ganzen Sitzung löschen |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Die Modus-Auswahl zeigte nach jedem Start „Fragen“; Schutz aus und wieder an hob dann still die Komplettsperre auf |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Die Leertaste hielt das Diagramm an, statt Schalter und Regeln umzuschalten |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Nach jedem Aktualisieren sprang die Auswahl auf die erste Zeile, Strg+C kopierte dann den falschen Pfad |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Die Einstellungen hingen beim Öffnen, und die Wiederherstellung einer Sicherung fror das Fenster einige Sekunden ein |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Der Update-Knopf blieb im hellen Design dunkel, die PID-Spalte sortierte als Text, die Suche mit einem Zeichen behielt den alten Filter |
+| <picture><img src="https://img.shields.io/badge/Sprache-F59E0B?style=flat-square" alt="Sprache"></picture> | „None“, „Offline“, „Unknown“ und „apps“ standen in der deutschen Oberfläche noch auf Englisch |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Wurde ein in der laufenden Sitzung erlaubtes Programm später ausgetauscht, blieb die Freigabe bestehen |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Kurz nach einer Entscheidung kam für dasselbe Programm eine zweite Anfrage |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | „Erneut fragen“ zeigte die Anfrage auch bei Komplettsperre oder ausgeschaltetem Schutz |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Die Anfrage zeigte „Unauffällig“, bevor alles geprüft war, und die Signaturprüfung großer Programme ließ das Fenster stocken |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Karten änderten nach dem Klickschutz noch ihre Höhe, die Knöpfe rutschten unter den Mauszeiger |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Ein unbekanntes Design aus einer Sicherung ließ Gimbo Wall bei jedem Start abstürzen |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Eine Sicherung konnte einen Netzwerkpfad über einen Umweg einschleusen und den Schutz still auf „Aus“ stellen |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Eine Sicherung nur mit Einstellungen löschte beim Wiederherstellen alle Regeln |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Eine kurz gesperrte Datei (Virenscanner, Sicherungsprogramm) galt als kaputt und wurde mit Leerwerten überschrieben |
+| <picture><img src="https://img.shields.io/badge/Update-3B82F6?style=flat-square" alt="Update"></picture> | Die portable Version installierte beim Update still eine zweite Kopie unter „Programme“; jetzt lädt sie das ZIP |
+| <picture><img src="https://img.shields.io/badge/Update-3B82F6?style=flat-square" alt="Update"></picture> | Updates wurden in einen Ordner geladen, den jedes Programm ändern kann, und nie gelöscht; jetzt im geschützten Datenordner, alte werden entfernt |
+| <picture><img src="https://img.shields.io/badge/Update-3B82F6?style=flat-square" alt="Update"></picture> | Links öffneten den Browser mit Administratorrechten |
+| <picture><img src="https://img.shields.io/badge/Autostart-0EA5E9?style=flat-square" alt="Autostart"></picture> | Die Autostart-Prüfung übersah den Besitzer des Ordners und übergeordnete Ordner, die andere umbenennen konnten |
+| <picture><img src="https://img.shields.io/badge/Installer-14B8A6?style=flat-square" alt="Installer"></picture> | install.ps1 richtete den Dienst mit Systemrechten auch aus einem beschreibbaren Ordner ein und meldete Erfolg, auch wenn es scheiterte |
+| <picture><img src="https://img.shields.io/badge/Installer-14B8A6?style=flat-square" alt="Installer"></picture> | Jedes Update schaltete Autostart und das Desktop-Symbol wieder ein und ließ einen laufenden Dienst gestoppt zurück |
+| <picture><img src="https://img.shields.io/badge/Installer-14B8A6?style=flat-square" alt="Installer"></picture> | Deinstallation mit laufendem Dienst brach ab, und nach einem Absturz blieb eine Windows-Überwachung eingeschaltet |
+| <picture><img src="https://img.shields.io/badge/Installer-14B8A6?style=flat-square" alt="Installer"></picture> | Unter „Installierte Apps“ stand die Version im Namen; sie steht jetzt nur in den Details, wie bei den anderen Gimbo-Apps |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Gimbo Wall erlaubte jede Datei „GimboWall*.exe“ in seinem Ordner, nicht nur sich selbst |
 
 </details>
 

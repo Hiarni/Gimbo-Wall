@@ -110,7 +110,6 @@ public partial class BackupRestoreDialog : Window
         RestoreRulesChk.Content = Strings.T("BackupRestoreRulesChk");
         RestoreSettingsChk.Content = Strings.T("BackupRestoreSettingsChk");
         SafetyHintLbl.Text = Strings.T("BackupRestoreSafetyHint");
-        KillswitchWarnLbl.Text = Strings.T("BackupRestoreKillswitchWarn");
         CancelBtn.Content = Strings.T("Cancel");
         RestoreBtn.Content = Strings.T("BackupRestoreApplyBtn");
         AutomationProperties.SetName(CloseHeaderBtn, Strings.T("Cancel"));
@@ -219,6 +218,9 @@ public partial class BackupRestoreDialog : Window
             && wantsSettings
             && selected.Entry.FirewallMode is FirewallMode.BlockAll or FirewallMode.Killswitch;
 
+        if (showKillswitchWarning)
+            KillswitchWarnLbl.Text = Strings.T("BackupRestoreKillswitchWarn",
+                Strings.T(selected!.Entry.FirewallMode == FirewallMode.Killswitch ? "ModeKillswitch" : "ModeBlockAll"));
         KillswitchWarnBanner.Visibility = showKillswitchWarning ? Visibility.Visible : Visibility.Collapsed;
     }
 

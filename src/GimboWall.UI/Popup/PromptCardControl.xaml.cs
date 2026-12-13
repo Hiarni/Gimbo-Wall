@@ -34,9 +34,12 @@ public partial class PromptCardControl : UserControl
         IsPreview = isPreview;
         DataContext = this;
 
+        // The signature check hashes the whole file: it runs in the background (Loaded), the card shows "checking" until then.
         _identity = isPreview
             ? new AppIdentityInfo("DemoApp.exe", "Demo App", "Demo Software", true)
-            : AppIdentity.Resolve(ev.AppPath);
+            : new AppIdentityInfo(Path.GetFileName(ev.AppPath), AppIdentity.ResolveName(ev.AppPath), null, false);
+        _identityChecked = _listenChecked = isPreview;
+        _listenPending = !isPreview && ev.Direction != Direction.Inbound;
 
         _feedbackTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.6) };
         _feedbackTimer.Tick += (_, _) =>
@@ -80,10 +83,21 @@ public partial class PromptCardControl : UserControl
         {
             if (!IsPreview)
             {
+                _ = ResolveIdentityAsync(ev.AppPath);
                 _ = ResolveHostAsync(Event);
-                if (ev.Direction != Direction.Inbound) _ = ShowListeningPortsAsync(ev.ProcessId);
+                if (ev.Direction != Direction.Inbound) _ = ShowListeningPortsAsync(ev);
             }
         };
+    }
+
+    private async Task ResolveIdentityAsync(string appPath)
+    {
+        // Resolve never throws; a file it cannot read comes back unsigned.
+        var identity = await Task.Run(() => AppIdentity.Resolve(appPath)).ConfigureAwait(true);
+        if (!IsLoaded) return;
+        _identity = identity;
+        _identityChecked = true;
+        ApplyIdentity();
     }
 
     /// <summary>Also open inbound for an outbound request; only offered when the program listens.</summary>
@@ -100,27 +114,46 @@ public partial class PromptCardControl : UserControl
         AlsoInboundChk.Content = Strings.T("AlsoAllowInbound");
     }
 
-    private async Task ShowListeningPortsAsync(int pid)
+    private async Task ShowListeningPortsAsync(ConnectionEvent ev)
     {
-        // Nothing is claimed about a process that cannot be checked.
-        if (pid <= 0) return;
+        var pid = ev.ProcessId;
+        List<(string Protocol, int Port)>? ports = null;
         try
         {
-            var ports = await Task.Run(() =>
-                ProcessIdentity.GetImagePath(pid) == null ? null : ProcessIdentity.GetListeningPorts(pid)).ConfigureAwait(true);
-            if (ports == null || !IsLoaded) return;
-
-            var shown = string.Join(", ", ports.Take(4).Select(p => $"{p.Protocol} {p.Port}"));
-            if (ports.Count > 4) shown += $", +{ports.Count - 4}";
-            ApplyListening(ports.Count, shown);
-            // The card grew under the pointer: reposition the stack and hold the allow buttons off.
-            (Window.GetWindow(this) as PromptStackWindow)?.RecalculateLayoutAndPosition();
+            // Nothing is claimed about a process that cannot be checked, or whose PID now belongs to another program.
+            if (pid > 0)
+                ports = await Task.Run(() => IsSameProgram(ProcessIdentity.GetImagePath(pid), ev.AppPath)
+                    ? ProcessIdentity.GetListeningPorts(pid) : null).ConfigureAwait(true);
         }
         catch { }
+        if (!IsLoaded) return;
+        _listenPending = false;
+        if (ports == null)
+        {
+            UpdateRecommendation();
+            return;
+        }
+
+        var shown = string.Join(", ", ports.Take(4).Select(p => $"{p.Protocol} {p.Port}"));
+        if (ports.Count > 4) shown += $", +{ports.Count - 4}";
+        ApplyListening(ports.Count, shown);
+    }
+
+    private static bool IsSameProgram(string? imagePath, string appPath)
+    {
+        try
+        {
+            return imagePath != null && AppRule.Normalize(imagePath) == AppRule.Normalize(appPath);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private void ApplyListening(int count, string shown)
     {
+        _listenChecked = true;
         _listens = count > 0;
         NoListenRow.Visibility = _listens ? Visibility.Collapsed : Visibility.Visible;
         ListenWarn.Visibility = AlsoInboundChk.Visibility = _listens ? Visibility.Visible : Visibility.Collapsed;
@@ -130,6 +163,9 @@ public partial class PromptCardControl : UserControl
 
     private bool _trusted;
     private bool _listens;
+    private bool _identityChecked;
+    private bool _listenChecked;
+    private bool _listenPending;
 
     private void ApplyIdentity()
     {
@@ -137,30 +173,40 @@ public partial class PromptCardControl : UserControl
         TitleLbl.Text = Strings.T(inbound ? "AppWantsInbound" : "AppWantsToConnect", _identity.ProductName);
 
         // Green only for a verified signature, embedded or from a signed Windows catalog.
-        _trusted = _identity.IsSigned;
-        if (_identity.IsSigned && !string.IsNullOrEmpty(_identity.Publisher))
+        _trusted = _identityChecked && _identity.IsSigned;
+        if (!_identityChecked)
+            PublisherLbl.Text = Strings.T("PromptCheckingSignature");
+        else if (_identity.IsSigned && !string.IsNullOrEmpty(_identity.Publisher))
             PublisherLbl.Text = Strings.T("SignedBy", _identity.Publisher!);
         else if (_identity.IsSigned)
             PublisherLbl.Text = Strings.T("Signed");
         else
             PublisherLbl.Text = Strings.T("NoValidSignature");
-        SetState(SigIcon, null, _trusted);
-        PublisherLbl.SetResourceReference(TextBlock.ForegroundProperty, _trusted ? "TextBrush" : "BadgeWarnFgBrush");
+        SetState(SigIcon, null, _identityChecked ? _trusted : null);
+        PublisherLbl.SetResourceReference(TextBlock.ForegroundProperty,
+            !_identityChecked ? "SubTextBrush" : _trusted ? "TextBrush" : "BadgeWarnFgBrush");
         UpdateRecommendation();
     }
 
     private void UpdateRecommendation()
     {
-        var harmless = _trusted && !_listens && Event.Direction != Direction.Inbound;
+        if (!_identityChecked || _listenPending)
+        {
+            RecommendLbl.Text = Strings.T("PromptStillChecking");
+            SetState(RecommendIcon, RecommendLbl, null);
+            return;
+        }
+        // An outbound request looks fine only once its ports were checked and it does not listen.
+        var harmless = _trusted && _listenChecked && !_listens && Event.Direction != Direction.Inbound;
         RecommendLbl.Text = Strings.T(harmless ? "PromptLooksFine" : "PromptLookCloser");
         SetState(RecommendIcon, RecommendLbl, harmless);
     }
 
-    /// <summary>Green check or orange warning, from the theme brushes so every design follows.</summary>
-    private void SetState(System.Windows.Shapes.Path icon, TextBlock? label, bool ok)
+    /// <summary>Green check, orange warning or a neutral "still checking", from the theme brushes so every design follows.</summary>
+    private void SetState(System.Windows.Shapes.Path icon, TextBlock? label, bool? ok)
     {
-        var brush = ok ? "BadgeAllowFgBrush" : "BadgeWarnFgBrush";
-        icon.Data = (Geometry)FindResource(ok ? "CheckGeo" : "WarnGeo");
+        var brush = ok switch { true => "BadgeAllowFgBrush", false => "BadgeWarnFgBrush", null => "SubTextBrush" };
+        icon.Data = (Geometry)FindResource(ok switch { true => "CheckGeo", false => "WarnGeo", null => "InfoGeo" });
         icon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, brush);
         label?.SetResourceReference(TextBlock.ForegroundProperty, brush);
     }
@@ -249,21 +295,14 @@ public partial class PromptCardControl : UserControl
 
     private void Search_Click(object s, RoutedEventArgs e)
     {
-        try
-        {
-            var q = _identity.FileName;
-            if (!string.IsNullOrEmpty(_identity.Publisher))
-                q = $"\"{_identity.FileName}\" {_identity.Publisher}";
-            else if (!string.IsNullOrEmpty(_identity.ProductName) &&
-                     !_identity.ProductName.Equals(_identity.FileName, StringComparison.OrdinalIgnoreCase))
-                q = $"\"{_identity.FileName}\" {_identity.ProductName}";
+        var q = _identity.FileName;
+        if (!string.IsNullOrEmpty(_identity.Publisher))
+            q = $"\"{_identity.FileName}\" {_identity.Publisher}";
+        else if (!string.IsNullOrEmpty(_identity.ProductName) &&
+                 !_identity.ProductName.Equals(_identity.FileName, StringComparison.OrdinalIgnoreCase))
+            q = $"\"{_identity.FileName}\" {_identity.ProductName}";
 
-            Process.Start(new ProcessStartInfo("https://www.google.com/search?q=" + Uri.EscapeDataString(q))
-            {
-                UseShellExecute = true
-            });
-        }
-        catch { }
+        ShellOpen.Url("https://www.google.com/search?q=" + Uri.EscapeDataString(q));
     }
 
     private void CopyPath_Click(object s, RoutedEventArgs e)

@@ -123,7 +123,8 @@ public partial class SettingsView : UserControl
         ToastInternetToggle.IsChecked = _s.ToastInternetEventsEnabled;
         ToastProtectionToggle.IsChecked = _s.ToastProtectionEventsEnabled;
         ToastAutoBlockToggle.IsChecked = _s.ToastAutoBlockEnabled;
-        StartupToggle.IsChecked = StartupHelper.IsStartupEnabled();
+        StartupToggle.IsChecked = _s.RunAtStartup;
+        _ = RefreshStartupToggleAsync();
         StartMinimizedToggle.IsChecked = _s.StartMinimized;
         MinimizeToTrayToggle.IsChecked = _s.MinimizeToTrayOnClose;
         UpdateNotificationsToggle.IsChecked = _s.AutoCheckForUpdates;
@@ -139,10 +140,19 @@ public partial class SettingsView : UserControl
         BackupFolderBox.Text = BackupService.GetEffectiveDirectory(_s);
         BackupFolderErrorLbl.Visibility = Visibility.Collapsed;
         BackupFeedbackLbl.Visibility = Visibility.Collapsed;
+        // UpdateTexts also refreshes the pause banner and the backup state.
         UpdateTexts();
-        UpdatePauseUiState();
-        UpdateBackupUiState();
         _loading = false;
+    }
+
+    /// <summary>The task lookup (COM, schtasks) can take seconds, so it runs off the UI thread.</summary>
+    private async Task RefreshStartupToggleAsync()
+    {
+        var shown = StartupToggle.IsChecked;
+        var enabled = await Task.Run(StartupHelper.IsStartupEnabled);
+        if (StartupToggle.IsChecked != shown) return; // the user clicked meanwhile
+        StartupToggle.IsChecked = enabled;
+        UpdateStartupTogglesState();
     }
 
     public void NotifyBackupStatusChanged()
@@ -1036,12 +1046,12 @@ public partial class SettingsView : UserControl
         var result = mw.CreateManualBackupFromSettings();
         if (result.Success && !string.IsNullOrWhiteSpace(result.FilePath))
         {
-            BackupFeedbackLbl.Foreground = (WpfBrush)FindResource("BadgeAllowFgBrush");
+            BackupFeedbackLbl.SetResourceReference(TextBlock.ForegroundProperty, "BadgeAllowFgBrush");
             BackupFeedbackLbl.Text = string.Format(Strings.T("BackupCreatedMsg"), Path.GetFileName(result.FilePath));
         }
         else
         {
-            BackupFeedbackLbl.Foreground = (WpfBrush)FindResource("BadgeWarnFgBrush");
+            BackupFeedbackLbl.SetResourceReference(TextBlock.ForegroundProperty, "BadgeWarnFgBrush");
             BackupFeedbackLbl.Text = string.Format(Strings.T("BackupCreateFailedMsg"), result.ErrorMessage ?? "");
         }
 
@@ -1058,7 +1068,7 @@ public partial class SettingsView : UserControl
         {
             if (!mw.RestoreFromBackup(dlg.SelectedDocument, dlg.RestoreRules, dlg.RestoreSettings)) return;
             LoadCurrentSettings();
-            BackupFeedbackLbl.Foreground = (WpfBrush)FindResource("BadgeAllowFgBrush");
+            BackupFeedbackLbl.SetResourceReference(TextBlock.ForegroundProperty, "BadgeAllowFgBrush");
             BackupFeedbackLbl.Text = Strings.T("BackupRestoredSuccess");
             BackupFeedbackLbl.Visibility = Visibility.Visible;
         }

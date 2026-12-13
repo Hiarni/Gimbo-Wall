@@ -275,7 +275,6 @@ public static class PopupWindowHelper
             .Where(w => w != currentWindow && w.IsVisible && (
                 (w is PromptStackWindow psw && !psw.IsPreview) ||
                 w is AppInfoToast ||
-                w is FirstActivityToast ||
                 w is AutoBlockToast))
             .ToList();
 

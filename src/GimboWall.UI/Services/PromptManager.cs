@@ -17,6 +17,8 @@ public class PromptManager
     private PromptStackWindow? _activeStack;
     private readonly HashSet<string> _pendingKeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTime> _snoozeUntil = new(StringComparer.OrdinalIgnoreCase);
+    // Answered, but the verdict is not stored yet: a blocked retry in between must not ask again.
+    private readonly HashSet<string> _deciding = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _verdictGate = new(1, 1);
 
     /// <summary>
@@ -52,7 +54,7 @@ public class PromptManager
                     if (DateTime.UtcNow < until) return;
                     _snoozeUntil.Remove(key);
                 }
-                if (!_pendingKeys.Add(key)) return;
+                if (_deciding.Contains(key) || !_pendingKeys.Add(key)) return;
 
                 AutoBlockToast.CloseAll();
 
@@ -108,6 +110,8 @@ public class PromptManager
 
         var ev = card.Event;
         var alsoInbound = card.AlsoInbound;
+        var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+        _deciding.Add(key);
         Task.Run(async () =>
         {
             // One verdict at a time: "allow all" must not race N rule writes against each other.
@@ -146,6 +150,7 @@ public class PromptManager
             finally
             {
                 _verdictGate.Release();
+                _ = dispatcher.BeginInvoke(() => _deciding.Remove(key));
             }
         });
     }
@@ -170,6 +175,8 @@ public class PromptManager
 
     private static bool IsStillUndecided(FirewallService svc, ConnectionEvent ev)
     {
+        // Off, Killswitch or BlockAll: no prompt, and an allow there would write a permanent rule.
+        if (!svc.IsMasterOn || svc.Mode != FirewallMode.Ask) return false;
         if (svc.Store.TryGet(ev.AppPath, out var rule) && !rule.AsksFor(ev.Direction)) return false;
         if (svc.TryGetSession(ev.AppPath, ev.ProcessId, out _)) return false;
         try
@@ -192,21 +199,5 @@ public class PromptManager
     public void DismissPreview()
     {
         PromptStackWindow.DismissPreview();
-    }
-
-    public void CloseAll()
-    {
-        var app = Application.Current;
-        if (app == null) return;
-
-        app.Dispatcher.BeginInvoke(() =>
-        {
-            if (_activeStack != null)
-            {
-                _activeStack.DismissAll();
-                _activeStack = null;
-            }
-            _pendingKeys.Clear();
-        });
     }
 }

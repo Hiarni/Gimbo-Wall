@@ -173,10 +173,6 @@ public partial class MainWindow : Window
     private readonly GlobalHotkeyService _hotkeys = new();
     private IntPtr _windowHandle;
 
-    private static readonly SolidColorBrush UpdateNormalBgBrush = new(System.Windows.Media.Color.FromRgb(0x1D, 0x26, 0x36));
-    private static readonly SolidColorBrush UpdateNormalBorderBrush = new(System.Windows.Media.Color.FromRgb(0x2D, 0x3A, 0x4E));
-    private static readonly SolidColorBrush UpdateHoverBgBrush = new(System.Windows.Media.Color.FromRgb(0x25, 0x32, 0x46));
-    private static readonly SolidColorBrush UpdateHoverBorderBrush = new(System.Windows.Media.Color.FromRgb(0x3B, 0x4E, 0x6E));
     private static readonly Geometry PauseGeometry = Geometry.Parse("M 6 4 H 8 V 16 H 6 Z M 12 4 H 14 V 16 H 12 Z");
     private static readonly Geometry PlayGeometry = Geometry.Parse("M 7 4 L 17 10 L 7 16 Z");
 
@@ -188,10 +184,6 @@ public partial class MainWindow : Window
 
     static MainWindow()
     {
-        UpdateNormalBgBrush.Freeze();
-        UpdateNormalBorderBrush.Freeze();
-        UpdateHoverBgBrush.Freeze();
-        UpdateHoverBorderBrush.Freeze();
         PauseGeometry.Freeze();
         PlayGeometry.Freeze();
     }
@@ -252,30 +244,10 @@ public partial class MainWindow : Window
         RefreshLanguage();
         if (App.Settings.FirewallEnabled)
         {
-            _isEnabling = true;
-            Task.Run(() =>
+            EnableInBackground(App.Settings.FirewallMode, ok =>
             {
-                var ok = false;
-                try
-                {
-                    ok = _svc.Enable(App.Settings.FirewallMode);
-                }
-                catch (Exception ex)
-                {
-                    App.LogError("Enable", ex);
-                }
-                finally
-                {
-                    _isEnabling = false;
-                }
-                if (!ok && _svc.OwnedByAnotherHost)
-                {
-                    Dispatcher.BeginInvoke(StartOwnershipRetry);
-                }
-                else
-                {
-                    Dispatcher.BeginInvoke(UpdateStatus);
-                }
+                if (!ok && _svc.OwnedByAnotherHost) StartOwnershipRetry();
+                else UpdateStatus();
             });
         }
         UpdateStatus();
@@ -339,8 +311,9 @@ public partial class MainWindow : Window
             {
                 // Only the owner of the engine persists the protection state. The Windows
                 // service keeps enforcing the last state the user chose.
+                // The mode is not taken from the engine: it stays Ask until an enable has
+                // run, the setting is the source of truth (the mode selector saves it).
                 App.Settings.FirewallEnabled = _svc.IsMasterOn;
-                App.Settings.FirewallMode = _svc.Mode;
                 App.Settings.Save();
             }
             if (!_svc.Disable())
@@ -604,7 +577,7 @@ public partial class MainWindow : Window
         }
 
         UpdateExpanderHeaders();
-        var m = IndexFromMode(_svc.Mode);
+        var m = IndexFromMode(App.Settings.FirewallMode);
         _loading = true;
         ModeBox.Items.Clear();
         ModeBox.Items.Add(new ComboBoxItem { Content = Strings.T("ModeAsk"), Tag = Strings.T("ModeAskShort") });
@@ -734,7 +707,9 @@ public partial class MainWindow : Window
                 if (App.Settings.FirewallEnabled)
                 {
                     if (!_svc.IsMasterOn)
-                        _svc.Enable(App.Settings.FirewallMode);
+                    {
+                        if (!_isEnabling) EnableInBackground(App.Settings.FirewallMode, _ => UpdateStatus());
+                    }
                     else if (_svc.Mode != App.Settings.FirewallMode)
                         _svc.SetMode(App.Settings.FirewallMode);
                 }
@@ -853,7 +828,8 @@ public partial class MainWindow : Window
 
     private void OnAskConnection(ConnectionEvent ev)
     {
-        RememberLastRemote(ev, isBlocked: false);
+        // Raised on the monitor thread: the remote maps are only touched on the UI thread.
+        Dispatcher.BeginInvoke(() => RememberLastRemote(ev, isBlocked: false));
         AppInfoMonitorService.Instance.CheckApp(ev.AppPath);
         PromptManager.Instance.Enqueue(ev);
     }
@@ -1094,8 +1070,8 @@ public partial class MainWindow : Window
     {
         if (UpdateBtnBorder == null || UpdateTextWrapper == null || UpdateBtnText == null) return;
 
-        UpdateBtnBorder.Background = UpdateHoverBgBrush;
-        UpdateBtnBorder.BorderBrush = UpdateHoverBorderBrush;
+        UpdateBtnBorder.SetResourceReference(Border.BackgroundProperty, "SelectionBgBrush");
+        UpdateBtnBorder.SetResourceReference(Border.BorderBrushProperty, "BorderLightBrush");
 
         UpdateBtnText.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
         double targetWidth = Math.Ceiling(UpdateBtnText.DesiredSize.Width) + 17;
@@ -1117,8 +1093,8 @@ public partial class MainWindow : Window
     {
         if (UpdateBtnBorder == null || UpdateTextWrapper == null) return;
 
-        UpdateBtnBorder.Background = UpdateNormalBgBrush;
-        UpdateBtnBorder.BorderBrush = UpdateNormalBorderBrush;
+        UpdateBtnBorder.SetResourceReference(Border.BackgroundProperty, "CardSecondaryBrush");
+        UpdateBtnBorder.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
 
         var widthAnim = new DoubleAnimation(0.0, TimeSpan.FromMilliseconds(180))
         {
@@ -1184,21 +1160,21 @@ public partial class MainWindow : Window
             RulesLoadingBar.Visibility = Visibility.Visible;
         }
 
-        var storeRules = _svc.Store.All.ToList();
-        _all = storeRules;
-
-        var sortBy = _sortBy;
-        var sortAsc = _sortAsc;
-        var countryFilter = _countryFilter;
-        var lastRemoteDict = new Dictionary<string, string>(_lastRemoteByApp, StringComparer.OrdinalIgnoreCase);
-        var recentCountriesDict = new Dictionary<string, List<string>>(_recentCountriesByApp.Count, StringComparer.OrdinalIgnoreCase);
-        foreach (var kvp in _recentCountriesByApp)
-        {
-            recentCountriesDict[kvp.Key] = new List<string>(kvp.Value);
-        }
-
         try
         {
+            var storeRules = _svc.Store.All.ToList();
+            _all = storeRules;
+
+            var sortBy = _sortBy;
+            var sortAsc = _sortAsc;
+            var countryFilter = _countryFilter;
+            var lastRemoteDict = new Dictionary<string, string>(_lastRemoteByApp, StringComparer.OrdinalIgnoreCase);
+            var recentCountriesDict = new Dictionary<string, List<string>>(_recentCountriesByApp.Count, StringComparer.OrdinalIgnoreCase);
+            foreach (var kvp in _recentCountriesByApp)
+            {
+                recentCountriesDict[kvp.Key] = new List<string>(kvp.Value);
+            }
+
             var (blockedRows, allowedRows) = await Task.Run(() =>
             {
                 var last = LastRemoteByApp();
@@ -1382,15 +1358,23 @@ public partial class MainWindow : Window
                     return sortAsc ? items.OrderBy(key) : items.OrderByDescending(key);
                 }
 
-                var blocked = SortRules(q.Where(r => r.Verdict == Verdict.Block)).Select(r => ToRow(r, last)).ToList();
-                var allowed = SortRules(q.Where(r => r.Verdict == Verdict.Allow)).Select(r => ToRow(r, last)).ToList();
+                var blocked = SortRules(q.Where(r => r.Verdict == Verdict.Block)).Select(r => ToRow(r, last, recentCountriesDict, countryFilter)).ToList();
+                var allowed = SortRules(q.Where(r => r.Verdict == Verdict.Allow)).Select(r => ToRow(r, last, recentCountriesDict, countryFilter)).ToList();
                 return (blocked, allowed);
             });
 
             if (gen != _refreshGeneration) return;
 
+            // The new rows replace the old ones: keep the selected app selected (Ctrl+C copies it).
+            var selectedPath = ((AllowedGrid.SelectedItem ?? BlockedGrid.SelectedItem) as AppRuleRow)?.AppPath;
             BlockedGrid.ItemsSource = blockedRows;
             AllowedGrid.ItemsSource = allowedRows;
+            if (selectedPath != null)
+            {
+                bool Same(AppRuleRow r) => string.Equals(r.AppPath, selectedPath, StringComparison.OrdinalIgnoreCase);
+                if (allowedRows.FirstOrDefault(Same) is { } a) AllowedGrid.SelectedItem = a;
+                else if (blockedRows.FirstOrDefault(Same) is { } b) BlockedGrid.SelectedItem = b;
+            }
             UpdateExpanderHeaders();
 
             if (CountryFilterChip != null && CountryFilterChipText != null)
@@ -1527,7 +1511,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private AppRuleRow ToRow(AppRule rule, Dictionary<string, string> last)
+    private static AppRuleRow ToRow(AppRule rule, Dictionary<string, string> last, Dictionary<string, List<string>> recentCountries, string? countryFilter)
     {
         string? ip = null;
         if (!last.TryGetValue(rule.AppPath, out ip))
@@ -1557,10 +1541,10 @@ public partial class MainWindow : Window
         }
 
         var norm = AppRule.Normalize(rule.AppPath);
-        _recentCountriesByApp.TryGetValue(norm, out var recentList);
-        var isFilterActive = !string.IsNullOrEmpty(_countryFilter) &&
-            ((geo.HasCountry && string.Equals(_countryFilter, geo.Iso2, StringComparison.OrdinalIgnoreCase)) ||
-             (recentList != null && recentList.Any(c => string.Equals(c, _countryFilter, StringComparison.OrdinalIgnoreCase))));
+        recentCountries.TryGetValue(norm, out var recentList);
+        var isFilterActive = !string.IsNullOrEmpty(countryFilter) &&
+            ((geo.HasCountry && string.Equals(countryFilter, geo.Iso2, StringComparison.OrdinalIgnoreCase)) ||
+             (recentList != null && recentList.Any(c => string.Equals(c, countryFilter, StringComparison.OrdinalIgnoreCase))));
 
         var row = new AppRuleRow
         {
@@ -1705,17 +1689,46 @@ public partial class MainWindow : Window
     /// <summary>
     /// Retries to take over the engine while the Windows service still owns it.
     /// The service steps aside as soon as it detects this window, so the takeover
-    /// normally succeeds within a few seconds.
+    /// normally succeeds within a few seconds. No attempt limit: giving up would leave
+    /// the window saying "protected by the service" while nobody enforces anything.
     /// </summary>
+    /// <summary>
+    /// The saved allow rules are re-created before the default-deny starts, which takes
+    /// a few seconds with a large rule set: the enable runs in the background while the
+    /// UI shows the enabling state, then <paramref name="onDone"/> runs on the UI thread.
+    /// </summary>
+    private void EnableInBackground(FirewallMode mode, Action<bool> onDone)
+    {
+        _isEnabling = true;
+        UpdateStatus();
+        Task.Run(() =>
+        {
+            var ok = false;
+            try
+            {
+                ok = _svc.Enable(mode);
+            }
+            catch (Exception ex)
+            {
+                App.LogError("Enable", ex);
+            }
+            finally
+            {
+                _isEnabling = false;
+            }
+            Dispatcher.BeginInvoke(() => onDone(ok));
+        });
+    }
+
     private void StartOwnershipRetry()
     {
         _ = Task.Run(async () =>
         {
-            for (var attempt = 0; attempt < 30; attempt++)
+            while (true)
             {
                 await Task.Delay(TimeSpan.FromSeconds(2));
 
-                if (!App.Settings.FirewallEnabled) return;
+                if (!App.Settings.FirewallEnabled || _svc.IsEnabled) return;
                 if (_svc.Enable(App.Settings.FirewallMode))
                 {
                     _ = Dispatcher.BeginInvoke(() =>
@@ -1954,7 +1967,7 @@ public partial class MainWindow : Window
         }
 
         FirewallPauseBtnIcon.Data = _isFirewallChartPaused ? PlayGeometry : PauseGeometry;
-        FirewallPauseBtnIcon.Fill = _isFirewallChartPaused ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("SubTextBrush");
+        FirewallPauseBtnIcon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, _isFirewallChartPaused ? "AccentBrush" : "SubTextBrush");
         FirewallPauseChartBtn.ToolTip = _isFirewallChartPaused ? Strings.T("ChartResumeTooltip") : Strings.T("ChartPauseTooltip");
     }
 
@@ -1974,45 +1987,21 @@ public partial class MainWindow : Window
         }
         if (MasterToggle.IsChecked == true)
         {
-            var m = ModeFromIndex(ModeBox.SelectedIndex);
-
-            // The saved allow rules are re-created before the default-deny starts,
-            // which takes a few seconds with a large rule set: the enable runs in the
-            // background while the UI shows the enabling state.
-            _isEnabling = true;
-            UpdateStatus();
-            Task.Run(() =>
+            EnableInBackground(App.Settings.FirewallMode, ok =>
             {
-                var ok = false;
-                try
+                // Only a successful enable is reported and persisted as the intent the
+                // next start enables from; on failure the toggle falls back to off.
+                if (ok)
                 {
-                    ok = _svc.Enable(m);
-                }
-                catch (Exception ex)
-                {
-                    App.LogError("Enable", ex);
-                }
-                finally
-                {
-                    _isEnabling = false;
-                }
-                Dispatcher.BeginInvoke(() =>
-                {
-                    // Only a successful enable is reported and persisted as the intent the
-                    // next start enables from; on failure the toggle falls back to off.
-                    if (ok)
+                    App.Settings.FirewallEnabled = true;
+                    App.Settings.Save();
+                    _notifications.PurgeObsoleteProtectionOffNotifications();
+                    if (App.Settings.ToastProtectionEventsEnabled)
                     {
-                        App.Settings.FirewallEnabled = true;
-                        App.Settings.FirewallMode = m;
-                        App.Settings.Save();
-                        _notifications.PurgeObsoleteProtectionOffNotifications();
-                        if (App.Settings.ToastProtectionEventsEnabled)
-                        {
-                            AppInfoToast.ShowToast(Strings.T("NotifProtectionOn"), Strings.T("NotifProtectionOnDesc"), appPath: null, ToastBadgeType.Success);
-                        }
+                        AppInfoToast.ShowToast(Strings.T("NotifProtectionOn"), Strings.T("NotifProtectionOnDesc"), appPath: null, ToastBadgeType.Success);
                     }
-                    UpdateStatus();
-                });
+                }
+                UpdateStatus();
             });
             return;
         }
@@ -2032,7 +2021,6 @@ public partial class MainWindow : Window
             AppInfoToast.ShowToast(Strings.T("NotifProtectionOffTitle"), Strings.T("NotifProtectionOffDesc"), appPath: null, ToastBadgeType.Warning);
         }
         App.Settings.FirewallEnabled = _svc.IsMasterOn;
-        App.Settings.FirewallMode = _svc.Mode;
         App.Settings.Save();
         UpdateStatus();
     }
@@ -2139,15 +2127,7 @@ public partial class MainWindow : Window
             query = $"{exeName} {displayName}";
         }
 
-        try
-        {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = $"https://www.google.com/search?q={Uri.EscapeDataString(query)}",
-                UseShellExecute = true
-            });
-        }
-        catch { }
+        ShellOpen.Url($"https://www.google.com/search?q={Uri.EscapeDataString(query)}");
     }
 
     private void QuickSearch_Click(object sender, RoutedEventArgs e)
@@ -2176,10 +2156,25 @@ public partial class MainWindow : Window
         var dlg = new EditRuleDialog(rule, geo, initialList) { Owner = this };
         if (dlg.ShowDialog() == true)
         {
-            _svc.UpdateRule(rule.AppPath, dlg.InboundVerdict, dlg.OutboundVerdict);
+            // The rule may have expired or been revoked while the dialog was open: it is
+            // not re-created. Otherwise its expiry and undecided directions are kept.
+            if (_svc.Store.TryGet(rule.AppPath, out var cur))
+            {
+                var (inUndecided, outUndecided) = UndecidedAfterEdit(cur, dlg.InboundVerdict, dlg.OutboundVerdict);
+                _svc.UpdateRule(rule.AppPath, dlg.InboundVerdict, dlg.OutboundVerdict, expiresUtc: cur.ExpiresUtc,
+                    inboundUndecided: inUndecided, outboundUndecided: outUndecided);
+            }
             RefreshRules(SearchBox.Text);
         }
     }
+
+    /// <summary>
+    /// A direction nobody decided yet (it asks on its first attempt) stays undecided when the
+    /// edit dialog leaves it at its effective verdict. Legacy both-way rules never ask.
+    /// </summary>
+    internal static (bool Inbound, bool Outbound) UndecidedAfterEdit(AppRule cur, Verdict inbound, Verdict outbound) =>
+        (cur.InboundVerdict == null && cur.Direction != Direction.Both && inbound == cur.EffectiveInboundVerdict,
+         cur.OutboundVerdict == null && cur.Direction != Direction.Both && outbound == cur.EffectiveOutboundVerdict);
 
     private void QuickEdit_Click(object sender, RoutedEventArgs e)
     {
@@ -2478,14 +2473,7 @@ public partial class MainWindow : Window
         MenuToggleHelper.Toggle(MoreBtn);
     }
 
-    private static void OpenExternalUrl(string url)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-        }
-        catch { }
-    }
+    private static void OpenExternalUrl(string url) => ShellOpen.Url(url);
 
     private void RefreshRules_Click(object sender, RoutedEventArgs e)
         => RefreshRules(SearchBox.Text);
@@ -3007,6 +2995,11 @@ public partial class MainWindow : Window
         {
             RefreshRules(text);
         }
+        else if (_pendingFilter is { Length: >= 2 })
+        {
+            // Back to one char: the longer filter no longer applies, show the full list.
+            RefreshRules("");
+        }
     }
 
     private void SelectAndFocusRow(System.Windows.Controls.DataGrid grid, int index)
@@ -3222,7 +3215,12 @@ public partial class MainWindow : Window
 
         if ((key == System.Windows.Input.Key.Space || key == System.Windows.Input.Key.P) && modifiers == ModifierKeys.None)
         {
-            if (e.OriginalSource is not System.Windows.Controls.Primitives.TextBoxBase &&
+            // Space belongs to a focused button, switch, checkbox, list or grid row.
+            var spaceOwned = key == System.Windows.Input.Key.Space &&
+                e.OriginalSource is System.Windows.Controls.Primitives.ButtonBase or Selector or ListBoxItem
+                    or System.Windows.Controls.DataGridCell or DataGridRow;
+            if (!spaceOwned &&
+                e.OriginalSource is not System.Windows.Controls.Primitives.TextBoxBase &&
                 e.OriginalSource is not System.Windows.Controls.PasswordBox)
             {
                 if (CurrentTab == MainTab.Firewall)

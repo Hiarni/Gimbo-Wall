@@ -46,6 +46,18 @@ public static class RealFirewall
     /// </summary>
     private static readonly object _ruleLock = new();
 
+    /// <summary>
+    /// Set while an engine in this process owns the firewall. Checked under <see cref="_ruleLock"/>,
+    /// so a rule change still in flight cannot re-add a rule after Disable removed them all.
+    /// </summary>
+    private static bool _active;
+
+    /// <summary>Stops all later per-application rule writes of this process.</summary>
+    internal static void Deactivate()
+    {
+        lock (_ruleLock) _active = false;
+    }
+
     public static bool IsAdmin => new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
 
     /// <summary>
@@ -84,7 +96,10 @@ public static class RealFirewall
     /// </summary>
     /// <param name="provisionRules">Re-creates the application allow rules that must be in place before the default-deny starts.</param>
     public static bool TryEnableBlockAll(Action? provisionRules = null)
-        => EnableDefaultDeny(PrepareDefaultDenyRules, provisionRules ?? (() => { }), ApplyDefaultDenyPolicy);
+    {
+        lock (_ruleLock) _active = true;
+        return EnableDefaultDeny(PrepareDefaultDenyRules, provisionRules ?? (() => { }), ApplyDefaultDenyPolicy);
+    }
 
     /// <summary>
     /// Enable sequence with injectable steps so the ordering is covered by tests.
@@ -123,7 +138,10 @@ public static class RealFirewall
         return true;
     }
 
-    /// <summary>Switches every profile to "block inbound, block outbound".</summary>
+    /// <summary>
+    /// Switches every profile on and to "block inbound, block outbound". Returns false when
+    /// that does not really filter, e.g. Group Policy keeps the firewall off.
+    /// </summary>
     internal static bool ApplyDefaultDenyPolicy()
     {
         if (!IsAdmin) return false;
@@ -142,7 +160,30 @@ public static class RealFirewall
             Debug.WriteLine("RealFirewall: unable to switch the firewall policy to default-deny.");
             return false;
         }
+        if (policy != null && !IsFilterEffective(policy))
+        {
+            Debug.WriteLine("RealFirewall: the firewall stays off or Group Policy overrides the local settings.");
+            return false;
+        }
         return true;
+    }
+
+    /// <summary>NET_FW_MODIFY_STATE_GP_OVERRIDE: local rules and settings have no effect in the current profile.</summary>
+    private const int ModifyStateGpOverride = 1;
+
+    /// <summary>
+    /// The firewall is on in every profile and the local settings count. An unreadable policy
+    /// counts as effective, like in <see cref="RestoreIfTampered(bool, out bool)"/>.
+    /// </summary>
+    internal static bool IsFilterEffective(dynamic policy)
+    {
+        try
+        {
+            foreach (var p in ManagedProfiles)
+                if (!Convert.ToBoolean(policy.FirewallEnabled[p])) return false;
+            return Convert.ToInt32(policy.LocalPolicyModifyState) != ModifyStateGpOverride;
+        }
+        catch { return true; }
     }
 
     private static void CaptureOriginalActions(dynamic policy)
@@ -176,10 +217,12 @@ public static class RealFirewall
     internal static (int Outbound, int Inbound) ResolveRestoredActions(int? capturedOutbound, int? capturedInbound)
         => (ActionAllow, capturedInbound ?? ActionBlock);
 
-    private static void ApplyProfileActions(dynamic policy, int outbound, int inbound)
+    internal static void ApplyProfileActions(dynamic policy, int outbound, int inbound)
     {
         foreach (var profile in ManagedProfiles)
         {
+            // A default-deny on a profile that is switched off filters nothing.
+            try { policy.FirewallEnabled[profile] = true; } catch { }
             try { policy.DefaultOutboundAction[profile] = outbound; } catch { }
             try { policy.DefaultInboundAction[profile] = inbound; } catch { }
         }
@@ -192,6 +235,7 @@ public static class RealFirewall
     /// </summary>
     public static bool Disable()
     {
+        Deactivate();
         if (!IsAdmin) return false;
 
         var restored = false;
@@ -354,33 +398,38 @@ public static class RealFirewall
 
     /// <summary>
     /// Self-check: puts the default-deny (and the killswitch) back when something outside
-    /// Gimbo Wall changed it. Returns true when it had to. A policy that cannot be read
-    /// counts as unchanged, so a COM hiccup never raises a false alarm.
+    /// Gimbo Wall changed it. Returns true when it had to; <paramref name="blocking"/> is false
+    /// when the restore did not take (Group Policy keeps the firewall off).
     /// </summary>
-    internal static bool RestoreIfTampered(bool killswitch)
+    internal static bool RestoreIfTampered(bool killswitch, out bool blocking)
     {
-        if (!IsAdmin || GetFwPolicy() is not { } policy) return false;
-        bool tampered;
-        try
-        {
-            tampered = false;
-            foreach (var p in ManagedProfiles)
-                if (Convert.ToInt32(policy.DefaultOutboundAction[p]) != ActionBlock) tampered = true;
-            if (killswitch && !tampered)
-            {
-                foreach (var name in new[] { "GimboWall-Killswitch-BlockAll-Out", "GimboWall-Killswitch-BlockAll-In" })
-                {
-                    try { if (!Convert.ToBoolean(policy.Rules.Item(name).Enabled)) tampered = true; }
-                    catch { tampered = true; } // Item throws when the rule was deleted
-                }
-            }
-        }
-        catch { return false; }
-
-        if (!tampered) return false;
-        ApplyDefaultDenyPolicy();
+        blocking = true;
+        if (!IsAdmin || GetFwPolicy() is not { } policy || !IsTampered(policy, killswitch)) return false;
+        blocking = ApplyDefaultDenyPolicy();
         if (killswitch) SetKillswitch(true);
         return true;
+    }
+
+    /// <summary>
+    /// A profile switched off or allowing outbound, or a killswitch rule gone. A policy that
+    /// cannot be read counts as unchanged, so a COM hiccup never raises a false alarm.
+    /// </summary>
+    internal static bool IsTampered(dynamic policy, bool killswitch)
+    {
+        try
+        {
+            foreach (var p in ManagedProfiles)
+                if (Convert.ToInt32(policy.DefaultOutboundAction[p]) != ActionBlock
+                    || !Convert.ToBoolean(policy.FirewallEnabled[p])) return true;
+            if (!killswitch) return false;
+            foreach (var name in new[] { "GimboWall-Killswitch-BlockAll-Out", "GimboWall-Killswitch-BlockAll-In" })
+            {
+                try { if (!Convert.ToBoolean(policy.Rules.Item(name).Enabled)) return true; }
+                catch { return true; } // Item throws when the rule was deleted
+            }
+            return false;
+        }
+        catch { return false; }
     }
 
     /// <summary>All Windows Firewall rules in one pass (expensive over COM), or null when unreadable.</summary>
@@ -449,9 +498,11 @@ public static class RealFirewall
             var dir = AppDomain.CurrentDomain.BaseDirectory;
             if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
             {
-                foreach (var exe in Directory.GetFiles(dir, "GimboWall*.exe"))
+                // Only our own two programs: any other GimboWall*.exe dropped next to them would get through.
+                foreach (var name in new[] { "GimboWall.exe", "GimboWall.Service.exe" })
                 {
-                    ApplySingleAllow(exe);
+                    var exe = Path.Combine(dir, name);
+                    if (File.Exists(exe)) ApplySingleAllow(exe);
                 }
             }
         }
@@ -578,6 +629,7 @@ public static class RealFirewall
         var paths = GetCompanionBinaries(appPath);
         lock (_ruleLock)
         {
+            if (!_active) return;
             foreach (var p in paths)
             {
                 ApplySingleCustomRule(p, inVerdict, outVerdict);
@@ -609,6 +661,7 @@ public static class RealFirewall
             var allowIn = RuleName("Allow", appPath, inbound: true);
             var blockOut = RuleName("Block", appPath, inbound: false);
             var blockIn = RuleName("Block", appPath, inbound: true);
+            var bareBlock = !IsSharedServiceHost(appPath);
 
             if (outVerdict == Verdict.Allow)
             {
@@ -618,7 +671,8 @@ public static class RealFirewall
             else
             {
                 RemoveRule(allowOut);
-                AddAppRule(blockOut, appPath, outbound: true, allow: false);
+                if (bareBlock) AddAppRule(blockOut, appPath, outbound: true, allow: false);
+                else RemoveRule(blockOut);
             }
 
             if (inVerdict == Verdict.Allow)
@@ -629,10 +683,29 @@ public static class RealFirewall
             else
             {
                 RemoveRule(allowIn);
-                AddAppRule(blockIn, appPath, outbound: false, allow: false);
+                if (bareBlock) AddAppRule(blockIn, appPath, outbound: false, allow: false);
+                else RemoveRule(blockIn);
             }
         }
         catch (Exception ex) { Debug.WriteLine(ex); }
+    }
+
+    /// <summary>
+    /// Hosts of many Windows services. A block rule on the bare path beats the narrow
+    /// service-bound core rules (DNS, DHCP, NTP) and inbound RDP, so they are never
+    /// blocked or held: without an allow rule the default-deny blocks them anyway.
+    /// </summary>
+    internal static bool IsSharedServiceHost(string? appPath)
+    {
+        if (string.IsNullOrEmpty(appPath)) return false;
+        if (appPath.Equals("System", StringComparison.OrdinalIgnoreCase)) return true;
+        try
+        {
+            var full = Path.GetFullPath(appPath);
+            return full.Equals(SvchostPath, StringComparison.OrdinalIgnoreCase)
+                || full.Equals(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86), "svchost.exe"), StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return false; }
     }
 
     private static void ApplyPackageRuleWithDirection(string pfn, Verdict inVerdict, Verdict outVerdict)
@@ -677,10 +750,11 @@ public static class RealFirewall
     /// </summary>
     public static void HoldApp(string appPath, int pid = 0)
     {
-        if (!IsAdmin) return;
+        if (!IsAdmin || IsSharedServiceHost(appPath)) return;
         ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
         lock (_ruleLock)
         {
+            if (!_active) return;
             if (!string.IsNullOrEmpty(pfn))
                 ApplyPackageBlock(pfn);
             ApplySingleBlock(appPath);
@@ -728,36 +802,40 @@ public static class RealFirewall
     /// </summary>
     public static int RemoveOwnedRules()
     {
-        var removed = 0;
-        try
+        // Under the rule lock: a rule change still in flight would otherwise re-add its rule afterwards.
+        lock (_ruleLock)
         {
-            var policy = GetFwPolicy();
-            if (policy != null)
+            var removed = 0;
+            try
             {
-                var names = new List<string>();
-                foreach (dynamic rule in policy.Rules)
+                var policy = GetFwPolicy();
+                if (policy != null)
                 {
-                    try
+                    var names = new List<string>();
+                    foreach (dynamic rule in policy.Rules)
                     {
-                        var name = (string?)rule.Name;
-                        if (IsRemovableOwnedRule(name))
-                            names.Add(name!);
+                        try
+                        {
+                            var name = (string?)rule.Name;
+                            if (IsRemovableOwnedRule(name))
+                                names.Add(name!);
+                        }
+                        catch { }
                     }
-                    catch { }
-                }
-                foreach (var name in names)
-                {
-                    try { policy.Rules.Remove(name); removed++; } catch { }
+                    foreach (var name in names)
+                    {
+                        try { policy.Rules.Remove(name); removed++; } catch { }
+                    }
                 }
             }
-        }
-        catch (Exception ex) { Debug.WriteLine(ex); }
+            catch (Exception ex) { Debug.WriteLine(ex); }
 
-        if (removed == 0)
-        {
-            removed = RemoveOwnedRulesViaPowerShell();
+            if (removed == 0)
+            {
+                removed = RemoveOwnedRulesViaPowerShell();
+            }
+            return removed;
         }
-        return removed;
     }
 
     /// <summary>
@@ -1048,7 +1126,7 @@ public static class RealFirewall
             catch { }
         }
 
-        if (appPath.IndexOf(@"\Microsoft\Windows Defender\Platform\", StringComparison.OrdinalIgnoreCase) >= 0)
+        if (Rules.RuleStore.IsUnder(appPath, Rules.RuleStore.DefenderPlatformRoot))
         {
             try
             {

@@ -254,8 +254,9 @@ public static partial class BackupService
             if (doc?.Payload == null || (doc.Payload.Rules == null && doc.Payload.Settings == null))
                 return new BackupLoadResult { Success = false, ErrorKey = "BackupErrInvalidFormat" };
 
-            doc.Payload.Rules ??= new List<AppRule>();
-            doc.Payload.Rules = doc.Payload.Rules
+            if (!TryGetPropertyIgnoreCase(payloadEl, "rules", out var rulesEl) || rulesEl.ValueKind != JsonValueKind.Array)
+                doc.Payload.Rules = null;
+            else doc.Payload.Rules = (doc.Payload.Rules ?? new List<AppRule>())
                 .Where(r => r != null && !string.IsNullOrWhiteSpace(r.AppPath))
                 .ToList();
 
@@ -299,8 +300,8 @@ public static partial class BackupService
                         FileName = fi.Name,
                         CreatedUtc = doc.CreatedUtc,
                         Reason = doc.Reason,
-                        TotalRules = doc.Summary?.TotalRules ?? doc.Payload.Rules.Count,
-                        AllowedCount = doc.Summary?.AllowedCount ?? doc.Payload.Rules.Count(r => r.EffectiveOutboundVerdict == Verdict.Allow || r.EffectiveInboundVerdict == Verdict.Allow),
+                        TotalRules = doc.Summary?.TotalRules ?? doc.Payload.Rules?.Count ?? 0,
+                        AllowedCount = doc.Summary?.AllowedCount ?? (doc.Payload.Rules ?? []).Count(r => r.EffectiveOutboundVerdict == Verdict.Allow || r.EffectiveInboundVerdict == Verdict.Allow),
                         BlockedCount = doc.Summary?.BlockedCount ?? 0,
                         FirewallMode = doc.Summary?.FirewallMode ?? doc.Payload.Settings?.FirewallMode ?? FirewallMode.Ask,
                         SizeBytes = fi.Length,
@@ -426,6 +427,15 @@ public static partial class BackupService
             clone.TrafficWidgetBoundsSaved = false;
             clone.TrafficWidgetLeft = 0;
             clone.TrafficWidgetTop = 0;
+            clone.TrafficWidgetVisible = false;
+            clone.TrafficWidgetCompactMode = false;
+            clone.TrafficWidgetShowGraph = false;
+            clone.TrafficWidgetShowSession = false;
+            clone.AllowedRulesExpanded = false;
+            clone.BlockedRulesExpanded = false;
+            clone.NotificationsSortBy = NotificationSortBy.Date;
+            clone.SkippedUpdateVersion = null;
+            clone.FirewallEnabled = false;
         }
 
         return clone;

@@ -192,7 +192,7 @@ public sealed class NotificationStore
         try
         {
             if (!System.IO.File.Exists(_path)) return;
-            var json = System.IO.File.ReadAllText(_path);
+            var json = AtomicFile.ReadAllTextRetrying(_path);
             var list = JsonSerializer.Deserialize<List<AppNotification>>(json);
             if (list == null) return;
             lock (_lock)

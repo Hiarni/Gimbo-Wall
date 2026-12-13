@@ -25,7 +25,7 @@ public sealed class FirewallModeConverter : JsonConverter<FirewallMode>
         if (reader.TokenType == JsonTokenType.String)
         {
             var text = reader.GetString();
-            if (Enum.TryParse<FirewallMode>(text, ignoreCase: true, out var parsed))
+            if (Enum.TryParse<FirewallMode>(text, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed))
                 return parsed;
         }
 

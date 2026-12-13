@@ -673,15 +673,7 @@ public partial class AppInfoToast : Window
     private static void SearchProcess(string? appPath)
     {
         if (string.IsNullOrWhiteSpace(appPath)) return;
-        try
-        {
-            var fn = Path.GetFileName(appPath);
-            Process.Start(new ProcessStartInfo("https://www.google.com/search?q=" + Uri.EscapeDataString($"{fn} process"))
-            {
-                UseShellExecute = true
-            });
-        }
-        catch { }
+        ShellOpen.Url("https://www.google.com/search?q=" + Uri.EscapeDataString($"{Path.GetFileName(appPath)} process"));
     }
 
     private static void CopyProcessPath(ToastCardEntry entry)

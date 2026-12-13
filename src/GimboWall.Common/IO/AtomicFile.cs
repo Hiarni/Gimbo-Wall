@@ -13,6 +13,20 @@ namespace GimboWall.Common.IO;
 /// </summary>
 public static class AtomicFile
 {
+    /// <summary>
+    /// Reads a state file, waiting out short sharing violations. Callers treat any failure as an
+    /// unreadable file and start over, so a file locked for a moment must not count as one.
+    /// shortcut: gives up after about 2 s, then the caller's corrupt-file path runs; make it a hard stop if that ever bites.
+    /// </summary>
+    public static string ReadAllTextRetrying(string path)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try { return File.ReadAllText(path); }
+            catch (IOException) when (attempt < 20 && File.Exists(path)) { Thread.Sleep(100); }
+        }
+    }
+
     public static void WriteAllText(string path, string contents, Encoding? encoding = null)
     {
         var enc = encoding ?? new UTF8Encoding(false);

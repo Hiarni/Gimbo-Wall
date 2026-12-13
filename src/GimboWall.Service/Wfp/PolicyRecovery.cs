@@ -124,6 +124,9 @@ public static class PolicyRecovery
             "    $age = (Get-Date) - (Get-Item $heartbeat).LastWriteTime",
             $"    if ($age.TotalMinutes -lt {HeartbeatMaxAge.TotalMinutes:0.##}) {{ exit 0 }}",
             "}",
+            // A stale heartbeat alone is no proof (sleep, clock jump): the owner holds this semaphore until it lets go or dies.
+            "$owner = $null",
+            $"try {{ if ([System.Threading.Semaphore]::TryOpenExisting('{Engine.EngineOwnership.DefaultName}', [ref]$owner)) {{ $owner.Dispose(); exit 0 }} }} catch {{ exit 0 }}",
             "netsh advfirewall set allprofiles firewallpolicy blockinbound,allowoutbound | Out-Null",
             "Get-NetFirewallRule -DisplayName 'GimboWall-Block-*' | Remove-NetFirewallRule",
             "Get-NetFirewallRule -DisplayName 'GimboWall-Killswitch-*' | Remove-NetFirewallRule",
@@ -214,7 +217,8 @@ public static class PolicyRecovery
         string? tempFile = null;
         try
         {
-            tempFile = Path.Combine(Path.GetTempPath(), $"GimboWall_Recovery_{Guid.NewGuid():N}.xml");
+            // Admin-only data folder, not %TEMP%: a user could swap a SYSTEM task definition there.
+            tempFile = Path.Combine(DataDirectory, $"GimboWall_Recovery_{Guid.NewGuid():N}.xml");
             File.WriteAllText(tempFile, xml, Encoding.Unicode);
 
             var psi = new ProcessStartInfo

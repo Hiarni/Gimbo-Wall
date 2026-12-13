@@ -90,6 +90,10 @@ public sealed class ConnectionMonitor : IDisposable
             return;
         }
 
+        // Shared service hosts are neither held nor asked about: one rule on svchost.exe hits
+        // every Windows service, and the default-deny already blocks what the core rules do not allow.
+        if (RealFirewall.IsSharedServiceHost(ev.AppPath)) return;
+
         if (!(_svc.Store.TryGet(ev.AppPath, out var asking) && asking.AsksFor(ev.Direction)))
             _svc.HoldPending(ev);
         if (_svc.Mode == FirewallMode.BlockAll || _svc.Mode == FirewallMode.Killswitch)
@@ -113,7 +117,7 @@ public sealed class ConnectionMonitor : IDisposable
         if (Interlocked.Exchange(ref _polling, 1) == 1) return;
         try
         {
-            var conns = GetTcpConnections();
+            var conns = GetTcpConnections(out var listening);
             foreach (var c in conns)
             {
                 string key = $"{c.Pid}:{c.Remote}:{c.Port}";
@@ -135,7 +139,8 @@ public sealed class ConnectionMonitor : IDisposable
                     AppPath = path,
                     RemoteAddress = c.Remote,
                     RemotePort = c.Port,
-                    Direction = Direction.Outbound,
+                    // A connection on one of the process's listening ports was accepted, not opened.
+                    Direction = listening.Contains((c.Pid, c.LocalPort)) ? Direction.Inbound : Direction.Outbound,
                     ProcessId = pid,
                     Protocol = "TCP"
                 };
@@ -155,6 +160,9 @@ public sealed class ConnectionMonitor : IDisposable
                     }
                     continue;
                 }
+
+                // Established, so some rule let it through; holding a shared service host would cut DNS (see above).
+                if (RealFirewall.IsSharedServiceHost(path)) continue;
 
                 _svc.HoldPending(ev);
                 if (_svc.Mode == FirewallMode.BlockAll || _svc.Mode == FirewallMode.Killswitch)
@@ -253,15 +261,18 @@ public sealed class ConnectionMonitor : IDisposable
 
     private static string? GetPath(int pid) => ProcessIdentity.GetImagePath(pid);
 
-    private static List<(int Pid, string Remote, int Port)> GetTcpConnections()
+    private static List<(int Pid, string Remote, int Port, int LocalPort)> GetTcpConnections(out HashSet<(int Pid, int Port)> listening)
     {
-        var list = new List<(int, string, int)>();
-        CollectTcp4(list);
-        CollectTcp6(list);
+        var list = new List<(int, string, int, int)>();
+        listening = [];
+        CollectTcp4(list, listening);
+        CollectTcp6(list, listening);
         return list;
     }
 
-    private static void CollectTcp4(List<(int, string, int)> list)
+    private static int NetworkPort(uint raw) => (int)((raw >> 8) | ((raw & 0xFF) << 8));
+
+    private static void CollectTcp4(List<(int, string, int, int)> list, HashSet<(int, int)> listening)
     {
         nint table = 0;
         try
@@ -277,19 +288,19 @@ public sealed class ConnectionMonitor : IDisposable
             for (int i = 0; i < count; i++)
             {
                 var r = Marshal.PtrToStructure<MIB_TCPROW_OWNER_PID>(row + i * rowSize);
-                // 3 = SYN_SENT, 5 = ESTABLISHED
-                if ((r.state is 3 or 5) && r.remoteAddr != 0)
+                // 2 = LISTEN, 3 = SYN_SENT, 5 = ESTABLISHED
+                if (r.state == 2) listening.Add(((int)r.owningPid, NetworkPort(r.localPort)));
+                else if ((r.state is 3 or 5) && r.remoteAddr != 0)
                 {
                     var ip = new IPAddress(BitConverter.GetBytes(r.remoteAddr));
-                    int port = (int)((r.remotePort >> 8) | ((r.remotePort & 0xFF) << 8));
-                    list.Add(((int)r.owningPid, ip.ToString(), port));
+                    list.Add(((int)r.owningPid, ip.ToString(), NetworkPort(r.remotePort), NetworkPort(r.localPort)));
                 }
             }
         }
         finally { if (table != 0) Marshal.FreeHGlobal(table); }
     }
 
-    private static void CollectTcp6(List<(int, string, int)> list)
+    private static void CollectTcp6(List<(int, string, int, int)> list, HashSet<(int, int)> listening)
     {
         nint table = 0;
         try
@@ -305,10 +316,10 @@ public sealed class ConnectionMonitor : IDisposable
             for (int i = 0; i < count; i++)
             {
                 var r = Marshal.PtrToStructure<MIB_TCP6ROW_OWNER_PID>(row + i * rowSize);
+                if (r.state == 2) listening.Add(((int)r.owningPid, NetworkPort(r.localPort)));
                 if (r.remoteAddr == null || r.state is not (3 or 5)) continue;
                 var ip = new IPAddress(r.remoteAddr);
-                int port = (int)((r.remotePort >> 8) | ((r.remotePort & 0xFF) << 8));
-                list.Add(((int)r.owningPid, ip.ToString(), port));
+                list.Add(((int)r.owningPid, ip.ToString(), NetworkPort(r.remotePort), NetworkPort(r.localPort)));
             }
         }
         catch (Exception ex) { Debug.WriteLine(ex); }

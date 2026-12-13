@@ -8,7 +8,7 @@
 
 Gimbo Wall runs on your PC and keeps your data on your PC. It has **no account, no telemetry, no analytics and no ads**. It never sends your connection history, rules or settings to its author or to anyone else.
 
-Everything it knows is stored in `%ProgramData%\GimboWall\`: settings, rules, notifications, the connection log, the local country table and backups. The uninstaller restores the firewall policy and removes its scheduled tasks and rules, but it does not delete that folder. Delete it manually if you want the history gone.
+Everything it knows is stored in `%ProgramData%\GimboWall\`: settings, rules, notifications, the connection log, the local country table and backups. Updates are downloaded to `%ProgramData%\GimboWall\Updates\` and removed after updating. The uninstaller restores the firewall policy and removes its scheduled tasks and rules, but it does not delete that folder. Delete it manually if you want the history gone.
 
 ## When Gimbo Wall goes online
 
@@ -22,7 +22,7 @@ These are all the connections Gimbo Wall makes by itself. None of them sends you
 
 When a connection prompt shows a destination, Gimbo Wall asks the DNS server Windows already uses for its name (reverse DNS). That only tells the DNS server the address the program tried to reach.
 
-A link you click yourself (GitHub, other Gimbo apps) is your own action and not a connection the app makes by itself.
+A link you click yourself (such as to GitHub) is your own action and not a connection the app makes by itself.
 
 ## What Gimbo Wall reads on your PC
 

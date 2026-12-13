@@ -24,7 +24,7 @@ public sealed class BackupSummary
 
 public sealed class BackupPayload
 {
-    public List<AppRule> Rules { get; set; } = new();
+    public List<AppRule>? Rules { get; set; } = new();
     public AppSettings? Settings { get; set; }
 }
 

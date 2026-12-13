@@ -21,23 +21,41 @@ public sealed class UpdateServiceTests : IDisposable
         var portableHash = new string('c', 64);
         var notes = $"### Highlights\n- New release\n**Portable**: https://www.virustotal.com/gui/file/{portableHash}\n" +
                     $"**Installer**: https://www.virustotal.com/gui/file/{installerHash}";
-        var result = UpdateService.ParseRelease(ReleaseJson(notes, [
-            Asset(portable, $"sha256:{portableHash}"), Asset(installer)
-        ]), new Version(1, 0, 0, 0));
+        var json = ReleaseJson(notes, [Asset(portable, $"sha256:{portableHash}"), Asset(installer)]);
+        var result = UpdateService.ParseRelease(json, new Version(1, 0, 0, 0), installedCopy: true);
 
         Assert.True(result.IsUpdateAvailable);
         Assert.Equal(notes, result.ReleaseNotes);
         Assert.Equal(installer, result.AssetName);
         Assert.Equal(installerHash, result.AssetSha256);
         Assert.Null(result.PackageError);
+
+        // A portable copy must not run the setup: it gets the ZIP for its own runtime.
+        var portableResult = UpdateService.ParseRelease(json, new Version(1, 0, 0, 0), installedCopy: false);
+        Assert.Equal(portable, portableResult.AssetName);
+        Assert.Equal(portableHash, portableResult.AssetSha256);
+
+        var setupOnly = UpdateService.ParseRelease(ReleaseJson(notes, [Asset(installer)]), new Version(1, 0, 0, 0), installedCopy: false);
+        Assert.Equal("UpdateNoPackage", setupOnly.PackageError);
+    }
+
+    [Fact]
+    public void PurgeDownloads_RemovesOnlyInstalledAndOlderVersions()
+    {
+        foreach (var name in new[] { "1.9.0.0", "2.0.0.0", "2.1.0.0", "notes" })
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(_directory, name)).FullName, "package"), "x");
+
+        UpdateService.PurgeDownloads(_directory, new Version(2, 0, 0, 0));
+
+        Assert.Equal(["2.1.0.0", "notes"], new DirectoryInfo(_directory).GetDirectories().Select(d => d.Name).Order());
     }
 
     [Fact]
     public void ParseRelease_DoesNotUseSourceArchiveOrTreatEquivalentVersionsAsAnUpdate()
     {
         var json = ReleaseJson(null, [Asset("Gimbo-Wall-Setup-v2.0.0-win-invalid.exe")]);
-        var update = UpdateService.ParseRelease(json, new Version(1, 0));
-        var installed = UpdateService.ParseRelease(json, new Version(2, 0, 0, 0));
+        var update = UpdateService.ParseRelease(json, new Version(1, 0), installedCopy: true);
+        var installed = UpdateService.ParseRelease(json, new Version(2, 0, 0, 0), installedCopy: true);
 
         Assert.True(update.IsUpdateAvailable);
         Assert.Null(update.DownloadUrl);
@@ -149,10 +167,5 @@ public sealed class UpdateServiceTests : IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        foreach (var path in Directory.EnumerateFiles(_directory))
-            File.Delete(path);
-        Directory.Delete(_directory);
-    }
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
 }

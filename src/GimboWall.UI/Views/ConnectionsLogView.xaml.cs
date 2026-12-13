@@ -15,6 +15,24 @@ using UserControl = System.Windows.Controls.UserControl;
 
 namespace GimboWall.UI.Views;
 
+public class LogItem
+{
+    public string Timestamp { get; set; } = "";
+    public Verdict Verdict { get; set; }
+    public Direction Direction { get; set; }
+    public string AppPath { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string RemoteEndpoint { get; set; } = "";
+    public string ProcessId { get; set; } = "";
+    /// <summary>Numeric PID for sorting; the log writes "PID 1234".</summary>
+    public int Pid => int.TryParse(ProcessId.AsSpan(ProcessId.LastIndexOf(' ') + 1), out var pid) ? pid : 0;
+    public string RawLine { get; set; } = "";
+    public GeoResult Geo { get; set; } = GeoResult.Unknown;
+    public bool HasCountry => Geo.HasCountry;
+    public string CountryCode => Geo.HasCountry ? Geo.Iso2 ?? "" : "";
+    public string CountryLabel => CountryDisplay.Label(Geo);
+}
+
 public partial class ConnectionsLogView : UserControl
 {
     private List<LogItem> _allItems = new();
@@ -236,12 +254,7 @@ public partial class ConnectionsLogView : UserControl
     {
         if (LogGrid.SelectedItem is LogItem item && !string.IsNullOrWhiteSpace(item.DisplayName))
         {
-            try
-            {
-                var query = Uri.EscapeDataString($"{item.DisplayName} process windows");
-                Process.Start(new ProcessStartInfo($"https://www.google.com/search?q={query}") { UseShellExecute = true });
-            }
-            catch { }
+            ShellOpen.Url($"https://www.google.com/search?q={Uri.EscapeDataString($"{item.DisplayName} process windows")}");
         }
     }
 

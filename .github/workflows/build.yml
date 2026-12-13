@@ -178,11 +178,21 @@ jobs:
             "<img src='https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg' width='18' alt='DE'> [Anleitung]($url/README.md) · [Alle Änderungen]($url/CHANGELOG.md) &nbsp;·&nbsp; <img src='https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg' width='18' alt='GB'> [Guide]($url/README.en.md) · [Changelog]($url/CHANGELOG.en.md)"
           ) -join "`n"
           [IO.File]::WriteAllText((Join-Path $PWD 'notes.md'), $notes, [Text.UTF8Encoding]::new($false))
-          # Gibt es das Release schon (z. B. erneuter Lauf), nur die Dateien ersetzen; Text und Tag bleiben unverändert.
           $PSNativeCommandUseErrorActionPreference = $false
+          # Gibt es den Tag schon, muss er auf genau diesen Commit zeigen, sonst hingen Dateien eines anderen Stands am Release.
+          git fetch --quiet --depth=1 origin "+refs/tags/$($env:VERSION):refs/tags/$($env:VERSION)" 2>&1 | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            $tagSha = git rev-parse "$($env:VERSION)^{commit}"
+            if ($tagSha -ne $env:GITHUB_SHA) {
+              Write-Output "::error::Tag $env:VERSION zeigt auf $tagSha, dieser Lauf baut aber $env:GITHUB_SHA."
+              exit 1
+            }
+          }
+          # Gibt es das Release schon (z. B. erneuter Lauf), Dateien ersetzen und die Notizen mit den neuen SHA-256-Werten erneuern; der Tag bleibt.
           gh release view "$env:VERSION" --json tagName 2>&1 | Out-Null
           if ($LASTEXITCODE -eq 0) {
             gh release upload "$env:VERSION" $setup $zip --clobber
+            if ($LASTEXITCODE -eq 0) { gh release edit "$env:VERSION" --notes-file notes.md }
           } else {
             gh release create "$env:VERSION" $setup $zip --target "${{ github.sha }}" --title "Gimbo Wall $env:VERSION" --notes-file notes.md
           }

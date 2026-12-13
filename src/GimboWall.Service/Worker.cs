@@ -54,8 +54,13 @@ public sealed class Worker : BackgroundService
 
         if (uiRunning)
         {
-            // The interactive session owns the engine while it is open.
-            if (_fw.IsEnabled) _fw.Disable();
+            // The interactive session owns the engine while it is open. It takes over the
+            // machine still closed; a full Disable would open it until the app's enable is done.
+            if (_fw.IsEnabled)
+            {
+                if (AppSettings.Load().FirewallEnabled) _fw.HandOver();
+                else _fw.Disable();
+            }
             return;
         }
 
@@ -69,6 +74,8 @@ public sealed class Worker : BackgroundService
 
         if (!_fw.IsEnabled)
         {
+            // The UI may have changed the rules while it owned the engine; Enable can save the store.
+            _fw.Store.ReloadIfChanged();
             _fw.Enable(settings.FirewallMode);
             return;
         }

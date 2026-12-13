@@ -172,7 +172,7 @@ public sealed class BackupServiceTests : IDisposable
         var ok = BackupService.LoadAndVerify(res.FilePath!);
         Assert.True(ok.Success);
         Assert.NotNull(ok.Document);
-        Assert.Equal(2, ok.Document!.Payload.Rules.Count);
+        Assert.Equal(2, ok.Document!.Payload.Rules!.Count);
 
         // Tamper with payload without recomputing ContentSha256
         var raw = File.ReadAllText(res.FilePath!);
@@ -298,6 +298,42 @@ public sealed class BackupServiceTests : IDisposable
         Assert.True(live.FirewallEnabled);
         Assert.Equal(@"C:\Sounds\ding.wav", live.CustomSoundPath);
         Assert.Equal(_tempDir, live.BackupDirectory);
+    }
+
+    [Theory]
+    [InlineData(@"\\host\share\x.wav", true)]
+    [InlineData(@"\\?\UNC\host\share\x.wav", true)]
+    [InlineData(@"\??\UNC\host\share\x.wav", true)]
+    [InlineData(@"//host/share/x.wav", true)]
+    [InlineData(@"sounds\x.wav", true)]
+    [InlineData(@"C:\Sounds\x.wav", false)]
+    [InlineData("", false)]
+    public void OnlyDriveRootedPathsAreTrustedFromABackup(string path, bool untrusted)
+        => Assert.Equal(untrusted, AppSettings.IsUntrustedPath(path));
+
+    [Fact]
+    public void ApplyRestoredPreferences_NeverTakesOverDisabledOrUnknownValues()
+    {
+        var live = new AppSettings { FirewallMode = FirewallMode.Killswitch, BackupDirectory = _tempDir };
+        live.ApplyRestoredPreferences(new AppSettings { FirewallMode = FirewallMode.Disabled, Theme = (AppTheme)9, NotificationPosition = (PopupPosition)42 });
+
+        Assert.Equal(FirewallMode.Killswitch, live.FirewallMode);
+        Assert.Equal(AppTheme.GimboWall, live.Theme);
+        Assert.Equal(PopupPosition.BottomRight, live.NotificationPosition);
+    }
+
+    [Fact]
+    public void LoadAndVerify_ABackupWithoutRulesHasNoRules()
+    {
+        const string payload = "{\"settings\":{\"Theme\":1}}";
+        var hash = BackupService.ComputeCanonicalElementSha256(System.Text.Json.JsonDocument.Parse(payload).RootElement);
+        var file = Path.Combine(_tempDir, "GimboWall-Backup-settings-only.json");
+        File.WriteAllText(file, "{\"schemaVersion\":1,\"contentSha256\":\"" + hash + "\",\"payload\":" + payload + "}");
+
+        var load = BackupService.LoadAndVerify(file);
+
+        Assert.True(load.Success, load.ErrorKey);
+        Assert.Null(load.Document!.Payload.Rules);
     }
 
     [Fact]

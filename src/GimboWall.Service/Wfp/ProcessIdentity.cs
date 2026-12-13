@@ -130,12 +130,19 @@ public static class ProcessIdentity
         {
             try
             {
+                TryGetPackageFamilyName(pid, appPath, out var pfn);
                 var name = Path.GetFileNameWithoutExtension(appPath);
                 if (!string.IsNullOrEmpty(name))
                 {
                     foreach (var p in Process.GetProcessesByName(name))
                     {
-                        try { pids.Add(p.Id); } finally { p.Dispose(); }
+                        try
+                        {
+                            // Another program with the same file name keeps its connections.
+                            TryGetPackageFamilyNameFromPid(p.Id, out var otherPfn);
+                            if (IsSameApp(GetImagePath(p.Id), otherPfn, appPath, pfn)) pids.Add(p.Id);
+                        }
+                        finally { p.Dispose(); }
                     }
                 }
             }
@@ -146,6 +153,16 @@ public static class ProcessIdentity
         {
             DeleteTcpRowsForPid(id);
         }
+    }
+
+    /// <summary>Same package family for Store apps, otherwise the same image path.</summary>
+    internal static bool IsSameApp(string? imagePath, string? imagePackageFamily, string appPath, string? packageFamily)
+    {
+        if (!string.IsNullOrEmpty(packageFamily) && packageFamily.Equals(imagePackageFamily, StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (string.IsNullOrEmpty(imagePath)) return false;
+        try { return Path.GetFullPath(imagePath).Equals(Path.GetFullPath(appPath), StringComparison.OrdinalIgnoreCase); }
+        catch { return false; }
     }
 
     public static void TerminateAllNonSelfConnections()

@@ -295,14 +295,6 @@ public partial class AboutView : UserControl
 
     private void AboutFooterReleases_Click(object sender, RoutedEventArgs e) => OpenUrl($"{RepoUrl}/releases");
 
-    private static void OpenUrl(string url)
-    {
-        if (string.IsNullOrWhiteSpace(url)) return;
-        try
-        {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-        }
-        catch { }
-    }
+    private static void OpenUrl(string url) => ShellOpen.Url(url);
 }
 

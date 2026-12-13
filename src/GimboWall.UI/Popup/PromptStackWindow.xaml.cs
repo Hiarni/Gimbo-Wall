@@ -109,6 +109,7 @@ public partial class PromptStackWindow : Window
     {
         var card = new PromptCardControl(ev, IsPreview);
         card.DecisionMade += OnCardDecisionMade;
+        card.SizeChanged += OnCardSizeChanged;
         _cards.Add(card);
         CardsContainer.Children.Add(card);
 
@@ -128,9 +129,23 @@ public partial class PromptStackWindow : Window
         RemoveCard(card, decision, timedOut: false);
     }
 
+    /// <summary>
+    /// A card grows after it appeared (host name, listening ports, signature, copy feedback):
+    /// reposition the stack and hold the allow buttons off again. Deferred, as it fires inside a layout pass.
+    /// </summary>
+    private void OnCardSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.HeightChanged || sender is not PromptCardControl card) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (!_isClosing && _cards.Contains(card)) RecalculateLayoutAndPosition();
+        });
+    }
+
     public void RemoveCard(PromptCardControl card, PopupDecision decision, bool timedOut = false)
     {
         card.DecisionMade -= OnCardDecisionMade;
+        card.SizeChanged -= OnCardSizeChanged;
         _cards.Remove(card);
         CardsContainer.Children.Remove(card);
 
@@ -289,6 +304,7 @@ public partial class PromptStackWindow : Window
         foreach (var card in list)
         {
             card.DecisionMade -= OnCardDecisionMade;
+            card.SizeChanged -= OnCardSizeChanged;
             CardResolved?.Invoke(card, decision, timedOut);
         }
     }

@@ -8,10 +8,10 @@ public sealed class WfpEngine : IDisposable
 {
     private nint _engine;
     private bool _enabled;
-    private bool _realBlock;
 
     public bool IsEnabled => _enabled;
-    public bool IsRealBlock => _realBlock;
+    /// <summary>False when the default-deny does not really filter (no admin rights, Group Policy).</summary>
+    public bool IsRealBlock { get; internal set; }
 
     /// <summary>
     /// Enables the engine. The optional <paramref name="provisionRules"/> delegate
@@ -47,21 +47,28 @@ public sealed class WfpEngine : IDisposable
         // The engine owns the state from now on, also when the real block cannot be
         // applied (non-admin runs), so the callers observe a consistent engine state.
         _enabled = true;
-        _realBlock = RealFirewall.TryEnableBlockAll(provisionRules);
+        IsRealBlock = RealFirewall.TryEnableBlockAll(provisionRules);
         return true;
     }
 
     public bool Disable()
     {
         if (!_enabled) return true;
+        Release();
+        // Always run the cleanup: it restores the firewall policy and removes the
+        // rules GimboWall owns, even if the engine never reached the blocking state.
+        return RealFirewall.Disable();
+    }
+
+    /// <summary>Lets go of the engine but leaves policy and rules in place for the next owner.</summary>
+    public void Release()
+    {
+        if (!_enabled) return;
         try { if (_engine != 0) WfpInterop.FwpmEngineClose0(_engine); } catch { }
         _engine = 0;
         _enabled = false;
-        // Always run the cleanup: it restores the firewall policy and removes the
-        // rules GimboWall owns, even if the engine never reached the blocking state.
-        var restored = RealFirewall.Disable();
-        _realBlock = false;
-        return restored;
+        IsRealBlock = false;
+        RealFirewall.Deactivate();
     }
 
     public void AllowApp(string path, int pid = 0) { if (_enabled) RealFirewall.AllowApp(path, pid); }

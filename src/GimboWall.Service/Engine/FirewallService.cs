@@ -10,7 +10,7 @@ namespace GimboWall.Service.Engine;
 public sealed class FirewallService : IDisposable
 {
     public readonly WfpEngine Wfp = new();
-    public readonly RuleStore Store = new();
+    public readonly RuleStore Store;
     public readonly ConnectionMonitor Monitor = new();
     public FirewallMode Mode { get; private set; } = FirewallMode.Ask;
     public bool IsEnabled => Wfp.IsEnabled;
@@ -39,8 +39,12 @@ public sealed class FirewallService : IDisposable
     /// </summary>
     public bool OwnedByAnotherHost { get; private set; }
 
-    public FirewallService()
+    public FirewallService() : this(new RuleStore()) { }
+
+    /// <summary>With a rule store of its own. Only used by the tests.</summary>
+    internal FirewallService(RuleStore store)
     {
+        Store = store;
         Monitor.OnNewConnection += ev => OnAskConnection?.Invoke(ev);
     }
 
@@ -61,6 +65,8 @@ public sealed class FirewallService : IDisposable
 
             Mode = mode == FirewallMode.Disabled ? FirewallMode.Ask : mode;
             RemoveExpiredRules();
+            // Disable removed the hold rules too, so a still undecided app must be held again.
+            lock (_pendingLock) _pendingHolds.Clear();
             lock (_sessionLock)
             {
                 // One-time allows lost their firewall rules when the protection went off.
@@ -125,13 +131,30 @@ public sealed class FirewallService : IDisposable
 
             if (ok)
             {
-                if (Mode == FirewallMode.Killswitch)
-                {
-                    Wfp.SetKillswitch(true);
-                }
+                // Also off: a killswitch of the previous owner stays in place across a handover.
+                Wfp.SetKillswitch(Mode == FirewallMode.Killswitch);
                 Monitor.Start(this);
             }
             return ok;
+        }
+    }
+
+    /// <summary>
+    /// Steps aside for another host (the desktop app) without opening the machine: the
+    /// default-deny, the rules and the armed recovery task stay, so the next owner takes over
+    /// a closed machine. The stale heartbeat and the free ownership let the recovery task
+    /// restore the policy if nobody takes over.
+    /// </summary>
+    public void HandOver()
+    {
+        lock (_stateLock)
+        {
+            if (!_ownsEngine) return;
+            _ownsEngine = false;
+            Monitor.Stop();
+            StopHeartbeatTimer();
+            Wfp.Release();
+            EngineOwnership.Release();
         }
     }
 
@@ -205,13 +228,17 @@ public sealed class FirewallService : IDisposable
             }
         }
 
-        if (!_ownsEngine || Mode == FirewallMode.Killswitch) return;
+        if (!_ownsEngine) return;
 
         // Apply Allow rules before Blocks and removals so surviving allowed apps never drop connections.
-        foreach (var rule in current.Where(r => r.EffectiveOutboundVerdict == Verdict.Allow || r.EffectiveInboundVerdict == Verdict.Allow))
+        // The killswitch skips them; leaving it syncs again (SetMode).
+        if (Mode != FirewallMode.Killswitch)
         {
-            try { Wfp.ApplyAppRule(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict); }
-            catch { }
+            foreach (var rule in current.Where(r => r.EffectiveOutboundVerdict == Verdict.Allow || r.EffectiveInboundVerdict == Verdict.Allow))
+            {
+                try { Wfp.ApplyAppRule(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict); }
+                catch { }
+            }
         }
 
         foreach (var rule in current.Where(r => r.EffectiveOutboundVerdict != Verdict.Allow && r.EffectiveInboundVerdict != Verdict.Allow))
@@ -283,8 +310,21 @@ public sealed class FirewallService : IDisposable
         try
         {
             if (!_ownsEngine || !Wfp.IsRealBlock) return;
-            if (RealFirewall.RestoreIfTampered(Mode == FirewallMode.Killswitch))
-                OnSelfCheckNotice?.Invoke(new AppNotification { Kind = AppNotificationKind.FirewallRestored });
+            if (RealFirewall.RestoreIfTampered(Mode == FirewallMode.Killswitch, out var blocking))
+            {
+                if (!blocking)
+                {
+                    // The firewall stays off (Group Policy): no protection to claim.
+                    Wfp.IsRealBlock = false;
+                }
+                else
+                {
+                    // Whoever reset the policy may have deleted the block and hold rules too.
+                    lock (_pendingLock) _pendingHolds.Clear();
+                    SyncStoreToWfp();
+                    OnSelfCheckNotice?.Invoke(new AppNotification { Kind = AppNotificationKind.FirewallRestored });
+                }
+            }
         }
         finally { System.Threading.Monitor.Exit(_stateLock); }
 
@@ -322,6 +362,8 @@ public sealed class FirewallService : IDisposable
             }
             else if (oldMode == FirewallMode.Killswitch)
             {
+                // The killswitch never provisioned the allow rules; they go in before it is lifted.
+                SyncStoreToWfp();
                 Wfp.SetKillswitch(false);
             }
         }
@@ -451,9 +493,13 @@ public sealed class FirewallService : IDisposable
             Direction = Direction.Both,
             InboundVerdict = verdict,
             OutboundVerdict = verdict,
-            PackageFamilyName = string.IsNullOrEmpty(pfn) ? null : pfn
+            PackageFamilyName = string.IsNullOrEmpty(pfn) ? null : pfn,
+            LastKnownSigner = KnownSigner(appPath)
         });
     }
+
+    // A rewritten rule keeps the signer seen before, so a later swap of the program is still caught.
+    private string? KnownSigner(string appPath) => Store.TryGet(appPath, out var old) ? old.LastKnownSigner : null;
 
     /// <summary>
     /// Allows only the direction of the request. The other direction keeps the value of a
@@ -567,22 +613,39 @@ public sealed class FirewallService : IDisposable
     }
 
     /// <summary>
-    /// Allows the app in the given direction until <paramref name="expiresUtc"/>. The rule is
-    /// removed afterwards, so the app asks again at its next connection.
+    /// Allows the app in the given direction until <paramref name="expiresUtc"/>. Afterwards a
+    /// saved rule gets its previous verdicts back; without one the rule is removed, so the
+    /// app asks again at its next connection.
     /// </summary>
-    public void AllowUntil(string appPath, Direction direction, DateTime expiresUtc) =>
+    public void AllowUntil(string appPath, Direction direction, DateTime expiresUtc)
+    {
+        Store.TryGet(appPath, out var before);
         UpdateRule(appPath,
             direction == Direction.Outbound ? Verdict.Block : Verdict.Allow,
             direction == Direction.Inbound ? Verdict.Block : Verdict.Allow,
             expiresUtc: expiresUtc);
+        if (before == null || !Store.TryGet(appPath, out var temporary)) return;
+        // Extending a time-limited allow keeps what it goes back to.
+        var (previousIn, previousOut) = before.ExpiresUtc != null
+            ? (before.PreviousInboundVerdict, before.PreviousOutboundVerdict)
+            : (before.EffectiveInboundVerdict, before.EffectiveOutboundVerdict);
+        if (previousIn == null || previousOut == null) return;
+        Store.Upsert(temporary with { PreviousInboundVerdict = previousIn, PreviousOutboundVerdict = previousOut });
+    }
 
-    /// <summary>Removes the time-limited rules that have run out.</summary>
+    /// <summary>Ends the time-limited rules that have run out.</summary>
     public void RemoveExpiredRules()
     {
         var now = DateTime.UtcNow;
         foreach (var rule in Store.All.Where(r => r.IsExpired(now)).ToList())
         {
-            try { RemoveRule(rule.AppPath); }
+            try
+            {
+                if (rule is { PreviousInboundVerdict: { } previousIn, PreviousOutboundVerdict: { } previousOut })
+                    UpdateRule(rule.AppPath, previousIn, previousOut);
+                else
+                    RemoveRule(rule.AppPath);
+            }
             catch { }
         }
     }
@@ -627,6 +690,7 @@ public sealed class FirewallService : IDisposable
             ? Direction.Both
             : (inVerdict == Verdict.Allow ? Direction.Inbound : Direction.Outbound);
 
+        var previous = Store.TryGet(appPath, out var existing) ? existing : null;
         Store.Upsert(new AppRule
         {
             AppPath = appPath,
@@ -636,7 +700,11 @@ public sealed class FirewallService : IDisposable
             InboundVerdict = inboundUndecided ? null : inVerdict,
             OutboundVerdict = outboundUndecided ? null : outVerdict,
             PackageFamilyName = string.IsNullOrEmpty(pfn) ? null : pfn,
-            ExpiresUtc = expiresUtc
+            ExpiresUtc = expiresUtc,
+            LastKnownSigner = previous?.LastKnownSigner,
+            // A temporary allow edited before it expires must still bring back what it replaced.
+            PreviousInboundVerdict = expiresUtc != null ? previous?.PreviousInboundVerdict : null,
+            PreviousOutboundVerdict = expiresUtc != null ? previous?.PreviousOutboundVerdict : null
         });
     }
 

@@ -229,8 +229,9 @@ public sealed class AppSettings
     {
         Language = restored.Language;
         Theme = restored.Theme;
-        // FirewallEnabled is left alone: a restore must never switch protection off silently.
-        FirewallMode = restored.FirewallMode;
+        // FirewallEnabled is left alone and "Disabled" is not taken over: a restore must never switch protection off silently.
+        if (restored.FirewallMode is Models.FirewallMode.Ask or Models.FirewallMode.BlockAll or Models.FirewallMode.Killswitch)
+            FirewallMode = restored.FirewallMode;
         NotificationPosition = restored.NotificationPosition;
         NotificationMonitor = restored.NotificationMonitor;
         AutoCheckForUpdates = restored.AutoCheckForUpdates;
@@ -240,9 +241,9 @@ public sealed class AppSettings
         PlaySoundOnPrompt = restored.PlaySoundOnPrompt;
         GlobalHotkey = restored.GlobalHotkey?.Trim() ?? "";
         WidgetHotkey = restored.WidgetHotkey?.Trim() ?? "";
-        // Network paths from a backup file are not taken over: merely touching them
-        // makes this elevated process connect to (and authenticate against) that host.
-        if (!IsNetworkPath(restored.CustomSoundPath)) CustomSoundPath = restored.CustomSoundPath;
+        // Only plain local paths are taken over from a backup file: merely touching a network or
+        // device path makes this elevated process connect to (and authenticate against) that host.
+        if (!IsUntrustedPath(restored.CustomSoundPath)) CustomSoundPath = restored.CustomSoundPath;
         PopupAutoBlockEnabled = restored.PopupAutoBlockEnabled;
         PromptSound = restored.PromptSound ?? "chime";
         PopupAutoBlockSeconds = NormalizePromptTimeout(restored.PopupAutoBlockSeconds);
@@ -265,7 +266,7 @@ public sealed class AppSettings
         NotificationsSortBy = restored.NotificationsSortBy;
 
         // Keep existing custom backup folder if the restored one points to a missing drive/root.
-        if (IsNetworkPath(restored.BackupDirectory))
+        if (IsUntrustedPath(restored.BackupDirectory))
         {
             // Keep the current folder.
         }
@@ -281,12 +282,29 @@ public sealed class AppSettings
         {
             BackupDirectory = "";
         }
+        Sanitize();
     }
 
-    private static bool IsNetworkPath(string? path)
+    /// <summary>
+    /// True for anything but an empty value or a path rooted at a drive letter: UNC paths,
+    /// device paths (\\?\, \??\UNC\…) and relative paths all count as untrusted.
+    /// </summary>
+    internal static bool IsUntrustedPath(string? path)
     {
         var p = path?.Trim().Replace('/', '\\');
-        return p != null && p.StartsWith(@"\\", StringComparison.Ordinal);
+        if (string.IsNullOrEmpty(p)) return false;
+        return !(p.Length >= 3 && char.IsAsciiLetter(p[0]) && p[1] == ':' && p[2] == '\\');
+    }
+
+    /// <summary>Values a newer version, a downgrade or an edited file can leave out of range.</summary>
+    internal void Sanitize()
+    {
+        if (!Enum.IsDefined(Language)) Language = Lang.En;
+        if (!Enum.IsDefined(Theme)) Theme = AppTheme.GimboWall;
+        if (!Enum.IsDefined(FirewallMode)) FirewallMode = Models.FirewallMode.Ask;
+        if (!Enum.IsDefined(NotificationPosition)) NotificationPosition = PopupPosition.BottomRight;
+        if (!Enum.IsDefined(AutoBackupFrequency)) AutoBackupFrequency = BackupFrequency.Daily;
+        if (!Enum.IsDefined(NotificationsSortBy)) NotificationsSortBy = NotificationSortBy.Date;
     }
 
     public static AppSettings Load()
@@ -295,8 +313,11 @@ public sealed class AppSettings
         {
             if (File.Exists(Path))
             {
-                var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(Path)) ?? new AppSettings();
-                if (ApplyManualBlockDefault(loaded) | ApplyGermanDefault(loaded, SystemIsGerman))
+                var loaded = JsonSerializer.Deserialize<AppSettings>(AtomicFile.ReadAllTextRetrying(Path)) ?? new AppSettings();
+                loaded.Sanitize();
+                // The service runs as SYSTEM, whose UI language says nothing about the user's.
+                var german = Environment.UserInteractive && ApplyGermanDefault(loaded, SystemIsGerman);
+                if (ApplyManualBlockDefault(loaded) | german)
                     loaded.Save();
                 return loaded;
             }

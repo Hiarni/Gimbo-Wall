@@ -135,6 +135,19 @@ public class ConnectionLogReaderTests : IDisposable
     }
 
     [Fact]
+    public void ALogTrimmedToMoreThanTheOldSizeIsReadAgain()
+    {
+        // Lines of equal length: the old offset lands exactly on a line boundary of the new file.
+        Write(Enumerable.Range(1, 3).Select(i => Line("2026-10-20 10:00:00", "Allow", "Outbound", $@"C:\Apps\Old{i}.exe", "1.1.1.1:80", i)).ToArray());
+        Assert.Equal(3, ConnectionLogReader.Refresh().Count);
+
+        Write(Enumerable.Range(1, 5).Select(i => Line("2026-10-20 11:00:00", "Block", "Outbound", $@"C:\Apps\New{i}.exe", "3.3.3.3:80", i)).ToArray());
+
+        var after = ConnectionLogReader.Refresh();
+        Assert.Equal(new[] { "New1.exe", "New2.exe", "New3.exe", "New4.exe", "New5.exe" }, after.Select(e => e.DisplayName));
+    }
+
+    [Fact]
     public void AclearedLogEmptiesTheEntries()
     {
         Write(Line("2026-10-20 10:00:00", "Allow", "Outbound", @"C:\Apps\One.exe", "1.1.1.1:80", 1));
