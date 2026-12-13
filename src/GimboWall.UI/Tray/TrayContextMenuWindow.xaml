@@ -415,9 +415,6 @@
 
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="Gimbo Wall" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
-                                    <Border Background="{DynamicResource CardSecondaryBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="5" Padding="5,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock Text="WFP" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
-                                    </Border>
                                 </StackPanel>
 
                                 <Button Grid.Column="2" Content="✕" Width="22" Height="22" Background="Transparent" Foreground="{DynamicResource SubTextBrush}" BorderThickness="0" Cursor="Hand" Click="CloseButton_Click"/>
@@ -430,45 +427,79 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
 
-                                    <StackPanel VerticalAlignment="Center">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse x:Name="StatusDot" Width="7.5" Height="7.5" Fill="#4ADE80" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="ProtectionStatusText" Text="PROTECCIÓN ACTIVA" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                        <TextBlock x:Name="ProtectionModeText" Text="Preguntar para conectar" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}" Margin="14,2,0,0"/>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse x:Name="StatusDot" Width="7.5" Height="7.5" Fill="#4ADE80" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="ProtectionStatusText" Text="PROTECCIÓN ACTIVA" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
                                     </StackPanel>
 
                                     <CheckBox x:Name="MasterSwitch" Grid.Column="1" Style="{StaticResource MenuToggleSwitch}" VerticalAlignment="Center" Checked="MasterSwitch_Changed" Unchecked="MasterSwitch_Changed"/>
+
+                                    <!-- Today's totals from the connection log, counted in the background -->
+                                    <TextBlock x:Name="TodayText" Grid.Row="1" Grid.ColumnSpan="2" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="13.5,3,0,0" Visibility="Collapsed"/>
                                 </Grid>
                             </Border>
 
                             <!-- 3. Action Items -->
                             <StackPanel>
+                                <!-- Firewall mode (opens mode flyout) -->
+                                <Button x:Name="ModeBtn" Style="{StaticResource MenuActionButtonStyle}" HorizontalContentAlignment="Stretch"
+                                        Click="ModeMenu_Click" MouseEnter="ModeBtn_MouseEnter" MouseLeave="FlyoutTrigger_MouseLeave">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <ContentControl Style="{StaticResource MenuRowIcon}">
+                                                <Path Data="M 12 2.5 L 19.5 5.5 V 11 C 19.5 15.8 16.3 19.6 12 21.5 C 7.7 19.6 4.5 15.8 4.5 11 V 5.5 Z" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" StrokeLineJoin="Round" Width="13" Height="14" Stretch="Uniform" Fill="Transparent"/>
+                                            </ContentControl>
+                                            <TextBlock x:Name="ModeText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <Control x:Name="ModeChevron" Grid.Column="1" Style="{StaticResource MenuNavChevron}"/>
+                                    </Grid>
+                                </Button>
+
+                                <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="4,4,4,4" Opacity="0.75"/>
+
                                 <!-- Show / Hide Gimbo Wall -->
                                 <Button x:Name="OpenAppBtn" Style="{StaticResource MenuActionButtonStyle}" HorizontalContentAlignment="Stretch" Click="OpenApp_Click" MouseEnter="MainAction_MouseEnter">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
                                         <ContentControl Style="{StaticResource MenuRowIcon}">
                                             <Path Data="M 3 3 L 15 3 L 15 13 L 3 13 Z M 3 6 L 15 6" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="13" Height="13" Stretch="Uniform"/>
                                         </ContentControl>
                                         <TextBlock x:Name="OpenAppText" Grid.Column="1" Text="Mostrar Gimbo Wall" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="OpenAppGestureText" Grid.Column="2" FontSize="11" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                        <!-- The label never shrinks; a long shortcut is trimmed instead -->
+                                        <TextBlock x:Name="OpenAppGestureText" Grid.Column="2" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" Margin="8,0,0,0"/>
                                     </Grid>
                                 </Button>
 
                                 <!-- Notifications -->
-                                <Button x:Name="NotifMenuBtn" Style="{StaticResource MenuActionButtonStyle}" Click="Notifications_Click" MouseEnter="MainAction_MouseEnter">
-                                    <StackPanel Orientation="Horizontal">
-                                        <ContentControl Style="{StaticResource MenuRowIcon}">
-                                            <Path Data="M 6,8 C 6,4.7 8.7,2 12,2 C 15.3,2 18,4.7 18,8 L 18,13 L 21,17 L 3,17 L 6,13 Z M 10.2,20 C 10.6,21.2 11.2,22 12,22 C 12.8,22 13.4,21.2 13.8,20" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" Width="13" Height="14" Stretch="Uniform" Fill="Transparent"/>
-                                        </ContentControl>
-                                        <TextBlock x:Name="NotifMenuText" Text="Notificaciones" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    </StackPanel>
+                                <Button x:Name="NotifMenuBtn" Style="{StaticResource MenuActionButtonStyle}" HorizontalContentAlignment="Stretch" Click="Notifications_Click" MouseEnter="MainAction_MouseEnter">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ContentControl Style="{StaticResource MenuRowIcon}">
+                                                <Path Data="M 6,8 C 6,4.7 8.7,2 12,2 C 15.3,2 18,4.7 18,8 L 18,13 L 21,17 L 3,17 L 6,13 Z M 10.2,20 C 10.6,21.2 11.2,22 12,22 C 12.8,22 13.4,21.2 13.8,20" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" Width="13" Height="14" Stretch="Uniform" Fill="Transparent"/>
+                                            </ContentControl>
+                                            <TextBlock x:Name="NotifMenuText" Text="Notificaciones" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <Border x:Name="NotifNewBadge" Grid.Column="1" Background="{DynamicResource AccentGlowBrush}" CornerRadius="8" Padding="7,1,7,2" VerticalAlignment="Center" Visibility="Collapsed">
+                                            <TextBlock x:Name="NotifNewText" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                                        </Border>
+                                    </Grid>
                                 </Button>
 
                                 <!-- Pause Floating Alerts (opens duration flyout) -->
@@ -504,36 +535,6 @@
                                             <TextBlock x:Name="ResumeAlertsSubText" Text="" FontSize="11" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                                         </StackPanel>
                                     </Grid>
-                                </Button>
-
-                                <!-- Traffic (tab) -->
-                                <Button x:Name="TrafficBtn" Style="{StaticResource MenuActionButtonStyle}" Click="Traffic_Click" MouseEnter="MainAction_MouseEnter">
-                                    <StackPanel Orientation="Horizontal">
-                                        <ContentControl Style="{StaticResource MenuRowIcon}">
-                                            <Path Data="M 7 20 V 4 M 3 8 L 7 4 L 11 8 M 17 4 V 20 M 13 16 L 17 20 L 21 16" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="13" Height="14" Stretch="Uniform"/>
-                                        </ContentControl>
-                                        <TextBlock x:Name="TrafficText" Text="Datenverkehr" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Button>
-
-                                <!-- Blocked Log -->
-                                <Button x:Name="LogBtn" Style="{StaticResource MenuActionButtonStyle}" Click="Log_Click" MouseEnter="MainAction_MouseEnter">
-                                    <StackPanel Orientation="Horizontal">
-                                        <ContentControl Style="{StaticResource MenuRowIcon}">
-                                            <Path Data="M 4 2 L 14 2 L 18 6 L 18 20 L 4 20 Z M 13 2 L 13 7 L 18 7 M 7 11 L 15 11 M 7 14 L 15 14 M 7 17 L 12 17" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" Width="13" Height="14" Stretch="Uniform"/>
-                                        </ContentControl>
-                                        <TextBlock x:Name="LogText" Text="Registro de bloqueos" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Button>
-
-                                <!-- Statistics -->
-                                <Button x:Name="StatsBtn" Style="{StaticResource MenuActionButtonStyle}" Click="Stats_Click" MouseEnter="MainAction_MouseEnter">
-                                    <StackPanel Orientation="Horizontal">
-                                        <ContentControl Style="{StaticResource MenuRowIcon}">
-                                            <Path Data="M 3 13 L 7 13 L 7 3 L 3 3 Z M 9 13 L 13 13 L 13 7 L 9 7 Z M 15 13 L 19 13 L 19 10 L 15 10 Z M 2 15 L 20 15" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" Width="13" Height="14" Stretch="Uniform"/>
-                                        </ContentControl>
-                                        <TextBlock x:Name="StatsText" Text="Estadísticas de tráfico" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    </StackPanel>
                                 </Button>
 
                                 <!-- Floating Traffic Widget Toggle -->
@@ -606,7 +607,7 @@
             </Grid>
 
             <!-- SIDE-BY-SIDE FLYOUT SLOT -->
-            <Grid x:Name="FlyoutSlot" Grid.Column="0" VerticalAlignment="Bottom"
+            <Grid x:Name="FlyoutSlot" Grid.Column="0"
                   MouseEnter="FlyoutSlot_MouseEnter" MouseLeave="FlyoutSlot_MouseLeave" MouseDown="Card_MouseDown">
 
                 <!-- FLYOUT 1: PAUSE FLOATING ALERTS -->
@@ -672,6 +673,53 @@
                                         <Path Data="M 18.178 8 C 19.58 8 21 9.5 21 12 C 21 14.5 19.58 16 18.178 16 C 15.8 16 14 12 12 12 C 10 12 8.2 16 5.822 16 C 4.42 16 3 14.5 3 12 C 3 9.5 4.42 8 5.822 8 C 8.2 8 10 12 12 12 C 14 12 15.8 8 18.178 8 Z" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="14" Height="13" Stretch="Uniform" Fill="Transparent"/>
                                     </ContentControl>
                                     <TextBlock x:Name="PausePermanentText" Text="Hasta que los reactive" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- FLYOUT 3: FIREWALL MODE (top aligned: its trigger is the first row) -->
+                <Grid x:Name="ModeFlyout" VerticalAlignment="Top" Visibility="Hidden" IsHitTestVisible="False" Opacity="0">
+                    <Border CornerRadius="14" Background="{DynamicResource CardBrush}" IsHitTestVisible="False">
+                        <Border.Effect>
+                            <DropShadowEffect Color="Black" Opacity="0.55" BlurRadius="18" ShadowDepth="4"/>
+                        </Border.Effect>
+                    </Border>
+                    <Border CornerRadius="14" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderLightBrush}" BorderThickness="1.5" SnapsToDevicePixels="True">
+                        <StackPanel Margin="12,12,12,10">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="2,2,2,8">
+                                <Path Data="M 12 2.5 L 19.5 5.5 V 11 C 19.5 15.8 16.3 19.6 12 21.5 C 7.7 19.6 4.5 15.8 4.5 11 V 5.5 Z" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.3" StrokeLineJoin="Round" Width="13" Height="14" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center" Fill="Transparent"/>
+                                <TextBlock x:Name="ModeSubTitleText" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                            </StackPanel>
+
+                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,6"/>
+
+                            <!-- Tags are the item indexes of the main window's mode box -->
+                            <Button x:Name="ModeAskBtn" Style="{StaticResource MenuActionButtonStyle}" Tag="0" Click="ModeOption_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <ContentControl Style="{StaticResource MenuRowIcon}">
+                                        <Path x:Name="ModeAskCheck" Data="M 4 12.5 L 9.5 18 L 20 6.5" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="13" Height="13" Stretch="Uniform" Visibility="Hidden"/>
+                                    </ContentControl>
+                                    <TextBlock x:Name="ModeAskText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="ModeBlockAllBtn" Style="{StaticResource MenuActionButtonStyle}" Tag="1" Click="ModeOption_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <ContentControl Style="{StaticResource MenuRowIcon}">
+                                        <Path x:Name="ModeBlockAllCheck" Data="M 4 12.5 L 9.5 18 L 20 6.5" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="13" Height="13" Stretch="Uniform" Visibility="Hidden"/>
+                                    </ContentControl>
+                                    <TextBlock x:Name="ModeBlockAllText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="ModeKillswitchBtn" Style="{StaticResource MenuActionButtonStyle}" Tag="2" Click="ModeOption_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <ContentControl Style="{StaticResource MenuRowIcon}">
+                                        <Path x:Name="ModeKillswitchCheck" Data="M 4 12.5 L 9.5 18 L 20 6.5" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="13" Height="13" Stretch="Uniform" Visibility="Hidden"/>
+                                    </ContentControl>
+                                    <TextBlock x:Name="ModeKillswitchText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                         </StackPanel>

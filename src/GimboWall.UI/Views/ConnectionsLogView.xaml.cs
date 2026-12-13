@@ -73,6 +73,7 @@ public partial class ConnectionsLogView : UserControl
     private bool _isActive;
     private string? _scopeApp;
     private string? _scopeAddress;
+    private (DateTime From, DateTime To)? _range;
     private bool _selectNewest;
     private DataGridLength[] _columnWidths = Array.Empty<DataGridLength>();
     private LogItem? _detail;
@@ -106,14 +107,44 @@ public partial class ConnectionsLogView : UserControl
     /// <summary>Shows only the connections of a program and/or an address and selects the newest one.</summary>
     public void ShowFor(string? appPath, string? address)
     {
-        SearchBox.Text = string.Empty;
-        FilterAllRadio.IsChecked = true;
-        DirAllRadio.IsChecked = true;
-        ((RadioButton)PeriodPills.Children[^1]).IsChecked = true;
+        ResetFilters();
         _scopeApp = string.IsNullOrWhiteSpace(appPath) ? null : appPath;
         _scopeAddress = string.IsNullOrWhiteSpace(address) ? null : address;
         _selectNewest = true;
         LoadLogs();
+    }
+
+    /// <summary>Shows only the connections from <paramref name="from"/> (inclusive) to <paramref name="to"/> (exclusive), optionally of one verdict.</summary>
+    public void ShowRange(DateTime from, DateTime to, Verdict? verdict)
+    {
+        ResetFilters();
+        (verdict == Verdict.Block ? FilterBlockedRadio : verdict == Verdict.Allow ? FilterAllowedRadio : FilterAllRadio).IsChecked = true;
+        // The window replaces the period pills; clicking one of them drops it again.
+        AllPeriodRadio.IsChecked = false;
+        _range = (from, to);
+        _selectNewest = true;
+        LoadLogs();
+    }
+
+    public static bool InRange(DateTime time, DateTime from, DateTime to) => time >= from && time < to;
+
+    private RadioButton AllPeriodRadio => (RadioButton)PeriodPills.Children[^1];
+
+    private void ResetFilters()
+    {
+        SearchBox.Text = string.Empty;
+        FilterAllRadio.IsChecked = true;
+        DirAllRadio.IsChecked = true;
+        AllPeriodRadio.IsChecked = true;
+        _scopeApp = _scopeAddress = null;
+        _range = null;
+    }
+
+    /// <summary>"Sun 12/13 14:00–15:00" for an hour, "Sun 12/13" for a day.</summary>
+    private static string RangeText((DateTime From, DateTime To) r)
+    {
+        var day = r.From.ToString(Strings.Current == Lang.De ? "ddd d.M." : "ddd M/d", LogStats.UiCulture);
+        return r.To - r.From >= TimeSpan.FromDays(1) ? day : $"{day} {r.From:HH:mm}–{r.To:HH:mm}";
     }
 
     private void OnGeoUpdated()
@@ -133,7 +164,8 @@ public partial class ConnectionsLogView : UserControl
         CopyBtnText.Text = Strings.T("CopyAll");
         ClearBtnText.Text = Strings.T("ClearLog");
         OpenFileBtnText.Text = Strings.T("OpenFile");
-        EmptyMsg.Text = Strings.T("NoLogs");
+        EmptyHint.Text = Strings.T("NoLogsHint");
+        ResetFilterBtn.Content = Strings.T("LogResetFilter");
         PathInfoText.Text = BlockedLog.LogPath;
         ColTime.Header = Strings.T("LogTime");
         ColAction.Header = Strings.T("Action");
@@ -219,8 +251,9 @@ public partial class ConnectionsLogView : UserControl
             if (item.Host == null && HostNames.Known(item.RemoteAddress) is { } host) item.Host = host;
     }
 
-    private StatPeriod SelectedPeriod =>
-        PeriodPills.Children.OfType<RadioButton>().FirstOrDefault(r => r.IsChecked == true)?.Tag as StatPeriod? ?? StatPeriod.AllTime;
+    private RadioButton? SelectedPeriodRadio => PeriodPills.Children.OfType<RadioButton>().FirstOrDefault(r => r.IsChecked == true);
+
+    private StatPeriod SelectedPeriod => SelectedPeriodRadio?.Tag as StatPeriod? ?? StatPeriod.AllTime;
 
     private void ApplyFilter()
     {
@@ -235,6 +268,7 @@ public partial class ConnectionsLogView : UserControl
         else if (DirInRadio.IsChecked == true) q = q.Where(x => x.Direction == Direction.Inbound);
         if (_scopeApp != null) q = q.Where(x => x.AppPath.Equals(_scopeApp, StringComparison.OrdinalIgnoreCase));
         if (_scopeAddress != null) q = q.Where(x => x.RemoteAddress.Equals(_scopeAddress, StringComparison.OrdinalIgnoreCase));
+        if (_range is { } range) q = q.Where(x => InRange(x.Time, range.From, range.To));
 
         if (!string.IsNullOrEmpty(filter))
         {
@@ -257,12 +291,17 @@ public partial class ConnectionsLogView : UserControl
         LogGrid.ItemsSource = view;
         // A grouped list laid out before the columns got their width squeezes them all to the minimum for good.
         Dispatcher.BeginInvoke(RestoreColumnWidths, System.Windows.Threading.DispatcherPriority.Loaded);
-        CountBadge.Text = Strings.T("EntriesCount", _shown.Count);
+        CountBadge.Text = Strings.T(_shown.Count == 1 ? "EntriesCountOne" : "EntriesCount", _shown.Count);
         EmptyState.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        // An empty log explains itself; an empty result offers the way back.
+        var logEmpty = _allItems.Count == 0;
+        EmptyMsg.Text = Strings.T(logEmpty ? "NoLogs" : "LogNoMatch");
+        EmptyHint.Visibility = logEmpty ? Visibility.Visible : Visibility.Collapsed;
+        ResetFilterBtn.Visibility = logEmpty ? Visibility.Collapsed : Visibility.Visible;
 
-        ScopeChip.Visibility = _scopeApp != null || _scopeAddress != null ? Visibility.Visible : Visibility.Collapsed;
-        ScopeText.Text = string.Join("  ·  ", new[] { _scopeApp != null ? Path.GetFileName(_scopeApp) : null, _scopeAddress }.Where(s => s != null));
-        ScopeChip.ToolTip = _scopeApp ?? _scopeAddress;
+        ScopeChip.Visibility = _scopeApp != null || _scopeAddress != null || _range != null ? Visibility.Visible : Visibility.Collapsed;
+        ScopeText.Text = string.Join("  ·  ", new[] { _scopeApp != null ? Path.GetFileName(_scopeApp) : null, _scopeAddress, _range is { } r ? RangeText(r) : null }.Where(s => s != null));
+        ScopeChip.ToolTip = _scopeApp ?? _scopeAddress ?? ScopeText.Text;
 
         // The newest entry is first; otherwise the clicked one stays selected when it is still shown.
         var select = _selectNewest ? _shown.FirstOrDefault() : previous != null && _shown.Contains(previous) ? previous : null;
@@ -306,6 +345,7 @@ public partial class ConnectionsLogView : UserControl
     private void Filter_Checked(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
+        if (sender is RadioButton { Parent: StackPanel panel } && panel == PeriodPills) _range = null;
         ApplyFilter();
     }
 
@@ -313,6 +353,15 @@ public partial class ConnectionsLogView : UserControl
     {
         _scopeApp = null;
         _scopeAddress = null;
+        _range = null;
+        // Back to a checked period pill when the time window had replaced them; checking it filters.
+        if (SelectedPeriodRadio == null) AllPeriodRadio.IsChecked = true;
+        else ApplyFilter();
+    }
+
+    private void ResetFilter_Click(object sender, RoutedEventArgs e)
+    {
+        ResetFilters();
         ApplyFilter();
     }
 

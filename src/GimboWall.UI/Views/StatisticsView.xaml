@@ -165,7 +165,7 @@
 
         <!-- One line of a top list: icon or flag, name · detail, count (share), bar -->
         <DataTemplate x:Key="StatRowTemplate">
-            <Grid Margin="0,3,0,5" ToolTip="{Binding TooltipText}">
+            <Grid x:Name="Row" Margin="0,3,0,5" Background="Transparent" ToolTip="{Binding TooltipText}" MouseLeftButtonUp="StatRow_Click">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
@@ -185,7 +185,8 @@
                         <Run Text="{Binding CountFormatted, Mode=OneWay}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/><Run Text=" (" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/><Run Text="{Binding PercentageFormatted, Mode=OneWay}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/><Run Text=")" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
                     </TextBlock>
                 </Grid>
-                <Border Grid.Row="1" Height="5" CornerRadius="2.5" Background="{DynamicResource CardSecondaryBrush}">
+                <!-- The track uses the border colour: card-secondary vanishes on the card in every theme -->
+                <Border Grid.Row="1" Height="5" CornerRadius="2.5" Background="{DynamicResource BorderBrush}">
                     <ProgressBar Value="{Binding Percentage, Mode=OneWay}" Maximum="100" Height="5" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource AccentBrush}"/>
                 </Border>
             </Grid>
@@ -195,6 +196,9 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding HasCountry}" Value="False">
                     <Setter TargetName="Flag" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsClickable}" Value="True">
+                    <Setter TargetName="Row" Property="Cursor" Value="Hand"/>
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -293,12 +297,12 @@
                         <Border Grid.Column="2" Background="{DynamicResource CardSecondaryBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12,10">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                    <Path Data="M 12 2 A 10 10 0 1 0 12 22 A 10 10 0 1 0 12 2 Z M 4.93 4.93 L 19.07 19.07" Stroke="#FF4D6D" StrokeThickness="1.4" Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center" Fill="Transparent"/>
+                                    <Path Data="M 12 2 A 10 10 0 1 0 12 22 A 10 10 0 1 0 12 2 Z M 4.93 4.93 L 19.07 19.07" Stroke="{DynamicResource BadgeBlockFgBrush}" StrokeThickness="1.4" Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center" Fill="Transparent"/>
                                     <TextBlock x:Name="CardBlockedTitle" Text="Bloqueados" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
-                                    <TextBlock x:Name="BlockedEventsVal" Text="0" FontSize="18" FontWeight="Bold" Foreground="#FF4D6D"/>
-                                    <TextBlock x:Name="BlockedPctVal" Text=" (0%)" FontSize="11" FontWeight="SemiBold" Foreground="#FF4D6D" VerticalAlignment="Bottom" Margin="2,0,0,2"/>
+                                    <TextBlock x:Name="BlockedEventsVal" Text="0" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource BadgeBlockFgBrush}"/>
+                                    <TextBlock x:Name="BlockedPctVal" Text=" (0%)" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BadgeBlockFgBrush}" VerticalAlignment="Bottom" Margin="2,0,0,2"/>
                                 </StackPanel>
                                 <TextBlock x:Name="CardBlockedDesc" Text="Amenazas y reglas" FontSize="11" Foreground="{DynamicResource SubTextBrush}"/>
                             </StackPanel>
@@ -308,12 +312,12 @@
                         <Border Grid.Column="4" Background="{DynamicResource CardSecondaryBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12,10">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                    <Path Data="M 12 2 A 10 10 0 1 0 12 22 A 10 10 0 1 0 12 2 Z M 7.5 12 L 10.5 15 L 16.5 9" Stroke="#00F5A0" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center" Fill="Transparent"/>
+                                    <Path Data="M 12 2 A 10 10 0 1 0 12 22 A 10 10 0 1 0 12 2 Z M 7.5 12 L 10.5 15 L 16.5 9" Stroke="{DynamicResource BadgeAllowFgBrush}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center" Fill="Transparent"/>
                                     <TextBlock x:Name="CardAllowedTitle" Text="Permitidos" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
-                                    <TextBlock x:Name="AllowedEventsVal" Text="0" FontSize="18" FontWeight="Bold" Foreground="#00F5A0"/>
-                                    <TextBlock x:Name="AllowedPctVal" Text=" (0%)" FontSize="11" FontWeight="SemiBold" Foreground="#00F5A0" VerticalAlignment="Bottom" Margin="2,0,0,2"/>
+                                    <TextBlock x:Name="AllowedEventsVal" Text="0" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource BadgeAllowFgBrush}"/>
+                                    <TextBlock x:Name="AllowedPctVal" Text=" (0%)" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BadgeAllowFgBrush}" VerticalAlignment="Bottom" Margin="2,0,0,2"/>
                                 </StackPanel>
                                 <TextBlock x:Name="CardAllowedDesc" Text="Tráfico permitido" FontSize="11" Foreground="{DynamicResource SubTextBrush}"/>
                             </StackPanel>
@@ -514,8 +518,11 @@
             <!-- Empty State -->
             <Border x:Name="EmptyState" Grid.Row="1" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock Text="📊" FontSize="26" HorizontalAlignment="Center" Margin="0,0,0,8"/>
-                    <TextBlock x:Name="EmptyMsg" Text="No hay datos registrados en este período" Foreground="{DynamicResource SubTextBrush}" FontSize="13" HorizontalAlignment="Center"/>
+                    <Border Width="58" Height="58" CornerRadius="29" Background="{DynamicResource CardSecondaryBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" HorizontalAlignment="Center" Margin="0,0,0,12">
+                        <Path Data="M 3 21 H 21 M 6 17 V 11 M 11 17 V 5 M 16 17 V 13 M 20 17 V 8" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="24" Height="24" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock x:Name="EmptyMsg" Foreground="{DynamicResource TextBrush}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="EmptyHint" Foreground="{DynamicResource SubTextBrush}" FontSize="11.5" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="360" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
         </Grid>

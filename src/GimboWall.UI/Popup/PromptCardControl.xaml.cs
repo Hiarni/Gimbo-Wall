@@ -10,6 +10,7 @@ using GimboWall.Common;
 using GimboWall.Common.Geo;
 using GimboWall.Common.I18n;
 using GimboWall.Common.Models;
+using GimboWall.Service.Engine;
 using GimboWall.Service.Wfp;
 using GimboWall.UI.Services;
 using Brush = System.Windows.Media.Brush;
@@ -91,6 +92,7 @@ public partial class PromptCardControl : UserControl
                 _ = ResolveIdentityAsync(ev.AppPath);
                 if (_resolvedHost == null) _ = ResolveHostAsync(Event);
                 if (ev.Direction != Direction.Inbound) _ = ShowListeningPortsAsync(ev);
+                _ = ShowTargetKnownAsync(ev);
             }
         };
     }
@@ -103,6 +105,22 @@ public partial class PromptCardControl : UserControl
         _identity = identity;
         _identityChecked = true;
         ApplyIdentity();
+
+        if (identity is not { IsSigned: true, Publisher: { Length: > 0 } publisher } || PromptManager.Instance.Firewall is not { } fw) return;
+        var names = await Task.Run(() => PromptHints.SamePublisherAllowed(fw.Store.All, appPath, publisher)).ConfigureAwait(true);
+        if (!IsLoaded || names == null) return;
+        SamePublisherLbl.Text = Strings.T("PromptSamePublisherAllowed", names);
+        SamePublisherRow.Visibility = Visibility.Visible;
+    }
+
+    private async Task ShowTargetKnownAsync(ConnectionEvent ev)
+    {
+        if (string.IsNullOrEmpty(ev.RemoteAddress)) return;
+        // The first read of a large log takes a moment, so it never holds up the card.
+        var count = await Task.Run(() => PromptHints.OtherAppsReached(ConnectionLogReader.Refresh(), ev.RemoteAddress, ev.AppPath)).ConfigureAwait(true);
+        if (!IsLoaded || count == 0) return;
+        TargetKnownLbl.Text = count == 1 ? Strings.T("PromptTargetReachedOne") : Strings.T("PromptTargetReachedMany", count);
+        TargetKnownRow.Visibility = Visibility.Visible;
     }
 
     /// <summary>Also open inbound for an outbound request; only offered when the program listens.</summary>

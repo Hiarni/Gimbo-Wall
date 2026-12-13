@@ -5,7 +5,9 @@ using GimboWall.Common;
 using GimboWall.Common.Geo;
 using GimboWall.Common.I18n;
 using GimboWall.Common.Models;
+using GimboWall.Service.Engine;
 using GimboWall.UI.Services;
+using GimboWall.UI.Views;
 using ComboBox = System.Windows.Controls.ComboBox;
 using ComboBoxItem = System.Windows.Controls.ComboBoxItem;
 
@@ -22,6 +24,8 @@ public partial class EditRuleDialog : Window, IModalAttentionWindow
     public bool HasCountry => Geo.HasCountry;
     public string CountryLabel => CountryDisplay.Label(Geo);
     public IReadOnlyList<string>? RecentCountries { get; }
+    /// <summary>The dialog closed to show the program's connections; the owner opens them.</summary>
+    public bool ShowConnectionsRequested { get; private set; }
 
     private DateTime _lastAttentionTime = DateTime.MinValue;
 
@@ -66,6 +70,46 @@ public partial class EditRuleDialog : Window, IModalAttentionWindow
         PopulateOptions();
         RefreshLanguage();
         ShowDetails(rule);
+        Loaded += async (_, _) =>
+        {
+            UiScale.FitToWorkArea(this, ContentScroller);
+            await ShowActivityAsync();
+        };
+    }
+
+    private async Task ShowActivityAsync()
+    {
+        try
+        {
+            var path = AppPath;
+            var now = DateTime.Now;
+            var (days, total, blocked, last) = await Task.Run(() => LogStats.AppWeek(ConnectionLogReader.Refresh(), path, now));
+            if (last == null)
+            {
+                ActivityChart.Visibility = Visibility.Collapsed;
+                ActivityLbl.Text = Strings.T("RuleActivityNone");
+                return;
+            }
+            ActivityChart.Buckets = days;
+            ActivityChart.Visibility = Visibility.Visible;
+            var culture = LogStats.UiCulture;
+            var target = HostNames.Known(last.RemoteAddress) ?? last.RemoteAddress;
+            ActivityLbl.Text = Strings.T(total == 1 ? "RuleActivityWeekOne" : "RuleActivityWeekMany", total.ToString("N0", culture), blocked.ToString("N0", culture))
+                + " · " + Strings.T("RuleActivityLast", target, LogStats.Ago(last.Timestamp, now));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"EditRuleDialog: {ex.Message}");
+            ActivityChart.Visibility = Visibility.Collapsed;
+            ActivityLbl.Text = "–";
+        }
+    }
+
+    private void AllConnections_Click(object sender, RoutedEventArgs e)
+    {
+        ShowConnectionsRequested = true;
+        DialogResult = false;
+        Close();
     }
 
     private void ShowDetails(AppRule rule)
@@ -160,6 +204,8 @@ public partial class EditRuleDialog : Window, IModalAttentionWindow
         PresetBothBtn.Content = Strings.T("PresetBoth");
         PresetBlockBtn.Content = Strings.T("PresetBlock");
         DetailsTitleLbl.Text = Strings.T("RuleDetails");
+        ActivityTitleLbl.Text = Strings.T("RuleActivity");
+        AllConnectionsBtn.Content = Strings.T("LogShowAll");
         SaveBtn.Content = Strings.T("Save");
         CancelBtn.Content = Strings.T("Cancel");
     }

@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using GimboWall.Common;
 using GimboWall.Common.Geo;
 using GimboWall.Common.I18n;
+using GimboWall.Common.Models;
 using GimboWall.Service.Engine;
 using GimboWall.UI.Services;
 using UserControl = System.Windows.Controls.UserControl;
@@ -27,6 +28,10 @@ public class StatItem
     public string PercentageFormatted => $"{Percentage:F1}%";
     public string CountFormatted => Count.ToString("N0", CultureInfo.CurrentCulture);
     public string TooltipText { get; set; } = "";
+    /// <summary>Program or address the row opens in the connections list; empty for countries and services.</summary>
+    public string AppPath { get; set; } = "";
+    public string Address { get; set; } = "";
+    public bool IsClickable => AppPath.Length > 0 || Address.Length > 0;
 }
 
 public partial class StatisticsView : UserControl
@@ -48,6 +53,21 @@ public partial class StatisticsView : UserControl
         _isInitializing = false;
 
         _autoRefreshTimer.Tick += (_, _) => AutoRefreshTick();
+        Timeline.RangeClicked += (from, to) => Main?.ShowConnectionsBetween(from, to, _verdictFilter switch
+        {
+            StatVerdictFilter.BlockedOnly => Verdict.Block,
+            StatVerdictFilter.AllowedOnly => Verdict.Allow,
+            _ => null
+        });
+    }
+
+    private MainWindow? Main => Window.GetWindow(this) as MainWindow;
+
+    private void StatRow_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not StatItem item) return;
+        if (item.AppPath.Length > 0) Main?.ShowConnectionsFor(item.AppPath);
+        else if (item.Address.Length > 0) Main?.ShowConnectionsTo(item.Address);
     }
 
     public void Activate()
@@ -136,7 +156,7 @@ public partial class StatisticsView : UserControl
         TrafficDirTitle.Text = Strings.T("StatsTrafficDirection");
         OutboundLbl.Text = Strings.T("StatsOutbound");
         InboundLbl.Text = Strings.T("StatsInbound");
-        EmptyMsg.Text = Strings.T("StatsNoDataPeriod");
+        EmptyHint.Text = Strings.T("NoLogsHint");
 
         UpdateSessionVolume();
 
@@ -200,6 +220,7 @@ public partial class StatisticsView : UserControl
         Name = string.IsNullOrWhiteSpace(r.Name) ? Strings.T("UnknownApp") : r.Name,
         Subtitle = subtitle,
         IconPath = r.AppPath,
+        AppPath = r.AppPath,
         Count = r.Count,
         Percentage = Share(r.Count, total),
         TooltipText = r.AppPath
@@ -212,6 +233,10 @@ public partial class StatisticsView : UserControl
         {
             DashboardView.Visibility = Visibility.Collapsed;
             EmptyState.Visibility = Visibility.Visible;
+            // An empty log explains what will appear; otherwise only this period is empty.
+            var logEmpty = _entries.Count == 0;
+            EmptyMsg.Text = Strings.T(logEmpty ? "NoLogs" : "StatsNoDataPeriod");
+            EmptyHint.Visibility = logEmpty ? Visibility.Visible : Visibility.Collapsed;
             TotalEventsVal.Text = "0";
             BlockedEventsVal.Text = "0";
             AllowedEventsVal.Text = "0";
@@ -291,7 +316,8 @@ public partial class StatisticsView : UserControl
                 CountryLabel = CountryDisplay.Label(geo),
                 Count = r.Count,
                 Percentage = Share(r.Count, s.Total),
-                TooltipText = host != null ? $"{host} ({r.Key})" : r.Key
+                TooltipText = host != null ? $"{host} ({r.Key})" : r.Key,
+                Address = r.Key
             };
         }).ToList();
     }

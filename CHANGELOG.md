@@ -6,6 +6,35 @@
 
 # Änderungen
 
+## 1.4.0
+
+- Textgröße per Schieberegler von 100 bis 150 % in 5er-Schritten
+- Infobereich-Menü aufgeräumt: Modus direkt umschalten, Zahlen von heute im Kopf, Zahl der neuen Benachrichtigungen; die drei Seiten-Einträge sind entfallen
+- Startseite zeigt die Zahlen von heute und die zuletzt blockierte Verbindung mit „Doch erlauben“
+- Regel bearbeiten zeigt die Aktivität der letzten 7 Tage, das zuletzt erreichte Ziel und springt zu allen Verbindungen des Programms
+- Die Anfrage zeigt, ob Programme desselben Herausgebers schon erlaubt sind und wie viele andere Programme das Ziel schon erreicht haben
+- Statistik zum Anklicken: ein Balken im Verlauf zeigt die Verbindungen dieser Stunde oder dieses Tages, eine Zeile in den Ranglisten die Verbindungen des Programms oder Ziels
+- Leere Seiten erklären, was dort erscheint; bei einem Filter ohne Treffer gibt es „Filter zurücksetzen“
+- Helles Design mit besseren Kontrasten
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-8.svg" alt="8 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Verbindungen-6366F1?style=flat-square" alt="Verbindungen"></picture> | Bei eingehenden Verbindungen stand im Detailbereich der Absender unter „Ziel“ und der eigene Port unter „Von“; jetzt „Gegenstelle“ und „An Port 443 (HTTPS)“ |
+| <picture><img src="https://img.shields.io/badge/Statistik-F97316?style=flat-square" alt="Statistik"></picture> | Im hellen Design war die Erlaubt-Zahl in Mintgrün kaum lesbar |
+| <picture><img src="https://img.shields.io/badge/Statistik-F97316?style=flat-square" alt="Statistik"></picture> | Die Leiste hinter den Prozentbalken war in keinem Design zu sehen |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Knöpfe im Detailbereich der Verbindungen waren im hellen Design kaum zu sehen |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Grauer Text im hellen Design hatte zu wenig Kontrast |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Das Infobereich-Menü zeigte noch das Technik-Abzeichen „WFP“ |
+| <picture><img src="https://img.shields.io/badge/Sprache-F59E0B?style=flat-square" alt="Sprache"></picture> | Englische Überschriften der Statistik waren teils klein-, teils großgeschrieben |
+| <picture><img src="https://img.shields.io/badge/Sprache-F59E0B?style=flat-square" alt="Sprache"></picture> | „1 Einträge“ statt „1 Eintrag“ |
+
+</details>
+
 ## 1.3.0
 
 - Zehn neue Töne für Anfragen: Marimba, Kalimba, Kristall, E-Piano, Harfe, Aufstieg, Blubb, Sonar, Glöckchen, Klopfen

@@ -6,6 +6,35 @@
 
 # Changelog
 
+## 1.4.0
+
+- Text size with a slider from 100 to 150 % in steps of 5
+- Tidier tray menu: switch the mode directly, today's numbers in the header, count of new notifications; the three page entries are gone
+- The home page shows today's numbers and the last blocked connection with "Allow anyway"
+- Edit rule shows the activity of the last 7 days and the last destination, and jumps to all connections of the program
+- The prompt shows whether programs of the same publisher are already allowed and how many other programs already reached the destination
+- Clickable statistics: a bar in the timeline shows the connections of that hour or day, a row in the rankings the connections of that program or destination
+- Empty pages explain what will appear there; a filter without matches offers "Reset filter"
+- Light theme with better contrast
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-8.svg" alt="8 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Connections-6366F1?style=flat-square" alt="Connections"></picture> | For inbound connections the detail panel showed the caller under "Destination" and the own port under "From"; now "Remote side" and "To port 443 (HTTPS)" |
+| <picture><img src="https://img.shields.io/badge/Statistics-F97316?style=flat-square" alt="Statistics"></picture> | In the light theme the allowed count in mint green was hard to read |
+| <picture><img src="https://img.shields.io/badge/Statistics-F97316?style=flat-square" alt="Statistics"></picture> | The track behind the percentage bars was invisible in every theme |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Buttons in the connection detail panel were barely visible in the light theme |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Gray text in the light theme had too little contrast |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The tray menu still showed the technical "WFP" badge |
+| <picture><img src="https://img.shields.io/badge/Language-F59E0B?style=flat-square" alt="Language"></picture> | English statistics headings mixed sentence case and title case |
+| <picture><img src="https://img.shields.io/badge/Language-F59E0B?style=flat-square" alt="Language"></picture> | "1 entries" instead of "1 entry" |
+
+</details>
+
 ## 1.3.0
 
 - Ten new sounds for prompts: marimba, kalimba, crystal, electric piano, harp, rise, bubble, sonar, little bell, knock

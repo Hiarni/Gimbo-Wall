@@ -108,4 +108,47 @@ public class LogStatsTests
         }
         finally { Strings.Current = previous; }
     }
+
+    [Fact]
+    public void AppWeekCountsOnlyThisProgramInTheLastSevenDays()
+    {
+        const string app = @"C:\Apps\Git.exe";
+        var entries = new[]
+        {
+            E(Now.AddDays(-7), app, "1.1.1.1", 443),                         // before the seven days
+            E(Now.Date.AddDays(-6), app.ToLowerInvariant(), "2.2.2.2", 443, Verdict.Block), // block events are lower case
+            E(Now.AddMinutes(-3), app, "3.3.3.3", 443),
+            E(Now.AddMinutes(-1), @"C:\Apps\Other.exe", "4.4.4.4", 443),
+        };
+
+        var (days, total, blocked, last) = LogStats.AppWeek(entries, app, Now);
+        Assert.Equal(7, days.Count);
+        Assert.Equal(2, total);
+        Assert.Equal(1, blocked);
+        Assert.Equal((0, 1), (days[0].Allowed, days[0].Blocked));
+        Assert.Equal(1, days[6].Allowed);
+        Assert.Equal("3.3.3.3", last!.RemoteAddress);
+
+        var none = LogStats.AppWeek(entries, @"C:\Apps\None.exe", Now);
+        Assert.Equal(0, none.Total);
+        Assert.Null(none.Last);
+    }
+
+    [Fact]
+    public void TodayCountsTodayAndFindsTheNewestBlock()
+    {
+        var entries = new[]
+        {
+            E(Now.AddDays(-1), "a", "1.1.1.1", 443, Verdict.Block),
+            E(Now.AddHours(-2), "b", "2.2.2.2", 443, Verdict.Block),
+            E(Now.AddHours(-1), "c", "3.3.3.3", 443),
+            E(Now.AddHours(-3), "d", "4.4.4.4", 443, Verdict.Block), // older, written later
+        };
+
+        var (allowed, blocked, last) = LogStats.Today(entries, Now);
+        Assert.Equal(1, allowed);
+        Assert.Equal(2, blocked);
+        Assert.Equal("2.2.2.2", last!.RemoteAddress);
+        Assert.Null(LogStats.Today(entries.Where(e => e.Verdict == Verdict.Allow).ToList(), Now).LastBlocked);
+    }
 }

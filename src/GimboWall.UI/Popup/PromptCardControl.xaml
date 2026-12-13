@@ -82,6 +82,16 @@
                         <TextBlock x:Name="PublisherLbl" Grid.Column="1" Style="{StaticResource PopupCheckText}"/>
                     </Grid>
 
+                    <!-- Loaded later: other allowed programs from the same publisher -->
+                    <Grid x:Name="SamePublisherRow" Visibility="Collapsed" Margin="0,7,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="22"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Path Style="{StaticResource PopupStateIcon}" Data="{StaticResource CheckGeo}" Stroke="{DynamicResource BadgeAllowFgBrush}"/>
+                        <TextBlock x:Name="SamePublisherLbl" Grid.Column="1" Style="{StaticResource PopupCheckText}"/>
+                    </Grid>
+
                     <Grid x:Name="InboundWarn" Visibility="Collapsed" Margin="0,7,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="22"/>
@@ -123,6 +133,16 @@
                             <TextBlock x:Name="CountryLbl" Style="{StaticResource PopupCheckText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <TextBlock x:Name="MetaLbl" Style="{StaticResource PopupCheckText}" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
                         </WrapPanel>
+                    </Grid>
+
+                    <!-- Loaded later: other programs the log shows allowed to this address -->
+                    <Grid x:Name="TargetKnownRow" Visibility="Collapsed" Margin="0,7,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="22"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Path Style="{StaticResource PopupStateIcon}" Data="{StaticResource CheckGeo}" Stroke="{DynamicResource BadgeAllowFgBrush}"/>
+                        <TextBlock x:Name="TargetKnownLbl" Grid.Column="1" Style="{StaticResource PopupCheckText}"/>
                     </Grid>
 
                     <Grid Margin="0,7,0,0">

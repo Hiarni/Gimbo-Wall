@@ -762,19 +762,36 @@ public partial class SettingsView : UserControl
     {
         var wasLoading = _loading;
         _loading = true;
-        UiScaleBox.Items.Clear();
-        foreach (var step in AppSettings.UiScaleSteps)
-            UiScaleBox.Items.Add(new ComboBoxItem { Content = Strings.T("UiScalePercent", Math.Round(step * 100)), Tag = step });
-        UiScaleBox.SelectedIndex = Math.Max(0, Array.IndexOf(AppSettings.UiScaleSteps, _s.UiScale));
+        UiScaleSlider.Value = Math.Round(_s.UiScale * 100);
+        UiScaleValue.Text = Strings.T("UiScalePercent", UiScaleSlider.Value);
         _loading = wasLoading;
     }
 
-    private void UiScaleBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // While the thumb is dragged only the label follows: rescaling the window under the mouse would move the slider away.
+    private bool _scaleDragging;
+
+    private void UiScaleSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_loading || UiScaleBox.SelectedItem is not ComboBoxItem { Tag: double step } || step == _s.UiScale) return;
-        _s.UiScale = step;
+        if (!IsInitialized) return; // Minimum="100" already moves the value inside InitializeComponent, before the label exists
+        UiScaleValue.Text = Strings.T("UiScalePercent", UiScaleSlider.Value);
+        if (!_loading && !_scaleDragging) ApplyUiScale();
+    }
+
+    private void UiScaleSlider_DragStarted(object sender, System.Windows.Controls.Primitives.DragStartedEventArgs e) => _scaleDragging = true;
+
+    private void UiScaleSlider_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+    {
+        _scaleDragging = false;
+        ApplyUiScale();
+    }
+
+    private void ApplyUiScale()
+    {
+        var factor = Math.Round(UiScaleSlider.Value) / 100;
+        if (factor == _s.UiScale) return;
+        _s.UiScale = factor;
         _s.Save();
-        UiScale.Set(step);
+        UiScale.Set(factor);
     }
 
     private void ThemeCard_Checked(object sender, RoutedEventArgs e)

@@ -11,10 +11,14 @@ public class UiScaleTests
     [Theory]
     [InlineData(1.0, 1.0)]
     [InlineData(1.3, 1.3)]
+    [InlineData(1.05, 1.05)]
+    [InlineData(1.45, 1.45)]
     [InlineData(1.5, 1.5)]
+    [InlineData(1.23, 1.25)]
     [InlineData(2.0, 1.0)]
     [InlineData(0.0, 1.0)]
-    public void OnlyTheOfferedTextSizesSurviveALoadOrRestore(double stored, double expected)
+    [InlineData(0.99, 1.0)]
+    public void TextSizeStaysBetween100And150PercentInStepsOf5(double stored, double expected)
     {
         var restored = JsonSerializer.Deserialize<AppSettings>($$"""{"UiScale":{{stored.ToString(System.Globalization.CultureInfo.InvariantCulture)}}}""")!;
         var live = new AppSettings();

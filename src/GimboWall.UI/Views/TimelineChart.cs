@@ -33,7 +33,15 @@ public sealed class TimelineChart : FrameworkElement
     private int _hover = -1;
     private readonly System.Windows.Controls.ToolTip _tip = new();
 
+    /// <summary>A bar with events was clicked: start (inclusive) and end (exclusive) of its hour or day.</summary>
+    public event Action<DateTime, DateTime>? RangeClicked;
+
     public TimelineChart() => ToolTip = _tip;
+
+    /// <summary>The time window of a bar: one hour or one day from its start.</summary>
+    public static (DateTime From, DateTime To) RangeOf(TimelineBucket b, bool hourly) => (b.Start, hourly ? b.Start.AddHours(1) : b.Start.AddDays(1));
+
+    private static bool HasEvents(TimelineBucket b) => b.Allowed + b.Blocked > 0;
 
     private Rect Plot => new(LeftAxis, TopPad, Math.Max(0, ActualWidth - LeftAxis), Math.Max(0, ActualHeight - TopPad - BottomAxis));
 
@@ -101,7 +109,7 @@ public sealed class TimelineChart : FrameworkElement
         : start.ToString(count <= 7 ? "ddd" : Strings.Current == Lang.De ? "d.M." : "M/d", LogStats.UiCulture);
 
     private static FormattedText Text(string s, Brush brush, Typeface typeface, double dpi) =>
-        new(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, typeface, 10, brush, dpi);
+        new(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, typeface, 10.5, brush, dpi);
 
     protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e)
     {
@@ -117,6 +125,7 @@ public sealed class TimelineChart : FrameworkElement
         if (index == _hover) return;
         _hover = index;
         if (index >= 0) _tip.Content = Tip(buckets![index]);
+        Cursor = index >= 0 && HasEvents(buckets![index]) ? System.Windows.Input.Cursors.Hand : null;
         InvalidateVisual();
     }
 
@@ -124,7 +133,16 @@ public sealed class TimelineChart : FrameworkElement
     {
         base.OnMouseLeave(e);
         _hover = -1;
+        Cursor = null;
         InvalidateVisual();
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (Buckets is not { } buckets || _hover < 0 || _hover >= buckets.Count || !HasEvents(buckets[_hover])) return;
+        var (from, to) = RangeOf(buckets[_hover], Hourly);
+        RangeClicked?.Invoke(from, to);
     }
 
     private string Tip(TimelineBucket b)
@@ -132,6 +150,7 @@ public sealed class TimelineChart : FrameworkElement
         var when = Hourly
             ? $"{b.Start.ToString("HH:mm", LogStats.UiCulture)}–{b.Start.AddHours(1).ToString("HH:mm", LogStats.UiCulture)}"
             : b.Start.ToString("D", LogStats.UiCulture);
-        return $"{when}\n{Strings.T("StatsTimelineTip", b.Allowed, b.Blocked)}";
+        var tip = $"{when}\n{Strings.T("StatsTimelineTip", b.Allowed, b.Blocked)}";
+        return HasEvents(b) ? $"{tip}\n{Strings.T("StatsTimelineClick")}" : tip;
     }
 }

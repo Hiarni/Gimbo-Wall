@@ -13,6 +13,7 @@ using GimboWall.Common.I18n;
 using GimboWall.Common.Models;
 using GimboWall.Service.Engine;
 using GimboWall.UI.Services;
+using GimboWall.UI.Views;
 using DrawingPoint = System.Drawing.Point;
 using DrawingRectangle = System.Drawing.Rectangle;
 using MediaColor = System.Windows.Media.Color;
@@ -23,7 +24,7 @@ internal enum TrayFlyoutSide { Left, Right }
 
 public partial class TrayContextMenuWindow : Window
 {
-    private enum TrayFlyoutKind { None, PauseAlerts, Help }
+    private enum TrayFlyoutKind { None, PauseAlerts, Help, Mode }
 
     private const double MainCardDipWidth = 260.0;
     private const double OuterShadowMarginDip = 20.0;
@@ -68,6 +69,8 @@ public partial class TrayContextMenuWindow : Window
         UpdateProtectionState();
         UpdateWidgetState();
         UpdatePauseAlertsState();
+        UpdateNotifBadge();
+        _ = LoadTodayCountsAsync();
 
         WindowStartupLocation = WindowStartupLocation.Manual;
         SizeChanged += (_, e) =>
@@ -159,13 +162,14 @@ public partial class TrayContextMenuWindow : Window
 
         var verticalAlignment = alignBottom ? VerticalAlignment.Bottom : VerticalAlignment.Top;
         MainCardHost.VerticalAlignment = verticalAlignment;
-        FlyoutSlot.VerticalAlignment = verticalAlignment;
+        // The slot spans the card's height: the mode flyout stays at the top next to its trigger.
         PauseAlertsFlyout.VerticalAlignment = verticalAlignment;
         HelpFlyout.VerticalAlignment = verticalAlignment;
 
         string chevronTag = side == TrayFlyoutSide.Left ? "Left" : "Right";
         PauseChevron.Tag = chevronTag;
         HelpChevron.Tag = chevronTag;
+        ModeChevron.Tag = chevronTag;
     }
 
     internal static (int LeftPx, int TopPx, TrayFlyoutSide FlyoutSide, bool AlignBottom) ComputeFlyoutLayout(
@@ -339,9 +343,10 @@ public partial class TrayContextMenuWindow : Window
         Pause24hSubText.Text = Strings.T("PauseAlertsSuggested");
         PausePermanentText.Text = Strings.T("PauseAlertsPermanent");
         SettingsText.Text = Strings.T("Settings");
-        TrafficText.Text = Strings.T("NavTraffic");
-        LogText.Text = Strings.T("NavConnections");
-        StatsText.Text = Strings.T("NavStats");
+        ModeSubTitleText.Text = Strings.T("Mode").TrimEnd(':');
+        ModeAskText.Text = Strings.T("ModeAsk");
+        ModeBlockAllText.Text = Strings.T("ModeBlockAll");
+        ModeKillswitchText.Text = Strings.T("ModeKillswitch");
         var widgetLabel = Strings.T("TrayFloatingWidget");
         WidgetText.Text = widgetLabel;
         AutomationProperties.SetName(WidgetSwitch, widgetLabel);
@@ -368,6 +373,31 @@ public partial class TrayContextMenuWindow : Window
         }
     }
 
+    /// <summary>Mirrors the unread count on the main window's bell.</summary>
+    private void UpdateNotifBadge()
+    {
+        bool unread = _mainWindow.NotifBadge.Visibility == Visibility.Visible;
+        NotifNewBadge.Visibility = unread ? Visibility.Visible : Visibility.Collapsed;
+        if (unread) NotifNewText.Text = Strings.T("TrayNotifNew", _mainWindow.NotifBadgeText.Text);
+    }
+
+    private async Task LoadTodayCountsAsync()
+    {
+        try
+        {
+            var s = await Task.Run(() => LogStats.Compute(ConnectionLogReader.Refresh(), StatPeriod.Today, StatVerdictFilter.All, DateTime.Now, top: 0));
+            var culture = LogStats.UiCulture;
+            TodayText.Text = s.Total == 0
+                ? Strings.T("TrayTodayNone")
+                : Strings.T("TrayTodayCounts", s.Total.ToString("N0", culture), s.Blocked.ToString("N0", culture));
+            TodayText.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            App.LogError("TrayTodayCounts", ex);
+        }
+    }
+
     private bool IsMainWindowCurrentlyVisible()
         => _mainWindow.IsVisible && _mainWindow.WindowState != WindowState.Minimized;
 
@@ -376,7 +406,8 @@ public partial class TrayContextMenuWindow : Window
         OpenAppText.Text = Strings.T(IsMainWindowCurrentlyVisible() ? "HideGimboWall" : "ShowGimboWall");
 
         // Mirrors the configurable global shortcut so the row teaches the key combination.
-        OpenAppGestureText.Text = GlobalHotkeyService.FormatDisplay(App.Settings.GlobalHotkey);
+        // Compact "Alt+Shift+W": the menu is narrow, the label next to it must stay whole.
+        OpenAppGestureText.Text = GlobalHotkeyService.FormatDisplay(App.Settings.GlobalHotkey).Replace(" + ", "+");
         OpenAppGestureText.Visibility = string.IsNullOrEmpty(OpenAppGestureText.Text)
             ? Visibility.Collapsed
             : Visibility.Visible;
@@ -386,6 +417,7 @@ public partial class TrayContextMenuWindow : Window
     {
         TrayFlyoutKind.PauseAlerts => PauseAlertsFlyout,
         TrayFlyoutKind.Help => HelpFlyout,
+        TrayFlyoutKind.Mode => ModeFlyout,
         _ => null
     };
 
@@ -393,6 +425,7 @@ public partial class TrayContextMenuWindow : Window
     {
         TrayFlyoutKind.PauseAlerts => PauseAlertsBtn,
         TrayFlyoutKind.Help => HelpBtn,
+        TrayFlyoutKind.Mode => ModeBtn,
         _ => null
     };
 
@@ -450,9 +483,11 @@ public partial class TrayContextMenuWindow : Window
 
         PauseAlertsBtn.Tag = kind == TrayFlyoutKind.PauseAlerts ? "FlyoutOpen" : null;
         HelpBtn.Tag = kind == TrayFlyoutKind.Help ? "FlyoutOpen" : null;
+        ModeBtn.Tag = kind == TrayFlyoutKind.Mode ? "FlyoutOpen" : null;
 
         HideFlyoutPanel(PauseAlertsFlyout, kind != TrayFlyoutKind.PauseAlerts);
         HideFlyoutPanel(HelpFlyout, kind != TrayFlyoutKind.Help);
+        HideFlyoutPanel(ModeFlyout, kind != TrayFlyoutKind.Mode);
 
         var incoming = GetFlyoutPanel(kind);
         if (incoming == null)
@@ -493,6 +528,12 @@ public partial class TrayContextMenuWindow : Window
     {
         _hoveredTrigger = TrayFlyoutKind.PauseAlerts;
         ScheduleFlyoutOpen(TrayFlyoutKind.PauseAlerts);
+    }
+
+    private void ModeBtn_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        _hoveredTrigger = TrayFlyoutKind.Mode;
+        ScheduleFlyoutOpen(TrayFlyoutKind.Mode);
     }
 
     private void HelpBtn_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
@@ -542,12 +583,15 @@ public partial class TrayContextMenuWindow : Window
         MasterSwitch.IsChecked = on;
         ProtectionStatusText.Text = on ? Strings.T("ProtectionActive") : Strings.T("ProtectionDisabled");
         StatusDot.Fill = on ? new SolidColorBrush(MediaColor.FromRgb(0x4A, 0xDE, 0x80)) : new SolidColorBrush(MediaColor.FromRgb(0xEF, 0x44, 0x44));
-        ProtectionModeText.Text = _svc.Mode switch
-        {
-            FirewallMode.BlockAll => Strings.T("ModeBlockAll"),
-            FirewallMode.Killswitch => Strings.T("ModeKillswitch"),
-            _ => Strings.T("ModeAsk")
-        };
+
+        // The mode row drives the main window's mode box, so both switch the mode the same way.
+        var modeBox = _mainWindow.ModeBox;
+        ModeText.Text = $"{Strings.T("Mode")} {(modeBox.SelectedItem as ComboBoxItem)?.Tag}";
+        ModeBtn.IsEnabled = modeBox.IsEnabled;
+        ModeBtn.Opacity = modeBox.IsEnabled ? 1 : 0.5;
+        ModeAskCheck.Visibility = modeBox.SelectedIndex == 0 ? Visibility.Visible : Visibility.Hidden;
+        ModeBlockAllCheck.Visibility = modeBox.SelectedIndex == 1 ? Visibility.Visible : Visibility.Hidden;
+        ModeKillswitchCheck.Visibility = modeBox.SelectedIndex == 2 ? Visibility.Visible : Visibility.Hidden;
         _updatingUi = false;
     }
 
@@ -671,31 +715,25 @@ public partial class TrayContextMenuWindow : Window
         });
     }
 
-    private void Traffic_Click(object sender, RoutedEventArgs e) => OpenTab(MainTab.TrafficMonitor);
-
-    private void Log_Click(object sender, RoutedEventArgs e) => OpenTab(MainTab.ConnectionsLog);
-
-    private void Stats_Click(object sender, RoutedEventArgs e) => OpenTab(MainTab.Statistics);
-
-    private void OpenTab(MainTab tab)
-    {
-        CloseMenu();
-        _mainWindow.Dispatcher.Invoke(() =>
-        {
-            _mainWindow.Show();
-            if (_mainWindow.WindowState == WindowState.Minimized)
-                _mainWindow.WindowState = WindowState.Normal;
-            _mainWindow.Activate();
-            _mainWindow.Focus();
-            _mainWindow.SelectTab(tab);
-        });
-    }
-
     private void Help_Click(object sender, RoutedEventArgs e)
     {
         _hoverOpenTimer.Stop();
         _hoverCloseTimer.Stop();
         SetActiveFlyout(_activeFlyout == TrayFlyoutKind.Help ? TrayFlyoutKind.None : TrayFlyoutKind.Help);
+    }
+
+    private void ModeMenu_Click(object sender, RoutedEventArgs e)
+    {
+        _hoverOpenTimer.Stop();
+        _hoverCloseTimer.Stop();
+        SetActiveFlyout(_activeFlyout == TrayFlyoutKind.Mode ? TrayFlyoutKind.None : TrayFlyoutKind.Mode);
+    }
+
+    private void ModeOption_Click(object sender, RoutedEventArgs e)
+    {
+        CloseMenu();
+        if (sender is FrameworkElement { Tag: string raw } && int.TryParse(raw, out int index))
+            _mainWindow.ModeBox.SelectedIndex = index;
     }
 
     private void PauseAlertsMenu_Click(object sender, RoutedEventArgs e)
@@ -750,6 +788,7 @@ public partial class TrayContextMenuWindow : Window
             var focused = Keyboard.FocusedElement as DependencyObject;
             TrayFlyoutKind target = focused == PauseAlertsBtn ? TrayFlyoutKind.PauseAlerts
                 : focused == HelpBtn ? TrayFlyoutKind.Help
+                : focused == ModeBtn ? TrayFlyoutKind.Mode
                 : TrayFlyoutKind.None;
 
             if (target != TrayFlyoutKind.None)

@@ -221,4 +221,29 @@ public static class LogStats
         if (span.TotalDays < 1) return Strings.T("AgoHours", (int)span.TotalHours);
         return Strings.T("AgoOn", then.ToString("d", UiCulture));
     }
+
+    /// <summary>The last seven days of one program: bars per day, totals and its newest connection.</summary>
+    public static (List<TimelineBucket> Days, int Total, int Blocked, ConnectionLogEntry? Last) AppWeek(
+        IReadOnlyList<ConnectionLogEntry> entries, string appPath, DateTime now)
+    {
+        var cutoff = Cutoff(StatPeriod.Last7Days, now);
+        var mine = entries.Where(e => e.Timestamp >= cutoff && e.AppPath.Equals(appPath, StringComparison.OrdinalIgnoreCase)).ToList();
+        var (days, _) = Timeline(mine, StatPeriod.Last7Days, now);
+        return (days, days.Sum(d => d.Allowed + d.Blocked), days.Sum(d => d.Blocked), mine.MaxBy(e => e.Timestamp));
+    }
+
+    /// <summary>Today's allowed and blocked connections and the newest blocked one of any day.</summary>
+    public static (int Allowed, int Blocked, ConnectionLogEntry? LastBlocked) Today(IReadOnlyList<ConnectionLogEntry> entries, DateTime now)
+    {
+        int allowed = 0, blocked = 0;
+        ConnectionLogEntry? last = null;
+        foreach (var e in entries)
+        {
+            var isBlock = e.Verdict == Verdict.Block;
+            if (isBlock && (last == null || e.Timestamp >= last.Timestamp)) last = e;
+            if (e.Timestamp.Date != now.Date) continue;
+            if (isBlock) blocked++; else allowed++;
+        }
+        return (allowed, blocked, last);
+    }
 }

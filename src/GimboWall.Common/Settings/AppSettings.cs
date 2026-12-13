@@ -30,9 +30,8 @@ public sealed class AppSettings
     public Lang Language { get; set; } = Lang.En;
     public AppTheme Theme { get; set; } = AppTheme.GimboWall;
 
-    /// <summary>Text size of all windows, as a factor; only the steps in <see cref="UiScaleSteps"/> are valid.</summary>
+    /// <summary>Text size of all windows, as a factor from 1.0 to 1.5 in steps of 0.05.</summary>
     public double UiScale { get; set; } = 1.0;
-    public static readonly double[] UiScaleSteps = [1.0, 1.15, 1.3, 1.5];
     public bool FirewallEnabled { get; set; } = true;
 
     [JsonConverter(typeof(FirewallModeConverter))]
@@ -306,7 +305,7 @@ public sealed class AppSettings
     {
         if (!Enum.IsDefined(Language)) Language = Lang.En;
         if (!Enum.IsDefined(Theme)) Theme = AppTheme.GimboWall;
-        if (!UiScaleSteps.Contains(UiScale)) UiScale = 1.0;
+        UiScale = UiScale is >= 1.0 and <= 1.5 ? Math.Round(UiScale * 20) / 20 : 1.0;
         if (!Enum.IsDefined(FirewallMode)) FirewallMode = Models.FirewallMode.Ask;
         if (!Enum.IsDefined(NotificationPosition)) NotificationPosition = PopupPosition.BottomRight;
         if (!Enum.IsDefined(AutoBackupFrequency)) AutoBackupFrequency = BackupFrequency.Daily;

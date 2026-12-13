@@ -93,7 +93,7 @@ public static class ThemeManager
             Border: "#E2E8F0",
             BorderLight: "#CBD5E1",
             Text: "#0F172A",
-            SubText: "#64748B",
+            SubText: "#556275",
             Accent: "#5A55D6",
             AccentGlow: "#225A55D6",
             AccentFg: "#FFFFFF",

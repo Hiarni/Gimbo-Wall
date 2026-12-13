@@ -20,6 +20,7 @@ using GimboWall.UI.Converters;
 using GimboWall.UI.Dialogs;
 using GimboWall.UI.Popup;
 using GimboWall.UI.Services;
+using GimboWall.UI.Views;
 using System.Windows.Automation;
 using System.Windows.Controls.Primitives;
 using MenuItem = System.Windows.Controls.MenuItem;
@@ -97,6 +98,7 @@ public partial class MainWindow : Window
         {
             UpdateFirewallTelemetry();
             OnActivityUpdated();
+            UpdateTodayStrip();
         }
 
         if (tab == MainTab.TrafficMonitor)
@@ -347,6 +349,11 @@ public partial class MainWindow : Window
                 _layoutRestored = true;
             }
             UpdateFirewallTelemetry();
+            // Cheap when the log did not grow: the reader hands back the same snapshot.
+            var todayTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(5) };
+            todayTimer.Tick += (_, _) => UpdateTodayStrip();
+            todayTimer.Start();
+            UpdateTodayStrip();
             TopBandwidthFlyout.QuickBlockRequested += appPath => SetVerdictFor(appPath, false);
             TopBandwidthFlyout.ShowHistoryRequested += () =>
             {
@@ -554,6 +561,9 @@ public partial class MainWindow : Window
         {
             RefreshRules();
         }
+        TodayAllowBtn.Content = Strings.T("HomeAllowAnyway");
+        _todayEntries = null; // recount, so the strip speaks the new language
+        UpdateTodayStrip();
 
         UpdateExpanderHeaders();
         var m = IndexFromMode(App.Settings.FirewallMode);
@@ -1341,8 +1351,13 @@ public partial class MainWindow : Window
             {
                 if (RulesLoadingBar != null) RulesLoadingBar.Visibility = Visibility.Collapsed;
                 if (RulesLoadingOverlay != null) RulesLoadingOverlay.Visibility = Visibility.Collapsed;
-                if (AllowedSectionBorder != null) AllowedSectionBorder.Visibility = Visibility.Visible;
-                if (BlockedSectionBorder != null) BlockedSectionBorder.Visibility = Visibility.Visible;
+                // Nothing to list: one calm sentence instead of two empty groups.
+                var search = string.IsNullOrWhiteSpace(filter) ? _countryFilter?.ToUpperInvariant() : filter.Trim();
+                var none = AllowedGrid.Items.Count + BlockedGrid.Items.Count == 0 && (_all.Count == 0 || !string.IsNullOrEmpty(search));
+                RulesEmptyMsg.Text = _all.Count == 0 ? Strings.T("RulesEmpty") : Strings.T("RulesNoMatch", search ?? "");
+                RulesEmptyState.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
+                if (AllowedSectionBorder != null) AllowedSectionBorder.Visibility = none ? Visibility.Collapsed : Visibility.Visible;
+                if (BlockedSectionBorder != null) BlockedSectionBorder.Visibility = none ? Visibility.Collapsed : Visibility.Visible;
                 if (AllowedExpander != null) AllowedExpander.IsExpanded = App.Settings.AllowedRulesExpanded;
                 if (BlockedExpander != null) BlockedExpander.IsExpanded = App.Settings.BlockedRulesExpanded;
                 UpdateExpanderRowHeights();
@@ -2119,6 +2134,10 @@ public partial class MainWindow : Window
             }
             RefreshRules(SearchBox.Text);
         }
+        else if (dlg.ShowConnectionsRequested)
+        {
+            ShowConnectionsFor(rule.AppPath);
+        }
     }
 
     /// <summary>
@@ -2336,6 +2355,54 @@ public partial class MainWindow : Window
     {
         _svc.SetVerdict(appPath, allow ? Verdict.Allow : Verdict.Block, true);
         RefreshRules(SearchBox.Text);
+    }
+
+    private IReadOnlyList<ConnectionLogEntry>? _todayEntries;
+    private DateTime _todayDate;
+    private ConnectionLogEntry? _lastBlocked;
+    private bool _todayBusy;
+
+    /// <summary>Today's counts on the start card; recounted in the background only when the log grew or the day changed.</summary>
+    private async void UpdateTodayStrip()
+    {
+        if (_todayBusy || !IsActivityGridVisible) return;
+        _todayBusy = true;
+        try
+        {
+            var now = DateTime.Now;
+            var entries = await Task.Run(ConnectionLogReader.Refresh);
+            if (!ReferenceEquals(entries, _todayEntries) || now.Date != _todayDate)
+            {
+                var (allowed, blocked, last) = await Task.Run(() => LogStats.Today(entries, now));
+                (_todayEntries, _todayDate, _lastBlocked) = (entries, now.Date, last);
+                TodayCountsText.Text = Strings.T("HomeToday", allowed.ToString("N0", LogStats.UiCulture), blocked.ToString("N0", LogStats.UiCulture));
+            }
+
+            var e = _lastBlocked;
+            TodayLastBlockedText.Text = e == null ? "" : Strings.T("HomeLastBlocked",
+                $"{BlockedName(e)} {(e.Direction == Direction.Inbound ? "←" : "→")} {HostNames.Known(e.RemoteAddress) ?? e.RemoteAddress}",
+                LogStats.Ago(e.Timestamp, now));
+            TodayLastBlockedText.ToolTip = e?.AppPath;
+            // Allow is outbound only (see SetVerdictFor), so it is offered for outbound blocks the rule does not allow yet.
+            TodayAllowBtn.Visibility = e is { Direction: Direction.Outbound, AppPath.Length: > 0 } && RuleFor(e.AppPath)?.GetVerdictFor(Direction.Outbound) != Verdict.Allow
+                ? Visibility.Visible : Visibility.Collapsed;
+            TodayStrip.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex) { Debug.WriteLine($"UpdateTodayStrip: {ex.Message}"); }
+        finally { _todayBusy = false; }
+    }
+
+    private static string BlockedName(ConnectionLogEntry e) =>
+        string.IsNullOrWhiteSpace(e.DisplayName) ? Path.GetFileName(e.AppPath) : e.DisplayName;
+
+    private void TodayAllow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lastBlocked is not { } last) return;
+        if (!ConfirmDialog.Show(this, Strings.T("HomeAllowAnywayTitle"), Strings.T("HomeAllowAnywayConfirm", BlockedName(last)),
+                Strings.T("Allow"), Strings.T("Cancel")))
+            return;
+        SetVerdictFor(last.AppPath, true);
+        TodayAllowBtn.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>Connections tab filtered to the program.</summary>
