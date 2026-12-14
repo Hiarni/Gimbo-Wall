@@ -695,7 +695,7 @@ public static class RealFirewall
     /// service-bound core rules (DNS, DHCP, NTP) and inbound RDP, so they are never
     /// blocked or held: without an allow rule the default-deny blocks them anyway.
     /// </summary>
-    internal static bool IsSharedServiceHost(string? appPath)
+    public static bool IsSharedServiceHost(string? appPath)
     {
         if (string.IsNullOrEmpty(appPath)) return false;
         if (appPath.Equals("System", StringComparison.OrdinalIgnoreCase)) return true;

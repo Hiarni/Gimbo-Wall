@@ -319,10 +319,7 @@ public partial class MainWindow : Window
                 App.Settings.FirewallEnabled = _svc.IsMasterOn;
                 App.Settings.Save();
             }
-            var services = Process.GetProcessesByName("GimboWall.Service");
-            var serviceTakesOver = _svc.IsMasterOn && services.Length > 0;
-            foreach (var p in services) p.Dispose();
-            if (serviceTakesOver)
+            if (_svc.IsMasterOn && IsServiceRunning())
             {
                 // Keep the default-deny and rules for the service's next poll instead of opening the machine for up to 5 s.
                 _svc.HandOver();
@@ -376,6 +373,20 @@ public partial class MainWindow : Window
         };
         PreviewMouseDown += (_, _) => NotifyActiveModalAttention();
         _loading = false;
+    }
+
+    /// <summary>Only a running service takes the engine over; a stopping one would leave the default-deny without an owner.</summary>
+    private static bool IsServiceRunning()
+    {
+        try
+        {
+            using var service = new System.ServiceProcess.ServiceController("GimboWall");
+            return service.Status == System.ServiceProcess.ServiceControllerStatus.Running;
+        }
+        catch
+        {
+            return false; // not installed
+        }
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -632,11 +643,36 @@ public partial class MainWindow : Window
             : "M 3 7 L 3 3 L 7 3 M 3 3 L 6.5 6.5 M 11 7 L 11 11 L 7 11 M 11 11 L 7.5 7.5");
     }
 
-    public void ClearAllRulesFromSettings()
+    public async Task ClearAllRulesFromSettingsAsync()
     {
-        if (!TryCreateSafetyBackup(BackupReason.PreClear)) return;
-        _svc.ClearAllRules();
+        if (_rulesBusy || !TryCreateSafetyBackup(BackupReason.PreClear)) return;
+        await RunRuleWorkAsync("ClearAllRules", _svc.ClearAllRules);
         RefreshRules(SearchBox.Text);
+    }
+
+    private bool _rulesBusy;
+
+    /// <summary>
+    /// Work that rewrites every firewall rule (one COM call each) runs off the UI thread, like the enable;
+    /// the switch and the mode box wait meanwhile.
+    /// </summary>
+    private async Task RunRuleWorkAsync(string source, Action work)
+    {
+        _rulesBusy = true;
+        UpdateStatus();
+        try
+        {
+            await Task.Run(work);
+        }
+        catch (Exception ex)
+        {
+            App.LogError(source, ex);
+        }
+        finally
+        {
+            _rulesBusy = false;
+            UpdateStatus();
+        }
     }
 
     /// <summary>
@@ -670,22 +706,34 @@ public partial class MainWindow : Window
         _backupCoordinator?.TriggerAutoCheckSoon();
     }
 
-    public bool RestoreFromBackup(BackupDocument doc, bool restoreRules, bool restoreSettings)
+    public async Task<bool> RestoreFromBackupAsync(BackupDocument doc, bool restoreRules, bool restoreSettings)
     {
-        if (doc == null) return false;
+        if (doc == null || _rulesBusy) return false;
 
         // Always snapshot the live state before applying any backup.
         if (!TryCreateSafetyBackup(BackupReason.PreRestore)) return false;
 
-        if (restoreRules && doc.Payload.Rules != null)
+        if (restoreRules && doc.Payload.Rules is { } rules)
         {
-            _svc.ReplaceAllRules(doc.Payload.Rules);
+            await RunRuleWorkAsync("Restore", () => _svc.ReplaceAllRules(rules));
         }
 
         if (restoreSettings && doc.Payload.Settings != null)
         {
             App.Settings.ApplyRestoredPreferences(doc.Payload.Settings);
-            App.Settings.Save();
+            if (!App.Settings.TrySave())
+            {
+                ConfirmDialog.Show(this, "Gimbo Wall", Strings.T("RestoreSettingsNotSaved"), Strings.T("Ok"), string.Empty, ConfirmIconType.Warning);
+                RefreshRules(SearchBox.Text); // the rules may already be restored
+                return false;
+            }
+            UiScale.Set(App.Settings.UiScale);
+            if (_trafficWidget != null)
+            {
+                // An open widget only reads its options when it is created.
+                _trafficWidget.ApplyAlwaysOnTop(App.Settings.TrafficWidgetAlwaysOnTop);
+                _trafficWidget.SetCompactMode(App.Settings.TrafficWidgetCompactMode);
+            }
             NetworkSpeedService.Instance.SetPreferredAdapter(App.Settings.PreferredNetworkAdapterId, App.Settings.PreferredNetworkAdapterName);
 
             // The restored shortcuts differ from the registered ones; swap them in place
@@ -708,7 +756,10 @@ public partial class MainWindow : Window
                         if (!_isEnabling) EnableInBackground(App.Settings.FirewallMode, _ => UpdateStatus());
                     }
                     else if (_svc.Mode != App.Settings.FirewallMode)
-                        _svc.SetMode(App.Settings.FirewallMode);
+                    {
+                        var mode = App.Settings.FirewallMode;
+                        await RunRuleWorkAsync("SetMode", () => _svc.SetMode(mode));
+                    }
                 }
                 else if (_svc.IsMasterOn)
                 {
@@ -839,10 +890,11 @@ public partial class MainWindow : Window
 
     private void OnUnknownBlocked(ConnectionEvent ev)
     {
+        // File and signature checks stay on the raising thread, like OnAskConnection.
+        AppInfoMonitorService.Instance.CheckApp(ev.AppPath);
         Dispatcher.BeginInvoke(() =>
         {
             RememberLastRemote(ev, isBlocked: true);
-            AppInfoMonitorService.Instance.CheckApp(ev.AppPath);
             _notifications.Add(AppNotificationKind.SilentBlock, ev.AppPath, ev.DisplayName,
                 string.IsNullOrEmpty(ev.RemoteAddress) ? null : $"{ev.RemoteAddress}:{ev.RemotePort}");
         });
@@ -850,11 +902,8 @@ public partial class MainWindow : Window
 
     private void OnBlockedActivity(ConnectionEvent ev)
     {
-        Dispatcher.BeginInvoke(() =>
-        {
-            RememberLastRemote(ev, isBlocked: true);
-            AppInfoMonitorService.Instance.CheckApp(ev.AppPath);
-        });
+        AppInfoMonitorService.Instance.CheckApp(ev.AppPath);
+        Dispatcher.BeginInvoke(() => RememberLastRemote(ev, isBlocked: true));
     }
 
     private void OnAllowedActivity(ConnectionEvent ev)
@@ -1764,7 +1813,7 @@ public partial class MainWindow : Window
     /// GimboWall closed. Without this warning the host can stay without connectivity
     /// and the cause is not obvious.
     /// </summary>
-    private void WarnAboutFailedPolicyRestore()
+    internal void WarnAboutFailedPolicyRestore()
     {
         if (!App.Settings.PolicyRestoreFailed) return;
 
@@ -1772,7 +1821,8 @@ public partial class MainWindow : Window
         App.Settings.Save();
 
         ConfirmDialog.Show(
-            this,
+            // A start in the tray never showed this window, and an unshown window cannot own a dialog.
+            IsLoaded ? this : null,
             Strings.T("ProtectionRestoreFailedTitle"),
             Strings.T("ProtectionRestoreFailedDesc"),
             Strings.T("Ok"),
@@ -1798,7 +1848,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            MasterToggle.IsEnabled = true;
+            MasterToggle.IsEnabled = !_rulesBusy;
 
             if (_svc.OwnedByAnotherHost)
             {
@@ -1821,7 +1871,7 @@ public partial class MainWindow : Window
             var real = _svc.Wfp.IsRealBlock;
             MasterLabel.Text = Strings.T(on ? "HomeProtected" : "HomeProtectionOff");
             SetShieldTone(!on ? "Block" : real ? "Allow" : "Warn");
-            ModeBox.IsEnabled = on;
+            ModeBox.IsEnabled = on && !_rulesBusy;
             _trafficWidget?.SetFirewallState(on, _svc.Mode);
             // The title and the mode box already say it all, the line below only reports a simulated filter.
             if (!on || real) StatusText.Text = string.Empty;
@@ -2025,18 +2075,26 @@ public partial class MainWindow : Window
         UpdateStatus();
     }
 
-    private void ModeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private async void ModeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading) return;
-        var m = ModeFromIndex(ModeBox.SelectedIndex);
-        if (_svc.IsMasterOn)
+        if (_rulesBusy)
         {
-            _svc.SetMode(m);
+            // The tray menu can still pick a mode while a rewrite runs: two in flight could finish out of order.
+            _loading = true;
+            ModeBox.SelectedIndex = IndexFromMode(App.Settings.FirewallMode);
+            _loading = false;
+            return;
         }
+        var m = ModeFromIndex(ModeBox.SelectedIndex);
         // The chosen mode is stored even when the protection is off, so it is still
         // there when the protection is turned back on.
         App.Settings.FirewallMode = m;
         App.Settings.Save();
+        if (_svc.IsMasterOn)
+        {
+            await RunRuleWorkAsync("SetMode", () => _svc.SetMode(m));
+        }
         UpdateStatus();
     }
 
@@ -2138,7 +2196,7 @@ public partial class MainWindow : Window
             if (_svc.Store.TryGet(rule.AppPath, out var cur))
             {
                 var (inUndecided, outUndecided) = UndecidedAfterEdit(cur, dlg.InboundVerdict, dlg.OutboundVerdict);
-                _svc.UpdateRule(rule.AppPath, dlg.InboundVerdict, dlg.OutboundVerdict, expiresUtc: cur.ExpiresUtc,
+                _svc.UpdateRule(rule.AppPath, dlg.InboundVerdict, dlg.OutboundVerdict, expiresUtc: ExpiryAfterEdit(cur, dlg.InboundVerdict, dlg.OutboundVerdict),
                     inboundUndecided: inUndecided, outboundUndecided: outUndecided);
             }
             RefreshRules(SearchBox.Text);
@@ -2157,6 +2215,10 @@ public partial class MainWindow : Window
         (cur.InboundVerdict == null && cur.Direction != Direction.Both && inbound == cur.EffectiveInboundVerdict,
          cur.OutboundVerdict == null && cur.Direction != Direction.Both && outbound == cur.EffectiveOutboundVerdict);
 
+    /// <summary>The expiry of a temporary allow stays only while something is allowed: running out would undo a block.</summary>
+    internal static DateTime? ExpiryAfterEdit(AppRule cur, Verdict inbound, Verdict outbound) =>
+        inbound == Verdict.Allow || outbound == Verdict.Allow ? cur.ExpiresUtc : null;
+
     private void DirectionBadge_Click(object sender, MouseButtonEventArgs e)
     {
         if (sender is not FrameworkElement elem) return;
@@ -2171,6 +2233,10 @@ public partial class MainWindow : Window
 
     private void RulesGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
+        // A fast double click on the toggle or a row button already acted twice; no edit dialog on top.
+        for (var d = e.OriginalSource as DependencyObject; d != null && d != sender; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            if (d is System.Windows.Controls.Primitives.ButtonBase) return;
+
         if (sender is FrameworkElement elem)
         {
             var row = elem.DataContext as AppRuleRow;
@@ -2183,9 +2249,13 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Row of a menu item or hover button (both carry it as DataContext), else the selected row.</summary>
+    // Row the context menu opened on: a refresh while it is open can hand the recycled row another DataContext.
+    private AppRuleRow? _menuRow;
+
+    /// <summary>Row of a menu item (the one the menu opened on) or hover button (its DataContext), else the selected row.</summary>
     private AppRuleRow? RowFrom(object sender) =>
-        (sender as FrameworkElement)?.DataContext as AppRuleRow
+        (sender is MenuItem ? _menuRow : null)
+        ?? (sender as FrameworkElement)?.DataContext as AppRuleRow
         ?? AllowedGrid.SelectedItem as AppRuleRow
         ?? BlockedGrid.SelectedItem as AppRuleRow;
 
@@ -2203,7 +2273,9 @@ public partial class MainWindow : Window
 
     private void RuleRowContextMenu_Opened(object sender, RoutedEventArgs e)
     {
-        if (sender is not ContextMenu menu || (menu.DataContext as AppRuleRow)?.Rule is not { } rule) return;
+        if (sender is not ContextMenu menu) return;
+        _menuRow = menu.DataContext as AppRuleRow;
+        if (_menuRow?.Rule is not { } rule) return;
         T Item<T>(string name) where T : DependencyObject => (T)LogicalTreeHelper.FindLogicalNode(menu, name);
         void Show(string name, bool visible) => Item<UIElement>(name).Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
 
@@ -2393,7 +2465,9 @@ public partial class MainWindow : Window
                 LogStats.Ago(e.Timestamp, now));
             TodayLastBlockedText.ToolTip = e?.AppPath;
             // Allow is outbound only (see SetVerdictFor), so it is offered for outbound blocks the rule does not allow yet.
+            // Never for svchost: one click would let every Windows service out.
             TodayAllowBtn.Visibility = e is { Direction: Direction.Outbound, AppPath.Length: > 0 } && RuleFor(e.AppPath)?.GetVerdictFor(Direction.Outbound) != Verdict.Allow
+                && !GimboWall.Service.Wfp.RealFirewall.IsSharedServiceHost(e.AppPath)
                 ? Visibility.Visible : Visibility.Collapsed;
             TodayStrip.Visibility = Visibility.Visible;
         }
@@ -2974,7 +3048,8 @@ public partial class MainWindow : Window
     {
         if (string.IsNullOrEmpty(SearchBox.Text))
         {
-            CloseSearch(clearText: false);
+            // The country chip lives in the bar: closing it would hide a filter that stays active.
+            if (string.IsNullOrEmpty(_countryFilter)) CloseSearch(clearText: false);
         }
         else if (SearchBox.Text.Trim().Length >= 2)
         {
@@ -3212,6 +3287,8 @@ public partial class MainWindow : Window
 
     private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
+        if (SettingsTabContent.IsCapturingHotkey) return;
+
         var key = e.Key == System.Windows.Input.Key.System ? e.SystemKey : e.Key;
         var modifiers = Keyboard.Modifiers;
 
@@ -3240,7 +3317,8 @@ public partial class MainWindow : Window
             }
         }
 
-        if (modifiers == ModifierKeys.Control && key == System.Windows.Input.Key.F)
+        // Search, copy and Home/End act on the rule list, which only the firewall tab shows.
+        if (modifiers == ModifierKeys.Control && key == System.Windows.Input.Key.F && CurrentTab == MainTab.Firewall)
         {
             OpenSearch();
             e.Handled = true;
@@ -3254,7 +3332,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        if ((modifiers == ModifierKeys.Control || modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) && key == System.Windows.Input.Key.C)
+        if ((modifiers == ModifierKeys.Control || modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) && key == System.Windows.Input.Key.C
+            && CurrentTab == MainTab.Firewall)
         {
             if (e.OriginalSource is not System.Windows.Controls.Primitives.TextBoxBase)
             {
@@ -3285,6 +3364,8 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+
+        if (CurrentTab != MainTab.Firewall) return;
 
         if (e.Key == System.Windows.Input.Key.Home)
         {

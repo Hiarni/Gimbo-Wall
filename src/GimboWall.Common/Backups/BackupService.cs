@@ -280,6 +280,18 @@ public static partial class BackupService
         }
     }
 
+    /// <summary>
+    /// Loads a listed backup again and fails when its payload is no longer the one that was listed:
+    /// in a folder users can write to, the file may have been swapped while the list was open.
+    /// </summary>
+    public static BackupLoadResult LoadIfUnchanged(string filePath, string expectedSha256)
+    {
+        var load = LoadAndVerify(filePath);
+        if (load.Success && !string.Equals(load.Document?.ContentSha256, expectedSha256, StringComparison.OrdinalIgnoreCase))
+            return new BackupLoadResult { Success = false, ErrorKey = "BackupErrChecksumMismatch" };
+        return load;
+    }
+
     public static List<BackupEntryInfo> ListBackups(AppSettings settings, string? overrideDirectory = null)
     {
         var dir = overrideDirectory ?? GetEffectiveDirectory(settings);
@@ -287,7 +299,7 @@ public static partial class BackupService
         if (!Directory.Exists(dir)) return list;
 
         // Users may write to a folder of their own choice: a planted backup with a recomputed checksum must not
-        // show up as one of ours. A file picked by hand still loads through LoadAndVerify.
+        // pass as one of ours. Backups of older versions or another PC are listed too, but marked foreign.
         var written = IsDefaultDirectory(dir) ? null : ReadWrittenHashes();
 
         foreach (var path in Directory.EnumerateFiles(dir, $"*{FileExtension}", SearchOption.TopDirectoryOnly))
@@ -296,7 +308,7 @@ public static partial class BackupService
             {
                 var fi = new FileInfo(path);
                 var loaded = LoadAndVerify(path);
-                if (loaded.Success && loaded.Document != null && (written == null || written.Contains(loaded.Document.ContentSha256)))
+                if (loaded.Success && loaded.Document != null)
                 {
                     var doc = loaded.Document;
                     list.Add(new BackupEntryInfo
@@ -312,7 +324,9 @@ public static partial class BackupService
                         SizeBytes = fi.Length,
                         IsValid = true,
                         HasRules = doc.Payload.Rules != null,
-                        HasSettings = doc.Payload.Settings != null
+                        HasSettings = doc.Payload.Settings != null,
+                        ContentSha256 = doc.ContentSha256,
+                        IsForeign = written != null && !written.Contains(doc.ContentSha256)
                     });
                 }
                 else
@@ -378,7 +392,7 @@ public static partial class BackupService
         }
         catch (Exception ex)
         {
-            // The backup itself is written; it only stays hidden from the list of a custom folder.
+            // The backup itself is written; in a custom folder it is only listed as foreign.
             Debug.WriteLine($"BackupService: could not record the backup checksum: {ex.Message}");
         }
     }

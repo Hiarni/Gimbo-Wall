@@ -44,6 +44,8 @@ public sealed class NotificationStore
                 // A program can have several foreign rules; each keeps its own "disable" action.
                 (kind != AppNotificationKind.ForeignRule || n.AppName == appName) &&
                 (kind == AppNotificationKind.PendingDecision || !n.Read));
+            // Refreshing an entry that is still unread is not saved: in Block All every retry of a program lands here.
+            var save = existing == null || existing.Read;
             if (existing != null)
             {
                 existing.Timestamp = DateTime.UtcNow;
@@ -65,7 +67,7 @@ public sealed class NotificationStore
                 while (_items.Count > MaxItems)
                     _items.RemoveAt(_items.Count - 1);
             }
-            Save();
+            if (save) Save();
         }
         Changed?.Invoke();
         return item;

@@ -38,6 +38,9 @@ public partial class SettingsView : UserControl
     private readonly Dictionary<int, string> _committedHotkeys = new();
     private TextBox? _activeHotkeyBox;
 
+    /// <summary>A hotkey box waits for a combination: the window's own shortcuts must not take it.</summary>
+    internal bool IsCapturingHotkey => _activeHotkeyBox != null;
+
     /// <summary>Asks the main window to register a shortcut. False means the combination is taken.</summary>
     public event Func<int, string, bool>? HotkeyChangeRequested;
 
@@ -588,7 +591,7 @@ public partial class SettingsView : UserControl
         PromptSoundService.PreviewSound(_s.CustomSoundPath, _s.PromptSound);
     }
 
-    private void ClearAllRules_Click(object sender, RoutedEventArgs e)
+    private async void ClearAllRules_Click(object sender, RoutedEventArgs e)
     {
         var parentWindow = Window.GetWindow(this);
         var dlg = new ConfirmDialog(Strings.T("ClearAllRules"), Strings.T("ClearAllRulesConfirm"), iconType: ConfirmIconType.Trash) { Owner = parentWindow };
@@ -596,7 +599,9 @@ public partial class SettingsView : UserControl
         {
             if (parentWindow is MainWindow mw)
             {
-                mw.ClearAllRulesFromSettings();
+                ClearAllBtn.IsEnabled = false;
+                try { await mw.ClearAllRulesFromSettingsAsync(); }
+                finally { ClearAllBtn.IsEnabled = true; }
             }
         }
     }
@@ -1092,7 +1097,7 @@ public partial class SettingsView : UserControl
         DateTime? latestUtc = _s.LastAutoBackupUtc;
         try
         {
-            var newestEntry = BackupService.ListBackups(_s).FirstOrDefault(b => b.IsValid);
+            var newestEntry = BackupService.ListBackups(_s).FirstOrDefault(b => b.IsValid && !b.IsForeign);
             if (newestEntry != null && (latestUtc == null || newestEntry.CreatedUtc > latestUtc.Value))
             {
                 latestUtc = newestEntry.CreatedUtc;
@@ -1251,14 +1256,22 @@ public partial class SettingsView : UserControl
         UpdateBackupUiState();
     }
 
-    private void BackupRestoreBtn_Click(object sender, RoutedEventArgs e)
+    private async void BackupRestoreBtn_Click(object sender, RoutedEventArgs e)
     {
         if (Window.GetWindow(this) is not MainWindow mw) return;
 
         var dlg = new BackupRestoreDialog(_s) { Owner = mw };
         if (dlg.ShowDialog() == true && dlg.SelectedDocument != null)
         {
-            if (!mw.RestoreFromBackup(dlg.SelectedDocument, dlg.RestoreRules, dlg.RestoreSettings)) return;
+            BackupRestoreBtn.IsEnabled = false;
+            try
+            {
+                if (!await mw.RestoreFromBackupAsync(dlg.SelectedDocument, dlg.RestoreRules, dlg.RestoreSettings)) return;
+            }
+            finally
+            {
+                BackupRestoreBtn.IsEnabled = true;
+            }
             LoadCurrentSettings();
             BackupFeedbackLbl.SetResourceReference(TextBlock.ForegroundProperty, "BadgeAllowFgBrush");
             BackupFeedbackLbl.Text = Strings.T("BackupRestoredSuccess");

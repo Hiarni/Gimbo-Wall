@@ -6,6 +6,47 @@
 
 # Changelog
 
+## 2.0.1
+
+- Second security review, every finding is fixed
+- A timed-out prompt can no longer turn an allow into a block
+- Bulk rule changes run in the background, backups from foreign folders are visible again
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-25.svg" alt="25 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | A timed-out prompt no longer overrides an allow given elsewhere meanwhile, or a mode change |
+| <picture><img src="https://img.shields.io/badge/Autostart-0EA5E9?style=flat-square" alt="Autostart"></picture> | The installed and the portable copy no longer run side by side; a look-alike without admin rights still cannot stop the start |
+| <picture><img src="https://img.shields.io/badge/Autostart-0EA5E9?style=flat-square" alt="Autostart"></picture> | An instance name taken first as another object type no longer crashes Gimbo Wall at start |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | “Allow anyway” on the start page no longer opens up all Windows services at once |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | On exit, protection is only handed to the service when it is really running |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | A temporary allow switched to block in the dialog no longer expires and lifts the block |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | “Clear all rules” saves only once and keeps one-time allows |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Mode switch, clearing and restoring run in the background, the window no longer freezes |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | The context menu always acts on the clicked rule, even if the list changes meanwhile |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | A double-click on the switch no longer toggles twice and opens no dialog |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | Backups in a custom folder that were not made on this PC are listed again, marked as foreign and never preselected |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | A backup swapped while the dialog is open is no longer applied |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | If restored settings cannot be saved, a warning appears instead of a success message |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | A restored text size and widget options apply at once |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Ctrl+C, Ctrl+F, Home and End only act on the Firewall tab |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The global hotkey field captures every combination without triggering app shortcuts |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The country filter no longer stays active invisibly after the search bar closes |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The warning about a firewall setting that was not restored also appears at once on a minimized start |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Five country flags are drawn correctly (Honduras, Nicaragua, El Salvador, Puerto Rico, New Zealand) |
+| <picture><img src="https://img.shields.io/badge/Log-F59E0B?style=flat-square" alt="Log"></picture> | After a language switch the day headers in the connection log are correct |
+| <picture><img src="https://img.shields.io/badge/Log-F59E0B?style=flat-square" alt="Log"></picture> | Notifications are no longer rewritten on every retry |
+| <picture><img src="https://img.shields.io/badge/Traffic-3B82F6?style=flat-square" alt="Traffic"></picture> | The “Most active apps” list honestly says it counts disk activity too, and also measures protected programs |
+| <picture><img src="https://img.shields.io/badge/Traffic-3B82F6?style=flat-square" alt="Traffic"></picture> | The graph keeps moving when the network is gone |
+| <picture><img src="https://img.shields.io/badge/Traffic-3B82F6?style=flat-square" alt="Traffic"></picture> | A hotel Wi-Fi login page no longer counts as “online” |
+| <picture><img src="https://img.shields.io/badge/Traffic-3B82F6?style=flat-square" alt="Traffic"></picture> | Programs on network shares are no longer checked every 30 seconds |
+
+</details>
+
 ## 2.0.0
 
 - Security review of the whole program, every finding is fixed

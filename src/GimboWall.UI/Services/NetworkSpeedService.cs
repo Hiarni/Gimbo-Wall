@@ -205,6 +205,7 @@ public sealed class NetworkSpeedService
                         TotalBytesReceived = _sessionTotalBytesReceived,
                         TotalBytesSent = _sessionTotalBytesSent
                     };
+                    AddHistoryPoint(0, 0);
                     SpeedUpdated?.Invoke(CurrentSnapshot);
                     return;
                 }
@@ -250,6 +251,7 @@ public sealed class NetworkSpeedService
                     _cachedPinnedOffline = !string.IsNullOrWhiteSpace(preferredId);
                     _cachedOfflineSnapshot = _cachedPinnedOffline ? offlineSnap : null;
                     CurrentSnapshot = offlineSnap;
+                    AddHistoryPoint(0, 0);
                     SpeedUpdated?.Invoke(CurrentSnapshot);
                     return;
                 }
@@ -331,15 +333,7 @@ public sealed class NetworkSpeedService
                 true
             );
 
-            lock (_historyLock)
-            {
-                _history.Add(new TrafficHistoryPoint(DateTime.UtcNow, downBps, upBps));
-                if (_history.Count > 720)
-                {
-                    _history.RemoveRange(0, _history.Count - 720);
-                }
-            }
-
+            AddHistoryPoint(downBps, upBps);
             SpeedUpdated?.Invoke(CurrentSnapshot);
         }
         catch
@@ -349,6 +343,19 @@ public sealed class NetworkSpeedService
         finally
         {
             Interlocked.Exchange(ref _samplingLock, 0);
+        }
+    }
+
+    /// <summary>One point per sample, offline ones too: the graph lays the history out as one slot per second.</summary>
+    private void AddHistoryPoint(double downBps, double upBps)
+    {
+        lock (_historyLock)
+        {
+            _history.Add(new TrafficHistoryPoint(DateTime.UtcNow, downBps, upBps));
+            if (_history.Count > 720)
+            {
+                _history.RemoveRange(0, _history.Count - 720);
+            }
         }
     }
 

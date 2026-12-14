@@ -166,10 +166,15 @@ public partial class App : System.Windows.Application
         bool createdNew = false;
         try { _singleInstanceMutex = new Mutex(true, MutexName, out createdNew); }
         catch (UnauthorizedAccessException) { } // squatted with a DACL that shuts us out
+        catch (WaitHandleCannotBeOpenedException) { } // squatted as another object type
 
         if (!createdNew)
         {
-            if (StartupHelper.IsAnotherInstanceRunning())
+            // A squatter or a dying instance holds the name: take it if it is free, so the service still sees the UI.
+            var heldByOther = true;
+            try { heldByOther = _singleInstanceMutex?.WaitOne(0) != true; } catch (AbandonedMutexException) { heldByOther = false; }
+
+            if (StartupHelper.IsAnotherInstanceRunning(heldByOther))
             {
                 if (!isStartingMinimized)
                 {
@@ -178,9 +183,6 @@ public partial class App : System.Windows.Application
                 Shutdown();
                 return;
             }
-
-            // A squatter or a dying instance holds the name: take it if it is free, so the service still sees the UI.
-            try { _singleInstanceMutex?.WaitOne(0); } catch (AbandonedMutexException) { }
         }
 
 
@@ -197,6 +199,8 @@ public partial class App : System.Windows.Application
         if (isStartingMinimized)
         {
             mainWindow.CheckForUpdatesOnStartup();
+            // Loaded would show it only when the window is first opened, maybe days later.
+            mainWindow.Dispatcher.BeginInvoke(mainWindow.WarnAboutFailedPolicyRestore);
             if (Settings.TrafficWidgetVisible)
             {
                 // Loaded does not run while MainWindow stays hidden in the tray, so restore

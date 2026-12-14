@@ -1,10 +1,12 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using GimboWall.Common;
 using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
 
 namespace GimboWall.UI.Services;
 
@@ -16,10 +18,11 @@ public static class StartupHelper
     public static bool IsStartupEnabled() => ScheduledTask.Exists(TaskName);
 
     /// <summary>
-    /// Only a running copy of this same executable counts as the first instance: any program may
-    /// create the global single-instance mutex first, and quitting on its word would leave the network unguarded.
+    /// A running copy of this same executable counts as the first instance. Any program may create the
+    /// global single-instance mutex first, and quitting on its word would leave the network unguarded,
+    /// so a held mutex only counts together with another Gimbo Wall process (installed plus portable copy).
     /// </summary>
-    public static bool IsAnotherInstanceRunning()
+    public static bool IsAnotherInstanceRunning(bool mutexHeldByOther)
     {
         var running = new List<(int, string?)>();
         try
@@ -28,6 +31,8 @@ public static class StartupHelper
             {
                 using (p)
                 {
+                    // Gimbo Wall always runs elevated: a look-alike started without admin rights must not stop us.
+                    if (p.Id != Environment.ProcessId && !IsElevated(p.Id)) continue;
                     string? path = null;
                     try { path = p.MainModule?.FileName; } catch { }
                     running.Add((p.Id, path));
@@ -35,11 +40,31 @@ public static class StartupHelper
             }
         }
         catch { }
-        return IsAnotherInstance(Environment.ProcessPath, Environment.ProcessId, running);
+        return IsAnotherInstance(Environment.ProcessPath, Environment.ProcessId, mutexHeldByOther, running);
     }
+
+    private static bool IsElevated(int pid)
+    {
+        using var process = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
+        if (process.IsInvalid || !OpenProcessToken(process, 0x0008 /* TOKEN_QUERY */, out var token)) return false;
+        using (token) return GetTokenInformation(token, 20 /* TokenElevation */, out var elevated, sizeof(int), out _) && elevated != 0;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern SafeProcessHandle OpenProcess(int access, bool inherit, int pid);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool OpenProcessToken(SafeProcessHandle process, int access, out SafeAccessTokenHandle token);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool GetTokenInformation(SafeAccessTokenHandle token, int infoClass, out int info, int length, out int returned);
 
     internal static bool IsAnotherInstance(string? ownPath, int ownPid, IEnumerable<(int Pid, string? Path)> processes) =>
         ownPath != null && processes.Any(p => p.Pid != ownPid && string.Equals(p.Path, ownPath, StringComparison.OrdinalIgnoreCase));
+
+    /// <param name="processes">The running processes with this executable's name.</param>
+    internal static bool IsAnotherInstance(string? ownPath, int ownPid, bool mutexHeldByOther, IReadOnlyCollection<(int Pid, string? Path)> processes) =>
+        IsAnotherInstance(ownPath, ownPid, processes) || (mutexHeldByOther && processes.Any(p => p.Pid != ownPid));
 
     /// <summary>
     /// Returns false when no task was created because the app lies in a folder that

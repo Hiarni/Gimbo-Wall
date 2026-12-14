@@ -62,7 +62,8 @@ public sealed class AppInfoMonitorService
             var rules = _svc.Store.All;
             foreach (var rule in rules)
             {
-                if (string.IsNullOrWhiteSpace(rule.AppPath) || !File.Exists(rule.AppPath)) continue;
+                // Network paths (\\nas\...) are skipped: polling them every 30 s keeps a NAS awake and an offline one stalls the scan.
+                if (string.IsNullOrWhiteSpace(rule.AppPath) || rule.AppPath.StartsWith(@"\\") || !File.Exists(rule.AppPath)) continue;
                 if (rule.AppPath.Contains("GimboWall", StringComparison.OrdinalIgnoreCase)) continue;
 
                 InspectAppFile(rule.AppPath, _notifications, _svc);

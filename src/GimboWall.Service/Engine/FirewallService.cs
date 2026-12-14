@@ -767,11 +767,21 @@ public sealed class FirewallService : IDisposable
 
     public void ClearAllRules()
     {
-        var all = Store.All.ToList();
-        foreach (var r in all)
+        // Like RemoveRule for each rule, but with one save instead of one per rule; one-time allows stay.
+        var previous = Store.All.ToList();
+        lock (_pendingLock) foreach (var r in previous) _pendingHolds.Remove(SafeKey(r.AppPath));
+        lock (_sessionLock)
         {
-            RemoveRule(r.AppPath);
+            foreach (var r in previous)
+            {
+                var key = SafeKey(r.AppPath);
+                _sessions.Remove(key);
+                _syncedRuleKeys[key] = r.AppPath;
+            }
         }
+        Store.ReplaceAll([]);
+        // Removes the Windows rules of every entry that was synced before.
+        SyncStoreToWfp();
     }
 
     private static string SafeKey(string appPath)

@@ -56,6 +56,10 @@ public sealed class BackupEntryInfo
     public bool IsValid { get; init; }
     public bool HasRules { get; init; }
     public bool HasSettings { get; init; }
+    /// <summary>Checksum of the payload when listed; a restore requires the file still has it.</summary>
+    public string ContentSha256 { get; init; } = "";
+    /// <summary>Valid, but in a custom folder and not written by Gimbo Wall on this PC: never chosen automatically.</summary>
+    public bool IsForeign { get; init; }
 }
 
 public sealed class BackupCreateResult

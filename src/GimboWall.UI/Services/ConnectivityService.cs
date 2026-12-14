@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Windows.Threading;
@@ -20,6 +21,7 @@ public sealed class ConnectivityService
 
     private NotificationStore? _store;
     private int _isChecking;
+    private readonly object _stateLock = new();
     private bool _isOnline = true;
     private bool _hasCheckedAtLeastOnce;
 
@@ -102,35 +104,16 @@ public sealed class ConnectivityService
             if (!HasActiveNetworkInterface())
                 return false;
 
-            // Probe 1: Windows NCSI endpoint
-            try
+            foreach (var (url, expectedBody) in Probes)
             {
-                using var res1 = await HttpClient.GetAsync(
-                    "http://www.msftconnecttest.com/connecttest.txt",
-                    HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
-                if (res1.IsSuccessStatusCode) return true;
+                try
+                {
+                    using var res = await HttpClient.GetAsync(url).ConfigureAwait(false);
+                    var body = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (IsGenuineProbeAnswer(res.StatusCode, body, expectedBody)) return true;
+                }
+                catch { }
             }
-            catch { }
-
-            // Probe 2: Google 204 endpoint
-            try
-            {
-                using var res2 = await HttpClient.GetAsync(
-                    "http://www.google.com/generate_204",
-                    HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
-                if (res2.IsSuccessStatusCode) return true;
-            }
-            catch { }
-
-            // Probe 3: Cloudflare fallback
-            try
-            {
-                using var res3 = await HttpClient.GetAsync(
-                    "http://1.1.1.1",
-                    HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
-                if (res3.IsSuccessStatusCode) return true;
-            }
-            catch { }
 
             return false;
         }
@@ -139,6 +122,23 @@ public sealed class ConnectivityService
             return false;
         }
     }
+
+    /// <summary>Probe URL and the exact body it returns; null means the endpoint answers 204 No Content.</summary>
+    private static readonly (string Url, string? Body)[] Probes =
+    [
+        ("http://www.msftconnecttest.com/connecttest.txt", "Microsoft Connect Test"), // Windows NCSI
+        ("http://www.google.com/generate_204", null),
+        ("http://cp.cloudflare.com/generate_204", null),
+    ];
+
+    /// <summary>
+    /// Only the endpoint's real answer counts: a captive portal (hotel Wi-Fi login) replies 200
+    /// with its own page, or redirects to it, while the internet is still out of reach.
+    /// </summary>
+    internal static bool IsGenuineProbeAnswer(HttpStatusCode status, string body, string? expectedBody) =>
+        expectedBody == null
+            ? status == HttpStatusCode.NoContent
+            : status == HttpStatusCode.OK && body.Trim() == expectedBody;
 
     internal static bool HasActiveNetworkInterface()
     {
@@ -194,12 +194,17 @@ public sealed class ConnectivityService
 
     private void UpdateState(bool online)
     {
-        bool changed = !_hasCheckedAtLeastOnce || _isOnline != online;
-        bool wasOnline = _isOnline;
-        bool isFirstCheck = !_hasCheckedAtLeastOnce;
+        bool changed, wasOnline, isFirstCheck;
+        // Runs on the NetworkChange thread and in probe continuations; both seeing the same change would log it twice.
+        lock (_stateLock)
+        {
+            changed = !_hasCheckedAtLeastOnce || _isOnline != online;
+            wasOnline = _isOnline;
+            isFirstCheck = !_hasCheckedAtLeastOnce;
 
-        _hasCheckedAtLeastOnce = true;
-        _isOnline = online;
+            _hasCheckedAtLeastOnce = true;
+            _isOnline = online;
+        }
 
         if (changed)
         {

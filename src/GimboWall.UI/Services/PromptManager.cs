@@ -94,6 +94,9 @@ public class PromptManager
         var key = AppRule.Normalize(card.Event.AppPath);
         _pendingKeys.Remove(key);
 
+        // The auto-block of a timed-out card must not overrule an allow given elsewhere meanwhile, nor a mode or protection change.
+        if (timedOut && _svc != null && IsDecided(_svc, card.Event)) return;
+
         if (decision == PopupDecision.Dismiss)
         {
             // "Not now": keep the app pending (the engine already holds its traffic)
@@ -175,12 +178,20 @@ public class PromptManager
         timer.Start();
     }
 
+    private static bool IsDecided(FirewallService svc, ConnectionEvent ev) =>
+        IsDecided(svc.IsMasterOn, svc.Mode, svc.Store.TryGet(ev.AppPath, out var rule) ? rule : null, ev.Direction,
+            svc.TryGetSession(ev.AppPath, ev.ProcessId, out _));
+
+    /// <summary>
+    /// True when the app needs no prompt any more: off, Killswitch or BlockAll (an allow there would
+    /// write a permanent rule), a rule that settles the direction, or a one-time allow.
+    /// </summary>
+    internal static bool IsDecided(bool protectionOn, FirewallMode mode, AppRule? rule, Direction direction, bool hasSession) =>
+        !protectionOn || mode != FirewallMode.Ask || rule?.AsksFor(direction) == false || hasSession;
+
     private static bool IsStillUndecided(FirewallService svc, ConnectionEvent ev)
     {
-        // Off, Killswitch or BlockAll: no prompt, and an allow there would write a permanent rule.
-        if (!svc.IsMasterOn || svc.Mode != FirewallMode.Ask) return false;
-        if (svc.Store.TryGet(ev.AppPath, out var rule) && !rule.AsksFor(ev.Direction)) return false;
-        if (svc.TryGetSession(ev.AppPath, ev.ProcessId, out _)) return false;
+        if (IsDecided(svc, ev)) return false;
         try
         {
             // shortcut: a reused PID of another program would still count as running; harmless, the prompt names the app.

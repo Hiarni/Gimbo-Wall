@@ -97,7 +97,7 @@ public sealed class ServiceAuditFixesTests : IDisposable
     }
 
     [Fact]
-    public void ACustomBackupFolderOnlyListsBackupsGimboWallWrote()
+    public void ACustomBackupFolderMarksBackupsGimboWallDidNotWrite()
     {
         var settings = new AppSettings { BackupDirectory = _dir };
         BackupService.WrittenHashesPathOverride = Path.Combine(_dir, "hashes-ours.txt");
@@ -111,8 +111,9 @@ public sealed class ServiceAuditFixesTests : IDisposable
         BackupService.WrittenHashesPathOverride = Path.Combine(_dir, "hashes-ours.txt");
         var listed = BackupService.ListBackups(settings);
 
-        Assert.Contains(listed, b => b.FilePath == ours.FilePath && b.IsValid);
-        Assert.Contains(listed, b => b.FilePath == planted.FilePath && !b.IsValid);
+        Assert.Contains(listed, b => b.FilePath == ours.FilePath && b.IsValid && !b.IsForeign);
+        // Listed (older versions and other PCs wrote no checksum list), but never as one of ours.
+        Assert.Contains(listed, b => b.FilePath == planted.FilePath && b.IsValid && b.IsForeign);
         // Picking the file by hand still works.
         Assert.True(BackupService.LoadAndVerify(planted.FilePath!).Success);
     }

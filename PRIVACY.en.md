@@ -20,7 +20,7 @@ These are all the connections Gimbo Wall makes by itself. None of them sends you
 |---|---|---|---|
 | About 3 seconds after launch | `api.github.com` | Check GitHub Releases of `Hiarni/Gimbo-Wall` for a newer version | Automatic update check in Settings |
 | On launch, and when the log or statistics view opens | `cdn.jsdelivr.net`, with `unpkg.com` as fallback | Download the public IP-to-country table used to label connections. Lookups happen locally; destination IPs are not uploaded | No dedicated setting |
-| Every 15 seconds and on network changes | `www.msftconnecttest.com`, `www.google.com`, `1.1.1.1` | Reachability probes for the online indicator | No dedicated setting |
+| Every 15 seconds and on network changes | `www.msftconnecttest.com`, `www.google.com`, `cp.cloudflare.com` | Reachability probes for the online indicator | No dedicated setting |
 
 When a connection prompt shows a destination, Gimbo Wall asks the DNS server Windows already uses for its name (reverse DNS). To spot faked names it then checks that this name points back to the same address. That only tells the DNS server the address the program tried to reach and its name.
 

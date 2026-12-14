@@ -81,6 +81,8 @@ public partial class ConnectionsLogView : UserControl
     private bool _suppressFilter;
     private int _loadVersion;
     private DateTime _loadedDay;
+    // A forced load superseded by a newer plain one must still rebuild the rows.
+    private bool _rebuildPending;
     private readonly System.Windows.Threading.DispatcherTimer _searchDebounce = new() { Interval = TimeSpan.FromMilliseconds(250) };
 
     public ConnectionsLogView()
@@ -218,7 +220,12 @@ public partial class ConnectionsLogView : UserControl
         if (!_isInitializing)
         {
             // Day names are part of the rows, so they are rebuilt in the new language.
-            if (_isActive) LoadLogs(force: true); else ApplyFilter();
+            if (_isActive) LoadLogs(force: true);
+            else
+            {
+                _rebuildPending = true; // Activate's load rebuilds them
+                ApplyFilter();
+            }
         }
     }
 
@@ -226,6 +233,7 @@ public partial class ConnectionsLogView : UserControl
     public async void LoadLogs(bool force = false)
     {
         var version = ++_loadVersion;
+        _rebuildPending |= force;
         IReadOnlyList<ConnectionLogEntry> entries;
         try
         {
@@ -245,11 +253,12 @@ public partial class ConnectionsLogView : UserControl
         if (version != _loadVersion) return;
 
         var now = DateTime.Now;
-        if (!force && ReferenceEquals(entries, _entries) && now.Date == _loadedDay)
+        if (!_rebuildPending && ReferenceEquals(entries, _entries) && now.Date == _loadedDay)
         {
             ApplyFilter();
             return;
         }
+        _rebuildPending = false;
         _entries = entries;
         _loadedDay = now.Date;
         _allItems.Clear();

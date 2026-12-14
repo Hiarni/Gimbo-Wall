@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using GimboWall.Common.Geo;
 using GimboWall.Common.Models;
 using GimboWall.Service.Wfp;
@@ -40,6 +41,7 @@ public sealed class ProcessBandwidthService : IDisposable
     private readonly ConcurrentDictionary<int, (ulong ReadTransfer, ulong WriteTransfer)> _lastIoCounters = new();
 
     private volatile bool _running;
+    private int _aggregating;
     private readonly System.Threading.Timer _aggregationTimer;
     private readonly Stopwatch _stopwatch = new();
     private TimeSpan _lastAggregationTime;
@@ -112,6 +114,8 @@ public sealed class ProcessBandwidthService : IDisposable
     private void Aggregate()
     {
         if (!_running) return;
+        // A pass slower than the 1 s timer would otherwise run twice on the same _lastIoCounters and count twice.
+        if (Interlocked.Exchange(ref _aggregating, 1) == 1) return;
 
         try
         {
@@ -243,6 +247,10 @@ public sealed class ProcessBandwidthService : IDisposable
         {
             Debug.WriteLine($"ProcessBandwidthService.Aggregate error: {ex.Message}");
         }
+        finally
+        {
+            Interlocked.Exchange(ref _aggregating, 0);
+        }
     }
 
     private void SampleProcessIoCounters(double elapsed, Dictionary<string, double> downMap, Dictionary<string, double> upMap)
@@ -280,10 +288,12 @@ public sealed class ProcessBandwidthService : IDisposable
             if (pid <= 4) continue;
             try
             {
-                using var proc = Process.GetProcessById(pid);
-                if (proc.HasExited) continue;
+                // Limited query access also opens protected processes (e.g. MsMpEng), which refuse Process.Handle.
+                using var handle = OpenProcess(ProcessQueryLimitedInformation, false, pid);
+                if (handle.IsInvalid) continue;
 
-                if (GetProcessIoCounters(proc.Handle, out var io))
+                // shortcut: counts all process I/O (disk too), not only network; upgrade to per-connection ESTATS if exact per-app network numbers are needed.
+                if (GetProcessIoCounters(handle, out var io))
                 {
                     if (_lastIoCounters.TryGetValue(pid, out var last))
                     {
@@ -347,8 +357,13 @@ public sealed class ProcessBandwidthService : IDisposable
         public ulong OtherTransferCount;
     }
 
+    private const uint ProcessQueryLimitedInformation = 0x1000;
+
     [DllImport("kernel32.dll", SetLastError = true)]
-    public static extern bool GetProcessIoCounters(IntPtr hProcess, out IO_COUNTERS lpIoCounters);
+    private static extern SafeProcessHandle OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool GetProcessIoCounters(SafeProcessHandle hProcess, out IO_COUNTERS lpIoCounters);
 
     #endregion
 

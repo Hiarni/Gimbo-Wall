@@ -6,6 +6,47 @@
 
 # Änderungen
 
+## 2.0.1
+
+- Zweite Sicherheitsprüfung, alle Funde sind behoben
+- Eine abgelaufene Abfrage kann keine Erlaubnis mehr in eine Sperre verwandeln
+- Massenänderungen an Regeln laufen im Hintergrund, Sicherungen aus fremden Ordnern sind wieder sichtbar
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-25.svg" alt="25 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Eine abgelaufene Abfrage überschreibt keine Erlaubnis mehr, die inzwischen anderswo gegeben wurde, und keinen Moduswechsel |
+| <picture><img src="https://img.shields.io/badge/Autostart-0EA5E9?style=flat-square" alt="Autostart"></picture> | Installierte und portable Version laufen nicht mehr gleichzeitig; ein Nachahmer ohne Adminrechte kann den Start weiter nicht verhindern |
+| <picture><img src="https://img.shields.io/badge/Autostart-0EA5E9?style=flat-square" alt="Autostart"></picture> | Ein vorab belegter Erkennungsname anderer Art bringt Gimbo Wall beim Start nicht mehr zum Absturz |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | „Trotzdem erlauben“ auf der Startseite gibt nicht mehr alle Windows-Dienste auf einmal frei |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Beim Beenden geht der Schutz nur an den Dienst, wenn er wirklich läuft |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Eine befristete Erlaubnis, die im Dialog auf Blockieren gestellt wird, läuft nicht mehr ab und hebt die Sperre nicht mehr auf |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | „Alle Regeln löschen“ speichert nur noch einmal und behält Einmal-Freigaben |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Moduswechsel, Löschen und Wiederherstellen laufen im Hintergrund, das Fenster friert nicht mehr ein |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Das Rechtsklick-Menü trifft immer die angeklickte Regel, auch wenn sich die Liste währenddessen ändert |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Ein Doppelklick auf den Schalter schaltet nicht mehr zweimal und öffnet keinen Dialog |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Sicherungen in einem eigenen Ordner, die nicht auf diesem PC entstanden sind, erscheinen wieder, als fremd markiert und nie vorausgewählt |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Eine Sicherung, die bei offenem Dialog ausgetauscht wird, wird nicht mehr angewendet |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Konnten wiederhergestellte Einstellungen nicht gespeichert werden, gibt es eine Warnung statt einer Erfolgsmeldung |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Eine wiederhergestellte Textgröße und Widget-Einstellungen wirken sofort |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Strg+C, Strg+F, Pos1 und Ende wirken nur noch auf dem Reiter Firewall |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Im Feld für globale Tastenkürzel lassen sich alle Kombinationen aufnehmen, ohne dass App-Kürzel auslösen |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Der Länderfilter verschwindet nicht mehr unsichtbar mit der Suchleiste |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Die Warnung zu einer nicht zurückgesetzten Firewall-Einstellung kommt auch bei minimiertem Start sofort |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Fünf Länderflaggen werden richtig gezeichnet (Honduras, Nicaragua, El Salvador, Puerto Rico, Neuseeland) |
+| <picture><img src="https://img.shields.io/badge/Protokoll-F59E0B?style=flat-square" alt="Protokoll"></picture> | Nach einem Sprachwechsel stimmen die Tagesüberschriften im Verbindungsprotokoll |
+| <picture><img src="https://img.shields.io/badge/Protokoll-F59E0B?style=flat-square" alt="Protokoll"></picture> | Benachrichtigungen werden bei jedem Wiederholungsversuch nicht mehr neu gespeichert |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-3B82F6?style=flat-square" alt="Datenverkehr"></picture> | Die Liste „Aktivste Programme“ sagt ehrlich, dass sie auch Datenträgerzugriffe zählt, und misst auch geschützte Programme |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-3B82F6?style=flat-square" alt="Datenverkehr"></picture> | Der Graph läuft weiter, wenn die Netzwerkverbindung weg ist |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-3B82F6?style=flat-square" alt="Datenverkehr"></picture> | Eine Anmeldeseite im Hotel-WLAN gilt nicht mehr als „online“ |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-3B82F6?style=flat-square" alt="Datenverkehr"></picture> | Programme auf Netzlaufwerken werden nicht mehr alle 30 Sekunden abgefragt |
+
+</details>
+
 ## 2.0.0
 
 - Sicherheitsprüfung des ganzen Programms, alle Funde sind behoben

@@ -61,8 +61,8 @@ internal static class FlagPainter
             case "IN": DrawIn(dc); return;
             case "ZA": DrawZa(dc); return;
             case "GR": DrawGr(dc); return;
-            case "AU":
-            case "NZ": DrawAu(dc); return;
+            case "AU": DrawAu(dc); return;
+            case "NZ": DrawNz(dc); return;
             case "IL": DrawIl(dc); return;
             case "AE": DrawBandedWithHoist(dc, ["#00732F", "#FFFFFF", "#000000"], "#FF0000"); return;
             case "KW": DrawKw(dc); return;
@@ -95,8 +95,8 @@ internal static class FlagPainter
             case "PT": DrawPt(dc); return;
             case "CL": DrawCl(dc); return;
             case "UY": DrawUy(dc); return;
-            case "CU":
-            case "PR": DrawCu(dc); return;
+            case "CU": DrawCu(dc, "#002A8F", "#CF142B"); return;
+            case "PR": DrawCu(dc, "#ED0000", "#0050F0"); return;
             case "PH": DrawPh(dc); return;
             case "MY": DrawMy(dc); return;
             case "SG": DrawSg(dc); return;
@@ -139,6 +139,7 @@ internal static class FlagPainter
         ["ET"] = ["#078930", "#FCDD09", "#DA121A"],
         ["GA"] = ["#009E60", "#FCD116", "#3A75C4"],
         ["GH"] = ["#CE1126", "#FCD116", "#006B3F"],
+        ["HN"] = ["#0073CF", "#FFFFFF", "#0073CF"],
         ["HR"] = ["#FF0000", "#FFFFFF", "#171796"],
         ["HU"] = ["#CE2939", "#FFFFFF", "#477050"],
         ["ID"] = ["#CE1126", "#FFFFFF"],
@@ -149,12 +150,14 @@ internal static class FlagPainter
         ["LU"] = ["#ED2939", "#FFFFFF", "#00A1DE"],
         ["LV"] = ["#9E3039", "#FFFFFF", "#9E3039"],
         ["MC"] = ["#CE1126", "#FFFFFF"],
+        ["NI"] = ["#0067C6", "#FFFFFF", "#0067C6"],
         ["NL"] = ["#AE1C28", "#FFFFFF", "#21468B"],
         ["PL"] = ["#FFFFFF", "#DC143C"],
         ["RU"] = ["#FFFFFF", "#0039A6", "#D52B1E"],
         ["SI"] = ["#FFFFFF", "#005DA4", "#ED1C24"],
         ["SK"] = ["#FFFFFF", "#0B4EA2", "#EE1C25"],
         ["SL"] = ["#1EB53A", "#FFFFFF", "#0072C6"],
+        ["SV"] = ["#0047AB", "#FFFFFF", "#0047AB"],
         ["TH"] = ["#A51931", "#FFFFFF", "#2D2A4A", "#FFFFFF", "#A51931"],
         ["UA"] = ["#0057B8", "#FFD700"],
         ["UZ"] = ["#0099B5", "#FFFFFF", "#1EB53A"],
@@ -170,18 +173,15 @@ internal static class FlagPainter
         ["FR"] = ["#002395", "#FFFFFF", "#ED2939"],
         ["GN"] = ["#CE1126", "#FCD116", "#009460"],
         ["GT"] = ["#4997D0", "#FFFFFF", "#4997D0"],
-        ["HN"] = ["#0073CF", "#FFFFFF", "#0073CF"],
         ["IE"] = ["#169B62", "#FFFFFF", "#FF883E"],
         ["IT"] = ["#009246", "#FFFFFF", "#CE2B37"],
         ["ML"] = ["#14B53A", "#FCD116", "#CE1126"],
         ["MN"] = ["#DA2032", "#0066B3", "#DA2032"],
         ["MX"] = ["#006847", "#FFFFFF", "#CE1126"],
         ["NG"] = ["#008751", "#FFFFFF", "#008751"],
-        ["NI"] = ["#0067C6", "#FFFFFF", "#0067C6"],
         ["PE"] = ["#D91023", "#FFFFFF", "#D91023"],
         ["RO"] = ["#002B7F", "#FCD116", "#CE1126"],
         ["SN"] = ["#00853F", "#FDEF42", "#E31B23"],
-        ["SV"] = ["#0047AB", "#FFFFFF", "#0047AB"],
         ["TD"] = ["#002664", "#FECB00", "#C60C30"],
         ["CM"] = ["#007A5E", "#CE1126", "#FCD116"],
     };
@@ -347,6 +347,20 @@ internal static class FlagPainter
         dc.DrawEllipse(Br("#FFFFFF"), null, new Point(W * 0.58, H * 0.48), 1.1, 1.1);
     }
 
+    private static void DrawNz(DrawingContext dc)
+    {
+        dc.DrawRectangle(Br("#012169"), null, new Rect(0, 0, W, H));
+        dc.PushTransform(new ScaleTransform(0.5, 0.5));
+        DrawGb(dc);
+        dc.Pop();
+        // Southern Cross: four red stars edged in white.
+        foreach (var (x, y) in new[] { (0.76, 0.22), (0.66, 0.46), (0.88, 0.40), (0.76, 0.80) })
+        {
+            Star(dc, W * x, H * y, 3.6, Br("#FFFFFF"));
+            Star(dc, W * x, H * y, 2.6, Br("#C8102E"));
+        }
+    }
+
     private static void DrawIl(DrawingContext dc)
     {
         dc.DrawRectangle(Br("#FFFFFF"), null, new Rect(0, 0, W, H));
@@ -420,10 +434,11 @@ internal static class FlagPainter
         dc.DrawEllipse(Br("#FCD116"), null, new Point(W * 0.19, H * 0.22), 5, 5);
     }
 
-    private static void DrawCu(DrawingContext dc)
+    // Cuba and Puerto Rico share the layout with stripe and triangle colours swapped.
+    private static void DrawCu(DrawingContext dc, string stripe, string triangle)
     {
         for (int i = 0; i < 5; i++)
-            dc.DrawRectangle(Br(i % 2 == 0 ? "#002A8F" : "#FFFFFF"), null, new Rect(0, i * H / 5, W, H / 5 + 0.3));
+            dc.DrawRectangle(Br(i % 2 == 0 ? stripe : "#FFFFFF"), null, new Rect(0, i * H / 5, W, H / 5 + 0.3));
         var tri = new StreamGeometry();
         using (var g = tri.Open())
         {
@@ -431,7 +446,7 @@ internal static class FlagPainter
             g.LineTo(new Point(W * 0.42, H / 2), true, false);
             g.LineTo(new Point(0, H), true, false);
         }
-        dc.DrawGeometry(Br("#CF142B"), null, tri);
+        dc.DrawGeometry(Br(triangle), null, tri);
         Star(dc, W * 0.14, H / 2, 4.5, Br("#FFFFFF"));
     }
 

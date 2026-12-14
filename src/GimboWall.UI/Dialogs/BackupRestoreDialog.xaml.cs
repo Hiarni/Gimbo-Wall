@@ -34,6 +34,9 @@ public partial class BackupRestoreDialog : Window
             _ => Entry.Reason.ToString()
         };
 
+        public string ForeignHint => Strings.T("BackupForeignHint");
+        public Visibility ForeignHintVisibility => Entry.IsForeign ? Visibility.Visible : Visibility.Collapsed;
+
         public WpfBrush BadgeBackground { get; init; } = System.Windows.Media.Brushes.Transparent;
         public WpfBrush BadgeForeground { get; init; } = System.Windows.Media.Brushes.Transparent;
 
@@ -139,7 +142,8 @@ public partial class BackupRestoreDialog : Window
             var match = !string.IsNullOrWhiteSpace(selectFilePath)
                 ? _items.FirstOrDefault(i => string.Equals(i.FilePath, selectFilePath, StringComparison.OrdinalIgnoreCase))
                 : null;
-            BackupListBox.SelectedItem = match ?? _items[0];
+            // A foreign backup is only restored when the user picks it.
+            BackupListBox.SelectedItem = match ?? _items.FirstOrDefault(i => !i.Entry.IsForeign);
         }
 
         UpdateActionStates();
@@ -262,7 +266,8 @@ public partial class BackupRestoreDialog : Window
             SizeBytes = fi.Exists ? fi.Length : 0,
             IsValid = true,
             HasRules = doc.Payload.Rules != null,
-            HasSettings = doc.Payload.Settings != null
+            HasSettings = doc.Payload.Settings != null,
+            ContentSha256 = doc.ContentSha256
         };
 
         _items.Insert(0, CreateItemViewModel(entry, isExternal: true, cachedDoc: doc));
@@ -298,7 +303,8 @@ public partial class BackupRestoreDialog : Window
         bool wantsSettings = RestoreSettingsChk.IsEnabled && RestoreSettingsChk.IsChecked == true;
         if (!wantsRules && !wantsSettings) return;
 
-        var load = BackupService.LoadAndVerify(selected.FilePath);
+        // Restores only what was listed, also when the file was swapped while the dialog was open.
+        var load = BackupService.LoadIfUnchanged(selected.FilePath, selected.Entry.ContentSha256);
         if (!load.Success || load.Document == null)
         {
             var errMsg = ResolveLoadError(load);

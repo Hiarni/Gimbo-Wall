@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using GimboWall.Common.Models;
 using GimboWall.Service.Rules;
 
@@ -6,7 +5,6 @@ namespace GimboWall.Service.Wfp;
 
 public sealed class WfpEngine : IDisposable
 {
-    private nint _engine;
     private bool _enabled;
 
     public bool IsEnabled => _enabled;
@@ -26,23 +24,6 @@ public sealed class WfpEngine : IDisposable
             provisionRules?.Invoke();
             return true;
         }
-        try
-        {
-            var session = new WfpInterop.FWPM_SESSION0
-            {
-                sessionKey = Guid.NewGuid(),
-                displayData = new() { name = "Gimbo Wall", description = "Gimbo Wall WFP session" },
-                flags = 1,
-            };
-            var r = WfpInterop.FwpmEngineOpen0(null, 0, 0, in session, out _engine);
-            if (r != 0) Debug.WriteLine($"FwpmEngineOpen0 0x{r:X} fallback netsh");
-            else
-            {
-                r = WfpInterop.FwpmTransactionBegin0(_engine, 0);
-                if (r == 0) WfpInterop.FwpmTransactionCommit0(_engine);
-            }
-        }
-        catch (Exception ex) { Debug.WriteLine(ex); }
 
         // The engine owns the state from now on, also when the real block cannot be
         // applied (non-admin runs), so the callers observe a consistent engine state.
@@ -64,8 +45,6 @@ public sealed class WfpEngine : IDisposable
     public void Release()
     {
         if (!_enabled) return;
-        try { if (_engine != 0) WfpInterop.FwpmEngineClose0(_engine); } catch { }
-        _engine = 0;
         _enabled = false;
         IsRealBlock = false;
         RealFirewall.Deactivate();
