@@ -36,7 +36,6 @@ public partial class TrafficMonitorView : UserControl
         PlayGeometry.Freeze();
     }
 
-    private readonly DispatcherTimer _refreshTimer;
     private readonly AppSettings? _overrideSettings;
     private bool _isActive;
     private volatile bool _isViewVisible;
@@ -57,12 +56,7 @@ public partial class TrafficMonitorView : UserControl
         MenuToggleHelper.Attach(AdapterSwitchBtn, AdapterSwitchMenu, beforeOpen: PopulateAdapterSwitchMenu);
         RefreshLanguage();
 
-        _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1000) };
-        _refreshTimer.Tick += (_, _) =>
-        {
-            if (_isActive && IsVisible && !RenderStabilityManager.Instance.IsRenderPaused) UpdateData();
-        };
-
+        // No own timer: SpeedUpdated (1 s, the sampler never stops) drives the refresh; a second one rebuilt the list twice a second.
         Loaded += (_, _) =>
         {
             _isViewVisible = IsVisible;
@@ -85,17 +79,7 @@ public partial class TrafficMonitorView : UserControl
 
     private void OnRenderPausedChanged(bool paused)
     {
-        if (paused)
-        {
-            _refreshTimer.Stop();
-            return;
-        }
-
-        if (_isActive && IsVisible)
-        {
-            UpdateData();
-            _refreshTimer.Start();
-        }
+        if (!paused && _isActive && IsVisible) UpdateData();
     }
 
     public void Activate()
@@ -106,11 +90,7 @@ public partial class TrafficMonitorView : UserControl
         NetworkSpeedService.Instance.SpeedUpdated += OnSpeedUpdated;
         NetworkSpeedService.Instance.PreferredAdapterChanged += OnPreferredAdapterChanged;
         UpdateAdapterModeBadge();
-        if (!RenderStabilityManager.Instance.IsRenderPaused)
-        {
-            _refreshTimer.Start();
-            UpdateData();
-        }
+        if (!RenderStabilityManager.Instance.IsRenderPaused) UpdateData();
     }
 
     public void Deactivate()
@@ -119,7 +99,6 @@ public partial class TrafficMonitorView : UserControl
         _isActive = false;
         NetworkSpeedService.Instance.SpeedUpdated -= OnSpeedUpdated;
         NetworkSpeedService.Instance.PreferredAdapterChanged -= OnPreferredAdapterChanged;
-        _refreshTimer.Stop();
     }
 
     private void OnPreferredAdapterChanged(string _)
@@ -155,13 +134,6 @@ public partial class TrafficMonitorView : UserControl
     {
         DownTitleLbl.Text = Strings.T("LegendDownload");
         UpTitleLbl.Text = Strings.T("LegendUpload");
-        var rangeLabel = _timeWindowSeconds switch
-        {
-            <= 60 => "60s",
-            <= 300 => "5 min",
-            _ => "10 min"
-        };
-        ChartTitleText.Text = $"{Strings.T("TrafficTelemetryTitle")} ({rangeLabel})";
         LegendDownText.Text = Strings.T("LegendDownload");
         LegendUpText.Text = Strings.T("LegendUpload");
 
@@ -174,12 +146,10 @@ public partial class TrafficMonitorView : UserControl
         ChartPeakPill.ToolTip = Strings.T("ChartScaleTooltip");
         PauseChartBtn.ToolTip = _isChartPaused ? Strings.T("ChartResumeTooltip") : Strings.T("ChartPauseTooltip");
 
-        var peakText = Strings.T("PeakSpeed") + " (60s)";
+        UpdateWindowLabels();
         var avgText = Strings.T("AvgSpeed");
         var sessionText = Strings.T("StatsSessionData");
 
-        DownPeakLbl.Text = $"{peakText}: ";
-        UpPeakLbl.Text = $"{peakText}: ";
         DownAvgLbl.Text = $"{avgText}: ";
         SessionTitleLbl.Text = sessionText;
 
@@ -192,6 +162,21 @@ public partial class TrafficMonitorView : UserControl
         LiveTrafficGraph?.RefreshLanguage();
         UpdateScaleText();
         UpdateAdapterModeBadge();
+    }
+
+    internal static string RangeLabel(int seconds) => seconds switch
+    {
+        <= 60 => "60s",
+        <= 300 => "5 min",
+        _ => "10 min"
+    };
+
+    /// <summary>Chart title and peak labels name the chosen window, over which peak and average are computed.</summary>
+    private void UpdateWindowLabels()
+    {
+        var rangeLabel = RangeLabel(_timeWindowSeconds);
+        ChartTitleText.Text = $"{Strings.T("TrafficTelemetryTitle")} ({rangeLabel})";
+        DownPeakLbl.Text = UpPeakLbl.Text = $"{Strings.T("PeakSpeed")} ({rangeLabel}): ";
     }
 
     public void UpdateData()
@@ -269,10 +254,14 @@ public partial class TrafficMonitorView : UserControl
             }
         }
 
-        ConsumersList.ItemsSource = top;
-        bool hasConsumers = top.Count > 0;
-        ConsumersList.Visibility = hasConsumers ? Visibility.Visible : Visibility.Collapsed;
-        EmptyStateBorder.Visibility = hasConsumers ? Visibility.Collapsed : Visibility.Visible;
+        // A new list mid-press would drop the click of the pressed button.
+        if (!ConsumersList.IsMouseCaptureWithin)
+        {
+            ConsumersList.ItemsSource = top;
+            bool hasConsumers = top.Count > 0;
+            ConsumersList.Visibility = hasConsumers ? Visibility.Visible : Visibility.Collapsed;
+            EmptyStateBorder.Visibility = hasConsumers ? Visibility.Collapsed : Visibility.Visible;
+        }
         AppsActiveCountVal.Text = Strings.T("TrafficActiveAppsCount", top.Count);
         TotalThroughputText.Text = $"↓ {NetworkSpeedService.FormatSpeed(snapshot.DownloadBps)}  ↑ {NetworkSpeedService.FormatSpeed(snapshot.UploadBps)}";
 
@@ -314,13 +303,7 @@ public partial class TrafficMonitorView : UserControl
         if (sender is RadioButton btn && int.TryParse(btn.Tag?.ToString(), out int seconds))
         {
             _timeWindowSeconds = seconds;
-            var rangeLabel = _timeWindowSeconds switch
-            {
-                <= 60 => "60s",
-                <= 300 => "5 min",
-                _ => "10 min"
-            };
-            ChartTitleText.Text = $"{Strings.T("TrafficTelemetryTitle")} ({rangeLabel})";
+            UpdateWindowLabels();
             var snapshot = NetworkSpeedService.Instance.CurrentSnapshot;
             var history = NetworkSpeedService.Instance.GetHistory(_timeWindowSeconds);
             LiveTrafficGraph?.SwitchTimeframe(seconds, history, snapshot);
@@ -336,11 +319,16 @@ public partial class TrafficMonitorView : UserControl
 
     private void ConfirmAndBlock(string appPath, string displayName)
     {
+        if (ConfirmBlock(Window.GetWindow(this), appPath, displayName)) SetVerdict(appPath, allow: false);
+    }
+
+    /// <summary>Asks before blocking an app; shared with the top-bandwidth flyout.</summary>
+    internal static bool ConfirmBlock(Window? owner, string appPath, string? displayName)
+    {
         var name = string.IsNullOrWhiteSpace(displayName) ? Path.GetFileNameWithoutExtension(appPath) : displayName;
         var dlg = new ConfirmDialog(Strings.T("TrafficBlockConfirmTitle"), Strings.T("TrafficBlockConfirm", name),
-            Strings.T("Block"), Strings.T("Cancel"), ConfirmIconType.Warning) { Owner = Window.GetWindow(this) };
-        if (dlg.ShowDialog() != true) return;
-        SetVerdict(appPath, allow: false);
+            Strings.T("Block"), Strings.T("Cancel"), ConfirmIconType.Warning) { Owner = owner };
+        return dlg.ShowDialog() == true;
     }
 
     private void SetVerdict(string appPath, bool allow)

@@ -3,6 +3,7 @@ using System.IO;
 using System.Security;
 using System.Text;
 using GimboWall.Common;
+using GimboWall.Common.IO;
 
 namespace GimboWall.Service.Wfp;
 
@@ -88,6 +89,8 @@ public static class PolicyRecovery
     {
         try
         {
+            // Through a junction the script would land in a folder the user can write, and the task runs it as SYSTEM.
+            if (DataFolderSecurity.IsReparsePoint(new DirectoryInfo(DataDirectory))) return false;
             WriteRecoveryScript();
             return ScheduledTask.Register(TaskName, BuildTaskXml(), asSystem: true);
         }

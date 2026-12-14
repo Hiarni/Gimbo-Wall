@@ -1,0 +1,83 @@
+using GimboWall.Service.Engine;
+using GimboWall.Service.Wfp;
+using static GimboWall.Tests.FirewallStateTests;
+
+namespace GimboWall.Tests;
+
+/// <summary>
+/// Fixes of 2.0.3 in the firewall rules: shared hosts never allowed, Git companions only from
+/// Program Files, profile restore under Group Policy, derived Store SIDs and the risky baseline rules.
+/// No firewall rule is touched here.
+/// </summary>
+public class FirewallRules203Tests
+{
+    private static readonly string ProgramFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+
+    [Fact]
+    public void SvchostSpelledAnotherWayIsStillASharedHost()
+    {
+        Assert.True(RealFirewall.IsSharedServiceHost(@"%SystemRoot%\System32\svchost.exe"));
+        Assert.True(RealFirewall.IsSharedServiceHost(@"\\?\" + Path.Combine(Environment.SystemDirectory, "svchost.exe")));
+        Assert.True(RealFirewall.IsSharedServiceHost(@"system"));
+        Assert.False(RealFirewall.IsSharedServiceHost(@"%SystemRoot%\System32\ping.exe"));
+    }
+
+    [Fact]
+    public void GitCompanionsOnlyComeFromProgramFiles()
+    {
+        Assert.True(RealFirewall.IsUnderProgramFiles(Path.Combine(ProgramFiles, "Git")));
+        Assert.True(RealFirewall.IsUnderProgramFiles(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Git")));
+        Assert.False(RealFirewall.IsUnderProgramFiles(ProgramFiles));
+        Assert.False(RealFirewall.IsUnderProgramFiles(ProgramFiles + "X\\Git"));
+        Assert.False(RealFirewall.IsUnderProgramFiles(Path.Combine(ProgramFiles, @"..\Users\Public\Git")));
+        Assert.False(RealFirewall.IsUnderProgramFiles(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"gitkraken\Git")));
+    }
+
+    [Fact]
+    public void UnderAGroupPolicyOverrideNoProfileIsSwitchedOff()
+    {
+        var policy = new FakePolicy { LocalPolicyModifyState = 1 };
+        var captured = new Dictionary<int, (int Inbound, bool Enabled)> { [1] = (0, true), [2] = (0, false), [4] = (1, true) };
+
+        RealFirewall.RestoreProfiles(policy, captured);
+
+        Assert.All(policy.FirewallEnabled.Values, Assert.True);
+        Assert.Equal(1, policy.DefaultInboundAction[4]);
+    }
+
+    [Fact]
+    public void TheStoreSidIsDerivedNotReadFromTheRegistry()
+    {
+        const string pfn = "Microsoft.WindowsCalculator_8wekyb3d8bbwe";
+
+        Assert.True(ProcessIdentity.TryGetPackageSid(pfn, out var sid, out var userSid));
+        Assert.StartsWith("S-1-15-2-", sid);
+        // Only the registry mappings named a user; the derived SID holds for every user.
+        Assert.Equal("", userSid);
+        Assert.True(ProcessIdentity.TryGetPackageSid(pfn.ToUpperInvariant(), out var again));
+        Assert.Equal(sid, again);
+    }
+
+    [Fact]
+    public void TheBaselineNamesRulesOpenToAnyProgramOrToAUserFolder()
+    {
+        var user = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        FirewallRuleInfo Rule(string name, string? app, bool builtIn = false, bool scoped = false, bool enabled = true)
+            => new(name, app, Outbound: true, Allow: true, enabled, builtIn, scoped);
+
+        var rules = new[]
+        {
+            Rule("Any Program", null),                                                   // reported
+            Rule("Chat App", Path.Combine(user, @"Chat\chat.exe")),                      // reported
+            Rule("Chat App", Path.Combine(user, @"Chat\chat.exe")),                      // TCP + UDP -> once
+            Rule("Env Updater", @"%LOCALAPPDATA%\Updater\up.exe"),                       // reported
+            Rule("Installed Tool", Path.Combine(ProgramFiles, @"Tool\tool.exe")),
+            Rule("Core Networking - ICMPv6-Out", null, builtIn: true),
+            Rule("Store App", null, scoped: true),
+            Rule("Old Chat", Path.Combine(user, @"Old\chat.exe"), enabled: false),
+            Rule("GimboWall-Allow-chat~1234abcd", Path.Combine(user, @"Chat\chat.exe")),
+        };
+
+        Assert.Equal(["Any Program", "Chat App", "Env Updater"], ForeignRuleWatch.RiskyAtBaseline(rules).Select(r => r.Name));
+    }
+}

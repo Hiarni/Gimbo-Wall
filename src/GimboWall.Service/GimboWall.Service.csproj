@@ -19,6 +19,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- DOTNET_STARTUP_HOOKS would load any DLL into the elevated process. -->
+    <StartupHookSupport>false</StartupHookSupport>
   </PropertyGroup>
 
 </Project>

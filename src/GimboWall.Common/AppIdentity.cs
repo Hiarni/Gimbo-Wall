@@ -17,9 +17,11 @@ public static class AppIdentity
 {
     private static readonly ConcurrentDictionary<string, (string FileName, string ProductName)> Names = new(StringComparer.OrdinalIgnoreCase);
 
-    // shortcut: keyed on path + write time + size like Explorer; a user who can write the file could
-    // forge both, upgrade to a content hash if that ever matters.
-    private static readonly ConcurrentDictionary<string, (DateTime WriteTime, long Length, bool Signed, string? Publisher)> Signatures = new(StringComparer.OrdinalIgnoreCase);
+    // Keyed on the NTFS USN: NTFS stamps it on every change and no user can set it, unlike size and times (SetFileTime);
+    // ChangeTime is no better, SetFileInformationByHandle sets it.
+    // shortcut: without a USN (FAT/exFAT, network share, journal off) only size + write time remain, which a user who
+    // can write the file forges; upgrade to a content hash there if that ever matters.
+    private static readonly ConcurrentDictionary<string, ((long Usn, long Length, DateTime WriteTime) Key, bool Signed, string? Publisher)> Signatures = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Full identity including the verified signature. Checking the signature hashes the
@@ -101,20 +103,40 @@ public static class AppIdentity
         catch { return null; }
     }
 
+    /// <summary>
+    /// What changes whenever the file does (USN 0 where the volume has none), or null when it cannot be opened.
+    /// Opened for attributes only, so no share mode of another program stands in the way.
+    /// </summary>
+    public static (long Usn, long Length, DateTime WriteTime)? TryGetChangeKey(string path)
+    {
+        try
+        {
+            using var handle = CreateFileW(path, FILE_READ_ATTRIBUTES, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, 0, IntPtr.Zero);
+            return handle.IsInvalid ? null : GetChangeKey(handle);
+        }
+        catch { return null; }
+    }
+
+    private static (long Usn, long Length, DateTime WriteTime) GetChangeKey(SafeFileHandle handle)
+    {
+        long usn = 0;
+        var record = new byte[1024]; // a USN record with a file name of up to 255 characters
+        if (DeviceIoControl(handle, FSCTL_READ_FILE_USN_DATA, IntPtr.Zero, 0, record, record.Length, out _, IntPtr.Zero))
+            usn = BitConverter.ToInt64(record, BitConverter.ToUInt16(record, 4) == 2 ? 24 : 40); // USN_RECORD_V2 or V3
+        return (usn, RandomAccess.GetLength(handle), File.GetLastWriteTimeUtc(handle));
+    }
+
     private static (bool Signed, string? Publisher) GetSignature(string path)
     {
-        var info = new FileInfo(path);
-        if (!info.Exists) return (false, null);
-        if (Signatures.TryGetValue(path, out var cached) &&
-            cached.WriteTime == info.LastWriteTimeUtc && cached.Length == info.Length)
+        if (!File.Exists(path)) return (false, null);
+        if (TryGetChangeKey(path) is { } key && Signatures.TryGetValue(path, out var cached) && cached.Key == key)
         {
             return (cached.Signed, cached.Publisher);
         }
 
         // No write or delete sharing: the file that is verified is the one whose signer is read.
         using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var writeTime = File.GetLastWriteTimeUtc(file.SafeFileHandle);
-        var length = file.Length;
+        var fileKey = GetChangeKey(file.SafeFileHandle);
         var signed = HasTrustedEmbeddedSignature(path, file.SafeFileHandle);
         string? publisher;
         if (signed)
@@ -130,7 +152,7 @@ public static class AppIdentity
         }
         // One name for the Windows signer, embedded or via catalog, so a file moving between the two is no signer change.
         if (string.Equals(publisher, "Microsoft Windows Publisher", StringComparison.OrdinalIgnoreCase)) publisher = "Microsoft Windows";
-        Signatures[path] = (writeTime, length, signed, publisher);
+        Signatures[path] = (fileKey, signed, publisher);
         return (signed, publisher);
     }
 
@@ -438,6 +460,17 @@ public static class AppIdentity
 
     [DllImport("wintrust.dll", ExactSpelling = true)]
     private static extern bool CryptCATAdminReleaseContext(IntPtr hCatAdmin, uint dwFlags);
+    #endregion
+
+    #region Change key P/Invoke
+    private const uint FILE_READ_ATTRIBUTES = 0x80;
+    private const uint FSCTL_READ_FILE_USN_DATA = 0x900EB;
+
+    [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeFileHandle CreateFileW(string lpFileName, uint dwDesiredAccess, FileShare dwShareMode, IntPtr lpSecurityAttributes, FileMode dwCreationDisposition, uint dwFlagsAndAttributes, IntPtr hTemplateFile);
+
+    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
+    private static extern bool DeviceIoControl(SafeFileHandle hDevice, uint dwIoControlCode, IntPtr lpInBuffer, int nInBufferSize, byte[] lpOutBuffer, int nOutBufferSize, out int lpBytesReturned, IntPtr lpOverlapped);
     #endregion
 
     #region Win32 Crypto P/Invoke

@@ -21,16 +21,19 @@ public static class DataFolderSecurity
     private static readonly SecurityIdentifier LocalSystem = new(WellKnownSidType.LocalSystemSid, null);
     private static readonly SecurityIdentifier Users = new(WellKnownSidType.BuiltinUsersSid, null);
 
-    /// <summary>Does nothing without administrator rights. Never throws.</summary>
-    public static void Harden() => Harden(DataDirectory);
+    /// <summary>
+    /// Changes nothing without administrator rights. Never throws. False when the folder is a link
+    /// (junction): everything written there, the recovery script run as SYSTEM included, would land in its target.
+    /// </summary>
+    public static bool Harden() => Harden(DataDirectory);
 
-    internal static void Harden(string root)
+    internal static bool Harden(string root)
     {
         try
         {
             using (var identity = WindowsIdentity.GetCurrent())
             {
-                if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) return;
+                if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) return !IsReparsePoint(new DirectoryInfo(root));
             }
 
             // A folder planted by another account may deny administrators every right but
@@ -45,7 +48,7 @@ public static class DataFolderSecurity
             if (IsReparsePoint(info))
             {
                 Debug.WriteLine($"DataFolderSecurity: '{root}' is a link again, its target is left untouched.");
-                return;
+                return false;
             }
 
             // Owner first: only the owner is sure to be allowed to rewrite the DACL.
@@ -76,15 +79,18 @@ public static class DataFolderSecurity
 
             ResetChildren(info);
             if (!daclSet) info.SetAccessControl(dacl);
+            return true;
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"DataFolderSecurity: could not secure '{root}': {ex.Message}");
+            // As before, a real folder whose permissions could not be fixed is still used; a link is not.
+            try { return !IsReparsePoint(new DirectoryInfo(root)); } catch { return false; }
         }
     }
 
     /// <summary>Reads the attributes fresh from disk; a junction or symbolic link counts, even when its target is gone.</summary>
-    internal static bool IsReparsePoint(DirectoryInfo info)
+    public static bool IsReparsePoint(DirectoryInfo info)
     {
         info.Refresh();
         return info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint);

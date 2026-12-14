@@ -130,7 +130,7 @@ public partial class PromptCardControl : UserControl
     {
         BlockBtn.Content = Strings.T("Block");
         AllowOnceBtn.Content = Strings.T("AllowOnce");
-        AllowOnceBtn.ToolTip = Strings.T("AllowOnceTooltip");
+        AllowOnceBtn.ToolTip = Strings.T("AllowOnceUntilClosedTooltip");
         AllowBtn.Content = Strings.T("AllowAlways");
         InboundWarnLbl.Text = Strings.T("InboundWarning") + " " + Strings.T("InboundOnlyThisDirection");
         NoListenLbl.Text = Strings.T("NoInboundListening");

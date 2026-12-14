@@ -21,6 +21,8 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <ApplicationIcon>Assets\GimboWall.ico</ApplicationIcon>
+    <!-- DOTNET_STARTUP_HOOKS would load any DLL into the elevated process. -->
+    <StartupHookSupport>false</StartupHookSupport>
   </PropertyGroup>
 
   <ItemGroup>

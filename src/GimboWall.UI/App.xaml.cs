@@ -125,12 +125,39 @@ public partial class App : System.Windows.Application
         };
     }
 
+    private void Refuse(string messageKey)
+    {
+        System.Windows.MessageBox.Show(Strings.T(messageKey), "Gimbo Wall", MessageBoxButton.OK, MessageBoxImage.Error);
+        Shutdown(1);
+    }
+
     protected override void OnStartup(System.Windows.StartupEventArgs e)
     {
+        // The settings are not read yet: a refusal below speaks the system language.
+        Strings.Current = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de" ? Lang.De : Lang.En;
+#if !DEBUG
+        // Debug builds never ship: dev.ps1 runs them elevated from the user's repo folder, and VS profiling sets these variables.
+        // shortcut: a profiler has already run when its variable is seen here (startup hooks are off in the csproj), real fix is an unelevated UI.
+        if (StartupHelper.HasCodeInjectionVariable(Environment.GetEnvironmentVariable))
+        {
+            Refuse("StartupCodeInjection");
+            return;
+        }
+        // Elevated, a swapped GimboWall.Service.exe or DLL in a user-writable folder would run with admin rights.
+        if (Environment.IsPrivilegedProcess && !StartupHelper.IsSecureLocation(Environment.ProcessPath ?? ""))
+        {
+            Refuse("StartupUnsafeLocation");
+            return;
+        }
+#endif
         RegisterGlobalErrorHandlers(this);
         DpiAwarenessHelper.Initialize();
-        // Before the first read of the shared data folder; does nothing without admin rights.
-        GimboWall.Common.IO.DataFolderSecurity.Harden();
+        // Before the first read of the shared data folder; changes nothing without admin rights.
+        if (!GimboWall.Common.IO.DataFolderSecurity.Harden())
+        {
+            Refuse("StartupDataFolderLink");
+            return;
+        }
         Settings = AppSettings.Load();
 
         // The installer delegates the startup task to the application so that it does

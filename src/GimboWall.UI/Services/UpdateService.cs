@@ -318,23 +318,11 @@ public static class UpdateService
     /// </summary>
     public static string DownloadRoot => Path.Combine(DataFolderSecurity.DataDirectory, "Updates");
 
-    private static string LegacyDownloadRoot =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GimboWall", "Updates");
-
-    /// <summary>Removes the packages of versions already installed and the old per-user download folder. Never throws.</summary>
-    public static void PurgeOldDownloads()
-    {
-        PurgeDownloads(DownloadRoot, GetCurrentVersion());
-        try
-        {
-            // Directory.Delete removes links inside without following them.
-            if (Directory.Exists(LegacyDownloadRoot)) Directory.Delete(LegacyDownloadRoot, recursive: true);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Debug.WriteLine($"Cannot remove the old update folder: {ex.Message}");
-        }
-    }
+    /// <summary>
+    /// Removes the packages of versions already installed. Never throws. The old per-user folder is left
+    /// alone: deleting a folder the user controls as administrator can be redirected to any file.
+    /// </summary>
+    public static void PurgeOldDownloads() => PurgeDownloads(DownloadRoot, GetCurrentVersion());
 
     internal static void PurgeDownloads(string root, Version current)
     {

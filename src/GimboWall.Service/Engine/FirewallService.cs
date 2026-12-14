@@ -592,8 +592,9 @@ public sealed class FirewallService : IDisposable
         }
         catch
         {
-            // shortcut: a process that may not be watched keeps its allow until the protection is turned off or Gimbo Wall restarts; poll its PID if that shows up.
+            // Fail closed: a program can make itself unwatchable (deny SYNCHRONIZE) to keep its allow forever.
             process?.Dispose();
+            EndOnceAllow(appPath, pid);
         }
     }
 

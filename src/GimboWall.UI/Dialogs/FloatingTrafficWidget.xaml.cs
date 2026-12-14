@@ -222,7 +222,8 @@ public partial class FloatingTrafficWidget : Window
         service.Start();
         _snapshot = service.CurrentSnapshot;
 
-        var history = service.GetHistory(HistorySlots);
+        // Muted readings show zero, so history and peaks must not reveal the real counters either.
+        IReadOnlyList<TrafficHistoryPoint> history = IsMuted ? [] : service.GetHistory(HistorySlots);
         _historySampleCount = Math.Min(history.Count, HistorySlots);
         _peakDown = 0;
         _peakUp = 0;

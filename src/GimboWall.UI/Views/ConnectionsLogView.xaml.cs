@@ -166,9 +166,16 @@ public partial class ConnectionsLogView : UserControl
     private void OnGeoUpdated()
     {
         if (!_isActive) return;
-        Dispatcher.BeginInvoke(() =>
+        Dispatcher.BeginInvoke(async () =>
         {
-            ConnectionLogGeo.Resolve(_entries, force: true);
+            // Up to 130k entries: off the UI thread, as in LoadLogs.
+            var entries = _entries;
+            try { await Task.Run(() => ConnectionLogGeo.Resolve(entries, force: true)); }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"ConnectionsLogView: {ex.Message}");
+                return;
+            }
             ApplyFilter();
         });
     }

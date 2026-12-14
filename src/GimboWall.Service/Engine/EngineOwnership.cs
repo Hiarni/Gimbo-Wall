@@ -4,6 +4,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Threading;
+using GimboWall.Common;
 using GimboWall.Service.Wfp;
 
 namespace GimboWall.Service.Engine;
@@ -37,8 +38,8 @@ public static class EngineOwnership
     private static readonly SecurityIdentifier LocalSystem = new(WellKnownSidType.LocalSystemSid, null);
 
     /// <summary>
-    /// The owner this process gives its objects: Administrators for the elevated app and the service,
-    /// the own user only for an unelevated test run.
+    /// The owner an unelevated test run gives its objects. Elevated, the semaphore is given to Administrators explicitly:
+    /// under the policy "default owner = object creator" this would be the user, whom the recovery script does not trust.
     /// </summary>
     private static readonly SecurityIdentifier? Self = WindowsIdentity.GetCurrent().Owner;
 
@@ -46,7 +47,7 @@ public static class EngineOwnership
     /// Any user can create a Global\ semaphore; only one owned by Administrators or SYSTEM comes from a real host.
     /// </summary>
     internal static bool IsTrustedOwner(IdentityReference? owner) =>
-        owner is SecurityIdentifier sid && (sid == Administrators || sid == LocalSystem || sid == Self);
+        owner is SecurityIdentifier sid && (sid == Administrators || sid == LocalSystem || (!Environment.IsPrivilegedProcess && sid == Self));
 
     /// <summary>
     /// Tries to become the owner of the engine. Returns false when another host
@@ -61,6 +62,7 @@ public static class EngineOwnership
             try
             {
                 var security = new SemaphoreSecurity();
+                if (Environment.IsPrivilegedProcess) security.SetOwner(Administrators);
                 foreach (var sid in new[] { Administrators, LocalSystem, Self })
                 {
                     if (sid != null) security.AddAccessRule(new SemaphoreAccessRule(sid, SemaphoreRights.FullControl, AccessControlType.Allow));
@@ -101,13 +103,17 @@ public static class EngineOwnership
     /// </summary>
     private static bool TakeOverSquattedName()
     {
-        try
+        // A test name is no event of the real app and must not end up in its log.
+        if (Name == DefaultName)
         {
-            File.AppendAllText(Path.Combine(PolicyRecovery.DataDirectory, "error.log"),
-                $"{DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture)} [EngineOwnership] {Name} was created by another program; the engine runs without it.{Environment.NewLine}",
-                Encoding.UTF8);
+            try
+            {
+                File.AppendAllText(Path.Combine(PolicyRecovery.DataDirectory, "error.log"),
+                    $"{DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture)} [EngineOwnership] {Name} was created by another program; the engine runs without it.{Environment.NewLine}",
+                    Encoding.UTF8);
+            }
+            catch { }
         }
-        catch { }
 
         // Stands in for the planted object, so Release and IsOwned work as usual.
         _owner = new Semaphore(0, 1);
@@ -159,7 +165,8 @@ public static class EngineOwnership
         try
         {
             // A GimboWall.exe copied anywhere else is not the app: only the one next to this program counts.
-            return processes.Any(p => IsExeIn(AppContext.BaseDirectory, ProcessIdentity.GetImagePath(p.Id), "GimboWall.exe"));
+            // The real exe started without admin rights (RunAsInvoker) cannot run the engine and must not make the service step aside.
+            return processes.Any(p => IsExeIn(AppContext.BaseDirectory, ProcessIdentity.GetImagePath(p.Id), "GimboWall.exe") && ProcessElevation.IsElevated(p.Id));
         }
         finally
         {

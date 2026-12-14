@@ -154,7 +154,8 @@ public abstract class AnimatedHistoryGraph : FrameworkElement
     }
 
     protected virtual void OnAnimationStarted() { }
-    protected virtual void OnAnimationFrame(double elapsedSeconds, bool finished) { }
+    /// <summary>Returns true when the frame changed something besides the slide transform, so OnRender must run.</summary>
+    protected internal virtual bool OnAnimationFrame(double elapsedSeconds, bool finished) => false;
 
     internal bool AdvanceAnimation(long now)
     {
@@ -164,10 +165,11 @@ public abstract class AnimatedHistoryGraph : FrameworkElement
         var elapsed = Stopwatch.GetElapsedTime(_startedAt, now).TotalSeconds;
         var progress = Math.Clamp(elapsed / _durationSeconds, 0, 1);
         _historyTransform.X = _startOffsetSamples * (1 - progress) * _stepWidth;
-        OnAnimationFrame(elapsed, progress >= 1);
+        // The slide itself runs on the live transform; re-render only for scale or hover changes.
+        bool changed = OnAnimationFrame(elapsed, progress >= 1);
         if (progress >= 1) FinishAnimation(invalidate: false);
 
-        InvalidateVisual();
+        if (changed) InvalidateVisual();
         return _animating;
     }
 
@@ -175,9 +177,9 @@ public abstract class AnimatedHistoryGraph : FrameworkElement
     {
         _animating = false;
         _historyTransform.X = 0;
-        OnAnimationFrame(0, finished: true);
+        bool changed = OnAnimationFrame(0, finished: true);
         GraphAnimationClock.For(Dispatcher).Remove(this);
-        if (invalidate && !RenderStabilityManager.Instance.IsRenderPaused)
+        if ((invalidate || changed) && !RenderStabilityManager.Instance.IsRenderPaused)
         {
             InvalidateVisual();
         }

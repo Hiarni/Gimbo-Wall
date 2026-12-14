@@ -71,7 +71,7 @@ public sealed class ConnectionMonitor : IDisposable
             // This is the only place WebView2 gets allowed: a helper of a host app that is not allowed stays blocked.
             // shortcut: Windows Firewall rules work per EXE and the WebView2 runtime is shared, so once one host app
             // is allowed the runtime gets through for every host app until the next start; upgrade with per-process WFP filters.
-            // A helper the user blocked by its own rule (e.g. msedge.exe) stays blocked whatever host it names.
+            // A helper the user blocked by its own rule (e.g. msedgewebview2.exe) stays blocked whatever host it names.
             var isHelper = !string.IsNullOrEmpty(rawPath) && !rawPath.Equals(ev.AppPath, StringComparison.OrdinalIgnoreCase)
                 && !(_svc.Store.TryGet(rawPath, out var helperRule) && helperRule.EffectiveOutboundVerdict == Verdict.Block);
             if (_svc.Store.TryGet(ev.AppPath, out var r) && (r.EffectiveOutboundVerdict == Verdict.Allow || r.EffectiveInboundVerdict == Verdict.Allow))
@@ -165,10 +165,13 @@ public sealed class ConnectionMonitor : IDisposable
                 // Established, so some rule let it through; holding a shared service host would cut DNS (see above).
                 if (RealFirewall.IsSharedServiceHost(path)) continue;
 
-                // Another copy got through on the path rule of an allow-once: holding it would cut that copy off too.
+                // Another copy got through on the path rule of an allow-once: it is asked about, but not held,
+                // since a hold would cut off the allowed copy too.
+                // shortcut: Windows rules are per path, so the copy keeps getting through until the user answers; upgrade with per-process WFP filters.
                 if (_svc.HasAllowOnceFor(path))
                 {
                     TryRecordAllowedActivity(ev);
+                    if (_svc.Mode == FirewallMode.Ask) OnNewConnection?.Invoke(ev);
                     continue;
                 }
 

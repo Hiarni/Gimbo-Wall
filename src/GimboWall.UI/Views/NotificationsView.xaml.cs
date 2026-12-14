@@ -37,6 +37,8 @@ public partial class NotificationsView : UserControl
         InitializeComponent();
         MenuToggleHelper.Attach(SortBtn, SortMenu, beforeOpen: UpdateSortUi);
         Unloaded += (_, _) => Unsubscribe();
+        // The "time ago" labels are computed when the list is built: refresh them when the view is shown again (e.g. from the tray).
+        IsVisibleChanged += (_, e) => { if (e.NewValue is true && _subscribed) BindList(); };
     }
 
     public void Initialize(

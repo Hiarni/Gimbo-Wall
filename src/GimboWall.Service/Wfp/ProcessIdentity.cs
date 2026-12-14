@@ -3,7 +3,6 @@ using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
 using GimboWall.Common;
-using Microsoft.Win32;
 
 namespace GimboWall.Service.Wfp;
 
@@ -59,54 +58,8 @@ public static class ProcessIdentity
             return true;
         }
 
-        // 1. Try HKCU AppContainer Mappings (fastest and exact for current user's installed store apps)
-        try
-        {
-            const string mapPath = @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppContainer\Mappings";
-            using var hkcu = Registry.CurrentUser.OpenSubKey(mapPath);
-            if (hkcu != null)
-            {
-                foreach (var sub in hkcu.GetSubKeyNames())
-                {
-                    using var sk = hkcu.OpenSubKey(sub);
-                    var moniker = sk?.GetValue("Moniker") as string;
-                    if (!string.IsNullOrEmpty(moniker) && moniker.Equals(packageFamilyName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        sid = sub;
-                        return true;
-                    }
-                }
-            }
-        }
-        catch { }
-
-        // 2. Try across all user profiles in Registry.Users (for elevated service running as SYSTEM)
-        try
-        {
-            var uKey = Registry.Users;
-            foreach (var uSub in uKey.GetSubKeyNames())
-            {
-                if (!uSub.StartsWith("S-1-5-21-", StringComparison.OrdinalIgnoreCase) || uSub.EndsWith("_Classes", StringComparison.OrdinalIgnoreCase))
-                    continue;
-                var path = $@"{uSub}\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppContainer\Mappings";
-                using var map = uKey.OpenSubKey(path);
-                if (map == null) continue;
-                foreach (var sub in map.GetSubKeyNames())
-                {
-                    using var sk = map.OpenSubKey(sub);
-                    var moniker = sk?.GetValue("Moniker") as string;
-                    if (!string.IsNullOrEmpty(moniker) && moniker.Equals(packageFamilyName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        sid = sub;
-                        userSid = uSub;
-                        return true;
-                    }
-                }
-            }
-        }
-        catch { }
-
-        // 3. Fallback: derive AppContainer SID from package moniker
+        // Derived, never read from the AppContainer Mappings: those live in the user's own, writable registry,
+        // so a program could map an allowed app's name to its own SID.
         var hr = DeriveAppContainerSidFromAppContainerName(packageFamilyName, out var psid);
         if (hr != 0 || psid == 0) return false;
         try

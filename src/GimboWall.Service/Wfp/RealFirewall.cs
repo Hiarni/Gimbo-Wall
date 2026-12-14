@@ -202,6 +202,15 @@ public static class RealFirewall
         }
     }
 
+    /// <summary>
+    /// Drops the capture when the engine is handed over: the next enable captures anew, so a profile the user
+    /// switched on meanwhile is not switched off again by a capture from days ago.
+    /// </summary>
+    internal static void ForgetCapture()
+    {
+        lock (_originalInboundActions) _originalInboundActions.Clear();
+    }
+
     internal static void CaptureProfiles(dynamic policy, Dictionary<int, (int Inbound, bool Enabled)> into)
     {
         foreach (var profile in ManagedProfiles)
@@ -351,6 +360,9 @@ public static class RealFirewall
 
     internal static void RestoreProfiles(dynamic policy, Dictionary<int, (int Inbound, bool Enabled)> captured)
     {
+        // Under a Group Policy override the captured on/off state is the policy's, not the user's local choice.
+        var gpOverride = false;
+        try { gpOverride = Convert.ToInt32(policy.LocalPolicyModifyState) == ModifyStateGpOverride; } catch { }
         foreach (var profile in ManagedProfiles)
         {
             var known = captured.TryGetValue(profile, out var c);
@@ -358,7 +370,7 @@ public static class RealFirewall
             try { policy.DefaultOutboundAction[profile] = actions.Outbound; } catch { }
             try { policy.DefaultInboundAction[profile] = actions.Inbound; } catch { }
             // The enable switched every profile on; one the user had off (LAN games, shares) goes back off.
-            if (known && !c.Enabled) try { policy.FirewallEnabled[profile] = false; } catch { }
+            if (known && !c.Enabled && !gpOverride) try { policy.FirewallEnabled[profile] = false; } catch { }
         }
     }
 
@@ -460,7 +472,11 @@ public static class RealFirewall
                     string? app = (string?)rule.ApplicationName;
                     int direction = Convert.ToInt32(rule.Direction), action = Convert.ToInt32(rule.Action);
                     bool enabled = Convert.ToBoolean(rule.Enabled);
-                    list.Add(new Engine.FirewallRuleInfo(name, string.IsNullOrEmpty(app) ? null : app, direction == 2, action == ActionAllow, enabled));
+                    // Windows ships its rules with a resource group ("@FirewallAPI.dll,-25000", Store apps "@{...}").
+                    bool builtIn = Optional(() => (string?)rule.Grouping)?.StartsWith('@') == true;
+                    // Bound to a Store app or a service, so not open to any program.
+                    bool scoped = !string.IsNullOrEmpty(Optional(() => (string?)rule.LocalAppPackageId)) || !string.IsNullOrEmpty(Optional(() => (string?)rule.serviceName));
+                    list.Add(new Engine.FirewallRuleInfo(name, string.IsNullOrEmpty(app) ? null : app, direction == 2, action == ActionAllow, enabled, builtIn, scoped));
                 }
                 catch { }
             }
@@ -471,6 +487,12 @@ public static class RealFirewall
             return null;
         }
         return list;
+    }
+
+    // A property this rule type cannot report must not drop the rule from the self-check.
+    private static string? Optional(Func<string?> read)
+    {
+        try { return read(); } catch { return null; }
     }
 
     /// <summary>Disables (never deletes) a foreign outbound allow rule. Names are not unique, so the program must match too.</summary>
@@ -674,9 +696,11 @@ public static class RealFirewall
             var allowIn = RuleName("Allow", appPath, inbound: true);
             var blockOut = RuleName("Block", appPath, inbound: false);
             var blockIn = RuleName("Block", appPath, inbound: true);
-            var bareBlock = !IsSharedServiceHost(appPath);
+            // A shared host gets no rule at all: an allow would open every service in it (BITS carries any
+            // program's data), and a block would beat the core rules. Every allow, also from a restored backup, passes here.
+            var shared = IsSharedServiceHost(appPath);
 
-            if (outVerdict == Verdict.Allow)
+            if (outVerdict == Verdict.Allow && !shared)
             {
                 RemoveRule(blockOut);
                 AddAppRule(allowOut, appPath, outbound: true, allow: true);
@@ -684,11 +708,11 @@ public static class RealFirewall
             else
             {
                 RemoveRule(allowOut);
-                if (bareBlock) AddAppRule(blockOut, appPath, outbound: true, allow: false);
+                if (!shared) AddAppRule(blockOut, appPath, outbound: true, allow: false);
                 else RemoveRule(blockOut);
             }
 
-            if (inVerdict == Verdict.Allow)
+            if (inVerdict == Verdict.Allow && !shared)
             {
                 RemoveRule(blockIn);
                 AddAppRule(allowIn, appPath, outbound: false, allow: true);
@@ -696,7 +720,7 @@ public static class RealFirewall
             else
             {
                 RemoveRule(allowIn);
-                if (bareBlock) AddAppRule(blockIn, appPath, outbound: false, allow: false);
+                if (!shared) AddAppRule(blockIn, appPath, outbound: false, allow: false);
                 else RemoveRule(blockIn);
             }
         }
@@ -714,7 +738,11 @@ public static class RealFirewall
         if (appPath.Equals("System", StringComparison.OrdinalIgnoreCase)) return true;
         try
         {
-            var full = Path.GetFullPath(appPath);
+            // Firewall rules expand %SystemRoot%, and a crafted backup may also spell svchost as a \\?\ path.
+            // shortcut: 8.3 short names and links to svchost are not caught; compare file IDs if that is ever abused.
+            var expanded = Environment.ExpandEnvironmentVariables(appPath);
+            if (expanded.StartsWith(@"\\?\", StringComparison.Ordinal)) expanded = expanded[4..];
+            var full = Path.GetFullPath(expanded);
             return full.Equals(SvchostPath, StringComparison.OrdinalIgnoreCase)
                 || full.Equals(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86), "svchost.exe"), StringComparison.OrdinalIgnoreCase);
         }
@@ -1034,12 +1062,8 @@ public static class RealFirewall
         var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { appPath };
         try
         {
-            var fileName = Path.GetFileNameWithoutExtension(appPath);
-            bool isGit = fileName.StartsWith("git", StringComparison.OrdinalIgnoreCase) ||
-                         appPath.Contains(@"\Git\", StringComparison.OrdinalIgnoreCase) ||
-                         appPath.Contains(@"/Git/", StringComparison.OrdinalIgnoreCase);
-
-            if (isGit)
+            if (appPath.Contains(@"\Git\", StringComparison.OrdinalIgnoreCase) ||
+                appPath.Contains(@"/Git/", StringComparison.OrdinalIgnoreCase))
             {
                 // Find Git root directory
                 var dir = Path.GetDirectoryName(appPath);
@@ -1058,7 +1082,9 @@ public static class RealFirewall
                     cur = cur.Parent;
                 }
 
-                if (gitRoot != null)
+                // Only an installed Git: in a user-writable folder anyone could drop an ssh.exe or curl.exe to ride along.
+                // shortcut: a per-user Git (%LocalAppData%\Programs\Git) gets no companions, they ask on their own.
+                if (gitRoot != null && IsUnderProgramFiles(gitRoot.FullName))
                 {
                     var candidates = new[]
                     {
@@ -1077,16 +1103,6 @@ public static class RealFirewall
                     foreach (var c in candidates)
                     {
                         if (File.Exists(c)) result.Add(c);
-                    }
-                }
-                else if (dir != null)
-                {
-                    // Fallback: search sibling executables in same directory
-                    var gitCoreSiblings = new[] { "git.exe", "git-remote-https.exe", "git-remote-http.exe", "ssh.exe" };
-                    foreach (var s in gitCoreSiblings)
-                    {
-                        var candidate = Path.Combine(dir, s);
-                        if (File.Exists(candidate)) result.Add(candidate);
                     }
                 }
             }
@@ -1120,6 +1136,17 @@ public static class RealFirewall
         }
 
         return WithoutOwnRules(appPath, result, HasOwnRule);
+    }
+
+    /// <summary>Inside (not equal to) Program Files or Program Files (x86), which only admins can write.</summary>
+    internal static bool IsUnderProgramFiles(string path)
+    {
+        string full;
+        try { full = Path.GetFullPath(path); }
+        catch { return false; }
+        return new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 }
+            .Select(Environment.GetFolderPath)
+            .Any(dir => dir.Length > 0 && full.StartsWith(dir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Tells whether a program has a saved rule of its own. Set by the engine that owns the rule store.</summary>

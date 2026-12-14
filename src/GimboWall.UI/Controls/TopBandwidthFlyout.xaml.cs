@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using GimboWall.Common.I18n;
 using GimboWall.UI.Services;
+using GimboWall.UI.Views;
 using UserControl = System.Windows.Controls.UserControl;
 using Button = System.Windows.Controls.Button;
 
@@ -60,12 +61,16 @@ public partial class TopBandwidthFlyout : UserControl
 
     private void UpdateData()
     {
-        var top = ProcessBandwidthService.Instance.GetTopConsumers(6);
-        ConsumersList.ItemsSource = top;
+        // Rows are re-sorted by bandwidth every second: never swap them under the pointer, a click could block the wrong program.
+        if (!ConsumersList.IsMouseOver && !ConsumersList.IsMouseCaptureWithin)
+        {
+            var top = ProcessBandwidthService.Instance.GetTopConsumers(6);
+            ConsumersList.ItemsSource = top;
 
-        bool hasItems = top.Count > 0;
-        ConsumersList.Visibility = hasItems ? Visibility.Visible : Visibility.Collapsed;
-        EmptyStateBorder.Visibility = hasItems ? Visibility.Collapsed : Visibility.Visible;
+            bool hasItems = top.Count > 0;
+            ConsumersList.Visibility = hasItems ? Visibility.Visible : Visibility.Collapsed;
+            EmptyStateBorder.Visibility = hasItems ? Visibility.Collapsed : Visibility.Visible;
+        }
 
         var snapshot = NetworkSpeedService.Instance.CurrentSnapshot;
         double totalBps = snapshot.DownloadBps + snapshot.UploadBps;
@@ -74,7 +79,8 @@ public partial class TopBandwidthFlyout : UserControl
 
     private void QuickBlock_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button btn && btn.Tag is string appPath && !string.IsNullOrWhiteSpace(appPath))
+        if (sender is Button { Tag: string appPath } btn && !string.IsNullOrWhiteSpace(appPath) &&
+            TrafficMonitorView.ConfirmBlock(Window.GetWindow(this), appPath, (btn.DataContext as ProcessBandwidthUsage)?.DisplayName))
         {
             QuickBlockRequested?.Invoke(appPath);
             UpdateData();

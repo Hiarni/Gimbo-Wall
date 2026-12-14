@@ -20,7 +20,9 @@ public sealed class ServiceSecurity202Tests : IDisposable
     public void OnlyTheRuntimeInMicrosoftsProgramFilesFolderIsShared()
     {
         Assert.True(HostAppResolver.IsSharedRuntime(Path.Combine(ProgramFilesX86, @"Microsoft\EdgeWebView\Application\131.0.0.0\msedgewebview2.exe")));
-        Assert.True(HostAppResolver.IsSharedRuntime(Path.Combine(ProgramFiles, @"Microsoft\Edge\Application\MSEDGE.EXE")));
+        Assert.True(HostAppResolver.IsSharedRuntime(Path.Combine(ProgramFilesX86, @"Microsoft\EdgeWebView\Application\131.0.0.0\MSEDGEWEBVIEW2.EXE")));
+        // The full browser is no helper (2.0.3): a faked parent would get it a permanent allow.
+        Assert.False(HostAppResolver.IsSharedRuntime(Path.Combine(ProgramFiles, @"Microsoft\Edge\Application\msedge.exe")));
 
         Assert.False(HostAppResolver.IsSharedRuntime(Path.Combine(Path.GetTempPath(), @"x\msedgewebview2.exe")));
         Assert.False(HostAppResolver.IsSharedRuntime(Path.Combine(ProgramFilesX86, @"Microsoft\..\..\Users\Public\msedgewebview2.exe")));

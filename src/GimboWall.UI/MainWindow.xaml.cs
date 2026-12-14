@@ -422,12 +422,19 @@ public partial class MainWindow : Window
         const int WM_RBUTTONDOWN = 0x0204;
         const int WM_NCRBUTTONDOWN = 0x00A4;
 
-        if (msg == WM_DPICHANGED)
+        const int WM_DISPLAYCHANGE = 0x007E;
+        const int WM_SETTINGCHANGE = 0x001A;
+        const int SPI_SETWORKAREA = 0x002F;
+
+        // Resolution, monitor or taskbar changes can leave the window off-screen just like a DPI change.
+        if (msg == WM_DPICHANGED || msg == WM_DISPLAYCHANGE || (msg == WM_SETTINGCHANGE && wParam == SPI_SETWORKAREA))
         {
             // WPF applies the suggested DPI rectangle first. Then fit the restored
             // window to the target monitor's working area in its new DPI context.
             Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
             {
+                // A minimized window reports its parked position, clamping it would move the restore spot.
+                if (WindowState == WindowState.Minimized) return;
                 if (WorkAreaMaximize.IsFilled(this))
                     WorkAreaMaximize.Fill(this);
                 else
@@ -1868,7 +1875,8 @@ public partial class MainWindow : Window
                 // The service does enforce the policy, so the traffic surfaces must report
                 // protection as active: traffic keeps flowing and speeds are real.
                 _trafficWidget?.SetFirewallState(true, _svc.Mode);
-                StatusText.Text = Strings.T("StatusServiceOwned");
+                // Also the case for a portable copy in another folder, which the service never hands the engine to.
+                StatusText.Text = Strings.T("StatusServiceProtects");
                 _tray?.UpdateState();
                 return;
             }

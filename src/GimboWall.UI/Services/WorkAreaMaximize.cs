@@ -102,6 +102,8 @@ public static class WorkAreaMaximize
         {
             window.SetValue(ApplyingProperty, false);
         }
+        // The remembered rect may lie on a monitor or resolution that is gone.
+        WindowLayoutPersistence.KeepOnCurrentWorkArea(window);
     }
 
     private static void RememberNormalBounds(Window window)

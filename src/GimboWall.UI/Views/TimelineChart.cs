@@ -60,8 +60,8 @@ public sealed class TimelineChart : FrameworkElement
         var plot = Plot;
         var max = Math.Max(1, buckets.Max(b => b.Allowed + b.Blocked));
         var axis = AxisBrush ?? System.Windows.Media.Brushes.Gray;
+        // Not frozen: freezing the pen would freeze the shared theme brush, which ThemeManager recolors in place.
         var gridPen = new Pen(axis, 1) { DashStyle = new DashStyle(new double[] { 2, 3 }, 0) };
-        gridPen.Freeze();
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var typeface = new Typeface(TextElement.GetFontFamily(this), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 

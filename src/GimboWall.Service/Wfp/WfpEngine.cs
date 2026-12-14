@@ -35,7 +35,7 @@ public sealed class WfpEngine : IDisposable
     public bool Disable()
     {
         if (!_enabled) return true;
-        Release();
+        Stop();
         // Always run the cleanup: it restores the firewall policy and removes the
         // rules GimboWall owns, even if the engine never reached the blocking state.
         return RealFirewall.Disable();
@@ -45,6 +45,13 @@ public sealed class WfpEngine : IDisposable
     public void Release()
     {
         if (!_enabled) return;
+        Stop();
+        // The next owner may change the profiles; a later enable here must capture them anew.
+        RealFirewall.ForgetCapture();
+    }
+
+    private void Stop()
+    {
         _enabled = false;
         IsRealBlock = false;
         RealFirewall.Deactivate();

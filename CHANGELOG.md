@@ -6,6 +6,53 @@
 
 # Änderungen
 
+## 2.0.3
+
+- Vierte Sicherheitsprüfung, alle Funde sind behoben
+- Programme ohne Adminrechte können den Dienst nicht mehr zur Abgabe bringen, keinen Code mehr einschleusen und erlaubte Programme nicht mehr unbemerkt austauschen
+- Die portable Version startet mit Adminrechten nur noch aus einem geschützten Ordner wie C:\Program Files
+- „Schnell sperren“ fragt nach, Grafiken und Listen laufen ruhiger
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-30.svg" alt="30 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Eine ohne Adminrechte gestartete Gimbo Wall bringt den Dienst nicht mehr dazu, den Schutz abzugeben |
+| <picture><img src="https://img.shields.io/badge/Start-0EA5E9?style=flat-square" alt="Start"></picture> | Umgebungsvariablen können keinen fremden Code mehr in die Gimbo Wall mit Adminrechten laden |
+| <picture><img src="https://img.shields.io/badge/Start-0EA5E9?style=flat-square" alt="Start"></picture> | Mit Adminrechten startet Gimbo Wall nur noch aus einem geschützten Ordner, damit niemand ihre Dateien austauschen kann |
+| <picture><img src="https://img.shields.io/badge/Start-0EA5E9?style=flat-square" alt="Start"></picture> | Ist der Datenordner auf einen anderen Ordner umgeleitet, startet Gimbo Wall nicht und richtet kein Notfall-Skript ein |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Ein Programm mit gefälschtem Elternprozess bekommt keine Freigabe mehr für Edge |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | „Einmal erlauben“ endet auch, wenn Gimbo Wall das Programm nicht beobachten kann |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Startet während „Einmal erlauben“ eine weitere Kopie desselben Programms, fragt Gimbo Wall für sie nach |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Eine präparierte Sicherung kann svchost oder System nicht mehr freigeben |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Git-Helfer wie ssh und curl werden nur noch mitfreigegeben, wenn Git unter „Programme“ liegt |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Profile, die du inzwischen eingeschaltet hast, schaltet der Dienst beim Herunterfahren nicht mehr aus |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Profile unter einer Gruppenrichtlinie werden beim Ausschalten nicht mehr lokal ausgeschaltet |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Freigaben für Store-Apps gelten nur noch für deren berechnete Kennung, nicht für einen Eintrag in der Registry des Benutzers |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Ein erlaubtes Programm lässt sich nicht mehr unbemerkt austauschen, auch wenn Größe und Datum gleich bleiben |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Die Signaturprüfung erlaubter Programme läuft auch, wenn nur der Dienst schützt |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Programme mit „GimboWall“ im Pfad sind nicht mehr von der Signaturprüfung ausgenommen |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Gimbo Wall löscht beim Start keinen Ordner mehr, den ein anderes Programm umlenken könnte |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Freigaberegeln, die schon vor Gimbo Wall bestanden und jedes Programm oder einen Benutzerordner erlauben, werden einmal gemeldet |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Die Engine-Sperre ist auch unter der Windows-Richtlinie „Besitzer = Ersteller“ richtig geschützt |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-F59E0B?style=flat-square" alt="Datenverkehr"></picture> | „Schnell sperren“ fragt nach, und die Zeilen springen nicht mehr unter der Maus weg |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-F59E0B?style=flat-square" alt="Datenverkehr"></picture> | Die Liste unter Datenverkehr wird nur noch einmal pro Sekunde erneuert, Klicks gehen nicht mehr verloren |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-F59E0B?style=flat-square" alt="Datenverkehr"></picture> | Der Spitzenwert nennt den gewählten Zeitraum statt immer 60 Sekunden |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-F59E0B?style=flat-square" alt="Datenverkehr"></picture> | Die Verkehrsgrafiken zeichnen beim Weiterschieben nicht mehr ständig alles neu |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-F59E0B?style=flat-square" alt="Datenverkehr"></picture> | Das Widget zeigt bei Komplettsperre und offline keine Kurven und Spitzenwerte mehr |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Das Fenster bleibt nach geänderter Auflösung, Remote-Verbindung oder abgestecktem Monitor erreichbar |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Nach einem Designwechsel haben die Reiter-Symbole die richtige Farbe |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Die Zeitangaben der Benachrichtigungen werden beim Öffnen aufgefrischt |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Ohne Internet startet Gimbo Wall keine Namensabfragen mehr |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Ein Update der Länderdaten lässt die Verbindungsliste nicht mehr hängen |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Meldungen des Dienstes erscheinen in deiner Sprache |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Die Statuszeile sagt, wenn der Gimbo-Wall-Dienst den PC schützt |
+
+</details>
+
 ## 2.0.2
 
 - Dritte Sicherheitsprüfung, alle Funde sind behoben

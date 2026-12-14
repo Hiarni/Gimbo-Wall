@@ -332,16 +332,16 @@ public class TrafficGraphControl : AnimatedHistoryGraph
         return (down, up, capacity);
     }
 
-    protected override void OnAnimationFrame(double elapsedSeconds, bool finished)
+    protected internal override bool OnAnimationFrame(double elapsedSeconds, bool finished)
     {
-        if (_isPaused) return;
+        if (_isPaused) return false;
+        var previousMax = _renderedMax;
         if (finished || Math.Abs(_targetMax - _renderedMax) < 1.0)
-        {
             _renderedMax = _targetMax;
-            return;
-        }
-        // Smooth scale transition so scale adjustments don't jump vertically
-        _renderedMax += (_targetMax - _renderedMax) * 0.18;
+        else
+            _renderedMax += (_targetMax - _renderedMax) * 0.18; // smooth scale transition so the curve does not jump vertically
+        // The hover guide and tooltip sit outside the slide transform and must follow it.
+        return _renderedMax != previousMax || _hoverPos.HasValue;
     }
 
     protected internal override bool HasVisualMotion(float[]? primary, float[]? secondary, int capacity) =>

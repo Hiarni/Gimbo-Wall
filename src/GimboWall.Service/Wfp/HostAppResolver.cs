@@ -19,11 +19,13 @@ public static class HostAppResolver
     public static bool IsSharedRuntime(string? path)
     {
         if (string.IsNullOrEmpty(path)) return false;
-        var name = Path.GetFileName(path);
-        if (!name.Equals("msedgewebview2.exe", StringComparison.OrdinalIgnoreCase)
-            && !name.Equals("msedge.exe", StringComparison.OrdinalIgnoreCase)) return false;
+        // Only the WebView2 helper: the parent PID can be faked, so the full Edge browser started "under" an allowed
+        // app would be allowed for good and carry any data out headless.
+        if (!Path.GetFileName(path).Equals("msedgewebview2.exe", StringComparison.OrdinalIgnoreCase)) return false;
 
         // Any program can be named like the runtime: only Microsoft's folders under Program Files hold the real one.
+        // shortcut: per-user, preview and fixed-version runtimes (%LocalAppData%\Microsoft\EdgeWebView, Edge SxS, app-bundled)
+        // are user-writable and so are not resolved, they get a prompt of their own; upgrade with a signature check if that annoys.
         string full;
         try { full = Path.GetFullPath(path); }
         catch { return false; }

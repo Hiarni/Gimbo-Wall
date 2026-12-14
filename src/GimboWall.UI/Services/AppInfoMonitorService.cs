@@ -44,7 +44,7 @@ public sealed class AppInfoMonitorService
         if (_notifications == null || _svc == null) return;
         // A network path would hold every blocked event on this thread until the share times out.
         if (string.IsNullOrWhiteSpace(appPath) || appPath.StartsWith(@"\\") || !File.Exists(appPath)) return;
-        if (appPath.Contains("GimboWall", StringComparison.OrdinalIgnoreCase)) return;
+        if (EngineOwnership.IsOwnExe(appPath)) return;
 
         try
         {
@@ -65,7 +65,7 @@ public sealed class AppInfoMonitorService
             {
                 // Network paths (\\nas\...) are skipped: polling them every 30 s keeps a NAS awake and an offline one stalls the scan.
                 if (string.IsNullOrWhiteSpace(rule.AppPath) || rule.AppPath.StartsWith(@"\\") || !File.Exists(rule.AppPath)) continue;
-                if (rule.AppPath.Contains("GimboWall", StringComparison.OrdinalIgnoreCase)) continue;
+                if (EngineOwnership.IsOwnExe(rule.AppPath)) continue;
 
                 InspectAppFile(rule.AppPath, _notifications, _svc);
             }
@@ -99,8 +99,8 @@ public sealed class AppInfoMonitorService
         bool inCache = _sessionCache.TryGetValue(key, out var cached);
         if (inCache && cached.FileSize == currentSize && cached.WriteTime == currentWriteTime)
         {
-            // A rule written during this session has no signer yet; without one a later swap is never caught.
-            RecordMissingSigner(appPath, svc.Store);
+            // Size and write time can be restored after a swap; the signer check behind its USN-keyed cache cannot be fooled.
+            if (svc.Store.TryGet(appPath, out var known)) CheckSigner(ref known, notifications, svc);
             return;
         }
 
@@ -120,7 +120,7 @@ public sealed class AppInfoMonitorService
             return;
         }
 
-        if (!CheckSigner(appPath, ref rule, notifications, svc))
+        if (!CheckSigner(ref rule, notifications, svc))
         {
             _sessionCache[key] = (cleanCurrent, currentSize, currentWriteTime);
             return;
@@ -253,58 +253,14 @@ public sealed class AppInfoMonitorService
         }
     }
 
-    public enum SignerChange { None, Remember, Revoke }
-
-    /// <summary>
-    /// Signer of an allowed program then and now (null = unsigned or never seen). A lost or
-    /// changed signature revokes the allow; a first or new signature is only remembered.
-    /// </summary>
-    internal static SignerChange EvaluateSigner(string? lastKnown, string? current)
-    {
-        if (string.Equals(lastKnown, current, StringComparison.OrdinalIgnoreCase)) return SignerChange.None;
-        return lastKnown == null ? SignerChange.Remember : SignerChange.Revoke;
-    }
-
-    /// <summary>
-    /// Remembers the signer of an allowed program whose rule has none yet. Never revokes:
-    /// without a known signer there is nothing to compare against.
-    /// </summary>
-    internal static void RecordMissingSigner(string appPath, GimboWall.Service.Rules.RuleStore store)
-    {
-        if (!store.TryGet(appPath, out var rule) || rule.LastKnownSigner != null) return;
-        if (rule.EffectiveOutboundVerdict != Verdict.Allow && rule.EffectiveInboundVerdict != Verdict.Allow) return;
-        if (AppIdentity.TryGetSignature(appPath) is { Signed: true, Publisher: { Length: > 0 } publisher })
-            store.UpdateMetadata(rule with { LastKnownSigner = publisher });
-    }
-
     /// <summary>Returns false when the allow of the program was revoked.</summary>
-    private static bool CheckSigner(string appPath, ref AppRule rule, NotificationStore notifications, FirewallService svc)
+    private static bool CheckSigner(ref AppRule rule, NotificationStore notifications, FirewallService svc)
     {
-        // Only allows are at stake; a rewritten rule keeps the signer known before (FirewallService).
-        if (rule.EffectiveOutboundVerdict != Verdict.Allow && rule.EffectiveInboundVerdict != Verdict.Allow) return true;
-
-        var sig = AppIdentity.TryGetSignature(appPath);
-        // Not checkable right now, or signed without a readable signer: no verdict either way.
-        if (sig is not { } s || (s.Signed && string.IsNullOrEmpty(s.Publisher))) return true;
-        var current = s.Signed ? s.Publisher : null;
-
-        switch (EvaluateSigner(rule.LastKnownSigner, current))
-        {
-            case SignerChange.Remember:
-                rule = rule with { LastKnownSigner = current };
-                svc.Store.UpdateMetadata(rule);
-                return true;
-            case SignerChange.Revoke:
-                var msg = Strings.T("NotifAppSignerChangedDesc", rule.DisplayName, rule.LastKnownSigner!, current ?? Strings.T("Unsigned"));
-                svc.RemoveRule(rule.AppPath);
-                notifications.Add(AppNotificationKind.AppExecutableChanged, rule.AppPath, rule.DisplayName, msg);
-                AppInfoToast.ShowToast(Strings.T("NotifAppSignerChangedTitle"), msg, rule.AppPath, ToastBadgeType.Danger, bypassPause: true);
-                var app = System.Windows.Application.Current;
-                app?.Dispatcher.BeginInvoke(() => (app.MainWindow as MainWindow)?.RefreshRules());
-                return false;
-            default:
-                return true;
-        }
+        if (SignerCheck.Run(ref rule, svc, notifications) is not { } msg) return true;
+        AppInfoToast.ShowToast(Strings.T("NotifAppSignerChangedTitle"), msg, rule.AppPath, ToastBadgeType.Danger, bypassPause: true);
+        var app = System.Windows.Application.Current;
+        app?.Dispatcher.BeginInvoke(() => (app.MainWindow as MainWindow)?.RefreshRules());
+        return false;
     }
 
     private static (ImageSource? Icon, string? Hash, bool Changed) CheckIcon(string appPath, string? lastKnownHash)

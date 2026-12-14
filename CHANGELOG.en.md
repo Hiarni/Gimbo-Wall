@@ -6,6 +6,53 @@
 
 # Changelog
 
+## 2.0.3
+
+- Fourth security review, every finding is fixed
+- Programs without admin rights can no longer make the service hand over, inject code or swap allowed programs unnoticed
+- With admin rights the portable version only starts from a protected folder such as C:\Program Files
+- “Quick block” asks first, graphs and lists run more calmly
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-30.svg" alt="30 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | A Gimbo Wall started without admin rights no longer makes the service give up protection |
+| <picture><img src="https://img.shields.io/badge/Startup-0EA5E9?style=flat-square" alt="Startup"></picture> | Environment variables can no longer load foreign code into Gimbo Wall running with admin rights |
+| <picture><img src="https://img.shields.io/badge/Startup-0EA5E9?style=flat-square" alt="Startup"></picture> | With admin rights Gimbo Wall only starts from a protected folder, so nobody can swap its files |
+| <picture><img src="https://img.shields.io/badge/Startup-0EA5E9?style=flat-square" alt="Startup"></picture> | If the data folder is redirected to another folder, Gimbo Wall does not start and sets up no recovery script |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | A program with a faked parent process no longer gets an allow for Edge |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | “Allow once” also ends when Gimbo Wall cannot watch the program |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | If another copy of the same program starts during “Allow once”, Gimbo Wall asks about it |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | A crafted backup can no longer allow svchost or System |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Git helpers such as ssh and curl are only allowed along with Git when Git is under Program Files |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | The service no longer turns off profiles you have turned on meanwhile when it shuts down |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Profiles under a Group Policy are no longer turned off locally when switching off |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Allows for Store apps only apply to their computed identity, not to an entry in the user's registry |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | An allowed program can no longer be swapped unnoticed, even when size and date stay the same |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | The signature check of allowed programs also runs when only the service protects |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Programs with “GimboWall” in their path are no longer exempt from the signature check |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Gimbo Wall no longer deletes a folder at startup that another program could redirect |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Allow rules that existed before Gimbo Wall and allow any program or a user folder are reported once |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | The engine lock is also protected correctly under the Windows policy “owner = creator” |
+| <picture><img src="https://img.shields.io/badge/Traffic-F59E0B?style=flat-square" alt="Traffic"></picture> | “Quick block” asks first, and the rows no longer jump away under the mouse |
+| <picture><img src="https://img.shields.io/badge/Traffic-F59E0B?style=flat-square" alt="Traffic"></picture> | The traffic list is only refreshed once a second, clicks are no longer lost |
+| <picture><img src="https://img.shields.io/badge/Traffic-F59E0B?style=flat-square" alt="Traffic"></picture> | The peak value names the chosen time window instead of always 60 seconds |
+| <picture><img src="https://img.shields.io/badge/Traffic-F59E0B?style=flat-square" alt="Traffic"></picture> | The traffic graphs no longer redraw everything all the time while sliding |
+| <picture><img src="https://img.shields.io/badge/Traffic-F59E0B?style=flat-square" alt="Traffic"></picture> | The widget no longer shows curves and peaks during killswitch or offline |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The window stays reachable after a resolution change, remote session or unplugged monitor |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | After a theme switch the tab icons have the right color |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The times of notifications are refreshed when opened |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Without internet Gimbo Wall no longer starts name lookups |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | A country data update no longer makes the connection list hang |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | Notices from the service appear in your language |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The status line says when the Gimbo Wall service protects the PC |
+
+</details>
+
 ## 2.0.2
 
 - Third security review, every finding is fixed

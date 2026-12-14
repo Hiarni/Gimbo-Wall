@@ -21,7 +21,8 @@ public static class HostNames
 
     /// <summary>Looks the address up once; null when it has no name. Never throws.</summary>
     public static Task<string?> ResolveAsync(string address) =>
-        Cache.GetOrAdd(address, a => LookupAsync(a));
+        // Offline every lookup only waits for its timeout and they pile up; not cached, so it is retried once online.
+        ConnectivityService.Instance.IsOnline ? Cache.GetOrAdd(address, a => LookupAsync(a)) : Task.FromResult<string?>(null);
 
     private static async Task<string?> LookupAsync(string address)
     {

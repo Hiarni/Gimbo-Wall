@@ -18,11 +18,18 @@ namespace GimboWall.Service;
 public sealed class Worker : BackgroundService
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan SignerCheckInterval = TimeSpan.FromSeconds(60);
 
     private readonly FirewallService _fw = new();
+    private DateTime _nextSignerCheck;
 
     // The service only runs the engine while the app is closed; the app reads the file on its next start.
-    public Worker() => _fw.OnSelfCheckNotice += n => new NotificationStore().Add(n.Kind, n.AppPath, n.AppName, n.Detail);
+    public Worker()
+    {
+        // Notices written here are read by the app later, so they follow the user's language.
+        GimboWall.Common.I18n.Strings.Current = AppSettings.Load().Language;
+        _fw.OnSelfCheckNotice += n => new NotificationStore().Add(n.Kind, n.AppPath, n.AppName, n.Detail);
+    }
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -84,6 +91,18 @@ public sealed class Worker : BackgroundService
         if (_fw.Store.ReloadIfChanged())
         {
             _fw.ReapplyAllowRules();
+        }
+
+        if (DateTime.UtcNow < _nextSignerCheck) return;
+        _nextSignerCheck = DateTime.UtcNow + SignerCheckInterval;
+        // With the app closed nobody else notices a swapped program; the app shows the notice on its next start.
+        var notifications = new NotificationStore();
+        foreach (var rule in _fw.Store.All)
+        {
+            // Network paths are skipped like in the app: an offline share would stall the loop.
+            if (string.IsNullOrWhiteSpace(rule.AppPath) || rule.AppPath.StartsWith(@"\\") || EngineOwnership.IsOwnExe(rule.AppPath)) continue;
+            var r = rule;
+            SignerCheck.Run(ref r, _fw, notifications);
         }
     }
 
