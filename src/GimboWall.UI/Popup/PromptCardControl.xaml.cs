@@ -42,7 +42,7 @@ public partial class PromptCardControl : UserControl
         // The signature check hashes the whole file: it runs in the background (Loaded), the card shows "checking" until then.
         _identity = isPreview
             ? new AppIdentityInfo("DemoApp.exe", "Demo App", "Demo Software", true)
-            : new AppIdentityInfo(Path.GetFileName(ev.AppPath), AppIdentity.ResolveName(ev.AppPath), null, false);
+            : new AppIdentityInfo(AppIdentity.DisplayFileName(ev.AppPath), AppIdentity.ResolveName(ev.AppPath), null, false);
         _identityChecked = _listenChecked = isPreview;
         _listenPending = !isPreview && ev.Direction != Direction.Inbound;
 

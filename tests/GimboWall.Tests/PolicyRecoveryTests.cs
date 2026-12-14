@@ -94,6 +94,19 @@ public class PolicyRecoveryTests
     }
 
     [Fact]
+    public void TheRecoveryScriptDoesNothingWhileTheServiceOrTheInstalledAppRuns()
+    {
+        // After a sleep with a squatted semaphore the heartbeat is stale although an engine is alive.
+        var script = PolicyRecovery.BuildRecoveryScript();
+        var restore = script.IndexOf("netsh.exe\" advfirewall", StringComparison.Ordinal);
+        var service = script.IndexOf("if ((Get-Service -Name 'GimboWall').Status -eq 'Running') { exit 0 }", StringComparison.Ordinal);
+        var app = script.IndexOf("Get-Process -Name 'GimboWall' | Where-Object { $_.Path -and $_.Path.StartsWith($programDir", StringComparison.Ordinal);
+        Assert.InRange(service, 0, restore);
+        Assert.InRange(app, 0, restore);
+        Assert.Contains("$programDir = (Join-Path $env:ProgramFiles 'Gimbo Wall') + '\\'", script);
+    }
+
+    [Fact]
     public void TheRecoveryScriptRestoresTheAuditPolicyOnlyWhenGimboWallChangedIt()
     {
         var script = PolicyRecovery.BuildRecoveryScript();

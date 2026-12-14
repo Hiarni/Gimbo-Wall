@@ -25,8 +25,8 @@ public class StatItem
     public string CountryLabel { get; set; } = "";
     public int Count { get; set; }
     public double Percentage { get; set; }
-    public string PercentageFormatted => $"{Percentage:F1}%";
-    public string CountFormatted => Count.ToString("N0", CultureInfo.CurrentCulture);
+    public string PercentageFormatted => Percentage.ToString("F1", LogStats.UiCulture) + "%";
+    public string CountFormatted => Count.ToString("N0", LogStats.UiCulture);
     public string TooltipText { get; set; } = "";
     /// <summary>Program or address the row opens in the connections list; empty for countries and services.</summary>
     public string AppPath { get; set; } = "";
@@ -169,9 +169,13 @@ public partial class StatisticsView : UserControl
 
         UpdateSessionVolume();
 
+        // Refilling the list keeps the period; without the flag each selection change recounts the whole log.
         var curIdx = PeriodCombo.SelectedIndex;
+        var wasInitializing = _isInitializing;
+        _isInitializing = true;
         PopulatePeriods();
         PeriodCombo.SelectedIndex = curIdx >= 0 ? curIdx : 1;
+        _isInitializing = wasInitializing;
         if (_summary != null) Apply(_summary);
     }
 
@@ -196,6 +200,8 @@ public partial class StatisticsView : UserControl
     /// <summary>Counts off the UI thread; a newer request makes an older result obsolete.</summary>
     private async void ComputeDashboard(bool forceGeo = false)
     {
+        // A closed tab is recounted by Activate when it opens again.
+        if (!_isActive) return;
         var entries = _entries;
         var period = SelectedPeriod;
         var filter = _verdictFilter;
@@ -255,7 +261,7 @@ public partial class StatisticsView : UserControl
         DashboardView.Visibility = Visibility.Visible;
         EmptyState.Visibility = Visibility.Collapsed;
 
-        var culture = CultureInfo.CurrentCulture;
+        var culture = LogStats.UiCulture;
         int allowed = total - s.Blocked;
         TotalEventsVal.Text = total.ToString("N0", culture);
         BlockedEventsVal.Text = s.Blocked.ToString("N0", culture);

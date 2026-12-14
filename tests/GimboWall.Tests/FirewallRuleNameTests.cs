@@ -35,10 +35,10 @@ public class FirewallRuleNameTests
     }
 
     [Fact]
-    public void TheTagIsEightHexCharacters()
+    public void TheTagIsSixteenHexCharacters()
     {
         var tag = RealFirewall.RuleTag(@"C:\Program Files\Browser\chrome.exe");
-        Assert.Equal(8, tag.Length);
+        Assert.Equal(16, tag.Length);
         Assert.All(tag, c => Assert.True(char.IsAsciiDigit(c) || (c >= 'a' && c <= 'f')));
     }
 

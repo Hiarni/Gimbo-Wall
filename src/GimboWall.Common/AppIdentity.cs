@@ -40,8 +40,7 @@ public static class AppIdentity
         }
         catch
         {
-            var fn = Path.GetFileName(path);
-            if (string.IsNullOrEmpty(fn)) fn = path;
+            var fn = DisplayFileName(path);
             return new AppIdentityInfo(fn, fn, null, false);
         }
     }
@@ -56,10 +55,12 @@ public static class AppIdentity
         }
         catch
         {
-            var fn = Path.GetFileName(path);
-            return string.IsNullOrEmpty(fn) ? path : fn;
+            return DisplayFileName(path);
         }
     }
+
+    /// <summary>The file name for display, cleaned like the metadata names: NTFS allows line separators and direction overrides in it.</summary>
+    public static string DisplayFileName(string? path) => Clean(Path.GetFileName(path)) ?? "unknown";
 
     /// <summary>
     /// Drops the cached identity of a program. Needed after an in-place update, where
@@ -74,8 +75,7 @@ public static class AppIdentity
 
     private static (string FileName, string ProductName) ReadNames(string path)
     {
-        var fileName = Path.GetFileName(path);
-        if (string.IsNullOrEmpty(fileName)) fileName = path;
+        var fileName = DisplayFileName(path);
 
         string? description = null;
         string? product = null;
@@ -411,7 +411,8 @@ public static class AppIdentity
         var sb = new StringBuilder(path.Length);
         foreach (var c in path)
         {
-            if (char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format) sb.Append($"<U+{(int)c:X4}>");
+            // WPF also breaks lines at U+2028/U+2029; any whitespace but the plain space is shown as its code.
+            if (char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format || (char.IsWhiteSpace(c) && c != ' ')) sb.Append($"<U+{(int)c:X4}>");
             else sb.Append(c);
         }
         return sb.ToString();

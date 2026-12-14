@@ -23,6 +23,17 @@ public class Fixes210Tests
     {
         Assert.Equal(@"C:\x\photo<U+202E>gpj.exe", AppIdentity.ShowPath("C:\\x\\photo\u202Egpj.exe"));
         Assert.Equal(@"C:\Program Files\App\app.exe", AppIdentity.ShowPath(@"C:\Program Files\App\app.exe"));
+        Assert.Equal(@"C:\x\a<U+2028>✓ Signed<U+2029>b<U+0009>.exe", AppIdentity.ShowPath("C:\\x\\a\u2028✓ Signed\u2029b\t.exe"));
+    }
+
+    [Fact]
+    public void AFileNameCannotForgeLinesOrReverseText()
+    {
+        Assert.Equal("a ✓ Signed b.exe", AppIdentity.DisplayFileName("C:\\x\\a\u2028✓ Signed\u2029b.exe"));
+        Assert.Equal("photo gpj.exe", AppIdentity.DisplayFileName("C:\\x\\photo\u202Egpj.exe"));
+        Assert.Equal("unknown", AppIdentity.DisplayFileName(@"C:\x\"));
+        // The name of a program without metadata falls back to the cleaned file name.
+        Assert.Equal("a ✓ Signed b.exe", AppIdentity.ResolveName($"C:\\does-not-exist-{Guid.NewGuid():N}\\a\u2028✓ Signed\u2029b.exe"));
     }
 
     [Fact]

@@ -16,6 +16,8 @@ public static partial class BackupService
 {
     public const int CurrentSchemaVersion = 1;
     public const int MaxSafetySnapshots = 3;
+    /// <summary>Own slots: daily cleanups must not push out the snapshot taken before "delete all rules" or a restore.</summary>
+    public const int MaxCleanupSnapshots = 3;
     public const string FileExtension = ".gwbackup";
     private const long MaxBackupFileBytes = 16 * 1024 * 1024;
 
@@ -34,6 +36,9 @@ public static partial class BackupService
 
     [GeneratedRegex(@"^gimbowall-safety-\d{8}-\d{6}(?:-\d+)?\.gwbackup$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SafetyBackupNameRegex();
+
+    [GeneratedRegex(@"^gimbowall-cleanup-\d{8}-\d{6}(?:-\d+)?\.gwbackup$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex CleanupBackupNameRegex();
 
     public static string DefaultBackupDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GimboWall", "backups");
@@ -200,6 +205,10 @@ public static partial class BackupService
                 else if (reason is BackupReason.PreClear or BackupReason.PreRestore)
                 {
                     PruneMatchingBackups(dir, SafetyBackupNameRegex(), MaxSafetySnapshots, targetPath);
+                }
+                else if (reason == BackupReason.PreCleanup)
+                {
+                    PruneMatchingBackups(dir, CleanupBackupNameRegex(), MaxCleanupSnapshots, targetPath);
                 }
             }
 
@@ -530,6 +539,7 @@ public static partial class BackupService
         {
             BackupReason.Auto => "gimbowall-auto",
             BackupReason.PreClear or BackupReason.PreRestore => "gimbowall-safety",
+            BackupReason.PreCleanup => "gimbowall-cleanup",
             _ => "gimbowall-manual"
         };
 

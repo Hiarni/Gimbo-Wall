@@ -175,6 +175,7 @@ public static class GeoCountry
 
     private static async Task LoadCoreAsync()
     {
+        var failed = false;
         try
         {
             var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GimboWall", "geo");
@@ -193,19 +194,22 @@ public static class GeoCountry
                 Updated?.Invoke();
             }
 
-            var stale = IsStale(v4Path);
-            if (!v4Ok || stale)
+            var (needV4, needV6) = Downloads(v4Ok, IsStale(v4Path), v6Ok);
+            if (needV6)
             {
                 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(40), MaxResponseContentBufferSize = MaxDownloadBytes };
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("GimboWall");
-                var csv4 = await DownloadTextAsync(http, V4Url, V4UrlAlt).ConfigureAwait(false);
-                v4 = ParseV4(csv4);
-                if (v4.Length < MinV4Rows) throw new InvalidDataException($"IPv4 list has only {v4.Length} rows.");
-                WriteV4(v4Path, v4);
-                Volatile.Write(ref _v4, v4);
-                _ready = true;
-                lock (Gate) Cache.Clear();
-                Updated?.Invoke();
+                if (needV4)
+                {
+                    var csv4 = await DownloadTextAsync(http, V4Url, V4UrlAlt).ConfigureAwait(false);
+                    v4 = ParseV4(csv4);
+                    if (v4.Length < MinV4Rows) throw new InvalidDataException($"IPv4 list has only {v4.Length} rows.");
+                    WriteV4(v4Path, v4);
+                    Volatile.Write(ref _v4, v4);
+                    _ready = true;
+                    lock (Gate) Cache.Clear();
+                    Updated?.Invoke();
+                }
 
                 try
                 {
@@ -217,22 +221,30 @@ public static class GeoCountry
                     lock (Gate) Cache.Clear();
                     Updated?.Invoke();
                 }
-                catch { }
+                catch { failed = true; }
             }
         }
         catch
         {
             // Keep whatever is already in memory.
+            failed = true;
         }
         finally
         {
-            // Without a table the next Warm() tries again instead of reusing this attempt.
-            if (!_ready)
+            // Without a table or after a failed download the next Warm() tries again instead of reusing this attempt.
+            if (!_ready || failed)
             {
                 lock (Gate) _loadTask = null;
             }
         }
     }
+
+    /// <summary>
+    /// Which tables to download: both when the IPv4 table is missing or stale, else only a missing IPv6
+    /// table, so one failed IPv6 download is retried at the next start instead of after 60 days.
+    /// </summary>
+    internal static (bool V4, bool V6) Downloads(bool v4Ok, bool v4Stale, bool v6Ok) =>
+        (!v4Ok || v4Stale, !v4Ok || v4Stale || !v6Ok);
 
     private static async Task<string> DownloadTextAsync(HttpClient http, string primary, string fallback)
     {

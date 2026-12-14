@@ -111,7 +111,10 @@ public sealed class Worker : BackgroundService
 
     public override Task StopAsync(CancellationToken ct)
     {
-        if (!_fw.Disable())
+        // A shutdown stops the service too: a Disable there would start every boot unprotected. The handover keeps
+        // the default-deny, and the armed recovery task opens the machine if no engine takes over within minutes.
+        if (_fw.IsEnabled && AppSettings.Load().FirewallEnabled) _fw.HandOver();
+        else if (!_fw.Disable())
         {
             Debug.WriteLine("Worker: the firewall policy could not be restored while stopping the service.");
         }

@@ -104,8 +104,9 @@ public partial class AutoBlockToast : Window
     private void Undo_Click(object sender, RoutedEventArgs e)
     {
         _autoCloseTimer.Stop();
-        try { _onUndo?.Invoke(); } catch { }
+        // Closed first: the allow asks in a modal dialog the topmost toast would sit on.
         CloseToast();
+        try { _onUndo?.Invoke(); } catch { }
     }
 
     private void Close_Click(object sender, RoutedEventArgs e)

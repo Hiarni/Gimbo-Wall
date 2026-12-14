@@ -630,7 +630,7 @@ public partial class SettingsView : UserControl
         SoundBox.Items.Clear();
         foreach (var (key, nameKey) in PromptSoundService.Tones)
             SoundBox.Items.Add(new ComboBoxItem { Content = Strings.T(nameKey), Tag = key });
-        var hasFile = !string.IsNullOrWhiteSpace(_s.CustomSoundPath);
+        var hasFile = PromptSoundService.TrustedCustomSound(_s.CustomSoundPath) != null;
         if (hasFile)
             SoundBox.Items.Add(new ComboBoxItem { Content = string.Format(Strings.T("SoundOwnFile"), Path.GetFileName(_s.CustomSoundPath)), Tag = SoundFileTag });
         SoundBox.Items.Add(new ComboBoxItem { Content = Strings.T("SoundPickFile"), Tag = SoundPickTag });
@@ -674,7 +674,11 @@ public partial class SettingsView : UserControl
                 CheckFileExists = true
             };
             if (dlg.ShowDialog(Window.GetWindow(this)) == true)
-                _s.CustomSoundPath = dlg.FileName;
+            {
+                var copy = PromptSoundService.ImportCustomSound(dlg.FileName);
+                if (copy != null) _s.CustomSoundPath = copy;
+                else ConfirmDialog.Show(Window.GetWindow(this), Strings.T("CustomSound"), Strings.T("CustomSoundRejected"), Strings.T("Ok"), null, ConfirmIconType.Warning);
+            }
         }
         else
         {
@@ -851,7 +855,7 @@ public partial class SettingsView : UserControl
                         Text = "•  " + fix, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 1)
                     }.WithResource(TextBlock.ForegroundProperty, "SubTextBrush"));
             }
-            body.Visibility = current ? Visibility.Visible : Visibility.Collapsed;
+            body.Visibility = Visibility.Collapsed;
 
             var arrow = new System.Windows.Shapes.Path
             {

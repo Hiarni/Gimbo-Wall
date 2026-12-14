@@ -59,7 +59,34 @@ public sealed class RuleCleanupTests : IDisposable
             new AppRule { AppPath = "System" },
         ]);
         Assert.Equal(_deleted, Assert.Single(scan.Missing).AppPath);
-        Assert.Equal(2, scan.Unavailable);
+        Assert.Equal(1, scan.Unavailable);
+    }
+
+    [Fact]
+    public void VersionedWebViewAndDefenderAnchorsStay()
+    {
+        // RuleStore lets a rule on an old version folder cover the updated program.
+        Assert.Equal(ProgramState.Unverifiable, RuleCleanup.Classify(Path.Combine(_dir, @"EdgeWebView\Application\131.0.0.0\msedgewebview2.exe")));
+        Assert.Equal(ProgramState.Unverifiable, RuleCleanup.Classify(Path.Combine(RuleStore.DefenderPlatformRoot, @"4.18.0-gimbowall-gone\MsMpEng.exe")));
+    }
+
+    [Fact]
+    public void MissingFirstLevelFolderMeansMaybeAnotherDisk()
+    {
+        var root = Path.GetPathRoot(_dir)!;
+        Assert.Equal(ProgramState.Unverifiable, RuleCleanup.Classify(Path.Combine(root, $"gimbowall-gone-{Guid.NewGuid():N}", "game.exe")));
+        Assert.Equal(ProgramState.Missing, RuleCleanup.Classify(Path.Combine(_dir, "gone", "game.exe")));
+    }
+
+    [Fact]
+    public void JunctionToAnUnpluggedDiskStays()
+    {
+        var link = Path.Combine(_dir, "library");
+        // mklink /J needs no admin rights and accepts a target that does not exist.
+        using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{Path.Combine(_dir, "unplugged")}\"") { CreateNoWindow = true, UseShellExecute = false })!)
+            p.WaitForExit();
+        Assert.True(File.GetAttributes(link).HasFlag(FileAttributes.ReparsePoint));
+        Assert.Equal(ProgramState.Unverifiable, RuleCleanup.Classify(Path.Combine(link, @"common\game.exe")));
     }
 
     [Fact]

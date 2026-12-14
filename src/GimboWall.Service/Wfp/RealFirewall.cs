@@ -2,7 +2,9 @@ using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using GimboWall.Common;
+using GimboWall.Common.IO;
 using GimboWall.Common.Models;
 using Microsoft.Win32;
 
@@ -26,14 +28,15 @@ public static class RealFirewall
     private const char RuleTagSeparator = '~';
 
     /// <summary>
-    /// Marker of the rules that keep the core services working (DNS, DHCP and NTP of
+    /// Prefix of the rules that keep the core services working (DNS, DHCP and NTP of
     /// the Windows services, and loopback).
     /// </summary>
-    private const string CoreRuleMarker = "-Core-";
+    private const string CoreRulePrefix = RulePrefix + "Allow-Core-";
 
     /// <summary>
     /// Inbound action and on/off state per profile captured before GimboWall switched the
-    /// machine to default-deny, so the original configuration can be restored. The outbound
+    /// machine to default-deny, so the original configuration can be restored. Also kept in
+    /// original-profiles.json, so the next owner after a handover restores it too. The outbound
     /// action is not captured on purpose: "block everything" is the state GimboWall applies
     /// itself, so it can never be treated as the user's own configuration.
     /// </summary>
@@ -69,14 +72,26 @@ public static class RealFirewall
     {
         try
         {
-            var normalized = AppRule.Normalize(appPath);
+            // "System" is no path: GetFullPath would make its tag depend on the current directory.
+            var normalized = appPath.Equals("System", StringComparison.OrdinalIgnoreCase) ? "system" : AppRule.Normalize(appPath);
             var hash = SHA256.HashData(Encoding.UTF8.GetBytes(normalized));
-            return Convert.ToHexString(hash, 0, 4).ToLowerInvariant();
+            // 8 bytes: with 4 a non-admin could craft a path whose tag hits an allowed program's rule, which HoldApp then removes.
+            return Convert.ToHexString(hash, 0, 8).ToLowerInvariant();
         }
         catch
         {
-            return "00000000";
+            return "0000000000000000";
         }
+    }
+
+    /// <summary>Per-application rule of versions before 2.1.1, whose tag had only 8 hex characters.</summary>
+    internal static bool IsShortTagRule(string name)
+    {
+        var sep = name.LastIndexOf(RuleTagSeparator);
+        if (sep < 0) return false;
+        var tag = name[(sep + 1)..];
+        if (tag.EndsWith("-in", StringComparison.OrdinalIgnoreCase)) tag = tag[..^3];
+        return tag.Length == 8 && tag.All(Uri.IsHexDigit);
     }
 
     private static string RuleName(string kind, string appPath, bool inbound)
@@ -193,12 +208,42 @@ public static class RealFirewall
             lock (_originalInboundActions)
             {
                 if (_originalInboundActions.Count > 0) return;
+                // After a handover the live policy is the previous owner's default-deny; its capture of the user's state is on disk.
+                if (DataFolderSecurity.IsHardened && TryLoadProfiles(OriginalProfilesPath, _originalInboundActions)) return;
                 CaptureProfiles(policy, _originalInboundActions);
+                if (DataFolderSecurity.IsHardened && !File.Exists(OriginalProfilesPath) && !IsOutboundBlocked(policy))
+                    SaveProfiles(OriginalProfilesPath, _originalInboundActions);
             }
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"RealFirewall: could not capture the original firewall policy: {ex.Message}");
+        }
+    }
+
+    private static string OriginalProfilesPath => Path.Combine(DataFolderSecurity.DataDirectory, "original-profiles.json");
+
+    // Fields: the (Inbound, Enabled) tuple has no properties.
+    private static readonly JsonSerializerOptions ProfilesJson = new() { IncludeFields = true };
+
+    internal static void SaveProfiles(string path, Dictionary<int, (int Inbound, bool Enabled)> captured)
+        => AtomicFile.WriteAllText(path, JsonSerializer.Serialize(captured, ProfilesJson));
+
+    /// <summary>False, and nothing loaded, when the file is missing, unreadable or lacks a managed profile.</summary>
+    internal static bool TryLoadProfiles(string path, Dictionary<int, (int Inbound, bool Enabled)> into)
+    {
+        try
+        {
+            if (!File.Exists(path)) return false;
+            var loaded = JsonSerializer.Deserialize<Dictionary<int, (int Inbound, bool Enabled)>>(AtomicFile.ReadAllTextRetrying(path), ProfilesJson);
+            if (loaded == null || !ManagedProfiles.All(p => loaded.TryGetValue(p, out var v) && v.Inbound is ActionAllow or ActionBlock)) return false;
+            foreach (var p in ManagedProfiles) into[p] = loaded[p];
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"RealFirewall: could not read the saved firewall policy: {ex.Message}");
+            return false;
         }
     }
 
@@ -284,6 +329,7 @@ public static class RealFirewall
 
         if (restored)
         {
+            try { File.Delete(OriginalProfilesPath); } catch (Exception ex) { Debug.WriteLine(ex); }
             RemoveOwnedRules();
         }
         else
@@ -346,7 +392,12 @@ public static class RealFirewall
     {
         if (policy == null) return;
 
-        lock (_originalInboundActions) RestoreProfiles(policy, _originalInboundActions);
+        lock (_originalInboundActions)
+        {
+            // An owner that took over without enabling (or after a restart) still restores the user's state.
+            if (_originalInboundActions.Count == 0 && DataFolderSecurity.IsHardened) TryLoadProfiles(OriginalProfilesPath, _originalInboundActions);
+            RestoreProfiles(policy, _originalInboundActions);
+        }
     }
 
     internal static void RestoreProfiles(dynamic policy, Dictionary<int, (int Inbound, bool Enabled)> captured)
@@ -690,13 +741,15 @@ public static class RealFirewall
             // A shared host gets no rule at all: an allow would open every service in it (BITS carries any
             // program's data), and a block would beat the core rules. Every allow, also from a restored backup, passes here.
             var shared = IsSharedServiceHost(appPath);
-            // The kernel ("System") carries file sharing to a NAS; allowing it is the user's explicit choice and opens no other program.
-            var noAllow = shared && !appPath.Equals("System", StringComparison.OrdinalIgnoreCase);
+            // The kernel ("System") carries file sharing to a NAS. It also carries every program's SMB client and
+            // HTTP.sys traffic, so its allow is held to the local subnet.
+            var system = appPath.Equals("System", StringComparison.OrdinalIgnoreCase);
+            var noAllow = shared && !system;
 
             if (outVerdict == Verdict.Allow && !noAllow)
             {
                 RemoveRule(blockOut);
-                AddAppRule(allowOut, appPath, outbound: true, allow: true);
+                AddAppRule(allowOut, appPath, outbound: true, allow: true, system ? "LocalSubnet" : null);
             }
             else
             {
@@ -708,7 +761,7 @@ public static class RealFirewall
             if (inVerdict == Verdict.Allow && !noAllow)
             {
                 RemoveRule(blockIn);
-                AddAppRule(allowIn, appPath, outbound: false, allow: true);
+                AddAppRule(allowIn, appPath, outbound: false, allow: true, system ? "LocalSubnet" : null);
             }
             else
             {
@@ -884,14 +937,18 @@ public static class RealFirewall
     {
         if (string.IsNullOrEmpty(name)) return false;
         if (!name.StartsWith(RulePrefix, StringComparison.OrdinalIgnoreCase)) return false;
-        return !name.Contains(CoreRuleMarker, StringComparison.OrdinalIgnoreCase);
+        return !IsCoreRule(name);
     }
+
+    /// <summary>A core service rule. Program rules always carry the tag, so "Core-Updater.exe" or "dotnet-core-uninstall.exe" never match.</summary>
+    private static bool IsCoreRule(string name)
+        => name.StartsWith(CoreRulePrefix, StringComparison.OrdinalIgnoreCase) && !name.Contains(RuleTagSeparator);
 
     private static int RemoveOwnedRulesViaPowerShell()
     {
         var output = RunPowerShellCapture(
             "$r = Get-NetFirewallRule -DisplayName 'GimboWall-*' -ErrorAction SilentlyContinue | " +
-            $"Where-Object {{ $_.DisplayName -notlike '*{CoreRuleMarker}*' }}; " +
+            $"Where-Object {{ $_.DisplayName -notlike '{CoreRulePrefix}*' -or $_.DisplayName -like '*{RuleTagSeparator}*' }}; " +
             "if ($r) { $n = @($r).Count; $r | Remove-NetFirewallRule -ErrorAction SilentlyContinue; $n } else { 0 }");
         return int.TryParse(output?.Trim(), out var count) ? count : 0;
     }
@@ -899,7 +956,7 @@ public static class RealFirewall
     /// <summary>
     /// Removes the per-application rules created by previous versions, which used the bare
     /// executable name and therefore collided between programs sharing the same file name,
-    /// and the WebView2 allow rules (see <see cref="IsWebView2AllowRule"/>).
+    /// or the short tag (see <see cref="IsShortTagRule"/>), and the WebView2 allow rules (see <see cref="IsWebView2AllowRule"/>).
     /// </summary>
     private static void RemoveLegacyRules()
     {
@@ -917,9 +974,10 @@ public static class RealFirewall
                     if (IsWebView2AllowRule(name)) { names.Add(name); continue; }
                     if (!name.StartsWith(RulePrefix + "Allow-", StringComparison.OrdinalIgnoreCase) &&
                         !name.StartsWith(RulePrefix + "Block-", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (IsShortTagRule(name)) { names.Add(name); continue; } // re-created with the longer tag right after
                     if (name.Contains(RuleTagSeparator)) continue;            // current naming scheme
                     if (name.Contains("-Pkg-", StringComparison.OrdinalIgnoreCase)) continue; // package rules
-                    if (name.Contains("-Core-", StringComparison.OrdinalIgnoreCase)) continue; // core service rules
+                    if (IsCoreRule(name)) continue;
                     names.Add(name);
                 }
                 catch { }
@@ -1006,8 +1064,12 @@ public static class RealFirewall
         return false;
     }
 
-    private static void AddAppRule(string name, string appPath, bool outbound, bool allow)
-        => TryAddComRule(name, outbound, allow, r => r.ApplicationName = appPath);
+    private static void AddAppRule(string name, string appPath, bool outbound, bool allow, string? remoteAddresses = null)
+        => TryAddComRule(name, outbound, allow, r =>
+        {
+            r.ApplicationName = appPath;
+            if (remoteAddresses != null) r.RemoteAddresses = remoteAddresses;
+        });
 
     private static void AddGlobalBlockRule(string name, bool outbound)
     {

@@ -31,6 +31,7 @@ public partial class BackupRestoreDialog : Window
             BackupReason.Manual => Strings.T("BackupReasonManual"),
             BackupReason.PreClear => Strings.T("BackupReasonPreClear"),
             BackupReason.PreRestore => Strings.T("BackupReasonPreRestore"),
+            BackupReason.PreCleanup => Strings.T("BackupReasonPreCleanup"),
             _ => Entry.Reason.ToString()
         };
 
@@ -170,7 +171,7 @@ public partial class BackupRestoreDialog : Window
         var (bgKey, fgKey) = entry.Reason switch
         {
             BackupReason.Manual => ("BadgeAllowBgBrush", "BadgeAllowFgBrush"),
-            BackupReason.PreClear or BackupReason.PreRestore => ("BadgeWarnBgBrush", "BadgeWarnFgBrush"),
+            BackupReason.PreClear or BackupReason.PreRestore or BackupReason.PreCleanup => ("BadgeWarnBgBrush", "BadgeWarnFgBrush"),
             _ => ("CardBrush", "AccentBrush")
         };
 

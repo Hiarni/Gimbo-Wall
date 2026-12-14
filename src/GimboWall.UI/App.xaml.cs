@@ -72,7 +72,7 @@ public partial class App : System.Windows.Application
     /// <summary>
     /// Restores the firewall policy when the process is about to die. Set by the main window,
     /// which owns the engine; without it the host could stay in default-deny until the
-    /// recovery task runs.
+    /// recovery task runs. Like a normal exit, it hands over to a running service instead.
     /// </summary>
     internal static Func<bool>? RestorePolicyOnCrash;
 

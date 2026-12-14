@@ -90,6 +90,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags
 ; spawning schtasks.exe or netsh.exe from the installer is what makes heuristic
 ; engines read the setup as a dropper.
 Filename: "{app}\{#AppExeName}"; Parameters: "--register-startup"; Tasks: startup; Flags: runhidden; Check: not WasInstalled
+; An update from an older custom folder: the optional service must run the new files, not the old ones.
+Filename: "{sys}\sc.exe"; Parameters: "config GimboWall binPath= ""\""{app}\GimboWall.Service.exe\"""""; Flags: runhidden; Check: GimboWallServiceExists
 ; The optional service was stopped for the update (PrepareToInstall); bring it back.
 Filename: "{sys}\sc.exe"; Parameters: "start GimboWall"; Flags: runhidden; Check: ServiceWasRunning
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall runascurrentuser
@@ -200,6 +202,26 @@ end;
 function ServiceWasRunning: Boolean;
 begin
   Result := ServiceStoppedForUpdate;
+end;
+
+{ False only when the optional service is surely not installed; a fresh install spawns no sc.exe. }
+function GimboWallServiceExists: Boolean;
+var
+  Manager, Service: THandle;
+begin
+  Result := True;
+  Manager := OpenSCManager(0, 0, SC_MANAGER_CONNECT);
+  if Manager = 0 then
+    Exit;
+  try
+    Service := OpenService(Manager, 'GimboWall', SERVICE_QUERY_STATUS);
+    if Service <> 0 then
+      CloseServiceHandle(Service)
+    else
+      Result := DLLGetLastError <> ERROR_SERVICE_DOES_NOT_EXIST;
+  finally
+    CloseServiceHandle(Manager);
+  end;
 end;
 
 function InitializeSetup: Boolean;

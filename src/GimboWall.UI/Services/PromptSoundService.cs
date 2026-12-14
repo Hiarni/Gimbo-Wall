@@ -2,6 +2,7 @@ using System.IO;
 using System.Media;
 using System.Windows;
 using System.Windows.Media;
+using GimboWall.Common.IO;
 
 namespace GimboWall.UI.Services;
 
@@ -44,11 +45,55 @@ public static class PromptSoundService
 
     public static void PreviewSound(string? customPath, string? sound) => PlayInternal(customPath, sound);
 
-    private static void PlayInternal(string? customPath, string? sound)
+    /// <summary>Largest own sound taken over; the elevated UI decodes it on every prompt.</summary>
+    internal const int MaxCustomSoundBytes = 2 * 1024 * 1024;
+    private const string CustomSoundName = "custom-sound";
+    private static readonly string[] CustomSoundExtensions = [".wav", ".mp3"];
+
+    /// <summary>
+    /// Copies a picked WAV or MP3 of at most 2 MB into the admin-only data folder and returns the copy,
+    /// so the elevated UI never decodes a file other accounts can swap or a share that may hang. Null when refused.
+    /// </summary>
+    public static string? ImportCustomSound(string source) => ImportCustomSound(source, DataFolderSecurity.DataDirectory);
+
+    internal static string? ImportCustomSound(string source, string folder)
+    {
+        var ext = Path.GetExtension(source).ToLowerInvariant();
+        if (!CustomSoundExtensions.Contains(ext)) return null;
+        try
+        {
+            byte[] bytes;
+            using (var input = File.OpenRead(source))
+            {
+                if (input.Length > MaxCustomSoundBytes) return null;
+                bytes = new byte[input.Length];
+                input.ReadExactly(bytes);
+            }
+            var target = Path.Combine(folder, CustomSoundName + ext);
+            AtomicFile.WriteAllBytes(target, bytes);
+            foreach (var other in CustomSoundExtensions.Where(e => e != ext))
+                File.Delete(Path.Combine(folder, CustomSoundName + other));
+            return target;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The stored own sound only if it is the copy in the data folder; older settings and restored backups may point anywhere.</summary>
+    public static string? TrustedCustomSound(string? path) => TrustedCustomSound(path, DataFolderSecurity.DataDirectory);
+
+    internal static string? TrustedCustomSound(string? path, string folder) =>
+        CustomSoundExtensions.Select(ext => Path.Combine(folder, CustomSoundName + ext))
+            .FirstOrDefault(own => string.Equals(own, path, StringComparison.OrdinalIgnoreCase));
+
+    private static void PlayInternal(string? storedPath, string? sound)
     {
         try
         {
-            if (!string.IsNullOrWhiteSpace(customPath) && File.Exists(customPath))
+            var customPath = TrustedCustomSound(storedPath);
+            if (customPath != null && File.Exists(customPath))
             {
                 var ext = Path.GetExtension(customPath).ToLowerInvariant();
                 if (ext == ".wav")

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using GimboWall.Common.Models;
 using GimboWall.Service.Wfp;
 
@@ -79,13 +80,14 @@ public sealed class ConnectionMonitor : IDisposable
                 // The shared helper only ever gets outbound: inbound would open it for every host app.
                 if (isHelper && r.EffectiveOutboundVerdict == Verdict.Allow)
                 {
-                    _svc.Wfp.ApplyAppRule(rawPath, Verdict.Block, Verdict.Allow, rawPid);
+                    // Checked: a reused PID would hand the helper's package rule to another app.
+                    _svc.Wfp.ApplyAppRule(rawPath, Verdict.Block, Verdict.Allow, FirewallService.PidIfSameProgram(rawPath, rawPid));
                 }
                 _svc.ReenforceAllow(ev.AppPath, ev.ProcessId);
             }
             else if (isHelper && _svc.TryGetSession(ev.AppPath, ev.ProcessId, out var session) && session == Verdict.Allow)
             {
-                _svc.Wfp.ApplyAppRule(rawPath, Verdict.Block, Verdict.Allow, rawPid);
+                _svc.Wfp.ApplyAppRule(rawPath, Verdict.Block, Verdict.Allow, FirewallService.PidIfSameProgram(rawPath, rawPid));
             }
             return;
         }
@@ -231,7 +233,8 @@ public sealed class ConnectionMonitor : IDisposable
             if (direction is { } dir && existing.AsksFor(dir)) return false;
             if (existing.Verdict == Verdict.Block)
                 _svc.ReenforceBlock(path, pid);
-            else
+            // Only a block event shows a lost allow; an open connection proves it works and would only rewrite the rules.
+            else if (direction != null)
                 _svc.ReenforceAllow(path, pid);
             return true;
         }
@@ -281,7 +284,8 @@ public sealed class ConnectionMonitor : IDisposable
             foreach (var c in ProcessIdentity.ReadTcpConnections(v6))
             {
                 if (c.State == ProcessIdentity.TcpStateListen) listening.Add((c.Pid, c.LocalPort));
-                else if ((c.State is ProcessIdentity.TcpStateSynSent or ProcessIdentity.TcpStateEstablished) && c.HasRemote)
+                // Loopback stays on the machine: asking about it or holding it would cut local services.
+                else if ((c.State is ProcessIdentity.TcpStateSynSent or ProcessIdentity.TcpStateEstablished) && c.HasRemote && !IPAddress.IsLoopback(c.Remote))
                     list.Add((c.Pid, c.Remote.ToString(), c.RemotePort, c.LocalPort));
             }
         }

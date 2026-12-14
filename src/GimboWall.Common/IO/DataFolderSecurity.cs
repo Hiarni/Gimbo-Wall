@@ -55,11 +55,11 @@ public static class DataFolderSecurity
             if (IsReparsePoint(info)) info.Delete();
             // A folder another account created first may still be open with write-permission handles that
             // survive any ACL change; it is moved aside (kept, never deleted) and replaced by a fresh one.
+            var handlesMayRemain = false;
             if (info.Exists && !HasTrustedOwner(info))
             {
-                var aside = $"{root}.untrusted-{Guid.NewGuid():N}";
-                Directory.Move(root, aside);
-                Debug.WriteLine($"DataFolderSecurity: '{root}' belonged to another account and was moved to '{aside}'.");
+                // Held open without delete sharing it cannot move: it is still locked down in place, but never counts as hardened.
+                handlesMayRemain = !TryMoveAside(root);
                 info = new DirectoryInfo(root);
             }
             // Created with its final permissions, so no other account can open it in between.
@@ -92,7 +92,7 @@ public static class DataFolderSecurity
 
             ResetChildren(info);
             if (!daclSet) info.SetAccessControl(dacl);
-            IsHardened = true;
+            IsHardened = !handlesMayRemain;
             return true;
         }
         catch (Exception ex)
@@ -101,6 +101,23 @@ public static class DataFolderSecurity
             // As before, a real folder whose permissions could not be fixed is still used; a link is not.
             try { return !IsReparsePoint(new DirectoryInfo(root)); } catch { return false; }
         }
+    }
+
+    /// <summary>Moves a planted folder aside; false when another program holds it (or an entry in it) open.</summary>
+    internal static bool TryMoveAside(string root)
+    {
+        var aside = $"{root}.untrusted-{Guid.NewGuid():N}";
+        try
+        {
+            Directory.Move(root, aside);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Debug.WriteLine($"DataFolderSecurity: '{root}' belongs to another account and is held open, it is reset in place: {ex.Message}");
+            return false;
+        }
+        Debug.WriteLine($"DataFolderSecurity: '{root}' belonged to another account and was moved to '{aside}'.");
+        return true;
     }
 
     private static bool HasTrustedOwner(DirectoryInfo info)

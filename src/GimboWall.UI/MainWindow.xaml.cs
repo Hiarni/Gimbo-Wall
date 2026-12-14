@@ -232,7 +232,7 @@ public partial class MainWindow : Window
         Icon = AppIconHelper.CreateShieldImageSource(64);
         _loading = true;
         PromptManager.Instance.Initialize(_svc, this);
-        App.RestorePolicyOnCrash = _svc.Disable;
+        App.RestorePolicyOnCrash = ReleaseEngine;
         _svc.OnAskConnection += OnAskConnection;
         _svc.OnUnknownBlocked += OnUnknownBlocked;
         _svc.OnBlockedActivity += OnBlockedActivity;
@@ -325,12 +325,7 @@ public partial class MainWindow : Window
                 App.Settings.FirewallEnabled = _svc.IsMasterOn;
                 App.Settings.Save();
             }
-            if (_svc.IsMasterOn && IsServiceRunning())
-            {
-                // Keep the default-deny and rules for the service's next poll instead of opening the machine for up to 5 s.
-                _svc.HandOver();
-            }
-            else if (!_svc.Disable())
+            if (!ReleaseEngine())
             {
                 // The firewall policy could not be restored while closing. The next start
                 // tells the user how to recover, because the host may be left without
@@ -381,6 +376,18 @@ public partial class MainWindow : Window
         };
         PreviewMouseDown += (_, _) => NotifyActiveModalAttention();
         _loading = false;
+    }
+
+    /// <summary>On exit and on a fatal crash: false when the firewall policy could not be restored.</summary>
+    private bool ReleaseEngine()
+    {
+        if (_svc.IsMasterOn && IsServiceRunning())
+        {
+            // Keep the default-deny and rules for the service's next poll instead of opening the machine for up to 5 s.
+            _svc.HandOver();
+            return true;
+        }
+        return _svc.Disable();
     }
 
     /// <summary>Only a running service takes the engine over; a stopping one would leave the default-deny without an owner.</summary>
@@ -942,6 +949,7 @@ public partial class MainWindow : Window
         {
             AutoBlockToast.ShowToast(ev, () =>
             {
+                if (!ConfirmAllowProgram(ev.DisplayName, ev.AppPath)) return;
                 _svc.AllowRequest(ev, alsoInbound, permanent: true);
                 _notifications.MarkRelatedRead(AppNotificationKind.AutoBlocked, ev.AppPath);
                 RefreshRules(SearchBox.Text);
@@ -2233,13 +2241,18 @@ public partial class MainWindow : Window
         var dlg = new EditRuleDialog(rule, geo, initialList) { Owner = this };
         if (dlg.ShowDialog() == true)
         {
-            // The rule may have expired or been revoked while the dialog was open: it is
-            // not re-created. Otherwise its expiry and undecided directions are kept.
-            if (_svc.Store.TryGet(rule.AppPath, out var cur))
+            // The rule may have been revoked, expired or answered by a prompt while the dialog was
+            // open: the dialog's verdicts are stale then (a 1-hour allow would become permanent).
+            // Otherwise its expiry and undecided directions are kept.
+            if (_svc.Store.TryGet(rule.AppPath, out var cur) && !ChangedSinceOpened(rule, cur))
             {
                 var (inUndecided, outUndecided) = UndecidedAfterEdit(cur, dlg.InboundVerdict, dlg.OutboundVerdict);
                 _svc.UpdateRule(rule.AppPath, dlg.InboundVerdict, dlg.OutboundVerdict, expiresUtc: ExpiryAfterEdit(cur, dlg.InboundVerdict, dlg.OutboundVerdict),
                     inboundUndecided: inUndecided, outboundUndecided: outUndecided);
+            }
+            else
+            {
+                ShowCopyFeedback(Strings.T("EditRuleChangedMeanwhile"));
             }
             RefreshRules(SearchBox.Text);
         }
@@ -2256,6 +2269,12 @@ public partial class MainWindow : Window
     internal static (bool Inbound, bool Outbound) UndecidedAfterEdit(AppRule cur, Verdict inbound, Verdict outbound) =>
         (cur.InboundVerdict == null && cur.Direction != Direction.Both && inbound == cur.EffectiveInboundVerdict,
          cur.OutboundVerdict == null && cur.Direction != Direction.Both && outbound == cur.EffectiveOutboundVerdict);
+
+    /// <summary>True when the stored rule's verdicts or expiry differ from the ones the edit dialog was opened with.</summary>
+    internal static bool ChangedSinceOpened(AppRule opened, AppRule cur) =>
+        cur.ExpiresUtc != opened.ExpiresUtc ||
+        cur.InboundVerdict != opened.InboundVerdict || cur.OutboundVerdict != opened.OutboundVerdict ||
+        cur.EffectiveInboundVerdict != opened.EffectiveInboundVerdict || cur.EffectiveOutboundVerdict != opened.EffectiveOutboundVerdict;
 
     /// <summary>The expiry of a temporary allow stays only while something is allowed: running out would undo a block.</summary>
     internal static DateTime? ExpiryAfterEdit(AppRule cur, Verdict inbound, Verdict outbound) =>
@@ -2448,26 +2467,37 @@ public partial class MainWindow : Window
     /// <summary>Asks with the first names, backs up, then removes the rules of every removed program in one go.</summary>
     internal async Task RemoveMissingRulesAsync()
     {
-        var missing = (await Task.Run(() => RuleCleanup.Scan(_svc.Store.All))).Missing;
-        if (missing.Count == 0)
+        if (_cleanupBusy) return;
+        // The confirm dialog runs a nested message loop: the daily cleanup must not start meanwhile.
+        _cleanupBusy = true;
+        try
         {
-            RefreshRules(SearchBox.Text);
-            return;
+            var missing = (await Task.Run(() => RuleCleanup.Scan(_svc.Store.All))).Missing;
+            if (missing.Count == 0)
+            {
+                RefreshRules(SearchBox.Text);
+                return;
+            }
+            var names = string.Join(", ", missing.Take(3).Select(r => r.DisplayName));
+            if (missing.Count > 3) names = Strings.T("CleanupAndMore", names, missing.Count - 3);
+            if (!ConfirmDialog.Show(this, Strings.T("CleanupRulesTitle"), Strings.T("CleanupConfirm", names), Strings.T("CleanupRemove"), Strings.T("Cancel"), ConfirmIconType.Trash))
+                return;
+            if (!TryCreateSafetyBackup(BackupReason.PreCleanup)) return;
+            await RemoveRulesAsync(missing);
         }
-        var names = string.Join(", ", missing.Take(3).Select(r => r.DisplayName));
-        if (missing.Count > 3) names = Strings.T("CleanupAndMore", names, missing.Count - 3);
-        if (!ConfirmDialog.Show(this, Strings.T("CleanupRulesTitle"), Strings.T("CleanupConfirm", names), Strings.T("CleanupRemove"), Strings.T("Cancel"), ConfirmIconType.Trash))
-            return;
-        if (!TryCreateSafetyBackup(BackupReason.PreClear)) return;
-        await RemoveRulesAsync(missing);
+        finally { _cleanupBusy = false; }
     }
+
+    private bool _cleanupBusy;
 
     private async Task RemoveRulesAsync(IReadOnlyList<AppRule> rules)
     {
         var paths = rules.Select(r => r.AppPath).ToList();
+        var before = _svc.Store.All.Count;
         await RunRuleWorkAsync("Cleanup", () => _svc.RemoveRules(paths));
         App.Settings.LastCleanupUtc = DateTime.UtcNow;
-        App.Settings.LastCleanupRemoved = paths.Count;
+        // What really went: a failed removal or rules that were already gone do not count.
+        App.Settings.LastCleanupRemoved = Math.Max(0, before - _svc.Store.All.Count);
         App.Settings.Save();
         RefreshRules(SearchBox.Text);
         SettingsTabContent.RefreshCleanupState();
@@ -2479,19 +2509,22 @@ public partial class MainWindow : Window
     private async void RunAutoCleanupIfDue()
     {
         // An enable still re-creates the Windows rules from its own snapshot: wait for it.
-        if (!App.Settings.AutoCleanupEnabled || DateTime.UtcNow < _nextAutoCleanupUtc || _isEnabling || _rulesBusy) return;
+        if (!App.Settings.AutoCleanupEnabled || DateTime.UtcNow < _nextAutoCleanupUtc || _isEnabling || _rulesBusy || _cleanupBusy) return;
         _nextAutoCleanupUtc = DateTime.UtcNow.AddDays(1);
+        _cleanupBusy = true;
         try
         {
             var missing = (await Task.Run(() => RuleCleanup.Scan(_svc.Store.All))).Missing;
             // No dialog in the background: without a backup this round is skipped.
-            if (missing.Count == 0 || _backupCoordinator?.CreateSafetyBackup(BackupReason.PreClear).Success != true) return;
+            if (missing.Count == 0 || _backupCoordinator is not { } backups
+                || !(await Task.Run(() => backups.CreateSafetyBackup(BackupReason.PreCleanup))).Success) return;
             await RemoveRulesAsync(missing);
         }
         catch (Exception ex)
         {
             App.LogError("AutoCleanup", ex);
         }
+        finally { _cleanupBusy = false; }
     }
 
     private void ConfirmAndRemove(AppRule? r)
@@ -2592,13 +2625,18 @@ public partial class MainWindow : Window
     private void TodayAllow_Click(object sender, RoutedEventArgs e)
     {
         if (_lastBlocked is not { } last) return;
-        // The name alone can be borrowed by any file; the path tells which one is meant.
-        if (!ConfirmDialog.Show(this, Strings.T("HomeAllowAnywayTitle"), Strings.T("HomeAllowAnywayConfirm", BlockedName(last), AppIdentity.ShowPath(last.AppPath)),
-                Strings.T("Allow"), Strings.T("Cancel"), ConfirmIconType.Warning))
-            return;
+        if (!ConfirmAllowProgram(BlockedName(last), last.AppPath)) return;
         SetVerdictFor(last.AppPath, true);
         TodayAllowBtn.Visibility = Visibility.Collapsed;
     }
+
+    /// <summary>Asked before any one-click allow: the name alone can be borrowed by any file; the path tells which one is meant.</summary>
+    internal bool ConfirmAllowProgram(string name, string appPath) =>
+        ConfirmDialog.Show(
+            // From the toast this window may be in the tray or minimized and cannot own a dialog then.
+            IsVisible && WindowState != WindowState.Minimized ? this : null,
+            Strings.T("HomeAllowAnywayTitle"), Strings.T("HomeAllowAnywayConfirm", name, AppIdentity.ShowPath(appPath)),
+            Strings.T("Allow"), Strings.T("Cancel"), ConfirmIconType.Warning);
 
     /// <summary>Connections tab filtered to the program, optionally to a period and a verdict.</summary>
     public void ShowConnectionsFor(string appPath, StatPeriod period = StatPeriod.AllTime, Verdict? verdict = null)

@@ -29,7 +29,9 @@ public sealed class FirewallService : IDisposable
     private readonly Dictionary<string, HashSet<int>> _onceAllowPids = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _sessionLock = new();
     private readonly object _stateLock = new();
-    private readonly HashSet<string> _reappliedAllows = new(StringComparer.OrdinalIgnoreCase);
+    // Key -> when its allow was last applied: a block event within the pause does not rewrite the rules again.
+    private readonly Dictionary<string, DateTime> _reappliedAllows = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly TimeSpan ReapplyPause = TimeSpan.FromSeconds(30);
     // Normalized key -> path as given: rule names carry the file name in its original case, the key is lower-cased.
     private readonly Dictionary<string, string> _syncedRuleKeys = new(StringComparer.OrdinalIgnoreCase);
     private static readonly TimeSpan SessionTtl = TimeSpan.FromMinutes(10);
@@ -108,7 +110,7 @@ public sealed class FirewallService : IDisposable
                     if (rule.EffectiveOutboundVerdict == Verdict.Allow || rule.EffectiveInboundVerdict == Verdict.Allow)
                     {
                         if (Mode == FirewallMode.Killswitch) continue;
-                        _reappliedAllows.Add(SafeKey(rule.AppPath));
+                        _reappliedAllows[SafeKey(rule.AppPath)] = DateTime.UtcNow;
                         allowRules.Add(rule);
                     }
                     else
@@ -234,7 +236,7 @@ public sealed class FirewallService : IDisposable
                 if (Mode != FirewallMode.Killswitch &&
                     (rule.EffectiveOutboundVerdict == Verdict.Allow || rule.EffectiveInboundVerdict == Verdict.Allow))
                 {
-                    _reappliedAllows.Add(key);
+                    _reappliedAllows[key] = DateTime.UtcNow;
                 }
             }
         }
@@ -306,29 +308,43 @@ public sealed class FirewallService : IDisposable
     }
 
     /// <summary>
-    /// Self-check on the heartbeat: on the first beat after the enable, every 10th beat
-    /// (5 minutes; reading all rules over COM is expensive) and after a sleep (a long gap).
+    /// Self-check on the heartbeat: the policy on every beat (cheap), the retry of a failed default-deny and
+    /// the foreign rules on the first beat after the enable, every 10th beat (5 minutes; reading all rules
+    /// over COM is expensive) and after a sleep (a long gap).
     /// </summary>
     private void SelfCheckTick()
     {
         var now = DateTime.UtcNow;
         var due = _beats++ % 10 == 0 || now - _lastBeatUtc > TimeSpan.FromMinutes(2);
         _lastBeatUtc = now;
-        if (!due) return;
 
         // Under the state lock: racing with Disable, the check would re-apply the default-deny after the restore.
         if (!System.Threading.Monitor.TryEnter(_stateLock)) return;
-        var protectionLost = false;
+        var stateChanged = false;
+        var watchRules = false;
         try
         {
-            if (!_ownsEngine || !Wfp.IsRealBlock) return;
-            if (RealFirewall.RestoreIfTampered(Mode == FirewallMode.Killswitch, out var blocking))
+            watchRules = due && _ownsEngine && Wfp.IsRealBlock;
+            if (_ownsEngine && !Wfp.IsRealBlock)
+            {
+                // The default-deny failed at the enable (firewall service not ready at boot): try again. Under Group Policy
+                // the policy reads as unchanged or the retry does not take, so the protection is never claimed there.
+                if (due && RealFirewall.RestoreIfTampered(Mode == FirewallMode.Killswitch, out var nowBlocking) && nowBlocking)
+                {
+                    Wfp.IsRealBlock = true;
+                    // The rules provisioned at the enable may have failed along with the policy.
+                    lock (_pendingLock) _pendingHolds.Clear();
+                    SyncStoreToWfp();
+                    stateChanged = true;
+                }
+            }
+            else if (_ownsEngine && RealFirewall.RestoreIfTampered(Mode == FirewallMode.Killswitch, out var blocking))
             {
                 if (!blocking)
                 {
                     // The firewall stays off (Group Policy): no protection to claim.
                     Wfp.IsRealBlock = false;
-                    protectionLost = true;
+                    stateChanged = true;
                 }
                 else
                 {
@@ -341,8 +357,9 @@ public sealed class FirewallService : IDisposable
         }
         finally { System.Threading.Monitor.Exit(_stateLock); }
 
-        // Outside the lock: a handler may read the state back. The check only runs while IsRealBlock is true, so it can only turn it off.
-        if (protectionLost) OnProtectionStateChanged?.Invoke();
+        // Outside the lock: a handler may read the state back.
+        if (stateChanged) OnProtectionStateChanged?.Invoke();
+        if (!watchRules) return;
 
         foreach (var rule in ForeignRuleWatch.CheckForNew())
             OnSelfCheckNotice?.Invoke(new AppNotification { Kind = AppNotificationKind.ForeignRule, AppPath = rule.AppPath, AppName = rule.Name });
@@ -418,9 +435,15 @@ public sealed class FirewallService : IDisposable
         var key = SafeKey(ev.AppPath);
         bool first;
         lock (_pendingLock) first = _pendingHolds.Add(key);
+        // Decided while this event was on its way: a hold now would lay block rules over the fresh allow.
+        if (first && (Store.TryGet(ev.AppPath, out _) || TryGetSession(ev.AppPath, ev.ProcessId, out _)))
+        {
+            lock (_pendingLock) _pendingHolds.Remove(key);
+            return;
+        }
         try
         {
-            if (first) Wfp.HoldApp(ev.AppPath, ev.ProcessId);
+            if (first) Wfp.HoldApp(ev.AppPath, PidIfSameProgram(ev.AppPath, ev.ProcessId));
         }
         catch
         {
@@ -435,9 +458,10 @@ public sealed class FirewallService : IDisposable
     {
         if (!IsEnabled || Mode == FirewallMode.Killswitch) return;
         var key = SafeKey(appPath);
-        bool first;
-        lock (_sessionLock) first = _reappliedAllows.Add(key);
-        if (!first) return;
+        // Time-based, not once: an allow lost to a racing hold or a foreign reset heals at a later block event.
+        lock (_sessionLock)
+            if (!ReapplyDue(_reappliedAllows, key, DateTime.UtcNow)) return;
+        pid = PidIfSameProgram(appPath, pid);
         // The saved direction is kept: an outbound-only allow must not open inbound too.
         if (Store.TryGet(appPath, out var rule))
             Wfp.ApplyAppRule(appPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict, pid);
@@ -503,19 +527,23 @@ public sealed class FirewallService : IDisposable
         }
         if (ev != null) BlockedLog.Append(ev, verdict, decision);
         var key = SafeKey(appPath);
-        lock (_pendingLock) _pendingHolds.Remove(key);
+        // Pending until the session or rule is in place, so a block event meanwhile does not hold the app (see UpdateRule).
+        lock (_pendingLock) _pendingHolds.Add(key);
         var pid = PidIfSameProgram(appPath, ev?.ProcessId ?? 0);
         if (verdict == Verdict.Allow) Wfp.ApplyAppRule(appPath, Verdict.Block, Verdict.Allow, pid);
         else if (verdict == Verdict.Block) Wfp.BlockApp(appPath, pid);
         if (verdict == Verdict.Allow)
         {
-            lock (_sessionLock) _reappliedAllows.Add(key);
+            lock (_sessionLock) _reappliedAllows[key] = DateTime.UtcNow;
         }
         if (!permanent)
         {
             lock (_sessionLock)
+            {
                 _sessions[key] = (verdict, pid, DateTime.UtcNow.Add(SessionTtl));
                 _onceAllowPids.Remove(key);
+            }
+            lock (_pendingLock) _pendingHolds.Remove(key);
             return;
         }
         lock (_sessionLock)
@@ -535,6 +563,7 @@ public sealed class FirewallService : IDisposable
             PreviousInboundVerdict = null,
             PreviousOutboundVerdict = null
         });
+        lock (_pendingLock) _pendingHolds.Remove(key);
     }
 
     // A rewritten rule keeps what was learned about the program (created date, version, signer, file data),
@@ -563,11 +592,11 @@ public sealed class FirewallService : IDisposable
         }
 
         var key = SafeKey(ev.AppPath);
-        lock (_pendingLock) _pendingHolds.Remove(key);
+        lock (_pendingLock) _pendingHolds.Add(key);
         Wfp.ApplyAppRule(ev.AppPath, inVerdict, outVerdict, pid);
         lock (_sessionLock)
         {
-            _reappliedAllows.Add(key);
+            _reappliedAllows[key] = DateTime.UtcNow;
             if (_sessions.TryGetValue(key, out var current) && current.Verdict == Verdict.Allow
                 && _onceAllowPids.TryGetValue(key, out var live) && live.Count > 0)
             {
@@ -581,6 +610,7 @@ public sealed class FirewallService : IDisposable
                 _onceAllowPids[key] = pid > 0 ? new HashSet<int> { pid } : new HashSet<int>();
             }
         }
+        lock (_pendingLock) _pendingHolds.Remove(key);
         RememberOnceAllow(ev.AppPath);
         if (pid > 0) EndOnceAllowWhenExited(ev.AppPath, pid);
         // The process that asked is gone (its PID may run another program now), so its one-time allow ends.
@@ -733,39 +763,47 @@ public sealed class FirewallService : IDisposable
     {
         pid = PidIfSameProgram(appPath, pid);
         var key = SafeKey(appPath);
-        lock (_pendingLock) _pendingHolds.Remove(key);
-        lock (_sessionLock)
+        // Counts as pending until the rule is saved: a block event in between finds neither rule nor session and must not hold the app.
+        lock (_pendingLock) _pendingHolds.Add(key);
+        try
         {
-            _sessions.Remove(key); _onceAllowPids.Remove(key);
-            _syncedRuleKeys[key] = appPath;
-            if (inVerdict == Verdict.Allow || outVerdict == Verdict.Allow)
-                _reappliedAllows.Add(key);
-            else
-                _reappliedAllows.Remove(key);
+            lock (_sessionLock)
+            {
+                _sessions.Remove(key); _onceAllowPids.Remove(key);
+                _syncedRuleKeys[key] = appPath;
+                if (inVerdict == Verdict.Allow || outVerdict == Verdict.Allow)
+                    _reappliedAllows[key] = DateTime.UtcNow;
+                else
+                    _reappliedAllows.Remove(key);
+            }
+
+            Wfp.ApplyAppRule(appPath, inVerdict, outVerdict, pid);
+
+            ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
+            var overallVerdict = (inVerdict == Verdict.Allow || outVerdict == Verdict.Allow) ? Verdict.Allow : Verdict.Block;
+            var direction = (inVerdict == Verdict.Allow && outVerdict == Verdict.Allow) || (inVerdict == Verdict.Block && outVerdict == Verdict.Block)
+                ? Direction.Both
+                : (inVerdict == Verdict.Allow ? Direction.Inbound : Direction.Outbound);
+
+            var previous = Store.TryGet(appPath, out var existing) ? existing : null;
+            return Store.Upsert(Rewrite(appPath) with
+            {
+                Verdict = overallVerdict,
+                Direction = direction,
+                // null = never decided: the direction stays blocked but asks on its first attempt (AppRule.AsksFor).
+                InboundVerdict = inboundUndecided ? null : inVerdict,
+                OutboundVerdict = outboundUndecided ? null : outVerdict,
+                PackageFamilyName = string.IsNullOrEmpty(pfn) ? null : pfn,
+                ExpiresUtc = expiresUtc,
+                // A temporary allow edited before it expires must still bring back what it replaced.
+                PreviousInboundVerdict = expiresUtc != null ? previous?.PreviousInboundVerdict : null,
+                PreviousOutboundVerdict = expiresUtc != null ? previous?.PreviousOutboundVerdict : null
+            });
         }
-
-        Wfp.ApplyAppRule(appPath, inVerdict, outVerdict, pid);
-
-        ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
-        var overallVerdict = (inVerdict == Verdict.Allow || outVerdict == Verdict.Allow) ? Verdict.Allow : Verdict.Block;
-        var direction = (inVerdict == Verdict.Allow && outVerdict == Verdict.Allow) || (inVerdict == Verdict.Block && outVerdict == Verdict.Block)
-            ? Direction.Both
-            : (inVerdict == Verdict.Allow ? Direction.Inbound : Direction.Outbound);
-
-        var previous = Store.TryGet(appPath, out var existing) ? existing : null;
-        return Store.Upsert(Rewrite(appPath) with
+        finally
         {
-            Verdict = overallVerdict,
-            Direction = direction,
-            // null = never decided: the direction stays blocked but asks on its first attempt (AppRule.AsksFor).
-            InboundVerdict = inboundUndecided ? null : inVerdict,
-            OutboundVerdict = outboundUndecided ? null : outVerdict,
-            PackageFamilyName = string.IsNullOrEmpty(pfn) ? null : pfn,
-            ExpiresUtc = expiresUtc,
-            // A temporary allow edited before it expires must still bring back what it replaced.
-            PreviousInboundVerdict = expiresUtc != null ? previous?.PreviousInboundVerdict : null,
-            PreviousOutboundVerdict = expiresUtc != null ? previous?.PreviousOutboundVerdict : null
-        });
+            lock (_pendingLock) _pendingHolds.Remove(key);
+        }
     }
 
     public void RemoveRule(string appPath)
@@ -841,6 +879,15 @@ public sealed class FirewallService : IDisposable
     /// </summary>
     internal static int PidIfSameProgram(string appPath, int pid)
         => pid > 0 && ProcessIdentity.GetImagePath(pid) is { } image && SafeKey(image) == SafeKey(appPath) ? pid : 0;
+
+    /// <summary>True, and stamps the key, when its allow was not applied within <see cref="ReapplyPause"/>.</summary>
+    internal static bool ReapplyDue(Dictionary<string, DateTime> applied, string key, DateTime nowUtc)
+    {
+        // A clock set back counts as due, else the key would stay blocked until the clock catches up.
+        if (applied.TryGetValue(key, out var at) && nowUtc >= at && nowUtc - at < ReapplyPause) return false;
+        applied[key] = nowUtc;
+        return true;
+    }
 
     private static string SafeKey(string appPath)
     {

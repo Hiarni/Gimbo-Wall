@@ -41,6 +41,9 @@ if ($existing) {
   New-Service -Name $svcName -BinaryPathName "`"$svcPath`"" -StartupType Automatic -DisplayName "Gimbo Wall Firewall" `
     -Description "Gimbo Wall per-application firewall (default-deny). The service takes over while the desktop application is closed." | Out-Null
 }
+# Started before the Windows Firewall service, the default-deny fails at boot; also set for a service registered by an older version.
+sc.exe config $svcName depend= MpsSvc | Out-Null
+if ($LASTEXITCODE -ne 0) { Write-Host "Warning: could not make the $svcName service depend on the Windows Firewall service (sc.exe exit code $LASTEXITCODE)." }
 if ((Get-Service -Name $svcName).Status -ne 'Running') { Start-Service -Name $svcName -ErrorAction Stop }
 
 Write-Host "Installed and started as a SYSTEM service. Launch GimboWall.exe for the interface."

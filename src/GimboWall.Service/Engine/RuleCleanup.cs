@@ -1,6 +1,7 @@
 using GimboWall.Common;
 using GimboWall.Common.Models;
 using GimboWall.Common.Notifications;
+using GimboWall.Service.Rules;
 
 namespace GimboWall.Service.Engine;
 
@@ -27,7 +28,6 @@ public static class RuleCleanup
         drives ??= new(StringComparer.OrdinalIgnoreCase);
         if (!drives.TryGetValue(root, out var localFixed))
             drives[root] = localFixed = IsLocalFixedDrive(root);
-        // shortcut: a volume mounted into a folder counts as its parent drive; check GetVolumePathName if unplugged mount points ever lose rules.
         if (!localFixed) return ProgramState.Unverifiable;
 
         try
@@ -41,7 +41,10 @@ public static class RuleCleanup
             // until then its rules stay (a rule on an old version folder still matches the installed siblings). Upgrade when Store rules pile up.
             if (!string.IsNullOrEmpty(packageFamilyName) || PackagePath.TryGetFamilyName(appPath, out _))
                 return ProgramState.Unverifiable;
-            return ProgramState.Missing;
+            // RuleStore lets these rules cover later versions, so the old version folder being gone proves nothing.
+            if (RuleStore.StableWebViewPath(appPath) != null || RuleStore.StableDefenderPath(appPath) != null)
+                return ProgramState.Unverifiable;
+            return MayLieElsewhere(appPath, root) ? ProgramState.Unverifiable : ProgramState.Missing;
         }
         catch
         {
@@ -52,15 +55,15 @@ public static class RuleCleanup
     public static CleanupScan Scan(IEnumerable<AppRule> rules)
     {
         var drives = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var away = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         var missing = new List<AppRule>();
         var unavailable = 0;
         foreach (var rule in rules)
         {
             var state = Classify(rule.AppPath, rule.PackageFamilyName, drives);
             if (state == ProgramState.Missing) missing.Add(rule);
-            // Only rules on a drive that is away are worth a word; "System" and Store apps are never checked.
-            else if (state == ProgramState.Unverifiable && Path.IsPathFullyQualified(rule.AppPath) && string.IsNullOrEmpty(rule.PackageFamilyName)
-                     && !PackagePath.TryGetFamilyName(rule.AppPath, out _))
+            // Only a drive letter that is not there right now is worth a word; shares, locked files and "System" are not.
+            else if (state == ProgramState.Unverifiable && IsOnAbsentDrive(rule.AppPath, away))
                 unavailable++;
         }
         return new CleanupScan(missing, unavailable);
@@ -93,6 +96,44 @@ public static class RuleCleanup
         {
             var drive = new DriveInfo(root);
             return drive.DriveType == DriveType.Fixed && drive.IsReady;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>
+    /// True when a missing file may only be out of reach: its first-level folder is gone too (likely another disk
+    /// on the same letter), or a folder on the way is a junction, link or mount point (its target may be unplugged).
+    /// </summary>
+    private static bool MayLieElsewhere(string appPath, string root)
+    {
+        for (var dir = Path.GetDirectoryName(Path.GetFullPath(appPath)); dir != null && dir.Length > root.Length; dir = Path.GetDirectoryName(dir))
+        {
+            try
+            {
+                if (File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint)) return true;
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                if (Path.GetDirectoryName(dir)?.Length <= root.Length) return true;
+            }
+            catch { return true; }
+        }
+        return false;
+    }
+
+    private static bool IsOnAbsentDrive(string? path, Dictionary<string, bool> away)
+    {
+        if (string.IsNullOrWhiteSpace(path) || path.StartsWith(@"\\", StringComparison.Ordinal) || !Path.IsPathFullyQualified(path))
+            return false;
+        try
+        {
+            var root = Path.GetPathRoot(path) ?? "";
+            if (!away.TryGetValue(root, out var absent))
+            {
+                var drive = new DriveInfo(root);
+                away[root] = absent = drive.DriveType == DriveType.NoRootDirectory || !drive.IsReady;
+            }
+            return absent;
         }
         catch { return false; }
     }

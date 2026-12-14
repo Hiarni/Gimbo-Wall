@@ -6,6 +6,54 @@
 
 # Changelog
 
+## 2.1.1
+
+- Sixth security review, every finding is fixed
+- Protection stays on across restart, crash and handover to the service, and a failed enable is retried
+- Cleanup no longer removes rules for WebView2, Defender or unplugged drives
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-32.svg" alt="32 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | A data folder created beforehand and held open by another program is still locked down |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | “Allow” is no longer lost when the program reconnects right at the click |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | A lost allow is applied again after 30 seconds |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | At shutdown the service hands protection over instead of switching it off; every boot starts protected |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | When the app crashes it hands over to a running service instead of opening the PC |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | If enabling fails at boot Gimbo Wall tries again; the service waits for Windows Firewall |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | A firewall setting changed from outside is restored within 30 seconds instead of 5 minutes |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | An allow for “System” only covers the local network, so other programs cannot ride on it |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Longer tag in rule names, so no program can delete another program's allow on purpose |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Programs with “core” in their name no longer keep a block after switching off |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Your original firewall profiles are restored correctly after a handover too |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | After a crash Windows auditing no longer stays on for good |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | A reused process ID no longer blocks an allowed Store app |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Programs that only talk to this PC are no longer prompted |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | File names can no longer fake lines or reversed text on the prompt card |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | The recovery task no longer opens the PC while the service or app runs |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | A timed allow no longer becomes permanent through “Edit”, and the dialog no longer overwrites newer decisions |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | “Allow” in notifications and toasts asks first and shows the full path |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | “Turn protection on” in notifications only reports real success |
+| <picture><img src="https://img.shields.io/badge/Cleanup-F97316?style=flat-square" alt="Cleanup"></picture> | Rules for WebView2 and Defender are no longer removed after an update |
+| <picture><img src="https://img.shields.io/badge/Cleanup-F97316?style=flat-square" alt="Cleanup"></picture> | A swapped USB disk or a link to an unplugged drive no longer counts as “Program missing” |
+| <picture><img src="https://img.shields.io/badge/Cleanup-F97316?style=flat-square" alt="Cleanup"></picture> | The missing-drive hint only counts drives that are really missing |
+| <picture><img src="https://img.shields.io/badge/Cleanup-F97316?style=flat-square" alt="Cleanup"></picture> | “Last cleanup” shows the rules really removed, and two cleanup runs no longer overlap |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | Cleanup backups have their own slots and no longer push out the copy taken before “Delete all rules” |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | The backup before the automatic cleanup no longer freezes the window |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | A custom sound is kept as a copy in the protected data folder (WAV or MP3 up to 2 MB) |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The widget stays visible after a monitor change and shows no old curves while muted |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Statistics: one number format and no repeated recounting on a language change |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | IPv6 countries are fetched again after a failed download |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | After “Update now” no icon is left in the notification area |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The changelog in Settings starts collapsed |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | An update from an old custom install folder points the service at the new files |
+
+</details>
+
 ## 2.1.0
 
 - Cleanup: remove rules of programs that no longer exist with one click, with a “Program missing” filter in the rule list and optionally every day, always with a backup first

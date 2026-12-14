@@ -9,7 +9,8 @@ public enum BackupReason
     Auto,
     Manual,
     PreClear,
-    PreRestore
+    PreRestore,
+    PreCleanup
 }
 
 public sealed class BackupSummary

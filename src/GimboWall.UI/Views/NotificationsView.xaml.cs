@@ -191,7 +191,7 @@ public partial class NotificationsView : UserControl
                 await AllowAsync(vm);
                 break;
             case AppNotificationKind.ProtectionOff:
-                await EnableAsync(vm);
+                EnableProtection();
                 break;
             case AppNotificationKind.UpdateAvailable:
                 _onOpenUpdate?.Invoke();
@@ -248,6 +248,8 @@ public partial class NotificationsView : UserControl
     {
         if (_store == null || _onAllow == null || string.IsNullOrWhiteSpace(vm.AppPath)) return;
         var name = string.IsNullOrWhiteSpace(vm.AppName) ? "?" : vm.AppName;
+        // The name in the notification is chosen by the program itself: same check as "Allow anyway" on the start page.
+        if (Window.GetWindow(this) is not MainWindow mw || !mw.ConfirmAllowProgram(name, vm.AppPath)) return;
         await RunResolveAsync(vm, Strings.T("NotifAllowing"), async () => { await _onAllow(vm.AppPath); return true; },
             Strings.T("NotifAllowed"), Strings.T("NotifAllowedDesc", name));
     }
@@ -284,25 +286,12 @@ public partial class NotificationsView : UserControl
             Strings.T("NotifBlocked"), Strings.T("NotifBlockedDesc", name), blocked: true);
     }
 
-    private async Task EnableAsync(NotificationItemVm vm)
+    private void EnableProtection()
     {
         if (_store == null || _onEnableProtection == null) return;
-        _busy = true;
-        vm.MarkBusy(Strings.T("NotifAllowing"));
-        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Render);
-        try
-        {
-            _onEnableProtection();
-            vm.MarkResolved(Strings.T("NotifProtectionOn"), Strings.T("NotifProtectionOnDesc"));
-            await Task.Delay(700);
-            _store.Remove(vm.Id);
-            _openedUnread.Remove(vm.Id);
-        }
-        finally
-        {
-            _busy = false;
-            BindList();
-        }
+        // The main window removes the notification once protection is really on; a failed or refused enable keeps it.
+        _onEnableProtection();
+        BindList();
     }
 
     private async Task CheckInternetAsync(NotificationItemVm vm)

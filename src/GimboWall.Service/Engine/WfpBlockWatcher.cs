@@ -89,6 +89,8 @@ public sealed class WfpBlockWatcher : IDisposable
     {
         try
         {
+            // The marker of an owner that crashed: the auditing reads as on, but it was GimboWall that turned it on.
+            if (File.Exists(PolicyRecovery.AuditMarkerPath)) _auditWasEnabled = false;
             // Unreadable stays null, which never turns the auditing off again: the user's setting wins.
             _auditWasEnabled ??= QueryFailureAuditing();
 

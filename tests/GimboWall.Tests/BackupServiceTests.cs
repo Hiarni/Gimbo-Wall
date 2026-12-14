@@ -165,6 +165,23 @@ public sealed class BackupServiceTests : IDisposable
     }
 
     [Fact]
+    public void CleanupBackups_HaveOwnSlots_AndNeverPushOutThePreClearSnapshot()
+    {
+        var settings = new AppSettings { BackupDirectory = _tempDir };
+        var t0 = new DateTime(2026, 11, 12, 12, 0, 0, DateTimeKind.Utc);
+        Assert.True(BackupService.CreateBackup(SampleRules(9), settings, BackupReason.PreClear, "2.4.0", nowUtc: t0).Success);
+
+        for (int i = 1; i <= 5; i++)
+            Assert.True(BackupService.CreateBackup(SampleRules(i), settings, BackupReason.PreCleanup, "2.4.0", nowUtc: t0.AddDays(i)).Success);
+
+        Assert.Single(Directory.GetFiles(_tempDir, "gimbowall-safety-*.gwbackup"));
+        Assert.Equal(BackupService.MaxCleanupSnapshots, Directory.GetFiles(_tempDir, "gimbowall-cleanup-*.gwbackup").Length);
+        var listed = BackupService.ListBackups(settings);
+        Assert.Equal(BackupService.MaxCleanupSnapshots, listed.Count(b => b.Reason == BackupReason.PreCleanup && b.IsValid));
+        Assert.Contains(listed, b => b.Reason == BackupReason.PreClear);
+    }
+
+    [Fact]
     public void LoadAndVerify_DetectsTamperedPayload_WithChecksumMismatch()
     {
         var settings = new AppSettings { BackupDirectory = _tempDir };

@@ -197,15 +197,9 @@ public partial class FloatingTrafficWidget : Window
         App.Settings.TrafficWidgetCompactMode = compact;
         App.Settings.Save();
         ApplySectionVisibility();
-
-        if (GraphSection.Visibility == Visibility.Visible)
-        {
-            var history = NetworkSpeedService.Instance.GetHistory(HistorySlots);
-            var effectiveSnapshot = IsMuted
-                ? new NetworkSpeedSnapshot(0, 0, _snapshot.TotalBytesReceived, _snapshot.TotalBytesSent, _snapshot.AdapterName, _snapshot.IsConnected)
-                : _snapshot;
-            WidgetTrafficGraph.UpdateData(history, effectiveSnapshot);
-        }
+        // RefreshData keeps the muted history empty, so a toggle cannot reveal real traffic;
+        // a hidden widget refreshes once it is shown again.
+        if (IsVisible) RefreshData();
     }
 
     private void UpdatePinToolTip() => PinButton.ToolTip = Strings.T("WidgetAlwaysOnTop");
@@ -328,8 +322,12 @@ public partial class FloatingTrafficWidget : Window
         }
 
         var area = WorkAreaMaximize.GetWorkAreaDip(this);
-        MoveOnScreen(area.Right - Width - DefaultEdgeMargin, area.Bottom - Height - DefaultEdgeMargin);
+        MoveOnScreen(area.Right - Extent(ActualWidth, Width) - DefaultEdgeMargin, area.Bottom - Extent(ActualHeight, Height) - DefaultEdgeMargin);
     }
+
+    /// <summary>The rendered size, else the requested one; <c>SizeToContent</c> leaves the requested height NaN.</summary>
+    internal static double Extent(double actual, double requested) =>
+        actual > 0 ? actual : double.IsNaN(requested) ? 0 : requested;
 
     /// <summary>
     /// Moves the widget to the requested position, clamped so the whole window stays inside the
@@ -339,8 +337,8 @@ public partial class FloatingTrafficWidget : Window
     private void MoveOnScreen(double left, double top)
     {
         var area = WorkAreaMaximize.GetWorkAreaDip(this);
-        Left = Math.Clamp(left, area.Left, Math.Max(area.Left, area.Right - Width));
-        Top = Math.Clamp(top, area.Top, Math.Max(area.Top, area.Bottom - Height));
+        Left = Math.Clamp(left, area.Left, Math.Max(area.Left, area.Right - Extent(ActualWidth, Width)));
+        Top = Math.Clamp(top, area.Top, Math.Max(area.Top, area.Bottom - Extent(ActualHeight, Height)));
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -563,14 +561,7 @@ public partial class FloatingTrafficWidget : Window
         App.Settings.TrafficWidgetShowGraph = WidgetGraphItem.IsChecked == true;
         App.Settings.Save();
         ApplySectionVisibility();
-        if (GraphSection.Visibility == Visibility.Visible)
-        {
-            var history = NetworkSpeedService.Instance.GetHistory(HistorySlots);
-            var effectiveSnapshot = IsMuted
-                ? new NetworkSpeedSnapshot(0, 0, _snapshot.TotalBytesReceived, _snapshot.TotalBytesSent, _snapshot.AdapterName, _snapshot.IsConnected)
-                : _snapshot;
-            WidgetTrafficGraph.UpdateData(history, effectiveSnapshot);
-        }
+        RefreshData();
     }
 
     private void WidgetSessionItem_Click(object sender, RoutedEventArgs e)

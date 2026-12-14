@@ -45,7 +45,7 @@ public sealed class WfpEngine : IDisposable
     public void Release()
     {
         if (!_enabled) return;
-        // The capture is kept: after the handover the profiles read as our own default-deny, not as the user's.
+        // The capture is kept (also in original-profiles.json for the next owner): after the handover the profiles read as our own default-deny.
         Stop();
     }
 

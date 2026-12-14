@@ -6,6 +6,54 @@
 
 # Änderungen
 
+## 2.1.1
+
+- Sechste Sicherheitsprüfung, alle Funde sind behoben
+- Der Schutz bleibt über Neustart, Absturz und Übergabe an den Dienst erhalten, und ein misslungenes Einschalten wird wiederholt
+- Aufräumen löscht keine Regeln für WebView2, Defender oder abgesteckte Laufwerke mehr
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-32.svg" alt="32 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Ein vorab angelegter Datenordner, den ein anderes Programm offen hält, wird trotzdem abgesichert |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | „Erlauben“ geht nicht mehr verloren, wenn das Programm genau beim Klicken erneut verbindet |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Eine verlorene Freigabe wird nach 30 Sekunden neu gesetzt |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Beim Herunterfahren übergibt der Dienst den Schutz, statt ihn abzuschalten; jeder Start beginnt geschützt |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Bei einem Absturz übergibt die App an einen laufenden Dienst, statt den PC zu öffnen |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Scheitert das Einschalten beim Start, versucht Gimbo Wall es erneut; der Dienst wartet auf die Windows-Firewall |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Eine von außen geänderte Firewall-Einstellung wird nach spätestens 30 Sekunden statt 5 Minuten zurückgesetzt |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Eine Freigabe für „System“ gilt nur noch im lokalen Netz, damit andere Programme sie nicht mitnutzen |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Längere Kennung in den Regelnamen, damit kein Programm gezielt eine fremde Freigabe löschen kann |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Programme mit „core“ im Namen behalten nach dem Abschalten keine Sperre mehr |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Deine ursprünglichen Firewall-Profile werden auch nach einer Übergabe richtig wiederhergestellt |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Nach einem Absturz bleibt die Windows-Überwachung nicht mehr dauerhaft an |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Eine wiederverwendete Prozessnummer sperrt keine erlaubte Store-App mehr |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Programme, die nur mit dem eigenen PC reden, werden nicht mehr abgefragt |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Dateinamen können auf der Abfragekarte keine Zeilen oder umgedrehten Text mehr vortäuschen |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Die Notfall-Aufgabe öffnet den PC nicht mehr, solange Dienst oder App laufen |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Eine befristete Freigabe wird über „Bearbeiten“ nicht mehr dauerhaft, und der Dialog überschreibt keine neueren Entscheidungen |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | „Erlauben“ in Benachrichtigungen und Hinweisen fragt mit vollem Pfad nach |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | „Schutz einschalten“ in den Benachrichtigungen meldet nur noch echten Erfolg |
+| <picture><img src="https://img.shields.io/badge/Aufr%C3%A4umen-F97316?style=flat-square" alt="Aufräumen"></picture> | Regeln für WebView2 und Defender werden nach einem Update nicht mehr gelöscht |
+| <picture><img src="https://img.shields.io/badge/Aufr%C3%A4umen-F97316?style=flat-square" alt="Aufräumen"></picture> | Ein getauschter USB-Datenträger oder eine Verknüpfung auf ein abgestecktes Laufwerk gilt nicht als „Programm fehlt“ |
+| <picture><img src="https://img.shields.io/badge/Aufr%C3%A4umen-F97316?style=flat-square" alt="Aufräumen"></picture> | Der Hinweis auf fehlende Laufwerke zählt nur noch Laufwerke, die wirklich fehlen |
+| <picture><img src="https://img.shields.io/badge/Aufr%C3%A4umen-F97316?style=flat-square" alt="Aufräumen"></picture> | „Zuletzt aufgeräumt“ nennt die wirklich entfernten Regeln, und zwei Aufräumläufe überschneiden sich nicht |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Sicherungen vom Aufräumen haben eigene Plätze und verdrängen die Kopie vor „Alle Regeln löschen“ nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Die Sicherung vor dem automatischen Aufräumen friert das Fenster nicht mehr ein |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Ein eigener Ton wird als Kopie im geschützten Datenordner abgelegt (WAV oder MP3 bis 2 MB) |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Das Widget bleibt nach einem Bildschirmwechsel sichtbar und zeigt im Ruhezustand keine alten Kurven |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Statistik: einheitliches Zahlenformat und kein mehrfaches Neuzählen beim Sprachwechsel |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | IPv6-Länder werden nach einem Fehler beim Laden erneut geholt |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Nach „Jetzt aktualisieren“ bleibt kein Symbol im Infobereich zurück |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Der Changelog in den Einstellungen ist beim Öffnen zugeklappt |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Ein Update aus einem alten, eigenen Installationsordner stellt den Dienst auf die neuen Dateien um |
+
+</details>
+
 ## 2.1.0
 
 - Aufräumen: Regeln von Programmen, die es nicht mehr gibt, mit einem Klick entfernen, mit Filter „Programm fehlt“ in der Regelliste und auf Wunsch täglich automatisch, vorher immer eine Sicherung
