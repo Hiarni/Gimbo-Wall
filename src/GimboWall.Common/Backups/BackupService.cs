@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using GimboWall.Common.I18n;
 using GimboWall.Common.IO;
 using GimboWall.Common.Models;
 using GimboWall.Common.Settings;
@@ -18,6 +19,8 @@ public static partial class BackupService
     public const int MaxSafetySnapshots = 3;
     /// <summary>Own slots: daily cleanups must not push out the snapshot taken before "delete all rules" or a restore.</summary>
     public const int MaxCleanupSnapshots = 3;
+    /// <summary>Own slots too: three restores must not push out the snapshot taken before "delete all rules".</summary>
+    public const int MaxRestoreSnapshots = 3;
     public const string FileExtension = ".gwbackup";
     private const long MaxBackupFileBytes = 16 * 1024 * 1024;
 
@@ -37,6 +40,9 @@ public static partial class BackupService
     [GeneratedRegex(@"^gimbowall-safety-\d{8}-\d{6}(?:-\d+)?\.gwbackup$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SafetyBackupNameRegex();
 
+    [GeneratedRegex(@"^gimbowall-restore-\d{8}-\d{6}(?:-\d+)?\.gwbackup$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RestoreBackupNameRegex();
+
     [GeneratedRegex(@"^gimbowall-cleanup-\d{8}-\d{6}(?:-\d+)?\.gwbackup$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CleanupBackupNameRegex();
 
@@ -49,15 +55,39 @@ public static partial class BackupService
         {
             try
             {
-                return Path.GetFullPath(settings.BackupDirectory.Trim());
+                var full = Path.GetFullPath(settings.BackupDirectory.Trim());
+                if (IsProtectedFolder(full)) return full;
             }
-            catch
-            {
-                return DefaultBackupDirectory;
-            }
+            catch { }
         }
         return DefaultBackupDirectory;
     }
+
+    /// <summary>
+    /// The elevated UI writes, moves and deletes files in the backup folder: in one that other accounts can
+    /// change, a planted junction would turn that into deleting or replacing any file. A missing folder counts
+    /// by its nearest existing parent, where it would be created.
+    /// </summary>
+    internal static bool IsProtectedFolder(string path)
+    {
+        try
+        {
+            var dir = new DirectoryInfo(Path.GetFullPath(path));
+            if (TrustedFolderOverride != null && string.Equals(dir.FullName, TrustedFolderOverride, StringComparison.OrdinalIgnoreCase)) return true;
+            while (dir is { Exists: false }) dir = dir.Parent;
+            if (dir == null || !SecureLocation.IsProtectedFromNonAdmins(dir.GetAccessControl())) return false;
+            for (var parent = dir.Parent; parent != null; parent = parent.Parent)
+                if (!SecureLocation.IsSafeParent(parent.GetAccessControl())) return false;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>A folder treated as protected. Only used by the tests, which run without admin rights.</summary>
+    internal static string? TrustedFolderOverride { get; set; }
 
     public static bool ValidateWritableDirectory(string path, out string? errorMessage)
     {
@@ -71,7 +101,20 @@ public static partial class BackupService
         try
         {
             var full = Path.GetFullPath(path.Trim());
+            // The default folder is locked down with the data folder and always allowed back. Others are checked
+            // before and after creating them: a new folder may get an owner other than the administrators.
+            var isDefault = IsDefaultDirectory(full);
+            if (!isDefault && !IsProtectedFolder(full))
+            {
+                errorMessage = Strings.T("BackupErrFolderNotProtected");
+                return false;
+            }
             Directory.CreateDirectory(full);
+            if (!isDefault && !IsProtectedFolder(full))
+            {
+                errorMessage = Strings.T("BackupErrFolderNotProtected");
+                return false;
+            }
             var probe = Path.Combine(full, $".cw-write-test-{Guid.NewGuid():N}.tmp");
             File.WriteAllText(probe, "ok");
             File.Delete(probe);
@@ -202,9 +245,13 @@ public static partial class BackupService
                 {
                     PruneMatchingBackups(dir, AutoBackupNameRegex(), settings.BackupRetentionCount, targetPath);
                 }
-                else if (reason is BackupReason.PreClear or BackupReason.PreRestore)
+                else if (reason == BackupReason.PreClear)
                 {
                     PruneMatchingBackups(dir, SafetyBackupNameRegex(), MaxSafetySnapshots, targetPath);
+                }
+                else if (reason == BackupReason.PreRestore)
+                {
+                    PruneMatchingBackups(dir, RestoreBackupNameRegex(), MaxRestoreSnapshots, targetPath);
                 }
                 else if (reason == BackupReason.PreCleanup)
                 {
@@ -238,14 +285,24 @@ public static partial class BackupService
 
         try
         {
-            if (new FileInfo(filePath).Length > MaxBackupFileBytes)
-                return new BackupLoadResult { Success = false, ErrorKey = "BackupErrInvalidFormat" };
-
-            var rawJson = File.ReadAllText(filePath, Encoding.UTF8);
+            // One handle for the size check and the read: the file cannot grow or be swapped in between.
+            string rawJson;
+            using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                if (fs.Length > MaxBackupFileBytes)
+                    return new BackupLoadResult { Success = false, ErrorKey = "BackupErrInvalidFormat" };
+                using var reader = new StreamReader(fs, Encoding.UTF8);
+                rawJson = reader.ReadToEnd();
+            }
             using var jsonDoc = JsonDocument.Parse(rawJson);
             var root = jsonDoc.RootElement;
 
             if (root.ValueKind != JsonValueKind.Object)
+                return new BackupLoadResult { Success = false, ErrorKey = "BackupErrInvalidFormat" };
+
+            // Two spellings of one name could verify one payload and restore another.
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (root.EnumerateObject().Any(p => !names.Add(p.Name)))
                 return new BackupLoadResult { Success = false, ErrorKey = "BackupErrInvalidFormat" };
 
             if (!TryGetPropertyIgnoreCase(root, "schemaVersion", out var verEl) || !verEl.TryGetInt32(out int schemaVer) || schemaVer < 1 || schemaVer > CurrentSchemaVersion)
@@ -263,7 +320,12 @@ public static partial class BackupService
                 return new BackupLoadResult { Success = false, ErrorKey = "BackupErrChecksumMismatch" };
 
             var doc = JsonSerializer.Deserialize<BackupDocument>(rawJson, JsonOptions);
-            if (doc?.Payload == null || (doc.Payload.Rules == null && doc.Payload.Settings == null))
+            if (doc == null)
+                return new BackupLoadResult { Success = false, ErrorKey = "BackupErrInvalidFormat" };
+            // Only what was verified is used, whatever the spelling of the names.
+            doc.ContentSha256 = computedHash;
+            doc.Payload = payloadEl.Deserialize<BackupPayload>(JsonOptions)!;
+            if (doc.Payload == null || (doc.Payload.Rules == null && doc.Payload.Settings == null))
                 return new BackupLoadResult { Success = false, ErrorKey = "BackupErrInvalidFormat" };
 
             if (!TryGetPropertyIgnoreCase(payloadEl, "rules", out var rulesEl) || rulesEl.ValueKind != JsonValueKind.Array)
@@ -538,7 +600,8 @@ public static partial class BackupService
         var prefix = reason switch
         {
             BackupReason.Auto => "gimbowall-auto",
-            BackupReason.PreClear or BackupReason.PreRestore => "gimbowall-safety",
+            BackupReason.PreClear => "gimbowall-safety",
+            BackupReason.PreRestore => "gimbowall-restore",
             BackupReason.PreCleanup => "gimbowall-cleanup",
             _ => "gimbowall-manual"
         };

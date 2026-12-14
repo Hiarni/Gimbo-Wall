@@ -16,11 +16,16 @@ public sealed class ServiceAuditFixesTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "GimboWallTests", Guid.NewGuid().ToString("N"));
 
-    public ServiceAuditFixesTests() => Directory.CreateDirectory(_dir);
+    public ServiceAuditFixesTests()
+    {
+        Directory.CreateDirectory(_dir);
+        BackupService.TrustedFolderOverride = _dir;
+    }
 
     public void Dispose()
     {
         BackupService.WrittenHashesPathOverride = null;
+        BackupService.TrustedFolderOverride = null;
         try { Directory.Delete(_dir, recursive: true); } catch { }
     }
 

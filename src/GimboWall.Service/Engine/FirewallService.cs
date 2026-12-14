@@ -329,7 +329,8 @@ public sealed class FirewallService : IDisposable
             {
                 // The default-deny failed at the enable (firewall service not ready at boot): try again. Under Group Policy
                 // the policy reads as unchanged or the retry does not take, so the protection is never claimed there.
-                if (due && RealFirewall.RestoreIfTampered(Mode == FirewallMode.Killswitch, out var nowBlocking) && nowBlocking)
+                // Nothing to restore after a shutdown handover (the default-deny persisted): claim it when it filters.
+                if (due && (RealFirewall.RestoreIfTampered(Mode == FirewallMode.Killswitch, out var nowBlocking) ? nowBlocking : RealFirewall.ClaimLiveDefaultDeny()))
                 {
                     Wfp.IsRealBlock = true;
                     // The rules provisioned at the enable may have failed along with the policy.
@@ -436,7 +437,8 @@ public sealed class FirewallService : IDisposable
         bool first;
         lock (_pendingLock) first = _pendingHolds.Add(key);
         // Decided while this event was on its way: a hold now would lay block rules over the fresh allow.
-        if (first && (Store.TryGet(ev.AppPath, out _) || TryGetSession(ev.AppPath, ev.ProcessId, out _)))
+        // Any instance on an allow-once counts too: the block rule of a hold would cut it as well.
+        if (first && (Store.TryGet(ev.AppPath, out _) || TryGetSession(ev.AppPath, ev.ProcessId, out _) || HasAllowOnceFor(ev.AppPath)))
         {
             lock (_pendingLock) _pendingHolds.Remove(key);
             return;
@@ -529,41 +531,47 @@ public sealed class FirewallService : IDisposable
         var key = SafeKey(appPath);
         // Pending until the session or rule is in place, so a block event meanwhile does not hold the app (see UpdateRule).
         lock (_pendingLock) _pendingHolds.Add(key);
-        var pid = PidIfSameProgram(appPath, ev?.ProcessId ?? 0);
-        if (verdict == Verdict.Allow) Wfp.ApplyAppRule(appPath, Verdict.Block, Verdict.Allow, pid);
-        else if (verdict == Verdict.Block) Wfp.BlockApp(appPath, pid);
-        if (verdict == Verdict.Allow)
+        // Released also when a rule write throws: a key left behind would never let the app be held again.
+        try
         {
-            lock (_sessionLock) _reappliedAllows[key] = DateTime.UtcNow;
-        }
-        if (!permanent)
-        {
+            var pid = PidIfSameProgram(appPath, ev?.ProcessId ?? 0);
+            if (verdict == Verdict.Allow) Wfp.ApplyAppRule(appPath, Verdict.Block, Verdict.Allow, pid);
+            else if (verdict == Verdict.Block) Wfp.BlockApp(appPath, pid);
+            if (verdict == Verdict.Allow)
+            {
+                lock (_sessionLock) _reappliedAllows[key] = DateTime.UtcNow;
+            }
+            if (!permanent)
+            {
+                lock (_sessionLock)
+                {
+                    _sessions[key] = (verdict, pid, DateTime.UtcNow.Add(SessionTtl));
+                    _onceAllowPids.Remove(key);
+                }
+                return;
+            }
             lock (_sessionLock)
             {
-                _sessions[key] = (verdict, pid, DateTime.UtcNow.Add(SessionTtl));
-                _onceAllowPids.Remove(key);
+                _sessions.Remove(key); _onceAllowPids.Remove(key);
+                _syncedRuleKeys[key] = appPath;
             }
+            ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
+            Store.Upsert(Rewrite(appPath) with
+            {
+                Verdict = verdict,
+                Direction = Direction.Both,
+                InboundVerdict = verdict,
+                OutboundVerdict = verdict,
+                PackageFamilyName = string.IsNullOrEmpty(pfn) ? null : pfn,
+                ExpiresUtc = null,
+                PreviousInboundVerdict = null,
+                PreviousOutboundVerdict = null
+            });
+        }
+        finally
+        {
             lock (_pendingLock) _pendingHolds.Remove(key);
-            return;
         }
-        lock (_sessionLock)
-        {
-            _sessions.Remove(key); _onceAllowPids.Remove(key);
-            _syncedRuleKeys[key] = appPath;
-        }
-        ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
-        Store.Upsert(Rewrite(appPath) with
-        {
-            Verdict = verdict,
-            Direction = Direction.Both,
-            InboundVerdict = verdict,
-            OutboundVerdict = verdict,
-            PackageFamilyName = string.IsNullOrEmpty(pfn) ? null : pfn,
-            ExpiresUtc = null,
-            PreviousInboundVerdict = null,
-            PreviousOutboundVerdict = null
-        });
-        lock (_pendingLock) _pendingHolds.Remove(key);
     }
 
     // A rewritten rule keeps what was learned about the program (created date, version, signer, file data),
@@ -593,24 +601,31 @@ public sealed class FirewallService : IDisposable
 
         var key = SafeKey(ev.AppPath);
         lock (_pendingLock) _pendingHolds.Add(key);
-        Wfp.ApplyAppRule(ev.AppPath, inVerdict, outVerdict, pid);
-        lock (_sessionLock)
+        // Released also when the rule write throws, like in UpdateRule.
+        try
         {
-            _reappliedAllows[key] = DateTime.UtcNow;
-            if (_sessions.TryGetValue(key, out var current) && current.Verdict == Verdict.Allow
-                && _onceAllowPids.TryGetValue(key, out var live) && live.Count > 0)
+            Wfp.ApplyAppRule(ev.AppPath, inVerdict, outVerdict, pid);
+            lock (_sessionLock)
             {
-                // Another instance already runs on a one-time allow: this one joins it instead of taking the rule over.
-                if (pid > 0) live.Add(pid);
-            }
-            else
-            {
-                // Without a process to watch, the time limit ends the session.
-                _sessions[key] = (Verdict.Allow, pid, pid > 0 ? DateTime.MaxValue : DateTime.UtcNow.Add(SessionTtl));
-                _onceAllowPids[key] = pid > 0 ? new HashSet<int> { pid } : new HashSet<int>();
+                _reappliedAllows[key] = DateTime.UtcNow;
+                if (_sessions.TryGetValue(key, out var current) && current.Verdict == Verdict.Allow
+                    && _onceAllowPids.TryGetValue(key, out var live) && live.Count > 0)
+                {
+                    // Another instance already runs on a one-time allow: this one joins it instead of taking the rule over.
+                    if (pid > 0) live.Add(pid);
+                }
+                else
+                {
+                    // Without a process to watch, the time limit ends the session.
+                    _sessions[key] = (Verdict.Allow, pid, pid > 0 ? DateTime.MaxValue : DateTime.UtcNow.Add(SessionTtl));
+                    _onceAllowPids[key] = pid > 0 ? new HashSet<int> { pid } : new HashSet<int>();
+                }
             }
         }
-        lock (_pendingLock) _pendingHolds.Remove(key);
+        finally
+        {
+            lock (_pendingLock) _pendingHolds.Remove(key);
+        }
         RememberOnceAllow(ev.AppPath);
         if (pid > 0) EndOnceAllowWhenExited(ev.AppPath, pid);
         // The process that asked is gone (its PID may run another program now), so its one-time allow ends.

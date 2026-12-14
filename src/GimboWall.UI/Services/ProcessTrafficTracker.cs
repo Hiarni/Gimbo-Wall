@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.IO;
 using System.Net;
 using System.Windows.Threading;
 using GimboWall.Common.Geo;
@@ -217,24 +216,7 @@ public sealed class ProcessTrafficTracker : IDisposable
         }
         catch { }
 
-        // 4. Fallback search by process filename across cached geos
-        try
-        {
-            var fileName = Path.GetFileName(appPath);
-            if (!string.IsNullOrEmpty(fileName))
-            {
-                foreach (var kvp in _appGeoCache)
-                {
-                    if (kvp.Key.EndsWith(fileName, StringComparison.OrdinalIgnoreCase) &&
-                        (kvp.Value.HasCountry || kvp.Value.Kind == GeoKind.Local))
-                    {
-                        return kvp.Value;
-                    }
-                }
-            }
-        }
-        catch { }
-
+        // No fallback by file name: another vendor's updater.exe would lend its country.
         return GeoResult.Unknown;
     }
 

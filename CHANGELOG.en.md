@@ -8,18 +8,18 @@
 
 ## 2.1.1
 
-- Sixth security review, every finding is fixed
+- Sixth and seventh security review, every finding is fixed
 - Protection stays on across restart, crash and handover to the service, and a failed enable is retried
 - Cleanup no longer removes rules for WebView2, Defender or unplugged drives
 
 <details>
-<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-32.svg" alt="32 bug fixes – Show list"></picture></summary>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-54.svg" alt="54 bug fixes – Show list"></picture></summary>
 
 <br>
 
 | Area | What is better now |
 |:--|:--|
-| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | A data folder created beforehand and held open by another program is still locked down |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | A data folder created beforehand and held open by another program is not used; Gimbo Wall starts only after Windows restarts |
 | <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | “Allow” is no longer lost when the program reconnects right at the click |
 | <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | A lost allow is applied again after 30 seconds |
 | <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | At shutdown the service hands protection over instead of switching it off; every boot starts protected |
@@ -51,6 +51,28 @@
 | <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | After “Update now” no icon is left in the notification area |
 | <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The changelog in Settings starts collapsed |
 | <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | An update from an old custom install folder points the service at the new files |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | A crafted backup can no longer pass as your own or restore other data than the checked data |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | A custom backup folder must be protected from normal programs, otherwise Gimbo Wall uses the default folder |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | Restoring no longer switches startup off |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | Snapshots before a restore no longer push out the one taken before “Delete all rules” |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | A failed rule restore shows the error instead of success |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | A slow backup to a network folder no longer holds up answering prompts |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Clicking the text of a notice no longer crashes the app |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | “Allow” in the connection log asks first and shows the path |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | When the pointer enters a prompt, “Allow” waits a moment, so a vanishing window cannot redirect the click |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Many automatic blocks at once open at most 3 notice windows |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | “Delete all rules” has a Cancel button again |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Holding the space bar switches only one rule |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Timed allows that end after tomorrow show the date |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | “Allow anyway” on the start page always acts on the program shown |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | The service hands over only at shutdown; uninstalling or stopping it restores the firewall |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | An old file with the original profiles is no longer applied by mistake |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | After a restart Gimbo Wall takes over a block still in place, so self-protection stays on |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Services updated by the setup also wait for the Windows Firewall |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Allows are repaired only in the blocked direction, not rewritten every 30 seconds |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | “Allow once” survives a second copy of the program |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Blocking an app no longer ends another app's WebView2 helpers with a similar name |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Log, statistics and warnings show file names and paths filtered; Shift plus a letter is no longer a hotkey; countries are no longer guessed from files with the same name |
 
 </details>
 

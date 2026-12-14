@@ -121,6 +121,9 @@ public sealed class AppRuleRow : INotifyPropertyChanged
         if (left <= TimeSpan.FromHours(1))
             return Strings.T("TempAllowMinutesLeft", Math.Max(1, (int)Math.Ceiling(left.TotalMinutes)));
         var local = end.ToLocalTime();
+        // Beyond tomorrow the time alone would read as today (e.g. a restored rule ending in years).
+        if (local.Date > nowUtc.ToLocalTime().Date.AddDays(1))
+            return Strings.T("TempAllowUntil", local.ToString("g", Views.LogStats.UiCulture));
         return local.TimeOfDay == TimeSpan.Zero
             ? Strings.T("TempAllowUntilMidnight")
             : Strings.T("TempAllowUntil", local.ToString("t", Views.LogStats.UiCulture));

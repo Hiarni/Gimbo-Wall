@@ -699,7 +699,7 @@ public partial class SettingsView : UserControl
     private async void ClearAllRules_Click(object sender, RoutedEventArgs e)
     {
         var parentWindow = Window.GetWindow(this);
-        var dlg = new ConfirmDialog(Strings.T("ClearAllRules"), Strings.T("ClearAllRulesConfirm"), iconType: ConfirmIconType.Trash) { Owner = parentWindow };
+        var dlg = new ConfirmDialog(Strings.T("ClearAllRules"), Strings.T("ClearAllRulesConfirm"), Strings.T("ClearAllRulesShort"), Strings.T("Cancel"), ConfirmIconType.Trash) { Owner = parentWindow };
         if (dlg.ShowDialog() == true)
         {
             if (parentWindow is MainWindow mw)

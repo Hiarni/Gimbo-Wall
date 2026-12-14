@@ -679,8 +679,9 @@ public partial class MainWindow : Window
     /// <summary>
     /// Work that rewrites every firewall rule (one COM call each) runs off the UI thread, like the enable;
     /// the switch and the mode box wait meanwhile. Jobs run one after another, and closing waits for the last.
+    /// False when the work threw (the error is logged).
     /// </summary>
-    private async Task RunRuleWorkAsync(string source, Action work)
+    private async Task<bool> RunRuleWorkAsync(string source, Action work)
     {
         _ruleJobs++;
         UpdateStatus();
@@ -688,10 +689,12 @@ public partial class MainWindow : Window
         {
             // Runs after the previous job whether it failed or not; that one logged its own error.
             await (_ruleWork = _ruleWork.ContinueWith(_ => work(), TaskScheduler.Default));
+            return true;
         }
         catch (Exception ex)
         {
             App.LogError(source, ex);
+            return false;
         }
         finally
         {
@@ -738,9 +741,12 @@ public partial class MainWindow : Window
         // Always snapshot the live state before applying any backup.
         if (!TryCreateSafetyBackup(BackupReason.PreRestore)) return false;
 
-        if (restoreRules && doc.Payload.Rules is { } rules)
+        if (restoreRules && doc.Payload.Rules is { } rules
+            && !await RunRuleWorkAsync("Restore", () => _svc.ReplaceAllRules(rules)))
         {
-            await RunRuleWorkAsync("Restore", () => _svc.ReplaceAllRules(rules));
+            ConfirmDialog.Show(this, "Gimbo Wall", Strings.T("RestoreRulesFailed"), Strings.T("Ok"), string.Empty, ConfirmIconType.Warning);
+            RefreshRules(SearchBox.Text); // some rules may already be replaced
+            return false;
         }
 
         if (restoreSettings && doc.Payload.Settings != null)
@@ -2613,18 +2619,25 @@ public partial class MainWindow : Window
             TodayAllowBtn.Visibility = e is { Direction: Direction.Outbound, AppPath.Length: > 0 } && RuleFor(e.AppPath)?.GetVerdictFor(Direction.Outbound) != Verdict.Allow
                 && !GimboWall.Service.Wfp.RealFirewall.IsSharedServiceHost(e.AppPath)
                 ? Visibility.Visible : Visibility.Collapsed;
+            // The click acts on the entry shown; when another program takes the button's place, a click meant for the old one must not land.
+            var shown = TodayAllowBtn.Visibility == Visibility.Visible ? e : null;
+            if (shown != null && !string.Equals((TodayAllowBtn.Tag as ConnectionLogEntry)?.AppPath, shown.AppPath, StringComparison.OrdinalIgnoreCase))
+                (_guardTodayAllow ??= PopupWindowHelper.CreateClickGuard(on => TodayAllowBtn.IsEnabled = on))();
+            TodayAllowBtn.Tag = shown;
             TodayStrip.Visibility = Visibility.Visible;
         }
         catch (Exception ex) { Debug.WriteLine($"UpdateTodayStrip: {ex.Message}"); }
         finally { _todayBusy = false; }
     }
 
-    private static string BlockedName(ConnectionLogEntry e) =>
+    internal static string BlockedName(ConnectionLogEntry e) =>
         string.IsNullOrWhiteSpace(e.DisplayName) ? Path.GetFileName(e.AppPath) : e.DisplayName;
+
+    private Action? _guardTodayAllow;
 
     private void TodayAllow_Click(object sender, RoutedEventArgs e)
     {
-        if (_lastBlocked is not { } last) return;
+        if (TodayAllowBtn.Tag is not ConnectionLogEntry last) return;
         if (!ConfirmAllowProgram(BlockedName(last), last.AppPath)) return;
         SetVerdictFor(last.AppPath, true);
         TodayAllowBtn.Visibility = Visibility.Collapsed;
@@ -3371,7 +3384,8 @@ public partial class MainWindow : Window
         if (e.Key == System.Windows.Input.Key.Space)
         {
             e.Handled = true;
-            ToggleRuleAndAdvanceSelection(grid);
+            // Held down, the key would toggle one rule after the other as the selection moves on.
+            if (!e.IsRepeat) ToggleRuleAndAdvanceSelection(grid);
         }
         else if (e.Key == System.Windows.Input.Key.Down)
         {

@@ -371,7 +371,7 @@ public partial class AppInfoToast : Window
         entry.ActionsPanel.Visibility = entry.PathBox.Visibility = hasPath ? Visibility.Visible : Visibility.Collapsed;
         if (hasPath)
         {
-            entry.PathLbl.Text = entry.AppPath;
+            entry.PathLbl.Text = GimboWall.Common.AppIdentity.ShowPath(entry.AppPath!);
             entry.CopyPathBtn.ToolTip = Strings.T("CopyPath");
         }
     }
@@ -733,7 +733,8 @@ public partial class AppInfoToast : Window
         while (child != null)
         {
             if (child is T target) return target;
-            child = VisualTreeHelper.GetParent(child);
+            // A click on bold text reports the Run, which is not a Visual.
+            child = child is Visual ? VisualTreeHelper.GetParent(child) : LogicalTreeHelper.GetParent(child);
         }
         return null;
     }

@@ -206,19 +206,23 @@ public static class RealFirewall
         try
         {
             lock (_originalInboundActions)
-            {
-                if (_originalInboundActions.Count > 0) return;
-                // After a handover the live policy is the previous owner's default-deny; its capture of the user's state is on disk.
-                if (DataFolderSecurity.IsHardened && TryLoadProfiles(OriginalProfilesPath, _originalInboundActions)) return;
-                CaptureProfiles(policy, _originalInboundActions);
-                if (DataFolderSecurity.IsHardened && !File.Exists(OriginalProfilesPath) && !IsOutboundBlocked(policy))
-                    SaveProfiles(OriginalProfilesPath, _originalInboundActions);
-            }
+                CaptureOriginalActions(policy, DataFolderSecurity.IsHardened ? OriginalProfilesPath : null, _originalInboundActions);
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"RealFirewall: could not capture the original firewall policy: {ex.Message}");
         }
+    }
+
+    internal static void CaptureOriginalActions(dynamic policy, string? savedPath, Dictionary<int, (int Inbound, bool Enabled)> into)
+    {
+        if (into.Count > 0) return;
+        // After a handover the live policy is the previous owner's default-deny; its capture of the user's state is on disk.
+        // With outbound open the user's own policy is live, so a file left behind (uninstall, failed restore) is stale.
+        bool blocked = IsOutboundBlocked(policy);
+        if (blocked && savedPath != null && TryLoadProfiles(savedPath, into)) return;
+        CaptureProfiles(policy, into);
+        if (savedPath != null && !blocked) SaveProfiles(savedPath, into);
     }
 
     private static string OriginalProfilesPath => Path.Combine(DataFolderSecurity.DataDirectory, "original-profiles.json");
@@ -296,6 +300,8 @@ public static class RealFirewall
             RemoveRule("GimboWall-Killswitch-BlockAll-In");
 
             var policy = GetFwPolicy();
+            // Read before the reset opens outbound: only while the default-deny is live can the saved file be the user's state.
+            bool useSaved = IsOutboundBlocked(policy);
 
             restored = RestoreProfilePolicy(
                 () =>
@@ -307,7 +313,7 @@ public static class RealFirewall
                     }
                     return ok;
                 },
-                () => ApplyRestoredActions(policy),
+                () => ApplyRestoredActions(policy, useSaved),
                 () => IsOutboundAllowed(policy));
 
             if (!restored)
@@ -388,14 +394,14 @@ public static class RealFirewall
     /// The inbound action and the on/off state are the ones the user had configured, so
     /// the machine goes back to the configuration it had before GimboWall touched it.
     /// </summary>
-    private static void ApplyRestoredActions(dynamic? policy)
+    private static void ApplyRestoredActions(dynamic? policy, bool useSaved)
     {
         if (policy == null) return;
 
         lock (_originalInboundActions)
         {
             // An owner that took over without enabling (or after a restart) still restores the user's state.
-            if (_originalInboundActions.Count == 0 && DataFolderSecurity.IsHardened) TryLoadProfiles(OriginalProfilesPath, _originalInboundActions);
+            if (_originalInboundActions.Count == 0 && useSaved && DataFolderSecurity.IsHardened) TryLoadProfiles(OriginalProfilesPath, _originalInboundActions);
             RestoreProfiles(policy, _originalInboundActions);
         }
     }
@@ -474,6 +480,20 @@ public static class RealFirewall
         EnsureCoreServicesAllowed();
         blocking = ApplyDefaultDenyPolicy();
         if (killswitch) SetKillswitch(true);
+        return true;
+    }
+
+    /// <summary>
+    /// True when the default-deny is already live and filtering, e.g. persisted by a shutdown handover while the
+    /// enable at boot could not reach the firewall; then puts the core rules in place and captures the user's state.
+    /// </summary>
+    internal static bool ClaimLiveDefaultDeny()
+    {
+        if (!IsAdmin || GetFwPolicy() is not { } policy) return false;
+        if (!IsOutboundBlocked(policy) || !IsFilterEffective(policy)) return false;
+        EnsureSelfAllowed();
+        EnsureCoreServicesAllowed();
+        CaptureOriginalActions(policy);
         return true;
     }
 

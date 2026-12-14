@@ -300,7 +300,7 @@ public static class ConnectionLogReader
 
         var appPath = Share(parts[3]);
         if (!DisplayNames.TryGetValue(appPath, out var displayName))
-            DisplayNames[appPath] = displayName = SafeFileName(appPath);
+            DisplayNames[appPath] = displayName = AppIdentity.DisplayFileName(appPath);
 
         entry = new ConnectionLogEntry
         {
@@ -343,11 +343,5 @@ public static class ConnectionLogReader
         if (DateTime.TryParse(text, CultureInfo.CurrentCulture, DateTimeStyles.None, out var current))
             return current;
         return DateTime.Now;
-    }
-
-    private static string SafeFileName(string path)
-    {
-        try { return Path.GetFileName(path); }
-        catch { return path; }
     }
 }

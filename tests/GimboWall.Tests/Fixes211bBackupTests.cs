@@ -1,0 +1,88 @@
+using System.Text.Json.Nodes;
+using GimboWall.Common.Backups;
+using GimboWall.Common.Models;
+using GimboWall.Common.Settings;
+
+namespace GimboWall.Tests;
+
+public sealed class Fixes211bBackupTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "GimboWallTests", Guid.NewGuid().ToString("N"));
+
+    public Fixes211bBackupTests()
+    {
+        Directory.CreateDirectory(_dir);
+        BackupService.WrittenHashesPathOverride = Path.Combine(_dir, "hashes.txt");
+    }
+
+    public void Dispose()
+    {
+        BackupService.WrittenHashesPathOverride = null;
+        BackupService.TrustedFolderOverride = null;
+        try { Directory.Delete(_dir, recursive: true); } catch { }
+    }
+
+    [Fact]
+    public void AFolderUsersCanChangeIsNeverUsedForBackups()
+    {
+        // %TEMP% belongs to the user: a junction planted there would redirect the elevated writes and deletes.
+        var settings = new AppSettings { BackupDirectory = _dir };
+        Assert.Equal(BackupService.DefaultBackupDirectory, BackupService.GetEffectiveDirectory(settings));
+
+        var live = new AppSettings();
+        live.ApplyRestoredPreferences(new AppSettings { BackupDirectory = _dir });
+        Assert.Equal("", live.BackupDirectory);
+    }
+
+    [Fact]
+    public void ABackupWithTwoSpellingsOfThePayloadIsRefused()
+    {
+        BackupService.TrustedFolderOverride = _dir;
+        var ours = BackupService.CreateBackup([new AppRule { AppPath = @"C:\Apps\Ours.exe" }], new AppSettings { BackupDirectory = _dir }, BackupReason.Manual, "1.0.0");
+        var node = JsonNode.Parse(File.ReadAllText(ours.FilePath!))!.AsObject();
+
+        // The known checksum and payload under the lower-case names, another payload under the names the serializer binds.
+        node["contentSha256"] = node["ContentSha256"]!.GetValue<string>();
+        node["payload"] = node["Payload"]!.DeepClone();
+        node["Payload"]!["Rules"]![0]!["AppPath"] = @"C:\Evil\Evil.exe";
+        File.WriteAllText(ours.FilePath!, node.ToJsonString());
+
+        Assert.Equal("BackupErrInvalidFormat", BackupService.LoadAndVerify(ours.FilePath!).ErrorKey);
+    }
+
+    [Fact]
+    public void ALowerCaseBackupRestoresExactlyTheVerifiedPayload()
+    {
+        const string payload = "{\"Rules\":[{\"AppPath\":\"C:\\\\Apps\\\\Verified.exe\"}]}";
+        var hash = BackupService.ComputeCanonicalElementSha256(System.Text.Json.JsonDocument.Parse(payload).RootElement);
+        var file = Path.Combine(_dir, "lower" + BackupService.FileExtension);
+        File.WriteAllText(file, "{\"schemaVersion\":1,\"contentSha256\":\"" + hash.ToUpperInvariant() + "\",\"payload\":" + payload + "}");
+
+        var load = BackupService.LoadAndVerify(file);
+
+        Assert.True(load.Success, load.ErrorKey);
+        Assert.Equal(@"C:\Apps\Verified.exe", Assert.Single(load.Document!.Payload.Rules!).AppPath);
+        Assert.Equal(hash, load.Document.ContentSha256);
+    }
+
+    [Fact]
+    public void RestoreSnapshotsHaveOwnSlots_AndNeverPushOutThePreClearSnapshot()
+    {
+        BackupService.TrustedFolderOverride = _dir;
+        var settings = new AppSettings { BackupDirectory = _dir };
+        var t0 = new DateTime(2026, 11, 12, 12, 0, 0, DateTimeKind.Utc);
+        Assert.True(BackupService.CreateBackup([new AppRule { AppPath = @"C:\Apps\Before.exe" }], settings, BackupReason.PreClear, "1.0.0", nowUtc: t0).Success);
+        // Written by an older version, where restores shared the "safety" slots.
+        var old = Path.Combine(_dir, "gimbowall-safety-20261101-120000.gwbackup");
+        Assert.True(BackupService.CreateBackup([new AppRule { AppPath = @"C:\Apps\Old.exe" }], settings, BackupReason.PreRestore, "1.0.0", explicitFilePath: old).Success);
+
+        for (int i = 1; i <= 5; i++)
+            Assert.True(BackupService.CreateBackup([new AppRule { AppPath = $@"C:\Apps\R{i}.exe" }], settings, BackupReason.PreRestore, "1.0.0", nowUtc: t0.AddMinutes(i)).Success);
+
+        Assert.Equal(2, Directory.GetFiles(_dir, "gimbowall-safety-*.gwbackup").Length);
+        Assert.Equal(BackupService.MaxRestoreSnapshots, Directory.GetFiles(_dir, "gimbowall-restore-*.gwbackup").Length);
+        var listed = BackupService.ListBackups(settings);
+        Assert.Contains(listed, b => b.Reason == BackupReason.PreClear);
+        Assert.Contains(listed, b => b.FilePath == old && b.Reason == BackupReason.PreRestore);
+    }
+}

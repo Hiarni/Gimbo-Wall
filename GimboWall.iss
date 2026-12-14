@@ -91,7 +91,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags
 ; engines read the setup as a dropper.
 Filename: "{app}\{#AppExeName}"; Parameters: "--register-startup"; Tasks: startup; Flags: runhidden; Check: not WasInstalled
 ; An update from an older custom folder: the optional service must run the new files, not the old ones.
-Filename: "{sys}\sc.exe"; Parameters: "config GimboWall binPath= ""\""{app}\GimboWall.Service.exe\"""""; Flags: runhidden; Check: GimboWallServiceExists
+; The dependency on the Windows Firewall service, like install.ps1 sets it, also reaches services installed before it.
+Filename: "{sys}\sc.exe"; Parameters: "config GimboWall binPath= ""\""{app}\GimboWall.Service.exe\"""" depend= MpsSvc"; Flags: runhidden; Check: GimboWallServiceExists
 ; The optional service was stopped for the update (PrepareToInstall); bring it back.
 Filename: "{sys}\sc.exe"; Parameters: "start GimboWall"; Flags: runhidden; Check: ServiceWasRunning
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall runascurrentuser

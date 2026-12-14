@@ -244,7 +244,8 @@ public sealed class AppSettings
         NotificationPosition = restored.NotificationPosition;
         NotificationMonitor = restored.NotificationMonitor;
         AutoCheckForUpdates = restored.AutoCheckForUpdates;
-        RunAtStartup = restored.RunAtStartup;
+        // Like FirewallEnabled: a backup may switch autostart on, never off (protection would be gone after the next logon).
+        if (restored.RunAtStartup) RunAtStartup = true;
         StartMinimized = restored.StartMinimized;
         MinimizeToTrayOnClose = restored.MinimizeToTrayOnClose;
         PlaySoundOnPrompt = restored.PlaySoundOnPrompt;
@@ -275,15 +276,14 @@ public sealed class AppSettings
         PreferredNetworkAdapterName = restored.PreferredNetworkAdapterName ?? "";
         NotificationsSortBy = restored.NotificationsSortBy;
 
-        // Keep existing custom backup folder if the restored one points to a missing drive/root.
+        // Keep the current folder if the restored one is missing or other accounts could change it.
         if (IsUntrustedPath(restored.BackupDirectory))
         {
             // Keep the current folder.
         }
         else if (!string.IsNullOrWhiteSpace(restored.BackupDirectory))
         {
-            var root = System.IO.Path.GetPathRoot(restored.BackupDirectory.Trim());
-            if (!string.IsNullOrEmpty(root) && Directory.Exists(root))
+            if (Backups.BackupService.IsProtectedFolder(restored.BackupDirectory.Trim()))
             {
                 BackupDirectory = restored.BackupDirectory.Trim();
             }

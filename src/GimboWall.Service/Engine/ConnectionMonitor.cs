@@ -75,7 +75,8 @@ public sealed class ConnectionMonitor : IDisposable
             // A helper the user blocked by its own rule (e.g. msedgewebview2.exe) stays blocked whatever host it names.
             var isHelper = !string.IsNullOrEmpty(rawPath) && !rawPath.Equals(ev.AppPath, StringComparison.OrdinalIgnoreCase)
                 && !(_svc.Store.TryGet(rawPath, out var helperRule) && helperRule.EffectiveOutboundVerdict == Verdict.Block);
-            if (_svc.Store.TryGet(ev.AppPath, out var r) && (r.EffectiveOutboundVerdict == Verdict.Allow || r.EffectiveInboundVerdict == Verdict.Allow))
+            // Only the blocked direction tells of a lost allow: drops the user blocked (inbound mDNS) must not rewrite the rules.
+            if (_svc.Store.TryGet(ev.AppPath, out var r) && r.GetVerdictFor(ev.Direction) == Verdict.Allow)
             {
                 // The shared helper only ever gets outbound: inbound would open it for every host app.
                 if (isHelper && r.EffectiveOutboundVerdict == Verdict.Allow)
@@ -234,7 +235,7 @@ public sealed class ConnectionMonitor : IDisposable
             if (existing.Verdict == Verdict.Block)
                 _svc.ReenforceBlock(path, pid);
             // Only a block event shows a lost allow; an open connection proves it works and would only rewrite the rules.
-            else if (direction != null)
+            else if (direction is { } d && existing.GetVerdictFor(d) == Verdict.Allow)
                 _svc.ReenforceAllow(path, pid);
             return true;
         }

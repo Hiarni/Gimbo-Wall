@@ -52,6 +52,7 @@ public class GlobalHotkeyServiceTests
     [InlineData(null)]
     [InlineData("Ctrl+Alt")]
     [InlineData("Alt+Shift+NotAKey")]
+    [InlineData("Shift+A")]
     public void IncompleteOrInvalidStringsAreRejected(string? value)
     {
         Assert.False(GlobalHotkeyService.TryParseHotkey(value, out _, out _));

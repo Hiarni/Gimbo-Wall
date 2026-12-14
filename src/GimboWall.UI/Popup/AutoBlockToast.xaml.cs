@@ -76,6 +76,8 @@ public partial class AutoBlockToast : Window
             if (Common.Settings.AppSettings.ShouldSuppressRegularFloatingAlert(App.Settings))
                 return;
             if (PopupWindowHelper.HasOpenPermissionPopup()) return;
+            // A burst of timeouts: the rest stays in the notifications list instead of a wall of windows.
+            if (_active.Count >= 3) return;
             var toast = new AutoBlockToast(ev, onUndo);
             _active.Add(toast);
             toast.Show();

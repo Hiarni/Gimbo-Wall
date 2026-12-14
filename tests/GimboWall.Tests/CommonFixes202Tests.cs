@@ -18,11 +18,13 @@ public sealed class CommonFixes202Tests : IDisposable
     {
         Directory.CreateDirectory(_dir);
         BackupService.WrittenHashesPathOverride = Path.Combine(_dir, "hashes.txt");
+        BackupService.TrustedFolderOverride = _dir;
     }
 
     public void Dispose()
     {
         BackupService.WrittenHashesPathOverride = null;
+        BackupService.TrustedFolderOverride = null;
         try { Directory.Delete(_dir, recursive: true); } catch { }
     }
 

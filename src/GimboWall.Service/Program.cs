@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.WindowsServices;
 using GimboWall.Service;
 using GimboWall.Common.IO;
 
@@ -12,6 +13,8 @@ if (!SecureLocation.IsSecure(Environment.ProcessPath ?? "")) return 1;
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddWindowsService(o => o.ServiceName = "GimboWall");
+// Replaces the lifetime registered above (the last registration wins), so the worker can tell a Windows shutdown from a stop.
+if (WindowsServiceHelpers.IsWindowsService()) builder.Services.AddSingleton<IHostLifetime, ShutdownLifetime>();
 builder.Services.AddHostedService<Worker>();
 var host = builder.Build();
 host.Run();

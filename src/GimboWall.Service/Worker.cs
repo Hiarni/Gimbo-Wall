@@ -4,6 +4,9 @@ using GimboWall.Common.Notifications;
 using GimboWall.Common.Settings;
 using GimboWall.Service.Engine;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.WindowsServices;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace GimboWall.Service;
 
@@ -111,13 +114,33 @@ public sealed class Worker : BackgroundService
 
     public override Task StopAsync(CancellationToken ct)
     {
-        // A shutdown stops the service too: a Disable there would start every boot unprotected. The handover keeps
-        // the default-deny, and the armed recovery task opens the machine if no engine takes over within minutes.
-        if (_fw.IsEnabled && AppSettings.Load().FirewallEnabled) _fw.HandOver();
+        // On a Windows shutdown a Disable would start every boot unprotected: the handover keeps the default-deny, and the
+        // armed recovery task opens the machine if no engine takes over within minutes. Any other stop (uninstall, sc stop) restores.
+        if (ShutdownLifetime.SystemShuttingDown && _fw.IsEnabled && AppSettings.Load().FirewallEnabled) _fw.HandOver();
         else if (!_fw.Disable())
         {
             Debug.WriteLine("Worker: the firewall policy could not be restored while stopping the service.");
         }
         return base.StopAsync(ct);
+    }
+}
+
+/// <summary>Service lifetime that records a Windows shutdown before the host stops the worker.</summary>
+internal sealed class ShutdownLifetime : WindowsServiceLifetime
+{
+    public static volatile bool SystemShuttingDown;
+
+    public ShutdownLifetime(IHostEnvironment environment, IHostApplicationLifetime applicationLifetime, ILoggerFactory loggerFactory,
+        IOptions<HostOptions> optionsAccessor, IOptions<WindowsServiceLifetimeOptions> windowsServiceOptionsAccessor)
+        : base(environment, applicationLifetime, loggerFactory, optionsAccessor, windowsServiceOptionsAccessor)
+    {
+        // Without SERVICE_ACCEPT_SHUTDOWN the SCM never calls OnShutdown.
+        CanShutdown = true;
+    }
+
+    protected override void OnShutdown()
+    {
+        SystemShuttingDown = true;
+        base.OnShutdown();
     }
 }

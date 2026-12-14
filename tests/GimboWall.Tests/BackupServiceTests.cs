@@ -17,11 +17,14 @@ public sealed class BackupServiceTests : IDisposable
         Directory.CreateDirectory(_tempDir);
         // The test folder is a custom one: rotation only counts backups whose checksum Gimbo Wall recorded.
         BackupService.WrittenHashesPathOverride = Path.Combine(_tempDir, "written-hashes.txt");
+        // Only administrators could create a protected folder; the tests run without those rights.
+        BackupService.TrustedFolderOverride = _tempDir;
     }
 
     public void Dispose()
     {
         BackupService.WrittenHashesPathOverride = null;
+        BackupService.TrustedFolderOverride = null;
         try
         {
             if (Directory.Exists(_tempDir))
@@ -206,12 +209,13 @@ public sealed class BackupServiceTests : IDisposable
     }
 
     [Fact]
-    public void ValidateWritableDirectory_CreatesNestedFolder_AndRejectsEmpty()
+    public void ValidateWritableDirectory_RefusesAFolderUsersCanChange_AndRejectsEmpty()
     {
+        // Under %TEMP%, which the user and every program of theirs can change.
         var nested = Path.Combine(_tempDir, "nested", "backups");
-        Assert.True(BackupService.ValidateWritableDirectory(nested, out var err1));
-        Assert.Null(err1);
-        Assert.True(Directory.Exists(nested));
+        Assert.False(BackupService.ValidateWritableDirectory(nested, out var err1));
+        Assert.Equal(Strings.T("BackupErrFolderNotProtected"), err1);
+        Assert.False(Directory.Exists(nested));
 
         Assert.False(BackupService.ValidateWritableDirectory("   ", out var err2));
         Assert.False(string.IsNullOrWhiteSpace(err2));
@@ -233,6 +237,7 @@ public sealed class BackupServiceTests : IDisposable
             Language = Lang.De,
             Theme = AppTheme.Light,
             FirewallEnabled = true,
+            RunAtStartup = true,
             FirewallMode = FirewallMode.BlockAll,
             BackupDirectory = _tempDir,
             AutoBackupFrequency = BackupFrequency.Weekly,
@@ -249,6 +254,7 @@ public sealed class BackupServiceTests : IDisposable
         Assert.Equal(Lang.De, live.Language);
         Assert.Equal(AppTheme.Light, live.Theme);
         Assert.Equal(FirewallMode.BlockAll, live.FirewallMode);
+        Assert.True(live.RunAtStartup);
         Assert.Equal(BackupFrequency.Weekly, live.AutoBackupFrequency);
         Assert.Equal(_tempDir, live.BackupDirectory);
         Assert.Equal(7, live.BackupRetentionCount);
@@ -306,10 +312,11 @@ public sealed class BackupServiceTests : IDisposable
     [Fact]
     public void ApplyRestoredPreferences_KeepsProtectionOn_AndIgnoresNetworkPaths()
     {
-        var live = new AppSettings { FirewallEnabled = true, CustomSoundPath = @"C:\Sounds\ding.wav", BackupDirectory = _tempDir };
+        var live = new AppSettings { FirewallEnabled = true, RunAtStartup = true, CustomSoundPath = @"C:\Sounds\ding.wav", BackupDirectory = _tempDir };
         var snapshot = new AppSettings
         {
             FirewallEnabled = false,
+            RunAtStartup = false,
             CustomSoundPath = @"\\attacker\share\ding.wav",
             BackupDirectory = @"\\attacker\share\backups"
         };
@@ -317,6 +324,7 @@ public sealed class BackupServiceTests : IDisposable
         live.ApplyRestoredPreferences(snapshot);
 
         Assert.True(live.FirewallEnabled);
+        Assert.True(live.RunAtStartup);
         Assert.Equal(@"C:\Sounds\ding.wav", live.CustomSoundPath);
         Assert.Equal(_tempDir, live.BackupDirectory);
     }

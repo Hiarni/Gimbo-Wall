@@ -46,7 +46,6 @@ public partial class PromptStackWindow : Window
         SourceInitialized += (_, _) => PopupWindowHelper.ApplyNoActivateChrome(this);
         Loaded += OnLoaded;
         PreviewKeyDown += OnPreviewKeyDown;
-        MouseEnter += (_, _) => _countdownPaused = true;
         MouseLeave += (_, _) => _countdownPaused = false;
         TopBar.MouseLeftButtonDown += (_, e) =>
         {
@@ -59,6 +58,8 @@ public partial class PromptStackWindow : Window
         _countdownTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _countdownTimer.Tick += (_, _) => TickCountdown();
         _guardAllowButtons = PopupWindowHelper.CreateClickGuard(SetAllowButtonsEnabled);
+        // A window that covered the card and vanished under the pointer must not turn the next click into "Allow".
+        MouseEnter += (_, _) => { _countdownPaused = true; _guardAllowButtons(); };
 
         if (IsPreview)
         {

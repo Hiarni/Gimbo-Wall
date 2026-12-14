@@ -173,7 +173,8 @@ public sealed class GlobalHotkeyService : IDisposable
             }
         }
 
-        return modifiers != 0 && hasKey;
+        // Shift alone would swallow capital letters system-wide.
+        return modifiers != 0 && modifiers != MOD_SHIFT && hasKey;
     }
 
     public static ModifierKeys GetModifier(Key key) => key switch

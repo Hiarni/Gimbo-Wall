@@ -155,17 +155,11 @@ public static class HostAppResolver
                 {
                     var cmd = GetCommandLine(p.Id);
                     if (string.IsNullOrEmpty(cmd)) continue;
-                    if (!string.IsNullOrEmpty(hostName) &&
-                        cmd.Contains(hostName, StringComparison.OrdinalIgnoreCase))
-                    {
+                    var named = (!string.IsNullOrEmpty(hostName) && NamesHost(cmd, hostName))
+                        || (!string.IsNullOrEmpty(pfn) && cmd.Contains(pfn, StringComparison.OrdinalIgnoreCase));
+                    // Like TryResolveHost: any command line can name any host, so only helpers the host started are killed.
+                    if (named && Ancestors(p.Id).Any(a => IsHostImage(ProcessIdentity.GetImagePath(a), hostAppPath, pfn)))
                         result.Add(p.Id);
-                        continue;
-                    }
-                    if (!string.IsNullOrEmpty(pfn) &&
-                        cmd.Contains(pfn, StringComparison.OrdinalIgnoreCase))
-                    {
-                        result.Add(p.Id);
-                    }
                 }
                 finally { p.Dispose(); }
             }
@@ -174,6 +168,15 @@ public static class HostAppResolver
 
         return result;
     }
+
+    /// <summary>The helper's --webview-exe-name is exactly this host: Teams.exe must not match ms-teams.exe.</summary>
+    internal static bool NamesHost(string commandLine, string hostName)
+        => WebViewExeName.Match(commandLine) is { Success: true } m
+            && Path.GetFileNameWithoutExtension(m.Groups[1].Value).Equals(Path.GetFileNameWithoutExtension(hostName), StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsHostImage(string? image, string hostAppPath, string? pfn)
+        => image != null && (image.Equals(hostAppPath, StringComparison.OrdinalIgnoreCase)
+            || (!string.IsNullOrEmpty(pfn) && PackagePath.TryGetFamilyName(image, out var fam) && fam.Equals(pfn, StringComparison.OrdinalIgnoreCase)));
 
     public static void TerminateHelpers(string hostAppPath)
     {

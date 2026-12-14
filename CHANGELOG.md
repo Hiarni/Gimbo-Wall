@@ -8,18 +8,18 @@
 
 ## 2.1.1
 
-- Sechste Sicherheitsprüfung, alle Funde sind behoben
+- Sechste und siebte Sicherheitsprüfung, alle Funde sind behoben
 - Der Schutz bleibt über Neustart, Absturz und Übergabe an den Dienst erhalten, und ein misslungenes Einschalten wird wiederholt
 - Aufräumen löscht keine Regeln für WebView2, Defender oder abgesteckte Laufwerke mehr
 
 <details>
-<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-32.svg" alt="32 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-54.svg" alt="54 Fehlerbehebungen – Liste anzeigen"></picture></summary>
 
 <br>
 
 | Bereich | Was jetzt besser ist |
 |:--|:--|
-| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Ein vorab angelegter Datenordner, den ein anderes Programm offen hält, wird trotzdem abgesichert |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Ein vorab angelegter Datenordner, den ein anderes Programm offen hält, wird nicht benutzt; Gimbo Wall startet erst nach einem Neustart von Windows |
 | <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | „Erlauben“ geht nicht mehr verloren, wenn das Programm genau beim Klicken erneut verbindet |
 | <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Eine verlorene Freigabe wird nach 30 Sekunden neu gesetzt |
 | <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Beim Herunterfahren übergibt der Dienst den Schutz, statt ihn abzuschalten; jeder Start beginnt geschützt |
@@ -51,6 +51,28 @@
 | <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Nach „Jetzt aktualisieren“ bleibt kein Symbol im Infobereich zurück |
 | <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Der Changelog in den Einstellungen ist beim Öffnen zugeklappt |
 | <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Ein Update aus einem alten, eigenen Installationsordner stellt den Dienst auf die neuen Dateien um |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Eine präparierte Sicherung kann sich nicht mehr als eigene ausgeben oder andere Daten einspielen als die geprüften |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Ein eigener Sicherungsordner muss vor normalen Programmen geschützt sein, sonst nimmt Gimbo Wall den Standardordner |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Wiederherstellen schaltet den Autostart nicht mehr aus |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Kopien vor dem Wiederherstellen verdrängen die Kopie vor „Alle Regeln löschen“ nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Ein misslungenes Wiederherstellen der Regeln meldet den Fehler statt Erfolg |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Eine langsame Sicherung im Netz hält das Beantworten von Abfragen nicht mehr auf |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Ein Klick auf den Text eines Hinweises bringt die App nicht mehr zum Absturz |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | „Erlauben“ im Verbindungsprotokoll fragt mit Pfad nach |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Fährt die Maus auf eine Abfrage, ist „Erlauben“ kurz gesperrt; ein verschwindendes Fenster kann den Klick nicht umleiten |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Viele automatische Sperren auf einmal öffnen höchstens 3 Hinweisfenster |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | „Alle Regeln löschen“ hat wieder einen Abbrechen-Knopf |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Die gedrückt gehaltene Leertaste schaltet nur noch eine Regel um |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Befristete Freigaben, die erst nach morgen enden, zeigen das Datum |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | „Doch erlauben“ auf der Startseite trifft immer das angezeigte Programm |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Der Dienst übergibt nur beim Herunterfahren; beim Deinstallieren oder Stoppen stellt er die Firewall wieder her |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Eine alte Datei mit den ursprünglichen Profilen wird nicht mehr falsch angewendet |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Nach einem Neustart übernimmt Gimbo Wall eine noch bestehende Sperre, der Selbstschutz bleibt an |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Auch per Setup aktualisierte Dienste warten auf die Windows-Firewall |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Freigaben werden nur in der gesperrten Richtung repariert, nicht alle 30 Sekunden neu geschrieben |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | „Einmal erlauben“ übersteht eine zweite Kopie des Programms |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Sperren einer App beendet keine fremden WebView2-Helfer mit ähnlichem Namen |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Protokoll, Statistik und Warnhinweise zeigen Dateinamen und Pfade gefiltert; Shift plus Buchstabe ist kein Tastenkürzel mehr; Länder werden nicht über gleichnamige Dateien geraten |
 
 </details>
 

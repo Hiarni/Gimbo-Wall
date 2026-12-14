@@ -571,7 +571,11 @@ public partial class ConnectionsLogView : UserControl
 
     private void SetVerdict(LogItem item)
     {
-        Main?.SetVerdictFor(item.AppPath, !IsAllowedNow(item));
+        if (Main is not { } main) return;
+        var allow = !IsAllowedNow(item);
+        // The name in the log is chosen by the program itself: same check as "Allow anyway" on the start page.
+        if (allow && !main.ConfirmAllowProgram(MainWindow.BlockedName(item.Entry), item.AppPath)) return;
+        main.SetVerdictFor(item.AppPath, allow);
         // After the main window has applied the change.
         Dispatcher.BeginInvoke(() => { if (_detail != null) ShowDetails(_detail); }, System.Windows.Threading.DispatcherPriority.Background);
     }

@@ -17,6 +17,8 @@ public sealed class BackupCoordinator : IDisposable
     private readonly AppSettings _settings;
     private readonly Func<string?> _versionProvider;
     private readonly object _gate = new();
+    // Rule changes schedule the debounce on the UI thread; _gate is held through slow folder I/O and must not block them.
+    private readonly object _timerGate = new();
     private readonly System.Threading.Timer _periodicTimer;
     private System.Threading.Timer? _debounceTimer;
     private bool _disposed;
@@ -93,7 +95,7 @@ public sealed class BackupCoordinator : IDisposable
 
     public void TriggerAutoCheckSoon()
     {
-        lock (_gate)
+        lock (_timerGate)
         {
             if (_disposed || !_settings.AutoBackupEnabled) return;
             _debounceTimer?.Dispose();
@@ -118,7 +120,7 @@ public sealed class BackupCoordinator : IDisposable
 
     private void ScheduleDebounceIfOnChange()
     {
-        lock (_gate)
+        lock (_timerGate)
         {
             if (_disposed || !_settings.AutoBackupEnabled) return;
             if (_settings.AutoBackupFrequency != BackupFrequency.OnChange) return;
@@ -187,6 +189,9 @@ public sealed class BackupCoordinator : IDisposable
             _fw.Store.Changed -= OnRuleStoreChanged;
             AppSettings.Saved -= OnSettingsSaved;
             _periodicTimer.Dispose();
+        }
+        lock (_timerGate)
+        {
             _debounceTimer?.Dispose();
             _debounceTimer = null;
         }
