@@ -126,11 +126,11 @@
                               Stroke="#00E5FF" StrokeThickness="1.5"
                               StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                               Width="9" Height="11" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="DownTitleLbl" Text="Descarga Actual" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="DownTitleLbl" Text="Download" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
                     <TextBlock x:Name="DownCurrentSpeedVal" Grid.Row="1" Text="0.0 B/s" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,2"/>
                     <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,2,0,0">
-                        <TextBlock x:Name="DownPeakLbl" Text="Pico (60s): " FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
+                        <TextBlock x:Name="DownPeakLbl" Text="Peak (60s): " FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
                         <TextBlock x:Name="DownPeakVal" Text="0.0 B/s" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
                     </StackPanel>
                 </Grid>
@@ -149,11 +149,11 @@
                               Stroke="#22C55E" StrokeThickness="1.5"
                               StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                               Width="9" Height="11" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="UpTitleLbl" Text="Subida Actual" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="UpTitleLbl" Text="Upload" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
                     <TextBlock x:Name="UpCurrentSpeedVal" Grid.Row="1" Text="0.0 B/s" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,2"/>
                     <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,2,0,0">
-                        <TextBlock x:Name="UpPeakLbl" Text="Pico (60s): " FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
+                        <TextBlock x:Name="UpPeakLbl" Text="Peak (60s): " FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
                         <TextBlock x:Name="UpPeakVal" Text="0.0 B/s" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
                     </StackPanel>
                 </Grid>
@@ -178,7 +178,7 @@
                                   Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.3"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                   Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center" Fill="Transparent"/>
-                            <TextBlock x:Name="AdapterHeaderLbl" Text="Adaptador Activo" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="AdapterHeaderLbl" Text="Active adapter" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
                         </StackPanel>
                         <Button x:Name="AdapterSwitchBtn" Grid.Column="1"
                                 Style="{StaticResource AdapterSwitchPillStyle}"
@@ -187,7 +187,7 @@
                                 Margin="6,0,0,0">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock x:Name="AdapterModeBadgeText"
-                                           Text="Automático"
+                                           Text="Automatic"
                                            FontSize="11"
                                            FontWeight="SemiBold"
                                            VerticalAlignment="Center"/>
@@ -210,9 +210,9 @@
                             </Button.ContextMenu>
                         </Button>
                     </Grid>
-                    <TextBlock x:Name="AdapterValueLbl" Grid.Row="1" Text="Conectado" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,2" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="AdapterValueLbl" Grid.Row="1" Text="None" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,2" TextTrimming="CharacterEllipsis"/>
                     <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,2,0,0">
-                        <TextBlock x:Name="AppsActiveLbl" Text="Transmitiendo: " FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
+                        <TextBlock x:Name="AppsActiveLbl" Text="Active Transmitting Apps: " FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
                         <TextBlock x:Name="AppsActiveCountVal" Text="0 apps" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
                     </StackPanel>
                 </Grid>
@@ -231,7 +231,7 @@
                               Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5"
                               StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                               Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center" Fill="Transparent"/>
-                        <TextBlock x:Name="SessionTitleLbl" Text="Transferencia en Sesión" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="SessionTitleLbl" Text="Session Transfer" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
                     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,6,0,2" VerticalAlignment="Center">
                         <Path Data="M 3.5 0 H 6.5 V 5.5 H 9.5 L 5 10 L 0.5 5.5 H 3.5 Z" Fill="#00E5FF" Width="9" Height="10" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,4,0"/>
@@ -240,7 +240,7 @@
                         <TextBlock x:Name="UpTotalVal" Text="0 B" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
                     <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,2,0,0">
-                        <TextBlock x:Name="DownAvgLbl" Text="Promedio: " FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
+                        <TextBlock x:Name="DownAvgLbl" Text="Average: " FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
                         <TextBlock x:Name="DownAvgVal" Text="0.0 B/s" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
                     </StackPanel>
                 </Grid>
@@ -263,7 +263,7 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <TextBlock x:Name="ChartTitleText" Text="Tráfico de Red en Vivo (60s)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="ChartTitleText" Text="Live Network Traffic (60s)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
 
                     <!-- Controls & Legend -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -283,16 +283,16 @@
 
                         <!-- Scale Ceiling Pill with explicit label and explanatory tooltip -->
                         <Border x:Name="ChartPeakPill" Background="{DynamicResource CardSecondaryBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="0,0,14,0" ToolTipService.InitialShowDelay="200">
-                            <TextBlock x:Name="ChartPeakRateText" Text="▲ Escala: 0 B/s" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                            <TextBlock x:Name="ChartPeakRateText" Text="▲ Scale: 0 B/s" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
                         </Border>
 
                         <!-- Legend Download -->
                         <Ellipse Width="8" Height="8" Fill="#00E5FF" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="LegendDownText" Text="Descarga" FontSize="11" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,14,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="LegendDownText" Text="Download" FontSize="11" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,14,0" VerticalAlignment="Center"/>
 
                         <!-- Legend Upload -->
                         <Ellipse Width="8" Height="8" Fill="#22C55E" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="LegendUpText" Text="Subida" FontSize="11" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="LegendUpText" Text="Upload" FontSize="11" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Grid>
 
@@ -326,8 +326,8 @@
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Path Data="M 7 1 L 2 8 L 6 8 L 5 14 L 11 6 L 7 6 Z" Fill="{DynamicResource AccentBrush}" Width="11" Height="13" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center"/>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="ConsumersTitle" Text="Procesos con Mayor Tráfico Activo" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-                            <TextBlock x:Name="ConsumersSubTitle" Text="Velocidad de subida y bajada en tiempo real por proceso" FontSize="11" Foreground="{DynamicResource SubTextBrush}" Margin="0,1,0,0"/>
+                            <TextBlock x:Name="ConsumersTitle" Text="Top Active Bandwidth Consumers" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                            <TextBlock x:Name="ConsumersSubTitle" Text="Ranked real-time upload and download throughput" FontSize="11" Foreground="{DynamicResource SubTextBrush}" Margin="0,1,0,0"/>
                         </StackPanel>
                     </StackPanel>
 
@@ -428,7 +428,7 @@
                                   Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.5"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                   Width="22" Height="22" Stretch="Uniform" HorizontalAlignment="Center" Margin="0,0,0,8" Fill="Transparent"/>
-                            <TextBlock x:Name="EmptyStateText" Text="No hay aplicaciones consumiendo tráfico en este momento" Foreground="{DynamicResource SubTextBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="EmptyStateText" Text="No active network transfers" Foreground="{DynamicResource SubTextBrush}" FontSize="12" HorizontalAlignment="Center"/>
                         </StackPanel>
                     </Border>
                 </Grid>

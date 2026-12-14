@@ -14,7 +14,9 @@ namespace GimboWall.UI.Views;
 /// <summary>Stacked bars of allowed and blocked events per hour or day.</summary>
 public sealed class TimelineChart : FrameworkElement
 {
-    public static readonly DependencyProperty BucketsProperty = Register(nameof(Buckets), typeof(IReadOnlyList<TimelineBucket>), null);
+    // New buckets under a resting mouse: the next move rebuilds the tooltip instead of keeping the old bar's numbers.
+    public static readonly DependencyProperty BucketsProperty = DependencyProperty.Register(nameof(Buckets), typeof(IReadOnlyList<TimelineBucket>), typeof(TimelineChart),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((TimelineChart)d)._hover = -1));
     public static readonly DependencyProperty HourlyProperty = Register(nameof(Hourly), typeof(bool), false);
     public static readonly DependencyProperty AllowedBrushProperty = Register(nameof(AllowedBrush), typeof(Brush), null);
     public static readonly DependencyProperty BlockedBrushProperty = Register(nameof(BlockedBrush), typeof(Brush), null);
@@ -42,6 +44,9 @@ public sealed class TimelineChart : FrameworkElement
     public static (DateTime From, DateTime To) RangeOf(TimelineBucket b, bool hourly) => (b.Start, hourly ? b.Start.AddHours(1) : b.Start.AddDays(1));
 
     private static bool HasEvents(TimelineBucket b) => b.Allowed + b.Blocked > 0;
+
+    /// <summary>Only a chart whose clicks are handled (statistics, not the rule dialog) invites a click.</summary>
+    private bool IsClickable(TimelineBucket b) => RangeClicked != null && HasEvents(b);
 
     private Rect Plot => new(LeftAxis, TopPad, Math.Max(0, ActualWidth - LeftAxis), Math.Max(0, ActualHeight - TopPad - BottomAxis));
 
@@ -125,7 +130,7 @@ public sealed class TimelineChart : FrameworkElement
         if (index == _hover) return;
         _hover = index;
         if (index >= 0) _tip.Content = Tip(buckets![index]);
-        Cursor = index >= 0 && HasEvents(buckets![index]) ? System.Windows.Input.Cursors.Hand : null;
+        Cursor = index >= 0 && IsClickable(buckets![index]) ? System.Windows.Input.Cursors.Hand : null;
         InvalidateVisual();
     }
 
@@ -151,6 +156,6 @@ public sealed class TimelineChart : FrameworkElement
             ? $"{b.Start.ToString("HH:mm", LogStats.UiCulture)}–{b.Start.AddHours(1).ToString("HH:mm", LogStats.UiCulture)}"
             : b.Start.ToString("D", LogStats.UiCulture);
         var tip = $"{when}\n{Strings.T("StatsTimelineTip", b.Allowed, b.Blocked)}";
-        return HasEvents(b) ? $"{tip}\n{Strings.T("StatsTimelineClick")}" : tip;
+        return IsClickable(b) ? $"{tip}\n{Strings.T("StatsTimelineClick")}" : tip;
     }
 }

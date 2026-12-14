@@ -46,6 +46,8 @@ public static class Strings
         ["AllowAlways"] = ("Always allow", "Immer erlauben"),
         ["NotifFirewallRestoredTitle"] = ("Firewall protection restored", "Firewall-Schutz wiederhergestellt"),
         ["NotifFirewallRestoredDesc"] = ("Windows Firewall was switched to \"allow outbound\" from outside. Gimbo Wall has restored the protection.", "Die Windows-Firewall wurde von außen auf „ausgehend erlauben“ gestellt. Gimbo Wall hat den Schutz wiederhergestellt."),
+        ["NotifRulesNotSavedTitle"] = ("Rules not saved", "Regeln nicht gespeichert"),
+        ["NotifRulesNotSavedDesc"] = ("A rule change could not be saved and will be lost at the next start. Check the free space and the folder %ProgramData%\\GimboWall.", "Eine Regeländerung konnte nicht gespeichert werden und geht beim nächsten Start verloren. Prüfe den freien Speicher und den Ordner %ProgramData%\\GimboWall."),
         ["NotifForeignRuleTitle"] = ("New allow rule outside Gimbo Wall", "Neue Freigabe außerhalb von Gimbo Wall"),
         ["NotifForeignRuleDesc"] = ("New allow rule outside Gimbo Wall: {0} (rule \"{1}\"). It bypasses your decisions.", "Neue Freigabe außerhalb von Gimbo Wall: {0} (Regel „{1}“). Sie umgeht deine Entscheidungen."),
         ["NotifAnyProgram"] = ("all programs", "alle Programme"),

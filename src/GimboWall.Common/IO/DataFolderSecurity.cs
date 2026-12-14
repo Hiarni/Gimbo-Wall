@@ -35,7 +35,7 @@ public static class DataFolderSecurity
 
             // A folder planted by another account may deny administrators every right but
             // the one to take ownership, which needs this privilege.
-            EnableTakeOwnershipPrivilege();
+            EnablePrivilege("SeTakeOwnershipPrivilege");
 
             var info = new DirectoryInfo(root);
             // A planted junction would redirect the changes below to its target.
@@ -128,12 +128,13 @@ public static class DataFolderSecurity
             sec.RemoveAccessRuleSpecific(rule);
     }
 
-    private static void EnableTakeOwnershipPrivilege()
+    /// <summary>Turns on a privilege the process token holds but has disabled (e.g. "SeSecurityPrivilege"). Silent when it is missing.</summary>
+    public static void EnablePrivilege(string name)
     {
         if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out var token)) return;
         try
         {
-            if (!LookupPrivilegeValue(null, "SeTakeOwnershipPrivilege", out var luid)) return;
+            if (!LookupPrivilegeValue(null, name, out var luid)) return;
             var tp = new TOKEN_PRIVILEGES { PrivilegeCount = 1, Luid = luid, Attributes = SE_PRIVILEGE_ENABLED };
             AdjustTokenPrivileges(token, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
         }

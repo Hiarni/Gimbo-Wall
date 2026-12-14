@@ -6,6 +6,50 @@
 
 # Changelog
 
+## 2.0.0
+
+- Security review of the whole program, every finding is fixed
+- Programs without admin rights can no longer stop Gimbo Wall from starting, fool the service or plant backups
+- The tray now shows protection exactly like the main window, also when Windows does not enforce the block
+- New notification when rules could not be saved
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-27.svg" alt="27 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Autostart-0EA5E9?style=flat-square" alt="Autostart"></picture> | A program without admin rights could stop Gimbo Wall from starting by taking its instance name first |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Programs with "&" or "'" in their path stayed silently blocked after "Always allow" because the path was read wrongly |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The tray menu and icon showed "Protection active" even when Windows did not enforce the block (e.g. by Group Policy) |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The switch in the tray menu bypassed the main window's checks: no warning on errors, wrong state while the service protects |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | "Always allow all" also allowed a second card that was off screen |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | The big server name on the prompt card is only shown when it really belongs to the IP; a foreign server could call itself e.g. "update.microsoft.com" |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | A faked WebView2 start parameter could unlock an explicitly blocked Edge |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Closing the app while the service runs left the PC unprotected for up to 5 seconds |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | A foreign program could make the service believe the app was running, so it did not protect |
+| <picture><img src="https://img.shields.io/badge/Autostart-0EA5E9?style=flat-square" alt="Autostart"></picture> | The autostart fallback put its task file into the writable temp folder; now it uses the protected data folder |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | Planted backups in a custom backup folder no longer show in the list and no longer push out real ones |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | When rules could not be saved, the change was silently lost at the next start; now there is a notification |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Removing a rule uses its original path so the Windows rule reliably goes with it |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | "Allow" in the connection log also appeared for inbound connections, where it did nothing |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Clicking a ranking in the statistics dropped period and filter and showed thousands of entries |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Store apps lost "Last active" and their 7-day activity after every update |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The statistics kept recalculating every 5 seconds in the tray; the connection search stuttered with a large log |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The connection log reloads when reopened on the next day |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The rule dialog sometimes read the whole log in the foreground when opening |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The 7-day chart in the rule dialog promised a click that did nothing; its tooltip showed stale numbers |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Dates now follow Gimbo Wall's language everywhere instead of the Windows region |
+| <picture><img src="https://img.shields.io/badge/Log-F59E0B?style=flat-square" alt="Log"></picture> | Leftover temp files in the data folder are cleaned up at start again |
+| <picture><img src="https://img.shields.io/badge/Log-F59E0B?style=flat-square" alt="Log"></picture> | The history after a start counted allowed connections as "last blocked" |
+| <picture><img src="https://img.shields.io/badge/Log-F59E0B?style=flat-square" alt="Log"></picture> | Failed server name lookups stayed empty until restart, many lookups at once timed out |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | A Windows "Filtering Platform Connection" audit you turned on yourself was always turned off on exit |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | The prompt sound could be garbled because its memory was released too early |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | About 1,000 lines of dead or duplicate code removed, including leftovers of CyberWall and the Spanish interface |
+
+</details>
+
 ## 1.4.2
 
 - New "Program update" group under Settings → System: installed version, time of the last check, "Check Now" and, when an update is out, "Update now" with what's new

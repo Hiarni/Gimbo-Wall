@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Net;
-using System.Runtime.InteropServices;
 using GimboWall.Common.Models;
 using GimboWall.Service.Wfp;
 
@@ -73,7 +71,9 @@ public sealed class ConnectionMonitor : IDisposable
             // This is the only place WebView2 gets allowed: a helper of a host app that is not allowed stays blocked.
             // shortcut: Windows Firewall rules work per EXE and the WebView2 runtime is shared, so once one host app
             // is allowed the runtime gets through for every host app until the next start; upgrade with per-process WFP filters.
-            var isHelper = !string.IsNullOrEmpty(rawPath) && !rawPath.Equals(ev.AppPath, StringComparison.OrdinalIgnoreCase);
+            // A helper the user blocked by its own rule (e.g. msedge.exe) stays blocked whatever host it names.
+            var isHelper = !string.IsNullOrEmpty(rawPath) && !rawPath.Equals(ev.AppPath, StringComparison.OrdinalIgnoreCase)
+                && !(_svc.Store.TryGet(rawPath, out var helperRule) && helperRule.EffectiveOutboundVerdict == Verdict.Block);
             if (_svc.Store.TryGet(ev.AppPath, out var r) && (r.EffectiveOutboundVerdict == Verdict.Allow || r.EffectiveInboundVerdict == Verdict.Allow))
             {
                 // The shared helper only ever gets outbound: inbound would open it for every host app.
@@ -266,80 +266,16 @@ public sealed class ConnectionMonitor : IDisposable
     {
         var list = new List<(int, string, int, int)>();
         listening = [];
-        CollectTcp4(list, listening);
-        CollectTcp6(list, listening);
+        foreach (var v6 in new[] { false, true })
+        {
+            foreach (var c in ProcessIdentity.ReadTcpConnections(v6))
+            {
+                if (c.State == ProcessIdentity.TcpStateListen) listening.Add((c.Pid, c.LocalPort));
+                else if ((c.State is ProcessIdentity.TcpStateSynSent or ProcessIdentity.TcpStateEstablished) && c.HasRemote)
+                    list.Add((c.Pid, c.Remote.ToString(), c.RemotePort, c.LocalPort));
+            }
+        }
         return list;
-    }
-
-    private static int NetworkPort(uint raw) => (int)((raw >> 8) | ((raw & 0xFF) << 8));
-
-    private static void CollectTcp4(List<(int, string, int, int)> list, HashSet<(int, int)> listening)
-    {
-        nint table = 0;
-        try
-        {
-            int size = 0;
-            GetExtendedTcpTable(nint.Zero, ref size, false, 2, 5, 0);
-            if (size <= 0) return;
-            table = Marshal.AllocHGlobal(size);
-            if (GetExtendedTcpTable(table, ref size, false, 2, 5, 0) != 0) return;
-            int count = Marshal.ReadInt32(table);
-            nint row = table + 4;
-            int rowSize = Marshal.SizeOf<MIB_TCPROW_OWNER_PID>();
-            for (int i = 0; i < count; i++)
-            {
-                var r = Marshal.PtrToStructure<MIB_TCPROW_OWNER_PID>(row + i * rowSize);
-                // 2 = LISTEN, 3 = SYN_SENT, 5 = ESTABLISHED
-                if (r.state == 2) listening.Add(((int)r.owningPid, NetworkPort(r.localPort)));
-                else if ((r.state is 3 or 5) && r.remoteAddr != 0)
-                {
-                    var ip = new IPAddress(BitConverter.GetBytes(r.remoteAddr));
-                    list.Add(((int)r.owningPid, ip.ToString(), NetworkPort(r.remotePort), NetworkPort(r.localPort)));
-                }
-            }
-        }
-        finally { if (table != 0) Marshal.FreeHGlobal(table); }
-    }
-
-    private static void CollectTcp6(List<(int, string, int, int)> list, HashSet<(int, int)> listening)
-    {
-        nint table = 0;
-        try
-        {
-            int size = 0;
-            GetExtendedTcpTable(nint.Zero, ref size, false, 23, 5, 0);
-            if (size <= 0) return;
-            table = Marshal.AllocHGlobal(size);
-            if (GetExtendedTcpTable(table, ref size, false, 23, 5, 0) != 0) return;
-            int count = Marshal.ReadInt32(table);
-            nint row = table + 4;
-            int rowSize = Marshal.SizeOf<MIB_TCP6ROW_OWNER_PID>();
-            for (int i = 0; i < count; i++)
-            {
-                var r = Marshal.PtrToStructure<MIB_TCP6ROW_OWNER_PID>(row + i * rowSize);
-                if (r.state == 2) listening.Add(((int)r.owningPid, NetworkPort(r.localPort)));
-                if (r.remoteAddr == null || r.state is not (3 or 5)) continue;
-                var ip = new IPAddress(r.remoteAddr);
-                list.Add(((int)r.owningPid, ip.ToString(), NetworkPort(r.remotePort), NetworkPort(r.localPort)));
-            }
-        }
-        catch (Exception ex) { Debug.WriteLine(ex); }
-        finally { if (table != 0) Marshal.FreeHGlobal(table); }
-    }
-
-    [DllImport("iphlpapi.dll")] static extern uint GetExtendedTcpTable(nint pTable, ref int pdwSize, bool sort, int family, int tableClass, int reserved);
-    [StructLayout(LayoutKind.Sequential)] struct MIB_TCPROW_OWNER_PID { public uint state; public uint localAddr; public uint localPort; public uint remoteAddr; public uint remotePort; public uint owningPid; }
-    [StructLayout(LayoutKind.Sequential)]
-    struct MIB_TCP6ROW_OWNER_PID
-    {
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] localAddr;
-        public uint localScopeId;
-        public uint localPort;
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] remoteAddr;
-        public uint remoteScopeId;
-        public uint remotePort;
-        public uint state;
-        public uint owningPid;
     }
 
     public void Dispose()

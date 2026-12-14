@@ -30,7 +30,6 @@ public sealed class ConnectivityService
     private static readonly long NicRefreshIntervalTicks = Stopwatch.Frequency * 120;
 
     public bool IsOnline => _isOnline;
-    public bool HasCheckedAtLeastOnce => _hasCheckedAtLeastOnce;
 
     public event Action<bool>? ConnectivityChanged;
 

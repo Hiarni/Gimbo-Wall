@@ -1,4 +1,5 @@
 using System.Globalization;
+using GimboWall.Common;
 using GimboWall.Common.Geo;
 using GimboWall.Common.I18n;
 using GimboWall.Common.Models;
@@ -50,6 +51,17 @@ public sealed class LogSummary
 /// <summary>Pure aggregation of the connection log for the statistics and the connections list; no WPF.</summary>
 public static class LogStats
 {
+    /// <summary>
+    /// Identity of a program across updates: a Store/MSIX app by its package family (its versioned folder
+    /// changes, the rule keeps the old path, see RuleStore.TryGet), anything else by its path.
+    /// </summary>
+    public static string ProgramKey(string path) =>
+        // The cheap check skips the full-path work for the many non-package entries of the log.
+        path.Contains("Apps\\", StringComparison.OrdinalIgnoreCase) && PackagePath.TryGetFamilyName(path, out var family) ? family : path;
+
+    public static bool SameApp(string a, string b) =>
+        a.Equals(b, StringComparison.OrdinalIgnoreCase) || ProgramKey(a).Equals(ProgramKey(b), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Start of a period. Periods are whole hours or days, so they line up with the timeline bars.</summary>
     public static DateTime Cutoff(StatPeriod period, DateTime now) => period switch
     {
@@ -227,7 +239,7 @@ public static class LogStats
         IReadOnlyList<ConnectionLogEntry> entries, string appPath, DateTime now)
     {
         var cutoff = Cutoff(StatPeriod.Last7Days, now);
-        var mine = entries.Where(e => e.Timestamp >= cutoff && e.AppPath.Equals(appPath, StringComparison.OrdinalIgnoreCase)).ToList();
+        var mine = entries.Where(e => e.Timestamp >= cutoff && SameApp(e.AppPath, appPath)).ToList();
         var (days, _) = Timeline(mine, StatPeriod.Last7Days, now);
         return (days, days.Sum(d => d.Allowed + d.Blocked), days.Sum(d => d.Blocked), mine.MaxBy(e => e.Timestamp));
     }

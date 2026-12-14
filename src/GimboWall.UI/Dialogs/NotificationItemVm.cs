@@ -30,7 +30,6 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
     public bool IsInternetRestored => Kind == AppNotificationKind.InternetRestored;
     public bool IsProtectionOff => Kind == AppNotificationKind.ProtectionOff;
     public bool IsUpdate => Kind == AppNotificationKind.UpdateAvailable;
-    public bool IsAppInfo => Kind is AppNotificationKind.AppVersionChanged or AppNotificationKind.AppExecutableChanged;
 
     public string Title
     {
@@ -183,6 +182,9 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
                 Strings.T("NotifForeignRuleDesc",
                     string.IsNullOrWhiteSpace(n.AppPath) ? Strings.T("NotifAnyProgram") : System.IO.Path.GetFileName(n.AppPath),
                     n.AppName ?? "")),
+            AppNotificationKind.RulesNotSaved => (
+                Strings.T("NotifRulesNotSavedTitle"),
+                Strings.T("NotifRulesNotSavedDesc")),
             AppNotificationKind.StartupTaskRemoved => (
                 Strings.T("UnsafeStartupTaskRemovedTitle"),
                 Strings.T("UnsafeStartupLocation")),
@@ -235,7 +237,7 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
         if (delta.TotalHours < 1) return Strings.T("NotifMinutesAgo", Math.Max(1, (int)delta.TotalMinutes));
         if (delta.TotalDays < 1) return Strings.T("NotifHoursAgo", Math.Max(1, (int)delta.TotalHours));
         if (delta.TotalDays < 7) return Strings.T("NotifDaysAgo", Math.Max(1, (int)delta.TotalDays));
-        return local.ToString("g");
+        return local.ToString("g", Views.LogStats.UiCulture);
     }
 
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)

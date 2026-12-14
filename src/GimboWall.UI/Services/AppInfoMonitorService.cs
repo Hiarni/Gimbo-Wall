@@ -314,7 +314,7 @@ public sealed class AppInfoMonitorService
 
         if (hash != null)
         {
-            PathToIconConverter.UpdateCache(appPath, icon, hash, notify: changed);
+            PathToIconConverter.UpdateCache(appPath, icon, notify: changed);
         }
 
         return (icon, hash, changed);

@@ -108,7 +108,7 @@ public sealed class AppRuleRow : INotifyPropertyChanged
         if (ago < TimeSpan.FromHours(1)) return Strings.T("NotifMinutesAgo", (int)ago.TotalMinutes);
         if (ago < TimeSpan.FromDays(1)) return Strings.T("NotifHoursAgo", (int)ago.TotalHours);
         if (ago < TimeSpan.FromDays(7)) return Strings.T("NotifDaysAgo", (int)ago.TotalDays);
-        return last.ToLocalTime().ToString("d");
+        return last.ToLocalTime().ToString("d", Views.LogStats.UiCulture);
     }
 
     internal static string FormatExpiry(DateTime? expiresUtc, DateTime nowUtc)
@@ -120,7 +120,7 @@ public sealed class AppRuleRow : INotifyPropertyChanged
         var local = end.ToLocalTime();
         return local.TimeOfDay == TimeSpan.Zero
             ? Strings.T("TempAllowUntilMidnight")
-            : Strings.T("TempAllowUntil", local.ToString("t"));
+            : Strings.T("TempAllowUntil", local.ToString("t", Views.LogStats.UiCulture));
     }
 
     public bool HasCountry => Geo.HasCountry;

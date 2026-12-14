@@ -71,18 +71,6 @@ public sealed class NotificationStore
         return item;
     }
 
-    public void MarkRead(Guid id)
-    {
-        lock (_lock)
-        {
-            var n = _items.FirstOrDefault(i => i.Id == id);
-            if (n == null || n.Read) return;
-            n.Read = true;
-            Save();
-        }
-        Changed?.Invoke();
-    }
-
     public void MarkAllRead()
     {
         lock (_lock)

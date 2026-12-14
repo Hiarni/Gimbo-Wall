@@ -1,4 +1,5 @@
 using GimboWall.Common.Models;
+using GimboWall.UI.Views;
 
 namespace GimboWall.UI;
 
@@ -11,12 +12,12 @@ public partial class MainWindow
     /// <summary>The short "Copied: …" note the rule list shows.</summary>
     public void ShowCopied(string text) => ShowCopyFeedback(text);
 
-    /// <summary>Connections tab filtered to an address.</summary>
-    public void ShowConnectionsTo(string address)
+    /// <summary>Connections tab filtered to an address, optionally to a period and a verdict.</summary>
+    public void ShowConnectionsTo(string address, StatPeriod period = StatPeriod.AllTime, Verdict? verdict = null)
     {
         ShowMainWindow();
         SelectTab(MainTab.ConnectionsLog);
-        ConnectionsLogTabContent.ShowFor(null, address);
+        ConnectionsLogTabContent.ShowFor(null, address, period, verdict);
     }
 
     /// <summary>Connections tab filtered to a time window (start inclusive, end exclusive) and optionally a verdict.</summary>

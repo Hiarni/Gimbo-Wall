@@ -11,7 +11,6 @@
         FontFamily="Segoe UI Variable Text, Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, sans-serif">
     <Window.Resources>
         <conv:PathToIconConverter x:Key="PathToIconConverter"/>
-        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
 
         <!-- Custom Dark Themed ComboBox Style -->
         <ControlTemplate x:Key="ComboBoxToggleButton" TargetType="ToggleButton">
@@ -140,74 +139,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-
-        <!-- Primary Button Style -->
-        <Style x:Key="PrimaryButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource AccentFgBrush}"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" SnapsToDevicePixels="True" RenderTransformOrigin="0.5,0.5">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.92"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.8"/>
-                                <Setter TargetName="Bd" Property="RenderTransform">
-                                    <Setter.Value>
-                                        <ScaleTransform ScaleX="0.96" ScaleY="0.96"/>
-                                    </Setter.Value>
-                                </Setter>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Secondary Button Style -->
-        <Style x:Key="SecondaryButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" SnapsToDevicePixels="True" RenderTransformOrigin="0.5,0.5">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectionBgBrush}"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderLightBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardSecondaryBrush}"/>
-                                <Setter TargetName="Bd" Property="RenderTransform">
-                                    <Setter.Value>
-                                        <ScaleTransform ScaleX="0.96" ScaleY="0.96"/>
-                                    </Setter.Value>
-                                </Setter>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </Window.Resources>
 
     <Border Margin="5" CornerRadius="12">
@@ -241,8 +172,8 @@
                                 <Path Data="M 12 4 L 14 6 L 6 14 L 4 14 L 4 12 L 12 4 Z M 13 3 L 15 5 L 14.5 5.5 L 12.5 3.5 Z" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.3" Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Fill="Transparent"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock x:Name="DialogTitleLbl" Text="Editar Regla de Firewall" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
-                                <TextBlock x:Name="DialogSubtitleLbl" Text="Configura permisos de red entrantes y salientes" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,1,0,0"/>
+                                <TextBlock x:Name="DialogTitleLbl" Text="Edit Rule" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
+                                <TextBlock x:Name="DialogSubtitleLbl" Text="Configure inbound and outbound network permissions" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,1,0,0"/>
                             </StackPanel>
                         </StackPanel>
 
@@ -275,7 +206,7 @@
                             <Border Grid.Column="2" x:Name="CountryBadge" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="6,3" VerticalAlignment="Center" HorizontalAlignment="Right">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <ctrl:CountryFlagMark x:Name="CountryFlag" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="CountryNameLbl" Text="País" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" MaxWidth="110" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock x:Name="CountryNameLbl" Text="Country" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" MaxWidth="110" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -295,9 +226,9 @@
                                         <Border Width="18" Height="18" CornerRadius="4" Background="#26A855F7" BorderBrush="#55A855F7" BorderThickness="1" Margin="0,0,6,0" VerticalAlignment="Center">
                                             <Path Data="M 5 1.5 L 5 11 M 5 11 L 1.6 6.7 M 5 11 L 8.4 6.7" Stroke="#A855F7" StrokeThickness="1.5" Width="8" Height="9" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Border>
-                                        <TextBlock x:Name="IncomingTitleLbl" Text="Tráfico entrante" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="IncomingTitleLbl" Text="Incoming traffic" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
                                     </StackPanel>
-                                    <TextBlock x:Name="IncomingDescLbl" Text="Conexiones que recibe este programa desde redes externas" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="IncomingDescLbl" Text="Connections received from external networks to this program" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <ComboBox x:Name="IncomingBox" Grid.Column="1" Height="34" Style="{StaticResource ModernComboBox}" VerticalAlignment="Center"/>
                             </Grid>
@@ -315,9 +246,9 @@
                                         <Border Width="18" Height="18" CornerRadius="4" Background="{DynamicResource AccentGlowBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" Margin="0,0,6,0" VerticalAlignment="Center">
                                             <Path Data="M 5 11 L 5 1.5 M 5 1.5 L 1.6 5.8 M 5 1.5 L 8.4 5.8" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5" Width="8" Height="9" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Border>
-                                        <TextBlock x:Name="OutgoingTitleLbl" Text="Tráfico saliente" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="OutgoingTitleLbl" Text="Outgoing traffic" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
                                     </StackPanel>
-                                    <TextBlock x:Name="OutgoingDescLbl" Text="Conexiones que inicia este programa hacia la red" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="OutgoingDescLbl" Text="Connections initiated by this program to the network" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <ComboBox x:Name="OutgoingBox" Grid.Column="1" Height="34" Style="{StaticResource ModernComboBox}" VerticalAlignment="Center"/>
                             </Grid>
@@ -326,9 +257,9 @@
 
                     <!-- Quick Presets -->
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="2,12,0,0">
-                        <Button x:Name="PresetClientBtn" Content="Cliente estándar (Solo salida)" Style="{StaticResource PresetChipButton}" Click="PresetClient_Click" Margin="0,0,8,0"/>
-                        <Button x:Name="PresetBothBtn" Content="Acceso completo (Ambas)" Style="{StaticResource PresetChipButton}" Click="PresetBoth_Click" Margin="0,0,8,0"/>
-                        <Button x:Name="PresetBlockBtn" Content="Bloquear todo" Style="{StaticResource PresetChipButton}" Click="PresetBlock_Click"/>
+                        <Button x:Name="PresetClientBtn" Content="Standard Client (Outgoing only)" Style="{StaticResource PresetChipButton}" Click="PresetClient_Click" Margin="0,0,8,0"/>
+                        <Button x:Name="PresetBothBtn" Content="Full Access (Both)" Style="{StaticResource PresetChipButton}" Click="PresetBoth_Click" Margin="0,0,8,0"/>
+                        <Button x:Name="PresetBlockBtn" Content="Block All" Style="{StaticResource PresetChipButton}" Click="PresetBlock_Click"/>
                     </StackPanel>
 
                     <!-- Read-only details; the rows are added in code because most of them are optional -->
@@ -364,8 +295,8 @@
                 <!-- Bottom Button Bar -->
                 <Border Grid.Row="2" Background="{DynamicResource HeaderBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,11,11" Padding="18,12">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button x:Name="SaveBtn" Content="Guardar" Width="105" Height="34" Style="{StaticResource PrimaryButtonStyle}" Click="Save_Click" IsDefault="True"/>
-                        <Button x:Name="CancelBtn" Content="Cancelar" Width="105" Height="34" Margin="10,0,0,0" Style="{StaticResource SecondaryButtonStyle}" Click="Cancel_Click" IsCancel="True"/>
+                        <Button x:Name="SaveBtn" Content="Save" Width="105" Height="34" Style="{StaticResource PrimaryButtonStyle}" Click="Save_Click" IsDefault="True"/>
+                        <Button x:Name="CancelBtn" Content="Cancel" Width="105" Height="34" Margin="10,0,0,0" Style="{StaticResource SecondaryButtonStyle}" Click="Cancel_Click" IsCancel="True"/>
                     </StackPanel>
                 </Border>
             </Grid>

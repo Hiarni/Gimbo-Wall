@@ -231,8 +231,6 @@ public partial class MainWindow : Window
         GimboWallWindowChrome.Apply(this, 12);
         Icon = AppIconHelper.CreateShieldImageSource(64);
         _loading = true;
-        Strings.Current = App.Settings.Language;
-        ThemeManager.Apply(App.Settings.Theme);
         PromptManager.Instance.Initialize(_svc, this);
         App.RestorePolicyOnCrash = _svc.Disable;
         _svc.OnAskConnection += OnAskConnection;
@@ -240,6 +238,7 @@ public partial class MainWindow : Window
         _svc.OnBlockedActivity += OnBlockedActivity;
         _svc.OnAllowedActivity += OnAllowedActivity;
         _svc.OnSelfCheckNotice += n => _notifications.Add(n.Kind, n.AppPath, n.AppName, n.Detail);
+        _svc.OnProtectionStateChanged += RefreshProtectionState;
         _notifications.Changed += () => Dispatcher.BeginInvoke(UpdateNotifBadge);
         AllowedExpander.IsExpanded = App.Settings.AllowedRulesExpanded;
         BlockedExpander.IsExpanded = App.Settings.BlockedRulesExpanded;
@@ -320,7 +319,15 @@ public partial class MainWindow : Window
                 App.Settings.FirewallEnabled = _svc.IsMasterOn;
                 App.Settings.Save();
             }
-            if (!_svc.Disable())
+            var services = Process.GetProcessesByName("GimboWall.Service");
+            var serviceTakesOver = _svc.IsMasterOn && services.Length > 0;
+            foreach (var p in services) p.Dispose();
+            if (serviceTakesOver)
+            {
+                // Keep the default-deny and rules for the service's next poll instead of opening the machine for up to 5 s.
+                _svc.HandOver();
+            }
+            else if (!_svc.Disable())
             {
                 // The firewall policy could not be restored while closing. The next start
                 // tells the user how to recover, because the host may be left without
@@ -451,9 +458,9 @@ public partial class MainWindow : Window
             {
                 if (owned.IsVisible)
                 {
-                    if (owned is IModalAttentionWindow maw)
+                    if (owned is EditRuleDialog dialog)
                     {
-                        maw.TriggerAttention();
+                        dialog.TriggerAttention();
                     }
                 }
             }
@@ -718,8 +725,14 @@ public partial class MainWindow : Window
         return true;
     }
 
-    public void RefreshStatusFromExternal()
+    /// <summary>Re-reads the protection state; UpdateStatus also refreshes the tray icon and an open tray menu.</summary>
+    public void RefreshProtectionState()
     {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(RefreshProtectionState);
+            return;
+        }
         UpdateStatus();
         UpdateCloseButtonTooltip();
     }
@@ -1131,8 +1144,6 @@ public partial class MainWindow : Window
         _refreshRulesDebounceTimer.Start();
     }
 
-    private void ExecuteRefreshRules(string? filter = null) => _ = ExecuteRefreshRulesAsync(filter);
-
     private async Task ExecuteRefreshRulesAsync(string? filter = null)
     {
         int gen = Interlocked.Increment(ref _refreshGeneration);
@@ -1278,7 +1289,7 @@ public partial class MainWindow : Window
                     },
                     // Negated so the first (ascending) click puts what was online last on top; never seen sorts last.
                     "LastActive" => r => -(AppRuleRow.LastActiveUtc(ProcessTrafficTracker.Instance.GetActivity(r.AppPath, r.Verdict),
-                        lastSeen.TryGetValue(r.AppPath, out var seen) ? seen : null)?.Ticks ?? 0),
+                        lastSeen.TryGetValue(LogStats.ProgramKey(r.AppPath), out var seen) ? seen : null)?.Ticks ?? 0),
                     _ => r => r.DisplayName
                 };
 
@@ -1397,6 +1408,10 @@ public partial class MainWindow : Window
     }
 
     private string _shieldTone = "Allow";
+
+    /// <summary>Protection state as shown by the shield: Allow (enforced), Warn (starting or simulated) or Block (off).</summary>
+    internal string ShieldTone => _shieldTone;
+    internal bool IsEnablingProtection => _isEnabling;
 
     /// <summary>Footer on every tab: protection state as on the start card, plus the rule count.</summary>
     private void UpdateFooter()
@@ -1526,7 +1541,7 @@ public partial class MainWindow : Window
             Geo = geo,
             IsCountryFilterActive = isFilterActive,
             Publisher = rule.LastKnownSigner,
-            LastLoggedUtc = lastSeen.TryGetValue(rule.AppPath, out var seen) ? seen : null,
+            LastLoggedUtc = lastSeen.TryGetValue(LogStats.ProgramKey(rule.AppPath), out var seen) ? seen : null,
             RecentCountries = recentList != null ? recentList.ToArray() : (geo.HasCountry && !string.IsNullOrEmpty(geo.Iso2) ? [geo.Iso2] : null)
         };
         row.UpdateActivity(ProcessTrafficTracker.Instance);
@@ -1636,9 +1651,10 @@ public partial class MainWindow : Window
                     if (string.IsNullOrEmpty(key)) continue;
                     if (lastSeen != null)
                     {
-                        // The log writes local time.
+                        // The log writes local time; a Store app's rule keeps an older versioned path.
                         var utc = entry.Timestamp.ToUniversalTime();
-                        if (!lastSeen.TryGetValue(key, out var seen) || utc > seen) lastSeen[key] = utc;
+                        var program = LogStats.ProgramKey(key);
+                        if (!lastSeen.TryGetValue(program, out var seen) || utc > seen) lastSeen[program] = utc;
                     }
                     if (string.IsNullOrEmpty(entry.RemoteAddress)) continue;
 
@@ -2108,16 +2124,8 @@ public partial class MainWindow : Window
 
     private void OpenEditRule(AppRule rule, GeoResult? geo = null)
     {
-        if (geo == null)
-        {
-            var last = LastRemoteByApp();
-            foreach (var entry in _lastRemoteByApp)
-                last[entry.Key] = entry.Value;
-            string? ip = null;
-            try { last.TryGetValue(AppRule.Normalize(rule.AppPath), out ip); } catch { }
-            ip ??= last.GetValueOrDefault(rule.AppPath);
-            geo = GeoCountry.Lookup(ip);
-        }
+        // Live activity instead of scanning the whole log on the UI thread.
+        geo ??= ProcessTrafficTracker.Instance.GetGeo(rule.AppPath);
 
         var norm = AppRule.Normalize(rule.AppPath);
         _recentCountriesByApp.TryGetValue(norm, out var recentList);
@@ -2400,18 +2408,18 @@ public partial class MainWindow : Window
     {
         if (_lastBlocked is not { } last) return;
         if (!ConfirmDialog.Show(this, Strings.T("HomeAllowAnywayTitle"), Strings.T("HomeAllowAnywayConfirm", BlockedName(last)),
-                Strings.T("Allow"), Strings.T("Cancel")))
+                Strings.T("Allow"), Strings.T("Cancel"), ConfirmIconType.Warning))
             return;
         SetVerdictFor(last.AppPath, true);
         TodayAllowBtn.Visibility = Visibility.Collapsed;
     }
 
-    /// <summary>Connections tab filtered to the program.</summary>
-    public void ShowConnectionsFor(string appPath)
+    /// <summary>Connections tab filtered to the program, optionally to a period and a verdict.</summary>
+    public void ShowConnectionsFor(string appPath, StatPeriod period = StatPeriod.AllTime, Verdict? verdict = null)
     {
         ShowMainWindow();
         SelectTab(MainTab.ConnectionsLog);
-        ConnectionsLogTabContent.ShowFor(appPath, null);
+        ConnectionsLogTabContent.ShowFor(appPath, null, period, verdict);
     }
 
     public void OpenSettings()
@@ -3377,15 +3385,5 @@ public partial class MainWindow : Window
             }
         }
         catch { }
-    }
-
-    private static T? FindAncestor<T>(DependencyObject? current) where T : DependencyObject
-    {
-        while (current != null)
-        {
-            if (current is T target) return target;
-            current = System.Windows.Media.VisualTreeHelper.GetParent(current);
-        }
-        return null;
     }
 }

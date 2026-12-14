@@ -26,20 +26,14 @@ public sealed class ConnectionLogEntry
     public int LocalPort { get; set; }
     public LogDecision Decision { get; set; }
 
-    private string? _rawLine;
-
     /// <summary>
     /// The line as written. Rebuilt from the fields on every read instead of being kept,
     /// which roughly halves the memory of a 30 day log; read it only when needed (copying).
     /// Old six-field lines come back unchanged.
     /// </summary>
-    public string RawLine
-    {
-        get => _rawLine ?? (Protocol.Length == 0 && LocalPort == 0 && Decision == LogDecision.Unknown
-            ? $"{TimestampText} | {Verdict} | {Direction} | {AppPath} | {RemoteEndpoint} | {ProcessId}"
-            : $"{TimestampText} | {Verdict} | {Direction} | {AppPath} | {RemoteEndpoint} | {ProcessId} | {Protocol} | L{LocalPort} | {Decision}");
-        set => _rawLine = value;
-    }
+    public string RawLine => Protocol.Length == 0 && LocalPort == 0 && Decision == LogDecision.Unknown
+        ? $"{TimestampText} | {Verdict} | {Direction} | {AppPath} | {RemoteEndpoint} | {ProcessId}"
+        : $"{TimestampText} | {Verdict} | {Direction} | {AppPath} | {RemoteEndpoint} | {ProcessId} | {Protocol} | L{LocalPort} | {Decision}";
 
     /// <summary>Country of the destination, resolved by the user interface layer.</summary>
     public GeoResult Geo { get; set; } = GeoResult.Unknown;

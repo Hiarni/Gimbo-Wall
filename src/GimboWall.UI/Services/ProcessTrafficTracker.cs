@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
-using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using GimboWall.Common.Geo;
 using GimboWall.Common.I18n;
@@ -32,7 +31,6 @@ public sealed record ProcessActivityInfo(
     long TotalBytesOut = 0
 )
 {
-    public bool IsActive => Level == ProcessActivityLevel.ActiveAllowed;
     public bool IsBlocked => Level == ProcessActivityLevel.BlockedAttempts;
     public double TotalBps => DownloadBps + UploadBps;
     public bool HasBandwidth => TotalBps > 100;
@@ -419,11 +417,17 @@ public sealed class ProcessTrafficTracker : IDisposable
                     var state = _activities.GetOrAdd(appPath, _ => new ProcessActivityState());
                     lock (state)
                     {
+                        // Same fields as the live events (RecordActivity): an allowed line is activity, not a block.
                         var utc = entry.Timestamp.ToUniversalTime();
-                        if (utc > state.LastBlockedUtc)
+                        if (entry.Verdict == Verdict.Block && utc > state.LastBlockedUtc)
                         {
                             state.LastBlockedUtc = utc;
                             state.LastBlockedEndpoint = endpoint;
+                        }
+                        else if (entry.Verdict == Verdict.Allow && utc > state.LastActivityUtc)
+                        {
+                            state.LastActivityUtc = utc;
+                            state.LastEndpoint = endpoint;
                         }
                     }
 
@@ -529,95 +533,16 @@ public sealed class ProcessTrafficTracker : IDisposable
     private static List<(int Pid, string Remote, int Port)> GetActiveTcpConnections()
     {
         var list = new List<(int, string, int)>();
-        CollectTcp4(list);
-        CollectTcp6(list);
+        foreach (var v6 in new[] { false, true })
+        {
+            // Only established connections with a real, non-loopback remote address.
+            foreach (var c in ProcessIdentity.ReadTcpConnections(v6))
+            {
+                if (c.State == ProcessIdentity.TcpStateEstablished && c.HasRemote && !IPAddress.IsLoopback(c.Remote))
+                    list.Add((c.Pid, c.Remote.ToString(), c.RemotePort));
+            }
+        }
         return list;
-    }
-
-    private static void CollectTcp4(List<(int, string, int)> list)
-    {
-        nint table = 0;
-        try
-        {
-            int size = 0;
-            // Class 5: MIB_TCP_TABLE_OWNER_PID
-            GetExtendedTcpTable(nint.Zero, ref size, false, 2, 5, 0);
-            if (size <= 0) return;
-            table = Marshal.AllocHGlobal(size);
-            if (GetExtendedTcpTable(table, ref size, false, 2, 5, 0) != 0) return;
-            int count = Marshal.ReadInt32(table);
-            nint row = table + 4;
-            int rowSize = Marshal.SizeOf<MIB_TCPROW_OWNER_PID>();
-            for (int i = 0; i < count; i++)
-            {
-                var r = Marshal.PtrToStructure<MIB_TCPROW_OWNER_PID>(row + i * rowSize);
-                // Only count MIB_TCP_STATE_ESTAB (5) with a valid non-loopback remote IP
-                if (r.state == 5 && r.remoteAddr != 0)
-                {
-                    var ip = new IPAddress(BitConverter.GetBytes(r.remoteAddr));
-                    if (IPAddress.IsLoopback(ip)) continue;
-                    int port = (int)((r.remotePort >> 8) | ((r.remotePort & 0xFF) << 8));
-                    list.Add(((int)r.owningPid, ip.ToString(), port));
-                }
-            }
-        }
-        catch { }
-        finally { if (table != 0) Marshal.FreeHGlobal(table); }
-    }
-
-    private static void CollectTcp6(List<(int, string, int)> list)
-    {
-        nint table = 0;
-        try
-        {
-            int size = 0;
-            // Class 5: MIB_TCP6TABLE_OWNER_PID
-            GetExtendedTcpTable(nint.Zero, ref size, false, 23, 5, 0);
-            if (size <= 0) return;
-            table = Marshal.AllocHGlobal(size);
-            if (GetExtendedTcpTable(table, ref size, false, 23, 5, 0) != 0) return;
-            int count = Marshal.ReadInt32(table);
-            nint row = table + 4;
-            int rowSize = Marshal.SizeOf<MIB_TCP6ROW_OWNER_PID>();
-            for (int i = 0; i < count; i++)
-            {
-                var r = Marshal.PtrToStructure<MIB_TCP6ROW_OWNER_PID>(row + i * rowSize);
-                // Only count MIB_TCP_STATE_ESTAB (5) with a valid non-loopback remote IP
-                if (r.state == 5 && r.remoteAddr != null && !IsIPv6Zero(r.remoteAddr))
-                {
-                    var ip = new IPAddress(r.remoteAddr);
-                    if (IPAddress.IsLoopback(ip)) continue;
-                    int port = (int)((r.remotePort >> 8) | ((r.remotePort & 0xFF) << 8));
-                    list.Add(((int)r.owningPid, ip.ToString(), port));
-                }
-            }
-        }
-        catch { }
-        finally { if (table != 0) Marshal.FreeHGlobal(table); }
-    }
-
-    private static bool IsIPv6Zero(byte[] bytes)
-    {
-        for (int i = 0; i < bytes.Length; i++)
-        {
-            if (bytes[i] != 0) return false;
-        }
-        return true;
-    }
-
-    [DllImport("iphlpapi.dll")] private static extern uint GetExtendedTcpTable(nint pTable, ref int pdwSize, bool sort, int family, int tableClass, int reserved);
-    [StructLayout(LayoutKind.Sequential)] private struct MIB_TCPROW_OWNER_PID { public uint state; public uint localAddr; public uint localPort; public uint remoteAddr; public uint remotePort; public uint owningPid; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MIB_TCP6ROW_OWNER_PID
-    {
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] localAddr;
-        public uint localScopeId;
-        public uint localPort;
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] remoteAddr;
-        public uint remoteScopeId;
-        public uint remotePort;
-        public uint state;
-        public uint owningPid;
     }
 
     public void Dispose()

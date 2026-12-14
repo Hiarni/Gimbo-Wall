@@ -8,48 +8,6 @@
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         FontFamily="Segoe UI Variable Text, Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, sans-serif">
     <Window.Resources>
-        <Style x:Key="TopBarButton" TargetType="Button">
-            <Setter Property="Height" Value="26"/>
-            <Setter Property="Background" Value="{DynamicResource CardSecondaryBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Padding" Value="9,0"/>
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5" SnapsToDevicePixels="True">
-                            <Border x:Name="BgBd" Background="{TemplateBinding Background}" CornerRadius="6"/>
-                            <Border x:Name="StrokeBd" Background="Transparent" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" SnapsToDevicePixels="False" IsHitTestVisible="False"/>
-                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="BgBd" Property="Background" Value="{DynamicResource HeaderBgBrush}"/>
-                                <Setter TargetName="StrokeBd" Property="BorderBrush" Value="{DynamicResource BorderLightBrush}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="BgBd" Property="Background" Value="{DynamicResource CardBrush}"/>
-                                <Setter TargetName="Root" Property="RenderTransform">
-                                    <Setter.Value>
-                                        <ScaleTransform ScaleX="0.96" ScaleY="0.96"/>
-                                    </Setter.Value>
-                                </Setter>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <Style x:Key="TopBarAllowAllButtonStyle" TargetType="Button">
             <Setter Property="Height" Value="26"/>
             <Setter Property="Background" Value="{DynamicResource CardSecondaryBrush}"/>
@@ -215,8 +173,8 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- Bulk Actions (visible when > 1 card) -->
                         <StackPanel x:Name="BulkActionsPanel" Orientation="Horizontal" Visibility="Collapsed" Margin="0,0,6,0">
-                            <Button x:Name="AllowAllBtn" Content="Permitir todos" Style="{StaticResource TopBarAllowAllButtonStyle}" Click="AllowAll_Click" Margin="0,0,5,0"/>
-                            <Button x:Name="BlockAllBtn" Content="Bloquear todos" Style="{StaticResource TopBarBlockAllButtonStyle}" Click="BlockAll_Click" Margin="0,0,4,0"/>
+                            <Button x:Name="AllowAllBtn" Content="Allow all" Style="{StaticResource TopBarAllowAllButtonStyle}" Click="AllowAll_Click" Margin="0,0,5,0"/>
+                            <Button x:Name="BlockAllBtn" Content="Block all" Style="{StaticResource TopBarBlockAllButtonStyle}" Click="BlockAll_Click" Margin="0,0,4,0"/>
                         </StackPanel>
 
                         <!-- Settings Button -->

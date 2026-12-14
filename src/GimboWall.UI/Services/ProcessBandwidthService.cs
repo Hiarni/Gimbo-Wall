@@ -20,7 +20,6 @@ public sealed record ProcessBandwidthUsage(
     public double TotalBps => DownloadBps + UploadBps;
     public string FormattedDownload => NetworkSpeedService.FormatSpeed(DownloadBps);
     public string FormattedUpload => NetworkSpeedService.FormatSpeed(UploadBps);
-    public string FormattedTotalTransfer => NetworkSpeedService.FormatBytes(TotalBytesIn + TotalBytesOut);
     public string QuickBlockText => GimboWall.Common.I18n.Strings.T("BandwidthQuickBlock");
     public double UsagePercent { get; set; }
 

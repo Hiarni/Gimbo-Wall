@@ -59,15 +59,7 @@ public partial class BackupRestoreDialog : Window
             }
         }
 
-        public string SizeDisplay => FormatBytes(Entry.SizeBytes);
-
-        private static string FormatBytes(long bytes)
-        {
-            if (bytes < 1024) return $"{bytes} B";
-            double kb = bytes / 1024.0;
-            if (kb < 1024) return $"{kb:0.#} KB";
-            return $"{kb / 1024.0:0.##} MB";
-        }
+        public string SizeDisplay => NetworkSpeedService.FormatBytes(Entry.SizeBytes);
     }
 
     private readonly AppSettings _settings;

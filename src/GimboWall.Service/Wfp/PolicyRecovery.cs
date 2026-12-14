@@ -80,17 +80,6 @@ public static class PolicyRecovery
         catch { }
     }
 
-    public static bool IsHeartbeatFresh()
-    {
-        try
-        {
-            if (!File.Exists(HeartbeatPath)) return false;
-            var stamp = File.GetLastWriteTimeUtc(HeartbeatPath);
-            return DateTime.UtcNow - stamp <= HeartbeatMaxAge;
-        }
-        catch { return false; }
-    }
-
     /// <summary>
     /// Arms the recovery task. It is intentionally left armed while protection is on and
     /// removed once protection is cleanly turned off.
@@ -100,7 +89,7 @@ public static class PolicyRecovery
         try
         {
             WriteRecoveryScript();
-            return RegisterTask();
+            return ScheduledTask.Register(TaskName, BuildTaskXml(), asSystem: true);
         }
         catch (Exception ex)
         {
@@ -109,10 +98,7 @@ public static class PolicyRecovery
         }
     }
 
-    public static void Disarm()
-    {
-        try { UnregisterTask(); } catch { }
-    }
+    public static void Disarm() => ScheduledTask.Delete(TaskName);
 
     internal static string BuildRecoveryScript()
     {
@@ -186,108 +172,5 @@ public static class PolicyRecovery
     </Exec>
   </Actions>
 </Task>";
-    }
-
-    private static bool RegisterTask()
-    {
-        var xml = BuildTaskXml();
-        try
-        {
-            var serviceType = Type.GetTypeFromProgID("Schedule.Service");
-            if (serviceType != null)
-            {
-                dynamic service = Activator.CreateInstance(serviceType)!;
-                service.Connect();
-                dynamic rootFolder = service.GetFolder(@"\");
-                // 6 = TASK_CREATE_OR_UPDATE, 5 = TASK_LOGON_SERVICE_ACCOUNT
-                rootFolder.RegisterTask(TaskName, xml, 6, null, null, 5, null);
-                return true;
-            }
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"PolicyRecovery: COM task registration failed: {ex.Message}");
-        }
-
-        return RegisterTaskViaSchtasks(xml);
-    }
-
-    private static bool RegisterTaskViaSchtasks(string xml)
-    {
-        string? tempFile = null;
-        try
-        {
-            // Admin-only data folder, not %TEMP%: a user could swap a SYSTEM task definition there.
-            tempFile = Path.Combine(DataDirectory, $"GimboWall_Recovery_{Guid.NewGuid():N}.xml");
-            File.WriteAllText(tempFile, xml, Encoding.Unicode);
-
-            var psi = new ProcessStartInfo
-            {
-                FileName = SystemTools.Schtasks,
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            psi.ArgumentList.Add("/Create");
-            psi.ArgumentList.Add("/TN");
-            psi.ArgumentList.Add(TaskName);
-            psi.ArgumentList.Add("/XML");
-            psi.ArgumentList.Add(tempFile);
-            psi.ArgumentList.Add("/F");
-            psi.ArgumentList.Add("/RU");
-            psi.ArgumentList.Add("SYSTEM");
-            psi.ArgumentList.Add("/RL");
-            psi.ArgumentList.Add("HIGHEST");
-
-            using var p = Process.Start(psi);
-            if (p == null) return false;
-            if (!p.WaitForExit(8000)) { try { p.Kill(); } catch { } return false; }
-            return p.ExitCode == 0;
-        }
-        catch { return false; }
-        finally
-        {
-            if (tempFile != null && File.Exists(tempFile))
-            {
-                try { File.Delete(tempFile); } catch { }
-            }
-        }
-    }
-
-    private static void UnregisterTask()
-    {
-        try
-        {
-            var serviceType = Type.GetTypeFromProgID("Schedule.Service");
-            if (serviceType != null)
-            {
-                dynamic service = Activator.CreateInstance(serviceType)!;
-                service.Connect();
-                dynamic rootFolder = service.GetFolder(@"\");
-                try { rootFolder.DeleteTask(TaskName, 0); return; } catch { }
-            }
-        }
-        catch { }
-
-        try
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = SystemTools.Schtasks,
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            psi.ArgumentList.Add("/Delete");
-            psi.ArgumentList.Add("/TN");
-            psi.ArgumentList.Add(TaskName);
-            psi.ArgumentList.Add("/F");
-
-            using var p = Process.Start(psi);
-            p?.WaitForExit(8000);
-        }
-        catch { }
     }
 }

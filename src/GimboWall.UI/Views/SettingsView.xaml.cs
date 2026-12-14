@@ -591,7 +591,7 @@ public partial class SettingsView : UserControl
     private void ClearAllRules_Click(object sender, RoutedEventArgs e)
     {
         var parentWindow = Window.GetWindow(this);
-        var dlg = new ConfirmDialog(Strings.T("ClearAllRules"), Strings.T("ClearAllRulesConfirm")) { Owner = parentWindow };
+        var dlg = new ConfirmDialog(Strings.T("ClearAllRules"), Strings.T("ClearAllRulesConfirm"), iconType: ConfirmIconType.Trash) { Owner = parentWindow };
         if (dlg.ShowDialog() == true)
         {
             if (parentWindow is MainWindow mw)
@@ -695,7 +695,7 @@ public partial class SettingsView : UserControl
 
         UpdateStatusLbl.Text = _updateChecking ? Strings.T("CheckingUpdates")
             : result is { IsCheckError: true } ? result.StatusMessage
-            : _updateCheckedAt is { } at ? Strings.T("UpdateLastChecked", at.ToString("t"))
+            : _updateCheckedAt is { } at ? Strings.T("UpdateLastChecked", at.ToString("t", LogStats.UiCulture))
             : Strings.T("UpdateNotCheckedYet");
         CheckUpdatesBtn.IsEnabled = !_updateChecking;
         CheckUpdatesBtn.Content = result is { IsUpdateAvailable: true } ? Strings.T("UpdateNow") : Strings.T("CheckNow");

@@ -6,8 +6,14 @@ namespace GimboWall.UI.Services;
 /// <summary>Reverse-DNS names of remote addresses, looked up once per address and shared by the views.</summary>
 public static class HostNames
 {
-    // shortcut: never evicted; bounded by the distinct addresses in the log, add a limit if that ever grows large.
+    // shortcut: names are never evicted; bounded by the distinct addresses in the log, add a limit if that ever grows large.
     private static readonly ConcurrentDictionary<string, Task<string?>> Cache = new(StringComparer.OrdinalIgnoreCase);
+
+    // A view asks for up to 150 names at once; queued lookups must not eat their own timeout.
+    private static readonly SemaphoreSlim Gate = new(4);
+
+    /// <summary>How long a miss or a timeout is kept before the address is looked up again.</summary>
+    private static readonly TimeSpan RetryMissAfter = TimeSpan.FromMinutes(1);
 
     /// <summary>The name if it was already looked up, without starting a lookup.</summary>
     public static string? Known(string? address) =>
@@ -15,5 +21,18 @@ public static class HostNames
 
     /// <summary>Looks the address up once; null when it has no name. Never throws.</summary>
     public static Task<string?> ResolveAsync(string address) =>
-        Cache.GetOrAdd(address, a => NetworkEndpoint.TryResolveHostAsync(a, CancellationToken.None));
+        Cache.GetOrAdd(address, a => LookupAsync(a));
+
+    private static async Task<string?> LookupAsync(string address)
+    {
+        string? name;
+        await Gate.WaitAsync().ConfigureAwait(false);
+        try { name = await NetworkEndpoint.TryResolveHostAsync(address, CancellationToken.None).ConfigureAwait(false); }
+        finally { Gate.Release(); }
+
+        // A miss is often a timeout: forget it after a while instead of for the whole session.
+        if (name == null)
+            _ = Task.Delay(RetryMissAfter).ContinueWith(t => Cache.TryRemove(address, out _), TaskScheduler.Default);
+        return name;
+    }
 }

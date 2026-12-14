@@ -48,8 +48,6 @@ public abstract class AnimatedHistoryGraph : FrameworkElement
     protected IReadOnlyList<float> PrimaryPrefix => _primaryPrefix;
     protected IReadOnlyList<float> SecondaryPrefix => _secondaryPrefix;
     protected double HistoryOffset => _historyTransform.X;
-    internal bool IsAnimating => _animating;
-    protected bool IsCurrentSample(object sample) => ReferenceEquals(_lastSample, sample);
 
     private bool CanAnimate => IsAnimationEnabled && SystemParameters.ClientAreaAnimation && IsLoaded && IsVisible &&
                                !RenderStabilityManager.Instance.IsRenderPaused &&
@@ -183,17 +181,6 @@ public abstract class AnimatedHistoryGraph : FrameworkElement
         {
             InvalidateVisual();
         }
-    }
-
-    public void ResetAnimation()
-    {
-        _lastSample = null;
-        _previousPrimary = null;
-        _previousSecondary = null;
-        _primaryPrefix = Array.Empty<float>();
-        _secondaryPrefix = Array.Empty<float>();
-        _historyTransform.X = 0;
-        FinishAnimation();
     }
 
     public void SetCurrentState(object sample, float[]? primary, float[]? secondary, int capacity)

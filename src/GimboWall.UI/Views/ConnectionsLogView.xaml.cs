@@ -78,6 +78,10 @@ public partial class ConnectionsLogView : UserControl
     private DataGridLength[] _columnWidths = Array.Empty<DataGridLength>();
     private LogItem? _detail;
     private int _detailVersion;
+    private bool _suppressFilter;
+    private int _loadVersion;
+    private DateTime _loadedDay;
+    private readonly System.Windows.Threading.DispatcherTimer _searchDebounce = new() { Interval = TimeSpan.FromMilliseconds(250) };
 
     public ConnectionsLogView()
     {
@@ -87,7 +91,14 @@ public partial class ConnectionsLogView : UserControl
         RefreshLanguage();
         GeoCountry.Updated += OnGeoUpdated;
         _columnWidths = LogGrid.Columns.Select(c => c.Width).ToArray();
-        IsVisibleChanged += (_, _) => { if (IsVisible) Dispatcher.BeginInvoke(RestoreColumnWidths, System.Windows.Threading.DispatcherPriority.Loaded); };
+        _searchDebounce.Tick += (_, _) => { _searchDebounce.Stop(); ApplyFilter(); };
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible) return;
+            Dispatcher.BeginInvoke(RestoreColumnWidths, System.Windows.Threading.DispatcherPriority.Loaded);
+            // Shown again from the tray on a later day: "Today" and "Yesterday" would name the wrong days.
+            if (_isActive && DateTime.Today != _loadedDay) LoadLogs();
+        };
     }
 
     private MainWindow? Main => Window.GetWindow(this) as MainWindow;
@@ -104,10 +115,10 @@ public partial class ConnectionsLogView : UserControl
         _isActive = false;
     }
 
-    /// <summary>Shows only the connections of a program and/or an address and selects the newest one.</summary>
-    public void ShowFor(string? appPath, string? address)
+    /// <summary>Shows only the connections of a program and/or an address, optionally in a period and of one verdict, and selects the newest one.</summary>
+    public void ShowFor(string? appPath, string? address, StatPeriod period = StatPeriod.AllTime, Verdict? verdict = null)
     {
-        ResetFilters();
+        ResetFilters(period, verdict);
         _scopeApp = string.IsNullOrWhiteSpace(appPath) ? null : appPath;
         _scopeAddress = string.IsNullOrWhiteSpace(address) ? null : address;
         _selectNewest = true;
@@ -117,8 +128,7 @@ public partial class ConnectionsLogView : UserControl
     /// <summary>Shows only the connections from <paramref name="from"/> (inclusive) to <paramref name="to"/> (exclusive), optionally of one verdict.</summary>
     public void ShowRange(DateTime from, DateTime to, Verdict? verdict)
     {
-        ResetFilters();
-        (verdict == Verdict.Block ? FilterBlockedRadio : verdict == Verdict.Allow ? FilterAllowedRadio : FilterAllRadio).IsChecked = true;
+        ResetFilters(StatPeriod.AllTime, verdict);
         // The window replaces the period pills; clicking one of them drops it again.
         AllPeriodRadio.IsChecked = false;
         _range = (from, to);
@@ -130,14 +140,18 @@ public partial class ConnectionsLogView : UserControl
 
     private RadioButton AllPeriodRadio => (RadioButton)PeriodPills.Children[^1];
 
-    private void ResetFilters()
+    /// <summary>Back to all entries (or the given period and verdict); the caller filters once afterwards.</summary>
+    private void ResetFilters(StatPeriod period = StatPeriod.AllTime, Verdict? verdict = null)
     {
+        _suppressFilter = true;
         SearchBox.Text = string.Empty;
-        FilterAllRadio.IsChecked = true;
+        _searchDebounce.Stop();
+        (verdict == Verdict.Block ? FilterBlockedRadio : verdict == Verdict.Allow ? FilterAllowedRadio : FilterAllRadio).IsChecked = true;
         DirAllRadio.IsChecked = true;
-        AllPeriodRadio.IsChecked = true;
+        PeriodPills.Children.OfType<RadioButton>().First(r => r.Tag is StatPeriod p && p == period).IsChecked = true;
         _scopeApp = _scopeAddress = null;
         _range = null;
+        _suppressFilter = false;
     }
 
     /// <summary>"Sun 12/13 14:00–15:00" for an hour, "Sun 12/13" for a day.</summary>
@@ -204,17 +218,41 @@ public partial class ConnectionsLogView : UserControl
         if (!_isInitializing)
         {
             // Day names are part of the rows, so they are rebuilt in the new language.
-            if (_isActive) LoadLogs(); else ApplyFilter();
+            if (_isActive) LoadLogs(force: true); else ApplyFilter();
         }
     }
 
-    public void LoadLogs()
+    /// <summary>Reads the log off the UI thread; the rows are rebuilt only when the log changed, the day changed or force is set.</summary>
+    public async void LoadLogs(bool force = false)
     {
-        _allItems.Clear();
-        _entries = ConnectionLogReader.Refresh();
-        ConnectionLogGeo.Resolve(_entries);
+        var version = ++_loadVersion;
+        IReadOnlyList<ConnectionLogEntry> entries;
+        try
+        {
+            entries = await Task.Run(() =>
+            {
+                var read = ConnectionLogReader.Refresh();
+                ConnectionLogGeo.Resolve(read);
+                return read;
+            });
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"ConnectionsLogView: {ex.Message}");
+            return;
+        }
+        // A newer load (for example Activate followed by ShowFor) supersedes this one.
+        if (version != _loadVersion) return;
 
         var now = DateTime.Now;
+        if (!force && ReferenceEquals(entries, _entries) && now.Date == _loadedDay)
+        {
+            ApplyFilter();
+            return;
+        }
+        _entries = entries;
+        _loadedDay = now.Date;
+        _allItems.Clear();
         string? lastDayLabel = null;
         var lastDay = DateTime.MinValue;
         for (int i = _entries.Count - 1; i >= 0; i--) // Most recent first
@@ -257,7 +295,7 @@ public partial class ConnectionsLogView : UserControl
 
     private void ApplyFilter()
     {
-        if (_isInitializing || LogGrid == null) return;
+        if (_isInitializing || _suppressFilter || LogGrid == null) return;
         var filter = SearchBox.Text.Trim();
         var cutoff = LogStats.Cutoff(SelectedPeriod, DateTime.Now);
         IEnumerable<LogItem> q = _allItems.Where(x => x.Time >= cutoff);
@@ -266,7 +304,7 @@ public partial class ConnectionsLogView : UserControl
         else if (FilterAllowedRadio.IsChecked == true) q = q.Where(x => x.Verdict == Verdict.Allow);
         if (DirOutRadio.IsChecked == true) q = q.Where(x => x.Direction != Direction.Inbound);
         else if (DirInRadio.IsChecked == true) q = q.Where(x => x.Direction == Direction.Inbound);
-        if (_scopeApp != null) q = q.Where(x => x.AppPath.Equals(_scopeApp, StringComparison.OrdinalIgnoreCase));
+        if (_scopeApp != null) q = q.Where(x => LogStats.SameApp(x.AppPath, _scopeApp));
         if (_scopeAddress != null) q = q.Where(x => x.RemoteAddress.Equals(_scopeAddress, StringComparison.OrdinalIgnoreCase));
         if (_range is { } range) q = q.Where(x => InRange(x.Time, range.From, range.To));
 
@@ -324,7 +362,9 @@ public partial class ConnectionsLogView : UserControl
             SearchPlaceholder.Visibility = hasText ? Visibility.Collapsed : Visibility.Visible;
         if (SearchClearBtn != null)
             SearchClearBtn.Visibility = hasText ? Visibility.Visible : Visibility.Collapsed;
-        ApplyFilter();
+        // Filtering the whole log on every key press stalls typing; filter once the typing pauses.
+        _searchDebounce.Stop();
+        _searchDebounce.Start();
     }
 
     private void SearchClearBtn_Click(object sender, RoutedEventArgs e)
@@ -381,13 +421,14 @@ public partial class ConnectionsLogView : UserControl
             Strings.T("ClearLog"),
             Strings.T("ClearLogConfirm"),
             Strings.T("ClearLog"),
-            Strings.T("Cancel"));
+            Strings.T("Cancel"),
+            ConfirmIconType.Trash);
 
         if (res)
         {
             BlockedLog.Clear();
             ConnectionLogReader.Reset();
-            LoadLogs();
+            LoadLogs(force: true);
         }
     }
 
@@ -415,6 +456,9 @@ public partial class ConnectionsLogView : UserControl
 
     /// <summary>The current rule's verdict for the direction of this connection.</summary>
     private bool IsAllowedNow(LogItem item) => Main?.RuleFor(item.AppPath)?.GetVerdictFor(item.Direction) == Verdict.Allow;
+
+    /// <summary>Allow only opens outbound (see MainWindow.SetVerdictFor), so a blocked inbound entry offers "open rule" only.</summary>
+    private bool CanToggleVerdict(LogItem item) => item.Direction != Direction.Inbound || IsAllowedNow(item);
 
     private void ShowDetails(LogItem item)
     {
@@ -464,6 +508,7 @@ public partial class ConnectionsLogView : UserControl
         TodayVal.Text = Strings.T("LogTodaySummary", count, blocked, LogStats.Ago(last, DateTime.Now));
 
         DetailVerdictBtn.Content = Strings.T(IsAllowedNow(item) ? "Block" : "Allow");
+        DetailVerdictBtn.Visibility = CanToggleVerdict(item) ? Visibility.Visible : Visibility.Collapsed;
 
         SignatureVal.Text = Strings.T("PromptCheckingSignature");
         _ = ShowSignatureAsync(item.AppPath, version);
@@ -540,6 +585,7 @@ public partial class ConnectionsLogView : UserControl
         for (int i = 0; i < items.Count && i < keys.Length; i++) items[i].Header = Strings.T(keys[i]);
         var hasAddress = item.RemoteAddress.Length > 0;
         items[3].IsEnabled = items[4].IsEnabled = items[7].IsEnabled = hasAddress;
+        items[1].Visibility = CanToggleVerdict(item) ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void MenuOpenRule_Click(object sender, RoutedEventArgs e)

@@ -20,7 +20,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
-    <ApplicationIcon>GimboWall.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\GimboWall.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -28,7 +28,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="GimboWall.ico" />
     <Resource Include="Assets\GimboWall.ico" />
     <Resource Include="Assets\GimboWall.png" />
     <!-- Prompt tones are read by PromptSoundService.GetWav as Sounds.<name>.wav -->

@@ -159,7 +159,7 @@ public static class BlockedLog
                 // Opened with FileShare.Read so it cannot race with a concurrent append.
                 File.WriteAllText(Path, string.Empty, Utf8NoBom);
             }
-            TryDeleteTempFile();
+            TryDeleteTempFiles();
         }
         catch (Exception ex)
         {
@@ -167,16 +167,8 @@ public static class BlockedLog
         }
     }
 
-    /// <summary>Removes the temporary file left behind by an interrupted trim.</summary>
-    public static void TryDeleteTempFile()
-    {
-        try
-        {
-            var temp = Path + ".tmp";
-            if (File.Exists(temp)) File.Delete(temp);
-        }
-        catch { }
-    }
+    /// <summary>Removes the temporary files interrupted writes left in the data folder (log trim, rules, settings).</summary>
+    public static void TryDeleteTempFiles() => AtomicFile.DeleteLeftovers(System.IO.Path.GetDirectoryName(Path)!);
 
     public static string LogPath => Path;
 }

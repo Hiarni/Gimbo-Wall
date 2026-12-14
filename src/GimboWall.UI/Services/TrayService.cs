@@ -96,17 +96,19 @@ public sealed class TrayService : IDisposable
     {
         try
         {
-            var active = _svc.OwnedByAnotherHost || _svc.IsMasterOn;
-            _icon.Icon = AppIconHelper.CreateShieldIcon(32, muted: !active);
+            // Same three states as the main window's shield: only a really enforced filter shows the full icon.
+            var tone = _win.ShieldTone;
+            _icon.Icon = AppIconHelper.CreateShieldIcon(32, muted: tone != "Allow");
 
-            var tooltip = _svc.OwnedByAnotherHost
-                ? Strings.T("TrayTooltipService")
-                : active
-                    ? Strings.T("TrayTooltipActive")
-                    : Strings.T("TrayTooltipOff");
+            var tooltip = _svc.OwnedByAnotherHost ? Strings.T("TrayTooltipService")
+                : tone == "Allow" ? Strings.T("TrayTooltipActive")
+                : tone == "Block" ? Strings.T("TrayTooltipOff")
+                : _win.IsEnablingProtection ? Strings.T("StatusEnabling")
+                : $"{Strings.T("TrayTooltipActive")} ({Strings.T("FooterSimulated")})";
             _icon.Text = Common.TrayTooltipText.Format(tooltip);
         }
         catch { }
+        if (_activeMenu is { IsVisible: true } menu) menu.UpdateProtectionState();
     }
 
     public void RefreshLanguage()

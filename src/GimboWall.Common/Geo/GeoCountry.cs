@@ -4,6 +4,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using GimboWall.Common.IO;
 
 namespace GimboWall.Common.Geo;
 
@@ -157,7 +158,7 @@ public static class GeoCountry
     {
         var table = Volatile.Read(ref _v6);
         if (table.Length == 0) return GeoResult.Unknown;
-        var value = ReadUInt128(ip.GetAddressBytes());
+        var value = BinaryPrimitives.ReadUInt128BigEndian(ip.GetAddressBytes());
         int lo = 0, hi = table.Length - 1;
         while (lo <= hi)
         {
@@ -341,8 +342,8 @@ public static class GeoCountry
             table = new V6Range[count];
             for (int i = 0; i < count; i++)
             {
-                var start = ReadUInt128(br.ReadBytes(16));
-                var end = ReadUInt128(br.ReadBytes(16));
+                var start = BinaryPrimitives.ReadUInt128BigEndian(br.ReadBytes(16));
+                var end = BinaryPrimitives.ReadUInt128BigEndian(br.ReadBytes(16));
                 var iso = new string(new[] { (char)br.ReadByte(), (char)br.ReadByte() });
                 table[i] = new V6Range(start, end, iso);
             }
@@ -357,9 +358,8 @@ public static class GeoCountry
 
     private static void WriteV4(string path, V4Range[] table)
     {
-        var tmp = path + ".tmp";
-        using (var fs = File.Create(tmp))
-        using (var bw = new BinaryWriter(fs))
+        using var ms = new MemoryStream();
+        using (var bw = new BinaryWriter(ms))
         {
             bw.Write(0x34475743);
             bw.Write(table.Length);
@@ -371,40 +371,28 @@ public static class GeoCountry
                 bw.Write((byte)row.Iso[1]);
             }
         }
-        File.Copy(tmp, path, true);
-        File.Delete(tmp);
+        AtomicFile.WriteAllBytes(path, ms.ToArray());
     }
 
     private static void WriteV6(string path, V6Range[] table)
     {
-        var tmp = path + ".tmp";
-        using (var fs = File.Create(tmp))
-        using (var bw = new BinaryWriter(fs))
+        using var ms = new MemoryStream();
+        using (var bw = new BinaryWriter(ms))
         {
             bw.Write(0x36475743);
             bw.Write(table.Length);
             var buf = new byte[16];
             foreach (var row in table)
             {
-                WriteUInt128(buf, row.Start);
+                BinaryPrimitives.WriteUInt128BigEndian(buf, row.Start);
                 bw.Write(buf);
-                WriteUInt128(buf, row.End);
+                BinaryPrimitives.WriteUInt128BigEndian(buf, row.End);
                 bw.Write(buf);
                 bw.Write((byte)row.Iso[0]);
                 bw.Write((byte)row.Iso[1]);
             }
         }
-        File.Copy(tmp, path, true);
-        File.Delete(tmp);
-    }
-
-    private static UInt128 ReadUInt128(ReadOnlySpan<byte> bytes) =>
-        new(BinaryPrimitives.ReadUInt64BigEndian(bytes[..8]), BinaryPrimitives.ReadUInt64BigEndian(bytes[8..]));
-
-    private static void WriteUInt128(Span<byte> dest, UInt128 value)
-    {
-        BinaryPrimitives.WriteUInt64BigEndian(dest[..8], value.GetUpper());
-        BinaryPrimitives.WriteUInt64BigEndian(dest[8..], value.GetLower());
+        AtomicFile.WriteAllBytes(path, ms.ToArray());
     }
 
     private static bool TryParseUInt128(string text, out UInt128 value)
@@ -416,10 +404,4 @@ public static class GeoCountry
 
     private readonly record struct V4Range(uint Start, uint End, string Iso);
     private readonly record struct V6Range(UInt128 Start, UInt128 End, string Iso);
-}
-
-file static class UInt128Ext
-{
-    public static ulong GetUpper(this UInt128 value) => (ulong)(value >> 64);
-    public static ulong GetLower(this UInt128 value) => (ulong)value;
 }

@@ -78,22 +78,30 @@ public static class EngineOwnership
     /// </summary>
     public static bool IsUiRunning()
     {
+        // Only opened, never created or waited on: owning it for a moment would make a starting UI see itself as a second instance and quit.
+        bool named;
         try
         {
-            using var uiMutex = new Mutex(false, UiMutexName);
-            try
-            {
-                // The mutex is free when the desktop application is not running.
-                return !uiMutex.WaitOne(0);
-            }
-            catch (AbandonedMutexException)
-            {
-                return false;
-            }
+            named = Mutex.TryOpenExisting(UiMutexName, out var uiMutex);
+            uiMutex?.Dispose();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // It exists, only its DACL keeps this account out.
+            named = true;
         }
         catch
         {
             return false;
         }
+        // Any program can create the name; without a running app it must not keep the service from protecting.
+        return named && IsUiProcessRunning();
+    }
+
+    private static bool IsUiProcessRunning()
+    {
+        var processes = Process.GetProcessesByName("GimboWall");
+        foreach (var p in processes) p.Dispose();
+        return processes.Length > 0;
     }
 }

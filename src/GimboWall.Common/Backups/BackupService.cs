@@ -187,6 +187,7 @@ public static partial class BackupService
             var targetPath = explicitFilePath ?? BuildUniqueFilePath(dir, reason, now.ToLocalTime());
             var serialized = JsonSerializer.Serialize(doc, JsonOptions);
             AtomicFile.WriteAllText(targetPath, serialized);
+            RememberWrittenHash(contentHash);
 
             if (explicitFilePath == null)
             {
@@ -285,13 +286,17 @@ public static partial class BackupService
         var list = new List<BackupEntryInfo>();
         if (!Directory.Exists(dir)) return list;
 
+        // Users may write to a folder of their own choice: a planted backup with a recomputed checksum must not
+        // show up as one of ours. A file picked by hand still loads through LoadAndVerify.
+        var written = IsDefaultDirectory(dir) ? null : ReadWrittenHashes();
+
         foreach (var path in Directory.EnumerateFiles(dir, $"*{FileExtension}", SearchOption.TopDirectoryOnly))
         {
             try
             {
                 var fi = new FileInfo(path);
                 var loaded = LoadAndVerify(path);
-                if (loaded.Success && loaded.Document != null)
+                if (loaded.Success && loaded.Document != null && (written == null || written.Contains(loaded.Document.ContentSha256)))
                 {
                     var doc = loaded.Document;
                     list.Add(new BackupEntryInfo
@@ -327,6 +332,55 @@ public static partial class BackupService
         }
 
         return list.OrderByDescending(b => b.CreatedUtc).ThenByDescending(b => b.FileName, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Checksums of the backups Gimbo Wall wrote, in the data folder that only administrators can change.</summary>
+    private static string WrittenHashesPath => WrittenHashesPathOverride ?? Path.Combine(DataFolderSecurity.DataDirectory, "backup-hashes.txt");
+
+    /// <summary>Overrides the checksum list location. Only used by the tests.</summary>
+    internal static string? WrittenHashesPathOverride { get; set; }
+
+    // Far above what retention keeps (7 auto, 3 safety, plus manual exports).
+    private const int MaxWrittenHashes = 500;
+    private static readonly object WrittenHashesLock = new();
+
+    private static bool IsDefaultDirectory(string dir) =>
+        string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir)),
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(DefaultBackupDirectory)), StringComparison.OrdinalIgnoreCase);
+
+    private static HashSet<string> ReadWrittenHashes()
+    {
+        try
+        {
+            lock (WrittenHashesLock)
+                return File.Exists(WrittenHashesPath)
+                    ? new HashSet<string>(File.ReadAllLines(WrittenHashesPath), StringComparer.OrdinalIgnoreCase)
+                    : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"BackupService: could not read the backup checksums: {ex.Message}");
+            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    private static void RememberWrittenHash(string hash)
+    {
+        try
+        {
+            lock (WrittenHashesLock)
+            {
+                var hashes = File.Exists(WrittenHashesPath) ? File.ReadAllLines(WrittenHashesPath).ToList() : [];
+                if (hashes.Contains(hash, StringComparer.OrdinalIgnoreCase)) return;
+                hashes.Add(hash);
+                AtomicFile.WriteAllText(WrittenHashesPath, string.Join(Environment.NewLine, hashes.TakeLast(MaxWrittenHashes)));
+            }
+        }
+        catch (Exception ex)
+        {
+            // The backup itself is written; it only stays hidden from the list of a custom folder.
+            Debug.WriteLine($"BackupService: could not record the backup checksum: {ex.Message}");
+        }
     }
 
     public static bool DeleteBackup(string filePath)
@@ -369,6 +423,13 @@ public static partial class BackupService
             .OrderByDescending(File.GetLastWriteTimeUtc)
             .ThenByDescending(p => Path.GetFileName(p), StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+        // In a folder users can write to, planted files neither count against nor push out our own backups.
+        if (!IsDefaultDirectory(directory))
+        {
+            var written = ReadWrittenHashes();
+            matching.RemoveAll(p => LoadAndVerify(p) is not { Success: true, Document: { } doc } || !written.Contains(doc.ContentSha256));
+        }
 
         if (justWritten != null)
         {

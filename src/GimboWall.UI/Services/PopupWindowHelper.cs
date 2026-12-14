@@ -97,11 +97,6 @@ public static class PopupWindowHelper
         catch { }
     }
 
-    public static void PositionPopup(Window popup, PopupPosition position, int monitorIndex = -1, int? explicitStackIndex = null)
-    {
-        PositionWindow(popup, position, monitorIndex, explicitStackIndex);
-    }
-
     public static void PositionWindow(Window window, PopupPosition position, int monitorIndex = -1, int? explicitStackIndex = null)
     {
         var screens = GetSortedScreens();

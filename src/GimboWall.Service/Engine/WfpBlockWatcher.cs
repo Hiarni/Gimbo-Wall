@@ -2,9 +2,11 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.Eventing.Reader;
 using System.IO;
+using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
 using GimboWall.Common;
+using GimboWall.Common.IO;
 using GimboWall.Common.Models;
 using GimboWall.Service.Wfp;
 
@@ -87,15 +89,8 @@ public sealed class WfpBlockWatcher : IDisposable
     {
         try
         {
-            if (_auditWasEnabled == null)
-            {
-                var current = RunAuditPol($"/get /subcategory:\"{WfpConnectionSubcategoryGuid}\"");
-                if (!string.IsNullOrWhiteSpace(current))
-                {
-                    _auditWasEnabled = current.Contains("Failure:  Enabled", StringComparison.OrdinalIgnoreCase)
-                                    || current.Contains("Failure: Enabled", StringComparison.OrdinalIgnoreCase);
-                }
-            }
+            // Unreadable stays null, which never turns the auditing off again: the user's setting wins.
+            _auditWasEnabled ??= QueryFailureAuditing();
 
             RunAuditPol($"/set /subcategory:\"{WfpConnectionSubcategoryGuid}\" /failure:enable");
 
@@ -130,6 +125,35 @@ public sealed class WfpBlockWatcher : IDisposable
             PolicyRecovery.ClearSystemChange("restore-audit");
         }
     }
+
+    /// <summary>
+    /// Whether failure auditing of the subcategory is on, or null when it cannot be read. Read through the
+    /// API, not auditpol: its text is localized ("Failure", "Fehler") and has no fixed layout.
+    /// </summary>
+    private static bool? QueryFailureAuditing()
+    {
+        try
+        {
+            // The query needs this privilege, which administrators and SYSTEM hold but have disabled.
+            DataFolderSecurity.EnablePrivilege("SeSecurityPrivilege");
+            var subcategory = new Guid(WfpConnectionSubcategoryGuid);
+            if (!AuditQuerySystemPolicy(ref subcategory, 1, out var policy)) return null;
+            // AUDIT_POLICY_INFORMATION: the subcategory GUID (16 bytes), then AuditingInformation.
+            try { return HasFailureAuditing((uint)Marshal.ReadInt32(policy + 16)); }
+            finally { AuditFree(policy); }
+        }
+        catch { return null; }
+    }
+
+    /// <summary>POLICY_AUDIT_EVENT_FAILURE (2) in the AuditingInformation flags.</summary>
+    internal static bool HasFailureAuditing(uint auditingInformation) => (auditingInformation & 2) != 0;
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.U1)] // BOOLEAN, one byte
+    private static extern bool AuditQuerySystemPolicy(ref Guid subCategoryGuids, uint policyCount, out nint auditPolicy);
+
+    [DllImport("advapi32.dll")]
+    private static extern void AuditFree(nint buffer);
 
     private static string? RunAuditPol(string arguments)
     {
@@ -285,7 +309,8 @@ public sealed class WfpBlockWatcher : IDisposable
         int start = idx + prefix.Length;
         int end = xml.IndexOf("</Data>", start, StringComparison.Ordinal);
         if (end < 0) return null;
-        return xml.Substring(start, end - start).Trim();
+        // The event XML escapes &, ' and < in paths like "command &amp; conquer".
+        return WebUtility.HtmlDecode(xml.Substring(start, end - start).Trim());
     }
 
     /// <param name="afterMiss">A path matched no volume: refresh sooner (a drive was just added), but at most every 10 seconds.</param>

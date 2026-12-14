@@ -53,21 +53,29 @@ public partial class StatisticsView : UserControl
         _isInitializing = false;
 
         _autoRefreshTimer.Tick += (_, _) => AutoRefreshTick();
-        Timeline.RangeClicked += (from, to) => Main?.ShowConnectionsBetween(from, to, _verdictFilter switch
-        {
-            StatVerdictFilter.BlockedOnly => Verdict.Block,
-            StatVerdictFilter.AllowedOnly => Verdict.Allow,
-            _ => null
-        });
+        Timeline.RangeClicked += (from, to) => Main?.ShowConnectionsBetween(from, to, SelectedVerdict);
+        // Back from the tray: the timer skipped the work while hidden.
+        IsVisibleChanged += (_, _) => { if (IsVisible && _isActive) AutoRefreshTick(); };
     }
+
+    private Verdict? SelectedVerdict => _verdictFilter switch
+    {
+        StatVerdictFilter.BlockedOnly => Verdict.Block,
+        StatVerdictFilter.AllowedOnly => Verdict.Allow,
+        _ => null
+    };
+
+    private StatPeriod SelectedPeriod => (PeriodCombo.SelectedItem as ComboBoxItem)?.Tag as StatPeriod? ?? StatPeriod.Last24Hours;
 
     private MainWindow? Main => Window.GetWindow(this) as MainWindow;
 
     private void StatRow_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not StatItem item) return;
-        if (item.AppPath.Length > 0) Main?.ShowConnectionsFor(item.AppPath);
-        else if (item.Address.Length > 0) Main?.ShowConnectionsTo(item.Address);
+        // The list shows what the dashboard counted: its period and verdict, blocked only for "most blocked".
+        var verdict = MostBlockedList.ItemsSource is IEnumerable<StatItem> blocked && blocked.Contains(item) ? Verdict.Block : SelectedVerdict;
+        if (item.AppPath.Length > 0) Main?.ShowConnectionsFor(item.AppPath, SelectedPeriod, verdict);
+        else if (item.Address.Length > 0) Main?.ShowConnectionsTo(item.Address, SelectedPeriod, verdict);
     }
 
     public void Activate()
@@ -86,7 +94,8 @@ public partial class StatisticsView : UserControl
 
     private async void AutoRefreshTick()
     {
-        if (!_isActive) return;
+        // Hidden in the tray the tab stays active; recounting the whole log nobody sees is wasted work.
+        if (!_isActive || !IsVisible) return;
         UpdateSessionVolume();
         try
         {
@@ -188,7 +197,7 @@ public partial class StatisticsView : UserControl
     private async void ComputeDashboard(bool forceGeo = false)
     {
         var entries = _entries;
-        var period = (PeriodCombo.SelectedItem as ComboBoxItem)?.Tag as StatPeriod? ?? StatPeriod.Last24Hours;
+        var period = SelectedPeriod;
         var filter = _verdictFilter;
         var version = ++_computeVersion;
         LogSummary summary;

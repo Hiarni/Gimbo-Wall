@@ -264,46 +264,8 @@ public class TrafficGraphControl : AnimatedHistoryGraph
     public void SwitchTimeframe(int newMaxSamples, IReadOnlyList<TrafficHistoryPoint> history, NetworkSpeedSnapshot snapshot)
     {
         MaxSamples = newMaxSamples;
-        int capacity = Math.Max(2, newMaxSamples);
-
-        var down = new float[capacity];
-        var up = new float[capacity];
-
-        int historyCount = history.Count;
-        int offset = capacity - historyCount;
-
-        for (int i = 0; i < historyCount; i++)
-        {
-            int slot = offset + i;
-            if (slot >= 0 && slot < capacity)
-            {
-                down[slot] = (float)history[i].DownloadBps;
-                up[slot] = (float)history[i].UploadBps;
-            }
-        }
-
-        down[capacity - 1] = (float)snapshot.DownloadBps;
-        up[capacity - 1] = (float)snapshot.UploadBps;
-
-        // Auto-scale with 15% headroom and a 32 KB/s minimum ceiling
-        if (ExternalMaxScale.HasValue)
-        {
-            _targetMax = Math.Max(32.0 * 1024.0, ExternalMaxScale.Value);
-        }
-        else
-        {
-            double maxRate = 32.0 * 1024.0;
-            for (int i = 0; i < capacity; i++)
-            {
-                if (ShowDownload && down[i] > maxRate) maxRate = down[i];
-                if (ShowUpload && up[i] > maxRate) maxRate = up[i];
-            }
-            _targetMax = maxRate * 1.15;
-        }
+        var (down, up, capacity) = BuildSeries(history, snapshot);
         _renderedMax = _targetMax;
-
-        _downSeries = down;
-        _upSeries = up;
 
         _downDrawing.Reset();
         _upDrawing.Reset();
@@ -316,6 +278,18 @@ public class TrafficGraphControl : AnimatedHistoryGraph
     {
         if (_isPaused) return;
 
+        var (down, up, capacity) = BuildSeries(history, snapshot);
+        if (Math.Abs(_renderedMax - 32.0 * 1024.0) < 1.0)
+        {
+            _renderedMax = _targetMax;
+        }
+
+        BeginSample(snapshot, TimeSpan.FromSeconds(1), down, up, capacity);
+    }
+
+    /// <summary>Lays the history right-aligned into MaxSamples slots, the snapshot last, sets the series and the target scale.</summary>
+    private (float[] Down, float[] Up, int Capacity) BuildSeries(IReadOnlyList<TrafficHistoryPoint> history, NetworkSpeedSnapshot snapshot)
+    {
         int capacity = Math.Max(2, MaxSamples);
         var down = new float[capacity];
         var up = new float[capacity];
@@ -353,15 +327,9 @@ public class TrafficGraphControl : AnimatedHistoryGraph
             _targetMax = maxRate * 1.15;
         }
 
-        if (Math.Abs(_renderedMax - 32.0 * 1024.0) < 1.0)
-        {
-            _renderedMax = _targetMax;
-        }
-
         _downSeries = down;
         _upSeries = up;
-
-        BeginSample(snapshot, TimeSpan.FromSeconds(1), down, up, capacity);
+        return (down, up, capacity);
     }
 
     protected override void OnAnimationFrame(double elapsedSeconds, bool finished)

@@ -946,44 +946,38 @@ public static class RealFirewall
         catch { }
     }
 
-    private static void AddAppRule(string name, string appPath, bool outbound, bool allow)
+    /// <summary>
+    /// Replaces the rule <paramref name="name"/> over COM. <paramref name="configure"/> sets what is special
+    /// to the rule; false when the firewall API is not available or refused it.
+    /// </summary>
+    private static bool TryAddComRule(string name, bool outbound, bool allow, Action<dynamic> configure)
     {
         try
         {
-            var tRule = FwRuleType;
-            if (tRule != null && GetFwPolicy() is { } policy && Activator.CreateInstance(tRule) is { } rule)
+            if (FwRuleType != null && GetFwPolicy() is { } policy && Activator.CreateInstance(FwRuleType) is { } created)
             {
+                dynamic rule = created;
                 try { policy.Rules.Remove(name); } catch { }
-                ((dynamic)rule).Name = name;
-                ((dynamic)rule).ApplicationName = appPath;
-                ((dynamic)rule).Action = allow ? 1 : 0; // 1 = Allow, 0 = Block
-                ((dynamic)rule).Direction = outbound ? 2 : 1; // 2 = Out, 1 = In
-                ((dynamic)rule).Profiles = 0x7FFFFFFF;
-                ((dynamic)rule).Enabled = true;
-                ((dynamic)policy).Rules.Add(rule);
+                rule.Name = name;
+                configure(rule);
+                rule.Action = allow ? 1 : 0; // 1 = Allow, 0 = Block
+                rule.Direction = outbound ? 2 : 1; // 2 = Out, 1 = In
+                rule.Profiles = 0x7FFFFFFF;
+                rule.Enabled = true;
+                policy.Rules.Add(rule);
+                return true;
             }
         }
         catch (Exception ex) { Debug.WriteLine(ex); }
+        return false;
     }
+
+    private static void AddAppRule(string name, string appPath, bool outbound, bool allow)
+        => TryAddComRule(name, outbound, allow, r => r.ApplicationName = appPath);
 
     private static void AddGlobalBlockRule(string name, bool outbound)
     {
-        RemoveRule(name);
-        try
-        {
-            var tRule = FwRuleType;
-            if (tRule != null && GetFwPolicy() is { } policy && Activator.CreateInstance(tRule) is { } rule)
-            {
-                ((dynamic)rule).Name = name;
-                ((dynamic)rule).Action = 0; // Block
-                ((dynamic)rule).Direction = outbound ? 2 : 1; // 2 = Out, 1 = In
-                ((dynamic)rule).Profiles = 0x7FFFFFFF;
-                ((dynamic)rule).Enabled = true;
-                ((dynamic)policy).Rules.Add(rule);
-                return;
-            }
-        }
-        catch (Exception ex) { Debug.WriteLine(ex); }
+        if (TryAddComRule(name, outbound, allow: false, _ => { })) return;
 
         var dir = outbound ? "out" : "in";
         RunNetsh($"advfirewall firewall add rule name=\"{name}\" dir={dir} action=block enable=yes profile=any");
@@ -991,23 +985,7 @@ public static class RealFirewall
 
     private static void AddFwIpRule(string name, string ipAddresses, bool outbound)
     {
-        RemoveRule(name);
-        try
-        {
-            var tRule = FwRuleType;
-            if (tRule != null && GetFwPolicy() is { } policy && Activator.CreateInstance(tRule) is { } rule)
-            {
-                ((dynamic)rule).Name = name;
-                ((dynamic)rule).RemoteAddresses = ipAddresses;
-                ((dynamic)rule).Action = 1; // Allow
-                ((dynamic)rule).Direction = outbound ? 2 : 1; // 2 = Out, 1 = In
-                ((dynamic)rule).Profiles = 0x7FFFFFFF;
-                ((dynamic)rule).Enabled = true;
-                ((dynamic)policy).Rules.Add(rule);
-                return;
-            }
-        }
-        catch (Exception ex) { Debug.WriteLine(ex); }
+        if (TryAddComRule(name, outbound, allow: true, r => r.RemoteAddresses = ipAddresses)) return;
 
         var dir = outbound ? "out" : "in";
         if (RunNetsh($"advfirewall firewall add rule name=\"{name}\" dir={dir} action=allow remoteip=\"{ipAddresses}\" enable=yes profile=any"))
@@ -1022,26 +1000,14 @@ public static class RealFirewall
     /// <summary>Outbound allow for one remote port, limited to one Windows service in svchost.</summary>
     private static void AddFwServicePortRule(string name, int port, bool isUdp, string service)
     {
-        RemoveRule(name);
-        try
-        {
-            var tRule = FwRuleType;
-            if (tRule != null && GetFwPolicy() is { } policy && Activator.CreateInstance(tRule) is { } rule)
+        if (TryAddComRule(name, outbound: true, allow: true, r =>
             {
-                ((dynamic)rule).Name = name;
-                ((dynamic)rule).ApplicationName = SvchostPath;
-                ((dynamic)rule).serviceName = service;
-                ((dynamic)rule).Protocol = isUdp ? 17 : 6; // 17 = UDP, 6 = TCP
-                ((dynamic)rule).RemotePorts = port.ToString();
-                ((dynamic)rule).Action = 1; // Allow
-                ((dynamic)rule).Direction = 2; // Out
-                ((dynamic)rule).Profiles = 0x7FFFFFFF;
-                ((dynamic)rule).Enabled = true;
-                ((dynamic)policy).Rules.Add(rule);
-                return;
-            }
-        }
-        catch (Exception ex) { Debug.WriteLine(ex); }
+                r.ApplicationName = SvchostPath;
+                r.serviceName = service;
+                r.Protocol = isUdp ? 17 : 6; // 17 = UDP, 6 = TCP; before the ports
+                r.RemotePorts = port.ToString();
+            }))
+            return;
 
         RunNetsh(ServicePortRuleNetshArgs(name, port, isUdp, service));
     }
@@ -1173,29 +1139,14 @@ public static class RealFirewall
         if (string.IsNullOrWhiteSpace(packageId) || !packageId.StartsWith("S-1-15-2-", StringComparison.OrdinalIgnoreCase))
             return false;
 
-        try
+        return TryAddComRule(name, outbound, allow, r =>
         {
-            var tRule = FwRuleType;
-            if (tRule != null && GetFwPolicy() is { } policy && Activator.CreateInstance(tRule) is { } rule)
+            r.LocalAppPackageId = packageId;
+            if (!string.IsNullOrEmpty(userOwnerSid))
             {
-                try { policy.Rules.Remove(name); } catch { }
-                ((dynamic)rule).Name = name;
-                ((dynamic)rule).LocalAppPackageId = packageId;
-                if (!string.IsNullOrEmpty(userOwnerSid))
-                {
-                    try { ((dynamic)rule).LocalUserOwner = userOwnerSid; } catch { }
-                }
-                ((dynamic)rule).Action = allow ? 1 : 0; // 1 = Allow, 0 = Block
-                ((dynamic)rule).Direction = outbound ? 2 : 1; // 2 = Out, 1 = In
-                ((dynamic)rule).Profiles = 0x7FFFFFFF;
-                ((dynamic)rule).Enabled = true;
-                ((dynamic)policy).Rules.Add(rule);
-                return true;
+                try { r.LocalUserOwner = userOwnerSid; } catch { }
             }
-        }
-        catch (Exception ex) { Debug.WriteLine(ex); }
-
-        return false;
+        });
     }
 
     private static string EscapePs(string value) => value.Replace("'", "''");

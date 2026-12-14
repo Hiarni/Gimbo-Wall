@@ -163,18 +163,25 @@ public partial class App : System.Windows.Application
             isStartingMinimized = true;
         }
 
-        _singleInstanceMutex = new Mutex(true, MutexName, out bool createdNew);
+        bool createdNew = false;
+        try { _singleInstanceMutex = new Mutex(true, MutexName, out createdNew); }
+        catch (UnauthorizedAccessException) { } // squatted with a DACL that shuts us out
 
         if (!createdNew)
         {
-            if (!isStartingMinimized)
+            if (StartupHelper.IsAnotherInstanceRunning())
             {
-                PostMessage(HWND_BROADCAST, WM_SHOW_MAIN_WINDOW, IntPtr.Zero, IntPtr.Zero);
+                if (!isStartingMinimized)
+                {
+                    PostMessage(HWND_BROADCAST, WM_SHOW_MAIN_WINDOW, IntPtr.Zero, IntPtr.Zero);
+                }
+                Shutdown();
+                return;
             }
-            Shutdown();
-            return;
-        }
 
+            // A squatter or a dying instance holds the name: take it if it is free, so the service still sees the UI.
+            try { _singleInstanceMutex?.WaitOne(0); } catch (AbandonedMutexException) { }
+        }
 
 
         Strings.Current = Settings.Language;

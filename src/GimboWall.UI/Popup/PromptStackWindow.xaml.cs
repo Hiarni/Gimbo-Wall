@@ -234,7 +234,6 @@ public partial class PromptStackWindow : Window
     /// <summary>A card counts as seen only when it is fully inside the scroll viewport.</summary>
     private bool IsCardFullyVisible(PromptCardControl card)
     {
-        if (_cards.Count <= MaxVisibleCards) return true;
         if (!card.IsVisible) return false;
         var top = card.TransformToAncestor(CardsScrollViewer).Transform(new System.Windows.Point(0, 0)).Y;
         return top >= -1 && top + card.ActualHeight <= CardsScrollViewer.ActualHeight + 1;

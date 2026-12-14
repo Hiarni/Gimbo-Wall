@@ -206,19 +206,33 @@ public partial class NotificationsView : UserControl
     private async Task DisableForeignRuleAsync(NotificationItemVm vm)
     {
         if (_store == null || vm.AppName is not { Length: > 0 } ruleName) return;
+        // Without admin rights or once the rule is gone this fails; the button stays for another try.
+        await RunResolveAsync(vm, null, () => Task.Run(() => RealFirewall.DisableForeignRule(ruleName, vm.AppPath)),
+            Strings.T("NotifRuleDisabled"), vm.Description);
+    }
+
+    /// <summary>Busy, run the action, show the result for a moment and remove the entry; a failed action leaves it for another try.</summary>
+    private async Task RunResolveAsync(NotificationItemVm vm, string? busyLabel, Func<Task<bool>> action, string title, string description, bool blocked = false)
+    {
         _busy = true;
-        vm.IsBusy = true;
+        var originalLabel = vm.ActionLabel;
+        if (busyLabel != null) vm.MarkBusy(busyLabel);
+        else vm.IsBusy = true;
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Render);
         try
         {
-            // Without admin rights or once the rule is gone this fails; the button stays for another try.
-            if (!await Task.Run(() => RealFirewall.DisableForeignRule(ruleName, vm.AppPath)))
+            bool ok;
+            try { ok = await action(); }
+            catch { ok = false; }
+            if (!ok)
             {
                 vm.IsBusy = false;
+                vm.ActionLabel = originalLabel;
                 return;
             }
-            vm.MarkResolved(Strings.T("NotifRuleDisabled"), vm.Description);
+            vm.MarkResolved(title, description, blocked);
             await Task.Delay(900);
-            _store.Remove(vm.Id);
+            _store?.Remove(vm.Id);
             _openedUnread.Remove(vm.Id);
         }
         finally
@@ -231,33 +245,9 @@ public partial class NotificationsView : UserControl
     private async Task AllowAsync(NotificationItemVm vm)
     {
         if (_store == null || _onAllow == null || string.IsNullOrWhiteSpace(vm.AppPath)) return;
-        _busy = true;
-        var originalLabel = vm.ActionLabel;
-        vm.MarkBusy(Strings.T("NotifAllowing"));
-        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Render);
-        try
-        {
-            try
-            {
-                await _onAllow(vm.AppPath);
-            }
-            catch
-            {
-                vm.IsBusy = false;
-                vm.ActionLabel = originalLabel;
-                return;
-            }
-            var name = string.IsNullOrWhiteSpace(vm.AppName) ? "?" : vm.AppName;
-            vm.MarkResolved(Strings.T("NotifAllowed"), Strings.T("NotifAllowedDesc", name));
-            await Task.Delay(900);
-            _store.Remove(vm.Id);
-            _openedUnread.Remove(vm.Id);
-        }
-        finally
-        {
-            _busy = false;
-            BindList();
-        }
+        var name = string.IsNullOrWhiteSpace(vm.AppName) ? "?" : vm.AppName;
+        await RunResolveAsync(vm, Strings.T("NotifAllowing"), async () => { await _onAllow(vm.AppPath); return true; },
+            Strings.T("NotifAllowed"), Strings.T("NotifAllowedDesc", name));
     }
 
     private void Dismiss_Click(object sender, RoutedEventArgs e)
@@ -287,31 +277,9 @@ public partial class NotificationsView : UserControl
     private async Task BlockAsync(NotificationItemVm vm)
     {
         if (_store == null || _onBlock == null || string.IsNullOrWhiteSpace(vm.AppPath)) return;
-        _busy = true;
-        vm.IsBusy = true;
-        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Render);
-        try
-        {
-            try
-            {
-                await _onBlock(vm.AppPath);
-            }
-            catch
-            {
-                vm.IsBusy = false;
-                return;
-            }
-            var name = string.IsNullOrWhiteSpace(vm.AppName) ? "?" : vm.AppName;
-            vm.MarkResolved(Strings.T("NotifBlocked"), Strings.T("NotifBlockedDesc", name), blocked: true);
-            await Task.Delay(900);
-            _store.Remove(vm.Id);
-            _openedUnread.Remove(vm.Id);
-        }
-        finally
-        {
-            _busy = false;
-            BindList();
-        }
+        var name = string.IsNullOrWhiteSpace(vm.AppName) ? "?" : vm.AppName;
+        await RunResolveAsync(vm, null, async () => { await _onBlock(vm.AppPath); return true; },
+            Strings.T("NotifBlocked"), Strings.T("NotifBlockedDesc", name), blocked: true);
     }
 
     private async Task EnableAsync(NotificationItemVm vm)
@@ -379,7 +347,7 @@ public partial class NotificationsView : UserControl
     {
         if (_store == null) return;
         var owner = Window.GetWindow(this);
-        if (!ConfirmDialog.Show(owner, Strings.T("ClearNotifications"), Strings.T("ClearNotificationsConfirm"), Strings.T("Ok"), Strings.T("Cancel")))
+        if (!ConfirmDialog.Show(owner, Strings.T("ClearNotifications"), Strings.T("ClearNotificationsConfirm"), Strings.T("Ok"), Strings.T("Cancel"), ConfirmIconType.Trash))
             return;
 
         _openedUnread.Clear();

@@ -194,33 +194,6 @@
             </Setter>
         </Style>
 
-        <!-- Compact Sub-View Row Style (no horizontal row shift for dense lists like Suite apps) -->
-        <Style x:Key="MenuCompactRowButtonStyle" TargetType="Button" BasedOn="{StaticResource MenuActionButtonStyle}">
-            <Setter Property="Padding" Value="8,6"/>
-            <Setter Property="Margin" Value="0,1"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardSecondaryBrush}"/>
-                            </Trigger>
-                            <Trigger Property="Tag" Value="FlyoutOpen">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardSecondaryBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HeaderBgBrush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <!-- Warning Action Button Style (Active Pause Banner Row) -->
         <Style x:Key="MenuWarningButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource BadgeWarnBgBrush}"/>
@@ -244,67 +217,6 @@
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.78"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Submenu Back Pill Button Style -->
-        <Style x:Key="SubMenuBackButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
-            <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Padding" Value="8,4"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardSecondaryBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectionBgBrush}"/>
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.82"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Compact Header Link Button (e.g. Gimbo link in Suite sub-view) -->
-        <Style x:Key="SubHeaderLinkButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Padding" Value="6,4"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardSecondaryBrush}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectionBgBrush}"/>
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.82"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -434,7 +346,7 @@
 
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Ellipse x:Name="StatusDot" Width="7.5" Height="7.5" Fill="#4ADE80" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="ProtectionStatusText" Text="PROTECCIÓN ACTIVA" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="ProtectionStatusText" Text="PROTECTION ACTIVE" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
                                     </StackPanel>
 
                                     <CheckBox x:Name="MasterSwitch" Grid.Column="1" Style="{StaticResource MenuToggleSwitch}" VerticalAlignment="Center" Checked="MasterSwitch_Changed" Unchecked="MasterSwitch_Changed"/>
@@ -477,7 +389,7 @@
                                         <ContentControl Style="{StaticResource MenuRowIcon}">
                                             <Path Data="M 3 3 L 15 3 L 15 13 L 3 13 Z M 3 6 L 15 6" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="13" Height="13" Stretch="Uniform"/>
                                         </ContentControl>
-                                        <TextBlock x:Name="OpenAppText" Grid.Column="1" Text="Mostrar Gimbo Wall" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="OpenAppText" Grid.Column="1" Text="Show Gimbo Wall" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <!-- The label never shrinks; a long shortcut is trimmed instead -->
                                         <TextBlock x:Name="OpenAppGestureText" Grid.Column="2" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" Margin="8,0,0,0"/>
                                     </Grid>
@@ -494,7 +406,7 @@
                                             <ContentControl Style="{StaticResource MenuRowIcon}">
                                                 <Path Data="M 6,8 C 6,4.7 8.7,2 12,2 C 15.3,2 18,4.7 18,8 L 18,13 L 21,17 L 3,17 L 6,13 Z M 10.2,20 C 10.6,21.2 11.2,22 12,22 C 12.8,22 13.4,21.2 13.8,20" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" Width="13" Height="14" Stretch="Uniform" Fill="Transparent"/>
                                             </ContentControl>
-                                            <TextBlock x:Name="NotifMenuText" Text="Notificaciones" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="NotifMenuText" Text="Notifications" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         </StackPanel>
                                         <Border x:Name="NotifNewBadge" Grid.Column="1" Background="{DynamicResource AccentGlowBrush}" CornerRadius="8" Padding="7,1,7,2" VerticalAlignment="Center" Visibility="Collapsed">
                                             <TextBlock x:Name="NotifNewText" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
@@ -514,7 +426,7 @@
                                             <ContentControl Style="{StaticResource MenuRowIcon}">
                                                 <Path Data="M 6,8 C 6,4.7 8.7,2 12,2 C 15.3,2 18,4.7 18,8 L 18,13 L 21,17 L 3,17 L 6,13 Z M 10.2,20 C 10.6,21.2 11.2,22 12,22 C 12.8,22 13.4,21.2 13.8,20 M 3,3 L 21,21" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="14" Stretch="Uniform" Fill="Transparent"/>
                                             </ContentControl>
-                                            <TextBlock x:Name="PauseAlertsText" Text="Pausar avisos flotantes" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="PauseAlertsText" Text="Pause floating alerts" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         </StackPanel>
                                         <Control x:Name="PauseChevron" Grid.Column="1" Style="{StaticResource MenuNavChevron}"/>
                                     </Grid>
@@ -531,7 +443,7 @@
                                             <Path Data="M 6,8 C 6,4.7 8.7,2 12,2 C 15.3,2 18,4.7 18,8 L 18,13 L 21,17 L 3,17 L 6,13 Z M 10.2,20 C 10.6,21.2 11.2,22 12,22 C 12.8,22 13.4,21.2 13.8,20 M 3,3 L 21,21" Stroke="{DynamicResource BadgeWarnFgBrush}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="14" Stretch="Uniform" Fill="Transparent"/>
                                         </ContentControl>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock x:Name="ResumeAlertsText" Text="Reanudar avisos flotantes" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BadgeWarnFgBrush}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock x:Name="ResumeAlertsText" Text="Resume floating alerts" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BadgeWarnFgBrush}" TextTrimming="CharacterEllipsis"/>
                                             <TextBlock x:Name="ResumeAlertsSubText" Text="" FontSize="11" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                                         </StackPanel>
                                     </Grid>
@@ -543,7 +455,7 @@
                                         <ContentControl Style="{StaticResource MenuRowIcon}">
                                             <Path x:Name="WidgetIcon" Data="M 3 4 H 21 V 18 H 3 Z M 3 8 H 21 M 6 15 L 9 11 L 12 14 L 15 10 L 18 13" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="13" Height="14" Stretch="Uniform" Fill="Transparent"/>
                                         </ContentControl>
-                                        <TextBlock x:Name="WidgetText" Text="Widget flotante" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="WidgetText" Text="Floating widget" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </CheckBox>
 
@@ -555,7 +467,7 @@
                                         <ContentControl Style="{StaticResource MenuRowIcon}">
                                             <Path Data="M 12 15 C 10.3 15 9 13.7 9 12 C 9 10.3 10.3 9 12 9 C 13.7 9 15 10.3 15 12 C 15 13.7 13.7 15 12 15 Z M 19.4 13 C 19.5 12.7 19.5 12.3 19.5 12 C 19.5 11.7 19.5 11.3 19.4 11 L 21.5 9.4 C 21.7 9.2 21.8 8.9 21.6 8.7 L 19.6 5.2 C 19.5 5 19.2 4.9 19 5 L 16.5 6 C 16 5.6 15.4 5.3 14.8 5.1 L 14.4 2.4 C 14.4 2.2 14.2 2 13.9 2 L 10.1 2 C 9.8 2 9.6 2.2 9.6 2.4 L 9.2 5.1 C 8.6 5.3 8 5.6 7.5 6 L 5 5 C 4.8 4.9 4.5 5 4.4 5.2 L 2.4 8.7 C 2.2 8.9 2.3 9.2 2.5 9.4 L 4.6 11 C 4.5 11.3 4.5 11.7 4.5 12 C 4.5 12.3 4.5 12.7 4.6 13 L 2.5 14.6 C 2.3 14.8 2.2 15.1 2.4 15.3 L 4.4 18.8 C 4.5 19 4.8 19.1 5 19 L 7.5 18 C 8 18.4 8.6 18.7 9.2 18.9 L 9.6 21.6 C 9.6 21.8 9.8 22 10.1 22 L 13.9 22 C 14.2 22 14.4 21.8 14.4 21.6 L 14.8 18.9 C 15.4 18.7 16 18.4 16.5 18 L 19 19 C 19.2 19.1 19.5 19 19.6 18.8 L 21.6 15.3 C 21.8 15.1 21.7 14.8 21.5 14.6 L 19.4 13 Z" Fill="{DynamicResource SubTextBrush}" Width="13" Height="13" Stretch="Uniform"/>
                                         </ContentControl>
-                                        <TextBlock x:Name="SettingsText" Text="Configuración" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="SettingsText" Text="Settings" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
 
@@ -577,7 +489,7 @@
                                                     </Canvas>
                                                 </Viewbox>
                                             </ContentControl>
-                                            <TextBlock x:Name="HelpText" Text="Ayuda" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="HelpText" Text="Help" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         </StackPanel>
                                         <Control x:Name="HelpChevron" Grid.Column="1" Style="{StaticResource MenuNavChevron}"/>
                                     </Grid>
@@ -598,7 +510,7 @@
                                             </Canvas>
                                         </Viewbox>
                                     </ContentControl>
-                                    <TextBlock x:Name="ExitText" Text="Salir de Gimbo Wall" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="ExitText" Text="Exit Gimbo Wall" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -621,7 +533,7 @@
                         <StackPanel Margin="12,12,12,10">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="2,2,2,8">
                                 <Path Data="M 6,8 C 6,4.7 8.7,2 12,2 C 15.3,2 18,4.7 18,8 L 18,13 L 21,17 L 3,17 L 6,13 Z M 10.2,20 C 10.6,21.2 11.2,22 12,22 C 12.8,22 13.4,21.2 13.8,20 M 3,3 L 21,21" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="14" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center" Fill="Transparent"/>
-                                <TextBlock x:Name="PauseSubTitleText" Text="Pausar avisos flotantes" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="PauseSubTitleText" Text="Pause floating alerts" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
 
                             <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,6"/>
@@ -631,7 +543,7 @@
                                     <ContentControl Style="{StaticResource MenuRowIcon}">
                                         <Path Data="M 12 3 A 9 9 0 1 1 3 12 A 9 9 0 0 1 12 3 M 12 7 V 12 L 15 14" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="13" Stretch="Uniform" Fill="Transparent"/>
                                     </ContentControl>
-                                    <TextBlock x:Name="Pause1hText" Text="Por 1 hora" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="Pause1hText" Text="For 1 hour" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
 
@@ -640,7 +552,7 @@
                                     <ContentControl Style="{StaticResource MenuRowIcon}">
                                         <Path Data="M 12 3 A 9 9 0 1 1 3 12 A 9 9 0 0 1 12 3 M 12 7 V 12 L 15 14" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="13" Stretch="Uniform" Fill="Transparent"/>
                                     </ContentControl>
-                                    <TextBlock x:Name="Pause6hText" Text="Por 6 horas" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="Pause6hText" Text="For 6 hours" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
 
@@ -649,7 +561,7 @@
                                     <ContentControl Style="{StaticResource MenuRowIcon}">
                                         <Path Data="M 12 3 A 9 9 0 1 1 3 12 A 9 9 0 0 1 12 3 M 12 7 V 12 L 15 14" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="13" Stretch="Uniform" Fill="Transparent"/>
                                     </ContentControl>
-                                    <TextBlock x:Name="Pause12hText" Text="Por 12 horas" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="Pause12hText" Text="For 12 hours" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
 
@@ -659,8 +571,8 @@
                                         <Path Data="M 12 3 A 9 9 0 1 1 3 12 A 9 9 0 0 1 12 3 M 12 7 V 12 L 15 14" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="13" Stretch="Uniform" Fill="Transparent"/>
                                     </ContentControl>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock x:Name="Pause24hText" Text="Por 24 horas" FontSize="12" FontWeight="SemiBold"/>
-                                        <TextBlock x:Name="Pause24hSubText" Text="Sugerido" FontSize="11" Foreground="{DynamicResource SubTextBrush}" Margin="0,1,0,0"/>
+                                        <TextBlock x:Name="Pause24hText" Text="For 24 hours" FontSize="12" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="Pause24hSubText" Text="Suggested" FontSize="11" Foreground="{DynamicResource SubTextBrush}" Margin="0,1,0,0"/>
                                     </StackPanel>
                                 </StackPanel>
                             </Button>
@@ -672,7 +584,7 @@
                                     <ContentControl Style="{StaticResource MenuRowIcon}">
                                         <Path Data="M 18.178 8 C 19.58 8 21 9.5 21 12 C 21 14.5 19.58 16 18.178 16 C 15.8 16 14 12 12 12 C 10 12 8.2 16 5.822 16 C 4.42 16 3 14.5 3 12 C 3 9.5 4.42 8 5.822 8 C 8.2 8 10 12 12 12 C 14 12 15.8 8 18.178 8 Z" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="14" Height="13" Stretch="Uniform" Fill="Transparent"/>
                                     </ContentControl>
-                                    <TextBlock x:Name="PausePermanentText" Text="Hasta que los reactive" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="PausePermanentText" Text="Until I turn them back on" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -743,7 +655,7 @@
                                         <Ellipse Canvas.Left="10.8" Canvas.Top="16.6" Width="2.4" Height="2.4" Fill="{DynamicResource AccentBrush}"/>
                                     </Canvas>
                                 </Viewbox>
-                                <TextBlock x:Name="HelpSubTitleText" Text="Ayuda" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="HelpSubTitleText" Text="Help" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
 
                             <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,6"/>
@@ -760,7 +672,7 @@
                                             </Canvas>
                                         </Viewbox>
                                     </ContentControl>
-                                    <TextBlock x:Name="SubHelpText" Text="Ayuda" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="SubHelpText" Text="Guide" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
 
@@ -770,7 +682,7 @@
                                     <ContentControl Style="{StaticResource MenuRowIcon}">
                                         <Path Data="M 21 15 A 2 2 0 0 1 19 17 H 7 L 3 21 V 5 A 2 2 0 0 1 5 3 H 19 A 2 2 0 0 1 21 5 Z" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="13" Height="13" Stretch="Uniform" Fill="Transparent"/>
                                     </ContentControl>
-                                    <TextBlock x:Name="SubFaqText" Text="Preguntas Frecuentes" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="SubFaqText" Text="Frequently Asked Questions" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
 
@@ -780,7 +692,7 @@
                                     <ContentControl Style="{StaticResource MenuRowIcon}">
                                         <Path Data="M 9 6 H 20 M 9 12 H 20 M 9 18 H 20 M 4 6 H 5 M 4 12 H 5 M 4 18 H 5" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="13" Stretch="Uniform"/>
                                     </ContentControl>
-                                    <TextBlock x:Name="SubChangelogText" Text="Historial de cambios" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="SubChangelogText" Text="Changelog" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
 
@@ -792,7 +704,7 @@
                                     <ContentControl Style="{StaticResource MenuRowIcon}">
                                         <Path Data="M 12 4 V 15 M 7 10 L 12 15 L 17 10 M 5 20 H 19" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="13" Height="13" Stretch="Uniform" Fill="Transparent"/>
                                     </ContentControl>
-                                    <TextBlock x:Name="SubCheckUpdateText" Text="Buscar actualizaciones..." FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="SubCheckUpdateText" Text="Check for updates…" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                             <!-- 6. About Gimbo Wall -->
@@ -807,7 +719,7 @@
                                             </Canvas>
                                         </Viewbox>
                                     </ContentControl>
-                                    <TextBlock x:Name="SubAboutText" Text="Acerca de GimboWall..." FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="SubAboutText" Text="About Gimbo Wall…" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
 

@@ -11,33 +11,35 @@ namespace GimboWall.UI.Services;
 public static class StartupHelper
 {
     private const string TaskName = "GimboWall";
-    private const string LegacyRunKeyPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
     private const string AppName = "Gimbo Wall";
 
-    public static bool IsStartupEnabled()
+    public static bool IsStartupEnabled() => ScheduledTask.Exists(TaskName);
+
+    /// <summary>
+    /// Only a running copy of this same executable counts as the first instance: any program may
+    /// create the global single-instance mutex first, and quitting on its word would leave the network unguarded.
+    /// </summary>
+    public static bool IsAnotherInstanceRunning()
     {
+        var running = new List<(int, string?)>();
         try
         {
-            // 1. Primary check: Task Scheduler task exists
-            if (IsScheduledTaskPresent())
-                return true;
-
-            // 2. Fallback check: Legacy Registry Run key
-            using var key = Registry.CurrentUser.OpenSubKey(LegacyRunKeyPath, writable: false);
-            if (key != null)
+            foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Environment.ProcessPath)))
             {
-                var val = key.GetValue(AppName) as string;
-                if (!string.IsNullOrWhiteSpace(val))
-                    return true;
+                using (p)
+                {
+                    string? path = null;
+                    try { path = p.MainModule?.FileName; } catch { }
+                    running.Add((p.Id, path));
+                }
             }
-
-            return false;
         }
-        catch
-        {
-            return false;
-        }
+        catch { }
+        return IsAnotherInstance(Environment.ProcessPath, Environment.ProcessId, running);
     }
+
+    internal static bool IsAnotherInstance(string? ownPath, int ownPid, IEnumerable<(int Pid, string? Path)> processes) =>
+        ownPath != null && processes.Any(p => p.Pid != ownPid && string.Equals(p.Path, ownPath, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Returns false when no task was created because the app lies in a folder that
@@ -47,9 +49,6 @@ public static class StartupHelper
     {
         try
         {
-            // Clean up any legacy registry Run entries to avoid duplicate/conflicting startup attempts
-            CleanupLegacyRunKeys();
-
             if (enable)
             {
                 var exePath = ResolveStartupExecutable();
@@ -61,7 +60,7 @@ public static class StartupHelper
             }
             else
             {
-                DeleteScheduledTask();
+                ScheduledTask.Delete(TaskName);
             }
         }
         catch { }
@@ -76,7 +75,7 @@ public static class StartupHelper
     {
         var command = GetScheduledTaskCommand();
         if (command == null || IsSecureLocation(command)) return false;
-        DeleteScheduledTask();
+        ScheduledTask.Delete(TaskName);
         return true;
     }
 
@@ -162,7 +161,6 @@ public static class StartupHelper
             if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath)) return;
 
             CreateScheduledTask(exePath, startMinimized);
-            CleanupLegacyRunKeys();
         }
         catch { }
     }
@@ -244,67 +242,11 @@ public static class StartupHelper
         return null;
     }
 
-    private static bool IsScheduledTaskPresent()
-    {
-        try
-        {
-            var serviceType = Type.GetTypeFromProgID("Schedule.Service");
-            if (serviceType != null)
-            {
-                dynamic service = Activator.CreateInstance(serviceType)!;
-                service.Connect();
-                dynamic rootFolder = service.GetFolder(@"\");
-                try
-                {
-                    dynamic task = rootFolder.GetTask(TaskName);
-                    if (task != null) return true;
-                }
-                catch { }
-            }
-        }
-        catch { }
-
-        try
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = SystemTools.Schtasks,
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            psi.ArgumentList.Add("/Query");
-            psi.ArgumentList.Add("/TN");
-            psi.ArgumentList.Add(TaskName);
-
-            using var p = Process.Start(psi);
-            if (p == null) return false;
-            p.WaitForExit(3000);
-            return p.ExitCode == 0;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
     /// <summary>Returns false when the location of <paramref name="exePath"/> is not safe.</summary>
     private static bool CreateScheduledTask(string exePath, bool startMinimized = true)
     {
         if (!IsSecureLocation(exePath)) return false;
-        try
-        {
-            var xml = BuildTaskXml(exePath, startMinimized);
-
-            // 1. Try Windows Task Scheduler COM API (fastest, in-process, zero CLI parsing glitches)
-            if (TryRegisterViaCom(xml))
-                return true;
-
-            // 2. Fallback to schtasks.exe using native /XML parameter
-            TryRegisterViaSchtasks(xml);
-        }
-        catch { }
+        ScheduledTask.Register(TaskName, BuildTaskXml(exePath, startMinimized), asSystem: false);
         return true;
     }
 
@@ -364,134 +306,5 @@ public static class StartupHelper
     </Exec>
   </Actions>
 </Task>";
-    }
-
-    private static bool TryRegisterViaCom(string xml)
-    {
-        try
-        {
-            var serviceType = Type.GetTypeFromProgID("Schedule.Service");
-            if (serviceType == null) return false;
-            dynamic service = Activator.CreateInstance(serviceType)!;
-            service.Connect();
-            dynamic rootFolder = service.GetFolder(@"\");
-            // 6 = TASK_CREATE_OR_UPDATE, 3 = TASK_LOGON_INTERACTIVE_TOKEN
-            rootFolder.RegisterTask(TaskName, xml, 6, null, null, 3, null);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private static bool TryRegisterViaSchtasks(string xml)
-    {
-        string? tempFile = null;
-        try
-        {
-            tempFile = Path.Combine(Path.GetTempPath(), $"GimboWall_Task_{Guid.NewGuid():N}.xml");
-            File.WriteAllText(tempFile, xml, System.Text.Encoding.Unicode);
-
-            var psi = new ProcessStartInfo
-            {
-                FileName = SystemTools.Schtasks,
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            psi.ArgumentList.Add("/Create");
-            psi.ArgumentList.Add("/TN");
-            psi.ArgumentList.Add(TaskName);
-            psi.ArgumentList.Add("/XML");
-            psi.ArgumentList.Add(tempFile);
-            psi.ArgumentList.Add("/F");
-
-            using var p = Process.Start(psi);
-            if (p == null) return false;
-            p.WaitForExit(5000);
-            return p.ExitCode == 0;
-        }
-        catch
-        {
-            return false;
-        }
-        finally
-        {
-            if (tempFile != null && File.Exists(tempFile))
-            {
-                try { File.Delete(tempFile); } catch { }
-            }
-        }
-    }
-
-    private static void DeleteScheduledTask()
-    {
-        try
-        {
-            // 1. Try COM deletion
-            var serviceType = Type.GetTypeFromProgID("Schedule.Service");
-            if (serviceType != null)
-            {
-                dynamic service = Activator.CreateInstance(serviceType)!;
-                service.Connect();
-                dynamic rootFolder = service.GetFolder(@"\");
-                try
-                {
-                    rootFolder.DeleteTask(TaskName, 0);
-                    return;
-                }
-                catch { }
-            }
-        }
-        catch { }
-
-        try
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = SystemTools.Schtasks,
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            psi.ArgumentList.Add("/Delete");
-            psi.ArgumentList.Add("/TN");
-            psi.ArgumentList.Add(TaskName);
-            psi.ArgumentList.Add("/F");
-
-            using var p = Process.Start(psi);
-            p?.WaitForExit(5000);
-        }
-        catch { }
-    }
-
-    private static void CleanupLegacyRunKeys()
-    {
-        try
-        {
-            using var hkcu = Registry.CurrentUser.OpenSubKey(LegacyRunKeyPath, writable: true);
-            hkcu?.DeleteValue(AppName, throwOnMissingValue: false);
-        }
-        catch { }
-
-        try
-        {
-            using var hklm = Registry.LocalMachine.OpenSubKey(LegacyRunKeyPath, writable: true);
-            hklm?.DeleteValue(AppName, throwOnMissingValue: false);
-        }
-        catch { }
-
-        try
-        {
-            var startupLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "GimboWall.lnk");
-            if (File.Exists(startupLnk))
-            {
-                File.Delete(startupLnk);
-            }
-        }
-        catch { }
     }
 }

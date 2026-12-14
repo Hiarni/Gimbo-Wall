@@ -1,0 +1,63 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls.Primitives;
+using GimboWall.Common;
+using GimboWall.Common.IO;
+using GimboWall.Common.Models;
+using GimboWall.UI.Popup;
+using GimboWall.UI.Services;
+
+namespace GimboWall.Tests;
+
+public class StartupAuditFixesTests
+{
+    private const string Exe = @"C:\Program Files\Gimbo Wall\GimboWall.exe";
+
+    [Fact]
+    public void OnlyAnotherProcessOfTheSameExecutableCountsAsRunningInstance()
+    {
+        Assert.False(StartupHelper.IsAnotherInstance(Exe, 10, []));                                   // mutex squatted, nobody running
+        Assert.False(StartupHelper.IsAnotherInstance(Exe, 10, [(10, Exe)]));                          // only ourselves
+        Assert.False(StartupHelper.IsAnotherInstance(Exe, 10, [(11, @"C:\Users\x\AppData\GimboWall.exe")])); // same name, other file
+        Assert.False(StartupHelper.IsAnotherInstance(Exe, 10, [(11, null)]));                         // path unreadable
+        Assert.False(StartupHelper.IsAnotherInstance(null, 10, [(11, Exe)]));
+        Assert.True(StartupHelper.IsAnotherInstance(Exe, 10, [(10, Exe), (11, Exe.ToLowerInvariant())]));
+    }
+
+    [Fact]
+    public void SchtasksFallbackReadsTheDefinitionFromTheProtectedDataFolder()
+    {
+        var file = ScheduledTask.NewXmlFile();
+        Assert.Equal(DataFolderSecurity.DataDirectory, Path.GetDirectoryName(file));
+        Assert.NotEqual(ScheduledTask.NewXmlFile(), file);
+
+        Assert.Equal(["/Create", "/TN", "GimboWall", "/XML", file, "/F"], ScheduledTask.CreateArguments("GimboWall", file, asSystem: false));
+        Assert.Equal(["/Create", "/TN", "R", "/XML", file, "/F", "/RU", "SYSTEM", "/RL", "HIGHEST"], ScheduledTask.CreateArguments("R", file, asSystem: true));
+    }
+
+    [Fact]
+    public void AllowAllSkipsCardsOutsideTheViewportEvenWithTwoCards()
+    {
+        PromptStackWindowTests.RunInSta(() =>
+        {
+            var resolved = new List<(string AppPath, PopupDecision Decision)>();
+            var win = new PromptStackWindow { Topmost = false, Opacity = 0 };
+            win.CardResolved += (card, decision, _) => resolved.Add((card.Event.AppPath, decision));
+            win.AddCard(new ConnectionEvent { AppPath = @"C:\Tests\Seen.exe", RemoteAddress = "93.184.216.34", RemotePort = 443, Protocol = "TCP" });
+            win.AddCard(new ConnectionEvent { AppPath = @"C:\Tests\Hidden.exe", RemoteAddress = "93.184.216.34", RemotePort = 443, Protocol = "TCP" });
+            win.Show();
+
+            // What a large text size on a small screen does: the viewport only fits the first card.
+            var first = (FrameworkElement)win.CardsContainer.Children[0];
+            win.CardsScrollViewer.MaxHeight = first.ActualHeight + 2;
+            win.UpdateLayout();
+
+            win.AllowAllBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+            Assert.Contains((@"C:\Tests\Seen.exe", PopupDecision.AllowAlways), resolved);
+            Assert.DoesNotContain(resolved, r => r.AppPath == @"C:\Tests\Hidden.exe");
+            Assert.Equal(1, win.ActiveCount);
+            win.Close();
+        });
+    }
+}

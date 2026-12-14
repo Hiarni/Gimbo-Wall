@@ -16,6 +16,9 @@ public sealed class RuleStore
 
     public event Action? Changed;
 
+    /// <summary>Raised when the rules could not be written: the change holds only until the next start.</summary>
+    public event Action? SaveFailed;
+
     public RuleStore(string? path = null)
     {
         _path = path ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GimboWall", "rules.json");
@@ -60,10 +63,11 @@ public sealed class RuleStore
         }
     }
 
-    public void Upsert(AppRule rule)
+    /// <returns>False when the file could not be written: the rule only lasts until the next start.</returns>
+    public bool Upsert(AppRule rule)
     {
         lock (_lock) _rules[AppRule.Normalize(rule.AppPath)] = rule;
-        Save();
+        return Save();
     }
 
     /// <summary>
@@ -165,7 +169,7 @@ public sealed class RuleStore
         }
     }
 
-    private void Save()
+    private bool Save()
     {
         try
         {
@@ -179,12 +183,16 @@ public sealed class RuleStore
                 AtomicFile.WriteAllText(_path, json);
                 try { _lastWriteUtc = new FileInfo(_path).LastWriteTimeUtc; } catch { }
             }
-            Changed?.Invoke();
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"RuleStore: could not save rules: {ex.Message}");
+            try { SaveFailed?.Invoke(); } catch { }
+            return false;
         }
+        try { Changed?.Invoke(); }
+        catch (Exception ex) { Debug.WriteLine($"RuleStore: a change handler failed: {ex.Message}"); }
+        return true;
     }
 
     private bool TryGetVersionedWebViewRule(string appPath, out AppRule rule)

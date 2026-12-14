@@ -13,7 +13,7 @@ using ComboBoxItem = System.Windows.Controls.ComboBoxItem;
 
 namespace GimboWall.UI.Dialogs;
 
-public partial class EditRuleDialog : Window, IModalAttentionWindow
+public partial class EditRuleDialog : Window
 {
     public string AppPath { get; }
     public string DisplayName { get; }
@@ -114,7 +114,7 @@ public partial class EditRuleDialog : Window, IModalAttentionWindow
 
     private void ShowDetails(AppRule rule)
     {
-        AddDetail("RuleCreated", rule.CreatedAt.ToLocalTime().ToString("g"));
+        AddDetail("RuleCreated", rule.CreatedAt.ToLocalTime().ToString("g", LogStats.UiCulture));
         var publisher = AddDetail("RulePublisher", rule.LastKnownSigner is { } signer ? signer + " ✓" : Strings.T("PromptCheckingSignature"));
         if (rule.LastKnownSigner == null)
         {
@@ -130,7 +130,7 @@ public partial class EditRuleDialog : Window, IModalAttentionWindow
         if (rule.LastKnownVersion is { Length: > 0 } version) AddDetail("RuleVersion", version);
         if (rule.PackageFamilyName is { Length: > 0 } package) AddDetail("RulePackage", package);
         if (rule.ExpiresUtc is { } end)
-            AddDetail("RuleTimedUntil", $"{end.ToLocalTime():g} · {AfterExpiryText(rule)}");
+            AddDetail("RuleTimedUntil", $"{end.ToLocalTime().ToString("g", LogStats.UiCulture)} · {AfterExpiryText(rule)}");
     }
 
     /// <summary>What a time-limited allow goes back to when it runs out.</summary>

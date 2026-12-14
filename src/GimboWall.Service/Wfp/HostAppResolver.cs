@@ -36,6 +36,9 @@ public static class HostAppResolver
         var cmd = GetCommandLine(pid);
         if (string.IsNullOrEmpty(cmd)) return false;
 
+        // Anyone can put any host name on a command line: the host only counts if it started the helper.
+        var ancestors = Ancestors(pid);
+
         var exeMatch = WebViewExeName.Match(cmd);
         if (exeMatch.Success)
         {
@@ -44,6 +47,7 @@ public static class HostAppResolver
             {
                 try
                 {
+                    if (!ancestors.Contains(p.Id)) continue;
                     var img = ProcessIdentity.GetImagePath(p.Id);
                     if (!string.IsNullOrEmpty(img))
                     {
@@ -76,6 +80,7 @@ public static class HostAppResolver
                     {
                         try
                         {
+                            if (!ancestors.Contains(p.Id)) continue;
                             var img = ProcessIdentity.GetImagePath(p.Id);
                             if (img != null && PackagePath.TryGetFamilyName(img, out var fam) &&
                                 fam.Equals(pfn, StringComparison.OrdinalIgnoreCase))
@@ -93,6 +98,49 @@ public static class HostAppResolver
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The processes above <paramref name="pid"/>: a WebView2 network process runs under the runtime's
+    /// browser process, which the host app started.
+    /// shortcut: a parent that already exited may have its PID reused; compare start times if that is ever abused.
+    /// </summary>
+    internal static HashSet<int> Ancestors(int pid)
+    {
+        var result = new HashSet<int>();
+        for (var i = 0; i < 4; i++)
+        {
+            pid = ParentPid(pid);
+            if (pid <= 4 || !result.Add(pid)) break;
+        }
+        return result;
+    }
+
+    private static int ParentPid(int pid)
+    {
+        var h = OpenProcess(0x1000, false, pid);
+        if (h == 0) return 0;
+        try
+        {
+            var info = new ProcessBasicInformation();
+            // 0 = ProcessBasicInformation
+            return NtQueryInformationProcess(h, 0, ref info, Marshal.SizeOf<ProcessBasicInformation>(), out _) == 0
+                ? (int)info.InheritedFromUniqueProcessId
+                : 0;
+        }
+        catch { return 0; }
+        finally { CloseHandle(h); }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessBasicInformation
+    {
+        public nint ExitStatus;
+        public nint PebBaseAddress;
+        public nint AffinityMask;
+        public nint BasePriority;
+        public nint UniqueProcessId;
+        public nint InheritedFromUniqueProcessId;
     }
 
     public static List<int> FindHelperPids(string hostAppPath)
@@ -174,6 +222,9 @@ public static class HostAppResolver
 
     [DllImport("ntdll.dll")]
     private static extern int NtQueryInformationProcess(nint processHandle, int processInformationClass, nint processInformation, int processInformationLength, out int returnLength);
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtQueryInformationProcess(nint processHandle, int processInformationClass, ref ProcessBasicInformation processInformation, int processInformationLength, out int returnLength);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern nint OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);

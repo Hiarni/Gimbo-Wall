@@ -76,34 +76,9 @@ public partial class ConfirmDialog : Window
         AlertPath.Visibility = Visibility.Collapsed;
         CheckPath.Visibility = Visibility.Collapsed;
 
-        // The text heuristics only pick an icon when the caller did not ask for one.
-        var guess = iconType == ConfirmIconType.Default;
-        if (iconType == ConfirmIconType.Check || (guess && (
-            title.Contains("día", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("día", StringComparison.OrdinalIgnoreCase)
-            || title.Contains("up to date", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("up to date", StringComparison.OrdinalIgnoreCase)
-            || title.Contains("completa", StringComparison.OrdinalIgnoreCase)
-            || title.Contains("complete", StringComparison.OrdinalIgnoreCase)
-            || title.Contains("éxito", StringComparison.OrdinalIgnoreCase)
-            || title.Contains("success", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("descargó correctamente", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("successfully downloaded", StringComparison.OrdinalIgnoreCase)
-            || title.Contains("aktuell", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("aktuell", StringComparison.OrdinalIgnoreCase)
-            || title.Contains("erfolgreich", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("erfolgreich", StringComparison.OrdinalIgnoreCase))))
-        {
-            CheckPath.Visibility = Visibility.Visible;
-        }
-        else if (iconType == ConfirmIconType.Trash || (guess && (title.Contains("Limpiar", StringComparison.OrdinalIgnoreCase) || title.Contains("Clear", StringComparison.OrdinalIgnoreCase) || title.Contains("Remove", StringComparison.OrdinalIgnoreCase) || title.Contains("Eliminar", StringComparison.OrdinalIgnoreCase) || title.Contains("löschen", StringComparison.OrdinalIgnoreCase) || title.Contains("leeren", StringComparison.OrdinalIgnoreCase) || title.Contains("entfernen", StringComparison.OrdinalIgnoreCase) || title.Contains("zurücksetzen", StringComparison.OrdinalIgnoreCase))))
-        {
-            TrashPath.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            AlertPath.Visibility = Visibility.Visible;
-        }
+        if (iconType == ConfirmIconType.Check) CheckPath.Visibility = Visibility.Visible;
+        else if (iconType == ConfirmIconType.Trash) TrashPath.Visibility = Visibility.Visible;
+        else AlertPath.Visibility = Visibility.Visible;
     }
 
     public static bool Show(Window? owner, string title, string message, string okText, string? cancelText = null, ConfirmIconType iconType = ConfirmIconType.Default)

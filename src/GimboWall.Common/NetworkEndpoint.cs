@@ -94,11 +94,21 @@ public static class NetworkEndpoint
             var host = entry.HostName;
             if (string.IsNullOrWhiteSpace(host) || host.Equals(address, StringComparison.OrdinalIgnoreCase))
                 return null;
-            return host;
+            // The owner of the address writes its PTR record and can claim any name; it only counts if it resolves back.
+            var forward = await Dns.GetHostAddressesAsync(host, cts.Token).ConfigureAwait(false);
+            return ResolvesBackTo(ip, forward) ? host : null;
         }
         catch
         {
             return null;
         }
+    }
+
+    /// <summary>True when <paramref name="forward"/> holds <paramref name="address"/>, IPv4-mapped IPv6 and scope ids aside.</summary>
+    internal static bool ResolvesBackTo(IPAddress address, IEnumerable<IPAddress> forward)
+    {
+        static IPAddress Plain(IPAddress a) => new((a.IsIPv4MappedToIPv6 ? a.MapToIPv4() : a).GetAddressBytes());
+        var wanted = Plain(address);
+        return forward.Any(a => Plain(a).Equals(wanted));
     }
 }

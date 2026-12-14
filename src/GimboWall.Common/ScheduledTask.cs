@@ -1,0 +1,121 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using GimboWall.Common.IO;
+
+namespace GimboWall.Common;
+
+/// <summary>
+/// Tasks in the root folder of the Task Scheduler: the COM API first, schtasks.exe as fallback.
+/// Never throws.
+/// </summary>
+public static class ScheduledTask
+{
+    private const int SchtasksTimeoutMs = 8000;
+
+    /// <summary>Creates or replaces the task; a SYSTEM task runs with the highest rights, any other as the logged-on user.</summary>
+    public static bool Register(string name, string xml, bool asSystem)
+    {
+        try
+        {
+            var rootFolder = GetRootFolder();
+            if (rootFolder != null)
+            {
+                // 6 = TASK_CREATE_OR_UPDATE, 5 = TASK_LOGON_SERVICE_ACCOUNT, 3 = TASK_LOGON_INTERACTIVE_TOKEN
+                rootFolder.RegisterTask(name, xml, 6, null, null, asSystem ? 5 : 3, null);
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"ScheduledTask: COM registration of '{name}' failed: {ex.Message}");
+        }
+
+        string? xmlFile = null;
+        try
+        {
+            xmlFile = NewXmlFile();
+            Directory.CreateDirectory(DataFolderSecurity.DataDirectory);
+            File.WriteAllText(xmlFile, xml, Encoding.Unicode);
+            return RunSchtasks(CreateArguments(name, xmlFile, asSystem));
+        }
+        catch { return false; }
+        finally
+        {
+            if (xmlFile != null)
+            {
+                try { File.Delete(xmlFile); } catch { }
+            }
+        }
+    }
+
+    public static void Delete(string name)
+    {
+        try
+        {
+            var rootFolder = GetRootFolder();
+            if (rootFolder != null)
+            {
+                rootFolder.DeleteTask(name, 0);
+                return;
+            }
+        }
+        catch { }
+
+        RunSchtasks(["/Delete", "/TN", name, "/F"]);
+    }
+
+    public static bool Exists(string name)
+    {
+        try
+        {
+            if (GetRootFolder()?.GetTask(name) != null) return true;
+        }
+        catch { }
+
+        return RunSchtasks(["/Query", "/TN", name]);
+    }
+
+    /// <summary>Admin-only data folder, not %TEMP%: a user could swap the definition of a task that runs elevated.</summary>
+    internal static string NewXmlFile() =>
+        Path.Combine(DataFolderSecurity.DataDirectory, $"task-{Guid.NewGuid():N}.xml");
+
+    internal static List<string> CreateArguments(string name, string xmlFile, bool asSystem)
+    {
+        var args = new List<string> { "/Create", "/TN", name, "/XML", xmlFile, "/F" };
+        if (asSystem) args.AddRange(["/RU", "SYSTEM", "/RL", "HIGHEST"]);
+        return args;
+    }
+
+    private static dynamic? GetRootFolder()
+    {
+        var serviceType = Type.GetTypeFromProgID("Schedule.Service");
+        if (serviceType == null) return null;
+        dynamic service = Activator.CreateInstance(serviceType)!;
+        service.Connect();
+        return service.GetFolder(@"\");
+    }
+
+    /// <summary>True only when schtasks finished in time with exit code 0.</summary>
+    private static bool RunSchtasks(IEnumerable<string> arguments)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = SystemTools.Schtasks,
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            foreach (var argument in arguments) psi.ArgumentList.Add(argument);
+
+            using var p = Process.Start(psi);
+            if (p == null) return false;
+            if (!p.WaitForExit(SchtasksTimeoutMs)) { try { p.Kill(); } catch { } return false; }
+            return p.ExitCode == 0;
+        }
+        catch { return false; }
+    }
+}

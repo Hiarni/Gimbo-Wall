@@ -387,7 +387,7 @@ public partial class AppInfoToast : Window
         var textBrush = (Brush)FindResource("TextBrush");
         var subTextBrush = (Brush)FindResource("SubTextBrush");
 
-        // Match either "App: details" or "App cambió de versión..." / "App version changed..." / "App executable changed."
+        // Match either "App: details" (German) or "App version changed..." / "App executable changed." (English).
         int splitIdx = -1;
         bool includeColon = false;
         if (message.IndexOf(':') is int colonIdx && colonIdx > 0 && colonIdx < 45)
@@ -397,7 +397,7 @@ public partial class AppInfoToast : Window
         }
         else
         {
-            string[] markers = { " cambió de versión", " version changed", " executable changed" };
+            string[] markers = { " version changed", " executable changed" };
             foreach (var marker in markers)
             {
                 int mIdx = message.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
@@ -504,13 +504,13 @@ public partial class AppInfoToast : Window
                 badgeBorder.SetResourceReference(Border.BackgroundProperty, "BadgeAllowBgBrush");
                 badgeBorder.SetResourceReference(Border.BorderBrushProperty, "BadgeAllowFgBrush");
                 badgeLbl.SetResourceReference(TextBlock.ForegroundProperty, "BadgeAllowFgBrush");
-                badgeLbl.Text = customBadge ?? (Strings.Current == Lang.De ? "ONLINE" : "ONLINE");
+                badgeLbl.Text = customBadge ?? "ONLINE";
                 break;
             case ToastBadgeType.Danger:
                 badgeBorder.SetResourceReference(Border.BackgroundProperty, "BadgeBlockBgBrush");
                 badgeBorder.SetResourceReference(Border.BorderBrushProperty, "BadgeBlockFgBrush");
                 badgeLbl.SetResourceReference(TextBlock.ForegroundProperty, "BadgeBlockFgBrush");
-                badgeLbl.Text = customBadge ?? (Strings.Current == Lang.De ? "OFFLINE" : "OFFLINE");
+                badgeLbl.Text = customBadge ?? "OFFLINE";
                 break;
             case ToastBadgeType.Warning:
                 badgeBorder.SetResourceReference(Border.BackgroundProperty, "BadgeWarnBgBrush");

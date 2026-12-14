@@ -7,11 +7,6 @@ using WpfColor = System.Windows.Media.Color;
 
 namespace GimboWall.UI.Services;
 
-public interface IModalAttentionWindow
-{
-    void TriggerAttention();
-}
-
 public static class ModalAttentionHelper
 {
     public static void Trigger(
@@ -25,9 +20,9 @@ public static class ModalAttentionHelper
         {
             window.Dispatcher.BeginInvoke(() =>
             {
-                if (window is IModalAttentionWindow maw)
+                if (window is GimboWall.UI.Dialogs.EditRuleDialog dialog)
                 {
-                    maw.TriggerAttention();
+                    dialog.TriggerAttention();
                 }
             });
             return;

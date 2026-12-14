@@ -6,6 +6,50 @@
 
 # Änderungen
 
+## 2.0.0
+
+- Sicherheitsprüfung des ganzen Programms, alle Funde sind behoben
+- Programme ohne Adminrechte können Gimbo Wall nicht mehr am Start hindern, den Dienst nicht mehr täuschen und keine Sicherungen unterschieben
+- Der Infobereich zeigt den Schutz jetzt genau wie das Hauptfenster, auch wenn Windows die Sperre nicht anwendet
+- Neue Meldung, wenn Regeln nicht gespeichert werden konnten
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-27.svg" alt="27 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Autostart-0EA5E9?style=flat-square" alt="Autostart"></picture> | Ein Programm ohne Adminrechte konnte den Start von Gimbo Wall verhindern, indem es dessen Erkennungsnamen vorher belegte |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Programme mit „&“ oder „'“ im Pfad wurden nach „Immer erlauben“ für immer still gesperrt, weil der Pfad falsch gelesen wurde |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Infobereich-Menü und -Symbol zeigten „Schutz aktiv“, auch wenn Windows die Sperre gar nicht anwendete (z. B. per Gruppenrichtlinie) |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Der Schalter im Infobereich-Menü umging die Prüfungen des Hauptfensters: keine Warnung bei Fehlern, falscher Stand, wenn der Dienst schützt |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | „Alle immer erlauben“ erlaubte bei zwei Karten auch eine, die außerhalb des Bildschirms lag |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Der große Servername auf der Abfragekarte wird nur noch gezeigt, wenn er wirklich zur IP gehört; ein fremder Server konnte sich z. B. „update.microsoft.com“ nennen |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Ein gefälschter WebView2-Startparameter konnte einen ausdrücklich gesperrten Edge freischalten |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Beim Beenden der App mit laufendem Dienst war der PC bis zu 5 Sekunden ungeschützt |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Ein fremdes Programm konnte den Dienst glauben lassen, die App laufe, sodass er nicht schützte |
+| <picture><img src="https://img.shields.io/badge/Autostart-0EA5E9?style=flat-square" alt="Autostart"></picture> | Der Ersatzweg für den Autostart legte seine Aufgabendatei im beschreibbaren Temp-Ordner ab; jetzt im geschützten Datenordner |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Untergeschobene Sicherungen in einem eigenen Sicherungsordner erscheinen nicht mehr in der Liste und verdrängen keine echten |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Konnten Regeln nicht gespeichert werden, ging die Änderung beim nächsten Start still verloren; jetzt gibt es eine Meldung |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Beim Entfernen einer Regel wird ihr Originalpfad verwendet, damit die Windows-Regel sicher mit verschwindet |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | „Erlauben“ im Verbindungsprotokoll erschien auch bei eingehenden Verbindungen, wirkte dort aber nicht |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Ein Klick auf eine Rangliste in der Statistik verwarf Zeitraum und Filter und zeigte tausende Einträge |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Store-Apps verloren nach jedem Update „Zuletzt aktiv“ und ihre 7-Tage-Aktivität |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Die Statistik rechnete im Infobereich alle 5 Sekunden weiter; die Verbindungssuche ruckelte bei großem Protokoll |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Das Verbindungsprotokoll lädt nach dem Wiederöffnen am nächsten Tag neu |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Der Regel-Dialog las beim Öffnen manchmal das ganze Protokoll im Vordergrund |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Das 7-Tage-Diagramm im Regel-Dialog versprach einen Klick, der nichts tat; sein Tooltip zeigte veraltete Zahlen |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Datumsangaben folgen jetzt überall der Sprache von Gimbo Wall statt der Windows-Region |
+| <picture><img src="https://img.shields.io/badge/Protokoll-F59E0B?style=flat-square" alt="Protokoll"></picture> | Abgebrochene Temp-Dateien im Datenordner werden beim Start wieder aufgeräumt |
+| <picture><img src="https://img.shields.io/badge/Protokoll-F59E0B?style=flat-square" alt="Protokoll"></picture> | Die Verlaufsanzeige nach dem Start verbuchte erlaubte Verbindungen als „zuletzt blockiert“ |
+| <picture><img src="https://img.shields.io/badge/Protokoll-F59E0B?style=flat-square" alt="Protokoll"></picture> | Fehlgeschlagene Servernamen-Abfragen blieben bis zum Neustart leer, viele gleichzeitige Abfragen liefen ab |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Eine selbst eingeschaltete Windows-Überwachung „Filterplattformverbindung“ wurde beim Beenden immer abgeschaltet |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Der Abfrageton konnte gestört klingen, weil sein Speicher zu früh freigegeben wurde |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Etwa 1.000 Zeilen toter oder doppelter Code entfernt, darunter Reste von CyberWall und der spanischen Oberfläche |
+
+</details>
+
 ## 1.4.2
 
 - Neue Gruppe „Programm-Update“ unter Einstellungen → System: installierte Version, Stand der letzten Prüfung, „Jetzt prüfen“ und bei einem Update „Jetzt aktualisieren“ mit den Neuerungen

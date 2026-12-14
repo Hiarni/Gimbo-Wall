@@ -71,6 +71,29 @@ public static class AtomicFile
     }
 
     /// <summary>
+    /// Deletes the "&lt;file&gt;.&lt;guid&gt;.tmp" files a crash during <see cref="WriteAllBytes"/> left in
+    /// <paramref name="directory"/>. Fresh ones may belong to a write in progress in another process and stay.
+    /// </summary>
+    public static void DeleteLeftovers(string directory)
+    {
+        try
+        {
+            var cutoff = DateTime.UtcNow - TimeSpan.FromMinutes(1);
+            foreach (var temp in Directory.EnumerateFiles(directory, "*.tmp"))
+            {
+                var guid = Path.GetExtension(Path.GetFileNameWithoutExtension(temp)).TrimStart('.');
+                if (!Guid.TryParseExact(guid, "N", out _) || File.GetLastWriteTimeUtc(temp) > cutoff) continue;
+                try { File.Delete(temp); }
+                catch (Exception ex) { Debug.WriteLine($"AtomicFile: could not delete '{temp}': {ex.Message}"); }
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"AtomicFile: could not look for leftovers in '{directory}': {ex.Message}");
+        }
+    }
+
+    /// <summary>
     /// Keeps a copy of a state file that could not be read, before the defaults that
     /// replace it are saved over it.
     /// </summary>

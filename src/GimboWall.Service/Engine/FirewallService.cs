@@ -20,13 +20,16 @@ public sealed class FirewallService : IDisposable
     public event Action<ConnectionEvent>? OnAllowedActivity;
     /// <summary>Findings of the periodic self-check (policy restored, foreign allow rule).</summary>
     public event Action<AppNotification>? OnSelfCheckNotice;
+    /// <summary>The self-check changed <see cref="WfpEngine.IsRealBlock"/>, e.g. Group Policy keeps the firewall off.</summary>
+    public event Action? OnProtectionStateChanged;
     private readonly HashSet<string> _pendingHolds = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _pendingLock = new();
     private readonly Dictionary<string, (Verdict Verdict, int Pid, DateTime ExpiresUtc)> _sessions = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _sessionLock = new();
     private readonly object _stateLock = new();
     private readonly HashSet<string> _reappliedAllows = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _syncedRuleKeys = new(StringComparer.OrdinalIgnoreCase);
+    // Normalized key -> path as given: rule names carry the file name in its original case, the key is lower-cased.
+    private readonly Dictionary<string, string> _syncedRuleKeys = new(StringComparer.OrdinalIgnoreCase);
     private static readonly TimeSpan SessionTtl = TimeSpan.FromMinutes(10);
     private Timer? _heartbeat;
     private int _beats;
@@ -45,6 +48,7 @@ public sealed class FirewallService : IDisposable
     internal FirewallService(RuleStore store)
     {
         Store = store;
+        Store.SaveFailed += () => OnSelfCheckNotice?.Invoke(new AppNotification { Kind = AppNotificationKind.RulesNotSaved });
         Monitor.OnNewConnection += ev => OnAskConnection?.Invoke(ev);
     }
 
@@ -75,10 +79,10 @@ public sealed class FirewallService : IDisposable
                 _syncedRuleKeys.Clear();
                 foreach (var r in Store.All)
                 {
-                    _syncedRuleKeys.Add(SafeKey(r.AppPath));
+                    _syncedRuleKeys[SafeKey(r.AppPath)] = r.AppPath;
                 }
             }
-            BlockedLog.TryDeleteTempFile();
+            BlockedLog.TryDeleteTempFiles();
 
             // The watchdog is armed before the policy switch: a crash at any point of the
             // enable sequence must never leave the host in default-deny without recovery.
@@ -211,15 +215,15 @@ public sealed class FirewallService : IDisposable
             currentMap[SafeKey(rule.AppPath)] = rule;
         }
 
-        List<string> removedKeys;
+        List<string> removedPaths;
         lock (_sessionLock)
         {
-            removedKeys = _syncedRuleKeys.Where(k => !currentMap.ContainsKey(k)).ToList();
+            removedPaths = _syncedRuleKeys.Where(k => !currentMap.ContainsKey(k.Key)).Select(k => k.Value).ToList();
             _reappliedAllows.Clear();
             _syncedRuleKeys.Clear();
             foreach (var (key, rule) in currentMap)
             {
-                _syncedRuleKeys.Add(key);
+                _syncedRuleKeys[key] = rule.AppPath;
                 if (Mode != FirewallMode.Killswitch &&
                     (rule.EffectiveOutboundVerdict == Verdict.Allow || rule.EffectiveInboundVerdict == Verdict.Allow))
                 {
@@ -247,9 +251,9 @@ public sealed class FirewallService : IDisposable
             catch { }
         }
 
-        foreach (var oldKey in removedKeys)
+        foreach (var oldPath in removedPaths)
         {
-            try { Wfp.RemoveApp(oldKey); }
+            try { Wfp.RemoveApp(oldPath); }
             catch { }
         }
     }
@@ -307,6 +311,7 @@ public sealed class FirewallService : IDisposable
 
         // Under the state lock: racing with Disable, the check would re-apply the default-deny after the restore.
         if (!System.Threading.Monitor.TryEnter(_stateLock)) return;
+        var protectionLost = false;
         try
         {
             if (!_ownsEngine || !Wfp.IsRealBlock) return;
@@ -316,6 +321,7 @@ public sealed class FirewallService : IDisposable
                 {
                     // The firewall stays off (Group Policy): no protection to claim.
                     Wfp.IsRealBlock = false;
+                    protectionLost = true;
                 }
                 else
                 {
@@ -327,6 +333,9 @@ public sealed class FirewallService : IDisposable
             }
         }
         finally { System.Threading.Monitor.Exit(_stateLock); }
+
+        // Outside the lock: a handler may read the state back. The check only runs while IsRealBlock is true, so it can only turn it off.
+        if (protectionLost) OnProtectionStateChanged?.Invoke();
 
         foreach (var rule in ForeignRuleWatch.CheckForNew())
             OnSelfCheckNotice?.Invoke(new AppNotification { Kind = AppNotificationKind.ForeignRule, AppPath = rule.AppPath, AppName = rule.Name });
@@ -497,7 +506,7 @@ public sealed class FirewallService : IDisposable
         lock (_sessionLock)
         {
             _sessions.Remove(key);
-            _syncedRuleKeys.Add(key);
+            _syncedRuleKeys[key] = appPath;
         }
         ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
         Store.Upsert(Rewrite(appPath) with
@@ -685,7 +694,8 @@ public sealed class FirewallService : IDisposable
         SetVerdict(ev.AppPath, Verdict.Block, true, ev, decision);
     }
 
-    public void UpdateRule(string appPath, Verdict inVerdict, Verdict outVerdict, int pid = 0, DateTime? expiresUtc = null,
+    /// <returns>False when the rule could not be saved: it works until the next start and is lost then.</returns>
+    public bool UpdateRule(string appPath, Verdict inVerdict, Verdict outVerdict, int pid = 0, DateTime? expiresUtc = null,
         bool inboundUndecided = false, bool outboundUndecided = false)
     {
         var key = SafeKey(appPath);
@@ -693,7 +703,7 @@ public sealed class FirewallService : IDisposable
         lock (_sessionLock)
         {
             _sessions.Remove(key);
-            _syncedRuleKeys.Add(key);
+            _syncedRuleKeys[key] = appPath;
             if (inVerdict == Verdict.Allow || outVerdict == Verdict.Allow)
                 _reappliedAllows.Add(key);
             else
@@ -709,7 +719,7 @@ public sealed class FirewallService : IDisposable
             : (inVerdict == Verdict.Allow ? Direction.Inbound : Direction.Outbound);
 
         var previous = Store.TryGet(appPath, out var existing) ? existing : null;
-        Store.Upsert(Rewrite(appPath) with
+        return Store.Upsert(Rewrite(appPath) with
         {
             Verdict = overallVerdict,
             Direction = direction,
@@ -748,7 +758,7 @@ public sealed class FirewallService : IDisposable
             _reappliedAllows.Clear();
             foreach (var r in previous)
             {
-                _syncedRuleKeys.Add(SafeKey(r.AppPath));
+                _syncedRuleKeys[SafeKey(r.AppPath)] = r.AppPath;
             }
         }
         Store.ReplaceAll(rules);

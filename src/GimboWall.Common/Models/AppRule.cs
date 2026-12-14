@@ -12,7 +12,6 @@ public sealed record AppRule
     public Verdict? InboundVerdict { get; init; }
     public Verdict? OutboundVerdict { get; init; }
     public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
-    public string? IconBase64 { get; init; }
     public string? PackageFamilyName { get; init; }
     public string? LastKnownVersion { get; init; }
     public long? LastKnownFileSize { get; init; }

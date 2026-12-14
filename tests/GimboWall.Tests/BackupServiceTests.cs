@@ -15,10 +15,13 @@ public sealed class BackupServiceTests : IDisposable
     {
         _tempDir = Path.Combine(Path.GetTempPath(), $"GimboWall_BackupTests_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_tempDir);
+        // The test folder is a custom one: rotation only counts backups whose checksum Gimbo Wall recorded.
+        BackupService.WrittenHashesPathOverride = Path.Combine(_tempDir, "written-hashes.txt");
     }
 
     public void Dispose()
     {
+        BackupService.WrittenHashesPathOverride = null;
         try
         {
             if (Directory.Exists(_tempDir))
@@ -279,7 +282,8 @@ public sealed class BackupServiceTests : IDisposable
         var res = BackupService.CreateBackup(SampleRules(1), settings, BackupReason.Auto, "2.4.0");
         Assert.True(res.Success);
         Assert.True(File.Exists(res.FilePath));
-        Assert.False(File.Exists(future));
+        // Not written by Gimbo Wall: in a custom folder it is left alone instead of pushing ours out.
+        Assert.True(File.Exists(future));
     }
 
     [Fact]

@@ -54,8 +54,5 @@ internal static class FloatingAlertsController
         }
         PauseStateChanged?.Invoke();
     }
-
-    public static void NotifyStateChanged()
-        => PauseStateChanged?.Invoke();
 }
 

@@ -13,7 +13,8 @@ public enum AppNotificationKind
     PendingDecision = 8,
     StartupTaskRemoved = 9,
     FirewallRestored = 10,
-    ForeignRule = 11
+    ForeignRule = 11,
+    RulesNotSaved = 12
 }
 
 public sealed class AppNotification

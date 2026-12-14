@@ -575,13 +575,24 @@ public partial class TrayContextMenuWindow : Window
         CloseMenu();
     }
 
-    private void UpdateProtectionState()
+    /// <summary>Mirrors the main window's toggle and shield tone, so both show the same three states.</summary>
+    internal void UpdateProtectionState()
     {
         _updatingUi = true;
-        var on = _svc.IsMasterOn;
-        MasterSwitch.IsChecked = on;
-        ProtectionStatusText.Text = on ? Strings.T("ProtectionActive") : Strings.T("ProtectionDisabled");
-        StatusDot.Fill = on ? new SolidColorBrush(MediaColor.FromRgb(0x4A, 0xDE, 0x80)) : new SolidColorBrush(MediaColor.FromRgb(0xEF, 0x44, 0x44));
+        var toggle = _mainWindow.MasterToggle;
+        MasterSwitch.IsChecked = toggle.IsChecked;
+        MasterSwitch.IsEnabled = toggle.IsEnabled;
+        var tone = _mainWindow.ShieldTone;
+        ProtectionStatusText.Text = tone == "Block" ? Strings.T("ProtectionDisabled")
+            : tone == "Allow" ? Strings.T("ProtectionActive")
+            : _mainWindow.IsEnablingProtection ? Strings.T("StatusEnabling")
+            : $"{Strings.T("ProtectionActive")} ({Strings.T("FooterSimulated")})";
+        StatusDot.Fill = new SolidColorBrush(tone switch
+        {
+            "Block" => MediaColor.FromRgb(0xEF, 0x44, 0x44),
+            "Warn" => MediaColor.FromRgb(0xFB, 0xBF, 0x24),
+            _ => MediaColor.FromRgb(0x4A, 0xDE, 0x80)
+        });
 
         // The mode row drives the main window's mode box, so both switch the mode the same way.
         var modeBox = _mainWindow.ModeBox;
@@ -632,45 +643,8 @@ public partial class TrayContextMenuWindow : Window
     private void MasterSwitch_Changed(object sender, RoutedEventArgs e)
     {
         if (_updatingUi) return;
-        if (MasterSwitch.IsChecked == true)
-        {
-            // The enable re-creates the saved allow rules before the default-deny
-            // starts, so it runs in the background and the states are refreshed when
-            // it is done.
-            var mode = App.Settings.FirewallMode;
-            _ = Task.Run(() =>
-            {
-                var ok = false;
-                try
-                {
-                    ok = _svc.Enable(mode);
-                }
-                catch (Exception ex)
-                {
-                    App.LogError("Enable", ex);
-                }
-                // Only a successful enable is persisted as the intent for the next start, and
-                // only while it is still on: a quick switch back off has already saved false.
-                if (ok)
-                {
-                    _mainWindow.Dispatcher.Invoke(() =>
-                    {
-                        if (!_svc.IsMasterOn) return;
-                        App.Settings.FirewallEnabled = true;
-                        App.Settings.Save();
-                    });
-                }
-                _mainWindow.Dispatcher.Invoke(() => _mainWindow.RefreshStatusFromExternal());
-                Dispatcher.Invoke(UpdateProtectionState);
-            });
-            return;
-        }
-
-        _svc.Disable();
-        App.Settings.FirewallEnabled = _svc.IsMasterOn;
-        App.Settings.Save();
-        _mainWindow.Dispatcher.Invoke(() => _mainWindow.RefreshStatusFromExternal());
-        UpdateProtectionState();
+        // The main toggle runs the enable/disable with its warnings and notifications, and refreshes this menu.
+        _mainWindow.MasterToggle.IsChecked = MasterSwitch.IsChecked;
     }
 
     private void WidgetSwitch_Changed(object sender, RoutedEventArgs e)

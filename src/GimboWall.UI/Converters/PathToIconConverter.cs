@@ -10,7 +10,7 @@ namespace GimboWall.UI.Converters;
 
 public sealed class PathToIconConverter : IValueConverter
 {
-    private static readonly Dictionary<string, (ImageSource? Image, string? Hash)> Cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, ImageSource?> Cache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object Lock = new();
 
     public static event Action<string>? IconChanged;
@@ -20,13 +20,13 @@ public sealed class PathToIconConverter : IValueConverter
         if (value is not string path || string.IsNullOrWhiteSpace(path)) return null;
         lock (Lock)
         {
-            if (Cache.TryGetValue(path, out var c)) return c.Image;
+            if (Cache.TryGetValue(path, out var c)) return c;
         }
 
-        var (img, hash) = ExtractIconWithHash(path);
+        var (img, _) = ExtractIconWithHash(path);
         lock (Lock)
         {
-            Cache[path] = (img, hash);
+            Cache[path] = img;
         }
         return img;
     }
@@ -41,29 +41,20 @@ public sealed class PathToIconConverter : IValueConverter
                 if (Cache.ContainsKey(path)) continue;
             }
 
-            var (img, hash) = ExtractIconWithHash(path);
+            var (img, _) = ExtractIconWithHash(path);
             lock (Lock)
             {
-                Cache[path] = (img, hash);
+                Cache[path] = img;
             }
         }
     }
 
-    public static string? GetCachedHash(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path)) return null;
-        lock (Lock)
-        {
-            return Cache.TryGetValue(path, out var entry) ? entry.Hash : null;
-        }
-    }
-
-    public static void UpdateCache(string path, ImageSource? image, string? hash, bool notify = true)
+    public static void UpdateCache(string path, ImageSource? image, bool notify = true)
     {
         if (string.IsNullOrWhiteSpace(path)) return;
         lock (Lock)
         {
-            Cache[path] = (image, hash);
+            Cache[path] = image;
         }
 
         if (notify)

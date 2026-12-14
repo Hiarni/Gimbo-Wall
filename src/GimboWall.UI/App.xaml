@@ -3,29 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
-        <SolidColorBrush x:Key="BgBrush" Color="#0B0E14"/>
-        <SolidColorBrush x:Key="CardBrush" Color="#141822"/>
-        <SolidColorBrush x:Key="CardSecondaryBrush" Color="#1A202D"/>
-        <SolidColorBrush x:Key="SelectionBgBrush" Color="#211F3A"/>
-        <SolidColorBrush x:Key="BorderBrush" Color="#242F41"/>
-        <SolidColorBrush x:Key="BorderLightBrush" Color="#34425A"/>
-        <SolidColorBrush x:Key="TextBrush" Color="#EEF2F6"/>
-        <SolidColorBrush x:Key="SubTextBrush" Color="#94A0B4"/>
-        <SolidColorBrush x:Key="AccentBrush" Color="#807CFC"/>
-        <SolidColorBrush x:Key="AccentGlowBrush" Color="#33807CFC"/>
-        <SolidColorBrush x:Key="AccentFgBrush" Color="#0B0E14"/>
-        <SolidColorBrush x:Key="GridAltBrush" Color="#10141C"/>
-        <SolidColorBrush x:Key="HeaderBgBrush" Color="#181E2B"/>
-        <SolidColorBrush x:Key="BadgeAllowBgBrush" Color="#0D2A22"/>
-        <SolidColorBrush x:Key="BadgeAllowFgBrush" Color="#00F5A0"/>
-        <SolidColorBrush x:Key="BadgeBlockBgBrush" Color="#38141D"/>
-        <SolidColorBrush x:Key="BadgeBlockFgBrush" Color="#FF4D6D"/>
-        <SolidColorBrush x:Key="BadgeWarnBgBrush" Color="#3D2611"/>
-        <SolidColorBrush x:Key="BadgeWarnFgBrush" Color="#FB923C"/>
-        <SolidColorBrush x:Key="SearchBgBrush" Color="#101520"/>
-        <SolidColorBrush x:Key="InputBgBrush" Color="#101520"/>
-        <SolidColorBrush x:Key="SwitchActiveBrush" Color="#807CFC"/>
-        <SolidColorBrush x:Key="SwitchTrackBrush" Color="#242F41"/>
+        <!-- The palette brushes (BgBrush, TextBrush, ...) come from ThemeManager.Apply, which App runs before the first window. -->
 
         <!-- Text size (Settings > General); UiScale replaces it. Menus and tooltips are separate popups and need it in their styles. -->
         <ScaleTransform x:Key="UiScaleTransform" ScaleX="1" ScaleY="1"/>
@@ -239,6 +217,74 @@
         </Style>
 
         <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource CustomScrollBarStyle}"/>
+
+        <!-- Dialog Primary Button Style -->
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentFgBrush}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" SnapsToDevicePixels="True" RenderTransformOrigin="0.5,0.5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.92"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.8"/>
+                                <Setter TargetName="Bd" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <ScaleTransform ScaleX="0.96" ScaleY="0.96"/>
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Dialog Secondary Button Style -->
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" SnapsToDevicePixels="True" RenderTransformOrigin="0.5,0.5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectionBgBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderLightBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardSecondaryBrush}"/>
+                                <Setter TargetName="Bd" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <ScaleTransform ScaleX="0.96" ScaleY="0.96"/>
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <!-- Segmented Toggle Style for 1m / 5m -->
         <Style x:Key="ChartSegmentRadioStyle" TargetType="RadioButton">

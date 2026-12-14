@@ -24,6 +24,7 @@ public static class PromptSoundService
     private static DateTime _lastPlayTime = DateTime.MinValue;
     private static readonly object Lock = new();
     private static MediaPlayer? _mediaPlayer;
+    private static SoundPlayer? _soundPlayer;
 
     public static void PlayPromptSound()
     {
@@ -52,8 +53,7 @@ public static class PromptSoundService
                 var ext = Path.GetExtension(customPath).ToLowerInvariant();
                 if (ext == ".wav")
                 {
-                    using var player = new SoundPlayer(customPath);
-                    player.Play();
+                    Play(new SoundPlayer(customPath));
                     return;
                 }
 
@@ -71,11 +71,21 @@ public static class PromptSoundService
                 return;
             }
 
-            using var ms = new MemoryStream(GetWav(sound));
-            using var defaultPlayer = new SoundPlayer(ms);
-            defaultPlayer.Play();
+            Play(new SoundPlayer(new MemoryStream(GetWav(sound))));
         }
         catch { }
+    }
+
+    /// <summary>SoundPlayer plays asynchronously from its own buffer, so it stays alive until the next sound replaces it.</summary>
+    private static void Play(SoundPlayer player)
+    {
+        lock (Lock)
+        {
+            var previous = _soundPlayer;
+            _soundPlayer = player;
+            player.Play();
+            previous?.Dispose();
+        }
     }
 
     /// <summary>The WAV bytes of a built-in tone, embedded in the program so single-file builds carry them.</summary>

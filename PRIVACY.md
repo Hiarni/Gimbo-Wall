@@ -22,7 +22,7 @@ Das sind alle Verbindungen, die Gimbo Wall von sich aus aufbaut. Keine davon sch
 | Beim Start und beim Öffnen von Protokoll oder Statistik | `cdn.jsdelivr.net`, ersatzweise `unpkg.com` | Öffentliche Tabelle „IP-Adresse → Land“ laden, um Verbindungen mit Ländern zu beschriften. Nachgeschlagen wird auf dem PC, Ziel-Adressen werden nicht hochgeladen | keine eigene Einstellung |
 | Alle 15 Sekunden und bei Netzwerkwechsel | `www.msftconnecttest.com`, `www.google.com`, `1.1.1.1` | Prüfen, ob das Internet erreichbar ist (Anzeige „online“) | keine eigene Einstellung |
 
-Zeigt eine Verbindungsanfrage ein Ziel an, fragt Gimbo Wall dessen Namen (Reverse-DNS) bei dem DNS-Server nach, den Windows ohnehin nutzt. Das verrät dem DNS-Server nur die Adresse, mit der sich das Programm verbinden wollte.
+Zeigt eine Verbindungsanfrage ein Ziel an, fragt Gimbo Wall dessen Namen (Reverse-DNS) bei dem DNS-Server nach, den Windows ohnehin nutzt. Um gefälschte Namen zu erkennen, prüft es danach, ob dieser Name wieder auf dieselbe Adresse zeigt. Das verrät dem DNS-Server nur die Adresse, mit der sich das Programm verbinden wollte, und ihren Namen.
 
 Ein Link, den du selbst anklickst (etwa zu GitHub), ist deine eigene Aktion und keine Verbindung des Programms.
 

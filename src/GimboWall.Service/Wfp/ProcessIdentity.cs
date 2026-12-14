@@ -13,8 +13,9 @@ public static class ProcessIdentity
     private const int AppmodelErrorNoPackage = 15700;
     private const int ErrorInsufficientBuffer = 122;
     private const uint TcpStateDeleteTcb = 12;
-    private const uint TcpStateSynSent = 3;
-    private const uint TcpStateEstablished = 5;
+    public const uint TcpStateListen = 2;
+    public const uint TcpStateSynSent = 3;
+    public const uint TcpStateEstablished = 5;
 
     public static string? GetImagePath(int pid)
     {
@@ -149,10 +150,7 @@ public static class ProcessIdentity
             catch { }
         }
 
-        foreach (var id in pids)
-        {
-            DeleteTcpRowsForPid(id);
-        }
+        CloseTcpConnections(pids.Contains);
     }
 
     /// <summary>Same package family for Store apps, otherwise the same image path.</summary>
@@ -167,37 +165,51 @@ public static class ProcessIdentity
 
     public static void TerminateAllNonSelfConnections()
     {
-        var ownPid = Process.GetCurrentProcess().Id;
-        nint table = 0;
-        try
+        var ownPid = Environment.ProcessId;
+        CloseTcpConnections(pid => pid != ownPid && pid > 4);
+    }
+
+    /// <summary>Resets the opening and open IPv4 TCP connections of the matching processes (SetTcpEntry has no IPv6 form).</summary>
+    private static void CloseTcpConnections(Func<int, bool> ofPid)
+    {
+        foreach (var c in ReadTcpConnections(v6: false))
         {
-            int size = 0;
-            GetExtendedTcpTable(nint.Zero, ref size, false, 2, 5, 0);
-            if (size <= 0) return;
-            table = Marshal.AllocHGlobal(size);
-            if (GetExtendedTcpTable(table, ref size, false, 2, 5, 0) != 0) return;
-            int count = Marshal.ReadInt32(table);
-            nint row = table + 4;
-            int rowSize = Marshal.SizeOf<MIB_TCPROW_OWNER_PID>();
-            for (int i = 0; i < count; i++)
+            if (c.State is not (TcpStateSynSent or TcpStateEstablished) || !ofPid(c.Pid)) continue;
+            var del = new MIB_TCPROW
             {
-                var r = Marshal.PtrToStructure<MIB_TCPROW_OWNER_PID>(row + i * rowSize);
-                var pid = (int)r.owningPid;
-                if (pid == ownPid || pid <= 4) continue;
-                if (r.state != TcpStateSynSent && r.state != TcpStateEstablished) continue;
-                var del = new MIB_TCPROW
-                {
-                    state = TcpStateDeleteTcb,
-                    localAddr = r.localAddr,
-                    localPort = r.localPort,
-                    remoteAddr = r.remoteAddr,
-                    remotePort = r.remotePort
-                };
-                SetTcpEntry(ref del);
-            }
+                state = TcpStateDeleteTcb,
+                localAddr = RawAddress(c.Local),
+                localPort = RawPort(c.LocalPort),
+                remoteAddr = RawAddress(c.Remote),
+                remotePort = RawPort(c.RemotePort)
+            };
+            SetTcpEntry(ref del);
         }
-        catch (Exception ex) { Debug.WriteLine(ex); }
-        finally { if (table != 0) Marshal.FreeHGlobal(table); }
+    }
+
+    private static uint RawAddress(IPAddress address) => BitConverter.ToUInt32(address.GetAddressBytes());
+
+    private static uint RawPort(int port) => (uint)(((port & 0xFF) << 8) | ((port >> 8) & 0xFF));
+
+    /// <summary>One row of the TCP table with its owning process. IPv4-mapped IPv6 addresses come as plain IPv4.</summary>
+    public readonly record struct TcpConnection(int Pid, uint State, IPAddress Local, int LocalPort, IPAddress Remote, int RemotePort)
+    {
+        public bool HasRemote => !Remote.Equals(IPAddress.Any) && !Remote.Equals(IPAddress.IPv6Any);
+    }
+
+    /// <summary>All rows of the IPv4 or IPv6 TCP table (TCP_TABLE_OWNER_PID_ALL); empty when it cannot be read.</summary>
+    public static List<TcpConnection> ReadTcpConnections(bool v6)
+    {
+        var list = new List<TcpConnection>();
+        // Row size and byte offsets in MIB_TCPROW_OWNER_PID and MIB_TCP6ROW_OWNER_PID.
+        var (rowSize, stateOff, localOff, localPortOff, remoteOff, remotePortOff, pidOff) = v6
+            ? (56, 48, 0, 20, 24, 44, 52)
+            : (24, 0, 4, 8, 12, 16, 20);
+        WalkTable((nint t, ref int s) => GetExtendedTcpTable(t, ref s, false, v6 ? 23 : 2, 5, 0), rowSize, row => list.Add(new(
+            Marshal.ReadInt32(row + pidOff), (uint)Marshal.ReadInt32(row + stateOff),
+            ReadAddress(row + localOff, v6), ReadPort(row + localPortOff),
+            ReadAddress(row + remoteOff, v6), ReadPort(row + remotePortOff))));
+        return list;
     }
 
     private static bool TryGetPackageFamilyNameFromPid(int pid, out string familyName)
@@ -266,47 +278,57 @@ public static class ProcessIdentity
         };
         var family = v6 ? 23 : 2;
         // TCP_TABLE_OWNER_PID_LISTENER = 3, UDP_TABLE_OWNER_PID = 1
-        uint Query(nint t, ref int s) => udp
-            ? GetExtendedUdpTable(t, ref s, false, family, 1, 0)
-            : GetExtendedTcpTable(t, ref s, false, family, 3, 0);
+        WalkTable((nint t, ref int s) => udp
+                ? GetExtendedUdpTable(t, ref s, false, family, 1, 0)
+                : GetExtendedTcpTable(t, ref s, false, family, 3, 0),
+            rowSize, row =>
+            {
+                if (Marshal.ReadInt32(row + pidOff) == pid)
+                    list.Add((udp, ReadAddress(row + addrOff, v6), ReadPort(row + portOff)));
+            });
+    }
 
+    private delegate uint TableQuery(nint table, ref int size);
+
+    /// <summary>Calls <paramref name="onRow"/> with the address of every row of a GetExtended*Table result.</summary>
+    private static void WalkTable(TableQuery query, int rowSize, Action<nint> onRow)
+    {
         nint table = 0;
         try
         {
             int size = 0;
-            var r = Query(0, ref size);
+            var r = query(0, ref size);
             // The table can grow between the size query and the read.
             for (var i = 0; i < 3 && r == ErrorInsufficientBuffer; i++)
             {
                 if (table != 0) Marshal.FreeHGlobal(table);
                 table = Marshal.AllocHGlobal(size);
-                r = Query(table, ref size);
+                r = query(table, ref size);
             }
             if (r != 0 || table == 0) return;
 
             int count = Marshal.ReadInt32(table);
-            for (int i = 0; i < count; i++)
-            {
-                var row = table + 4 + i * rowSize;
-                if (Marshal.ReadInt32(row + pidOff) != pid) continue;
-                var raw = Marshal.ReadInt32(row + portOff);
-                var port = ((raw & 0xFF) << 8) | ((raw >> 8) & 0xFF);
-                IPAddress address;
-                if (v6)
-                {
-                    var bytes = new byte[16];
-                    Marshal.Copy(row + addrOff, bytes, 0, 16);
-                    address = new IPAddress(bytes);
-                }
-                else
-                {
-                    address = new IPAddress((uint)Marshal.ReadInt32(row + addrOff));
-                }
-                list.Add((udp, address, port));
-            }
+            for (int i = 0; i < count; i++) onRow(table + 4 + i * rowSize);
         }
         catch (Exception ex) { Debug.WriteLine(ex); }
         finally { if (table != 0) Marshal.FreeHGlobal(table); }
+    }
+
+    private static IPAddress ReadAddress(nint at, bool v6)
+    {
+        if (!v6) return new IPAddress((uint)Marshal.ReadInt32(at));
+        var bytes = new byte[16];
+        Marshal.Copy(at, bytes, 0, 16);
+        var address = new IPAddress(bytes);
+        // Windows 11 lists dual-mode IPv4 connections in the IPv4 table; a ::ffff:a.b.c.d row would be dropped by the log ("::").
+        return address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+    }
+
+    /// <summary>The port is stored in network byte order in the low 16 bits.</summary>
+    private static int ReadPort(nint at)
+    {
+        var raw = Marshal.ReadInt32(at);
+        return ((raw & 0xFF) << 8) | ((raw >> 8) & 0xFF);
     }
 
     private static string? FallbackMainModule(int pid)
@@ -314,41 +336,6 @@ public static class ProcessIdentity
         try { using var p = Process.GetProcessById(pid); return p.MainModule?.FileName; }
         catch { return null; }
     }
-
-    private static void DeleteTcpRowsForPid(int pid)
-    {
-        nint table = 0;
-        try
-        {
-            int size = 0;
-            GetExtendedTcpTable(nint.Zero, ref size, false, 2, 5, 0);
-            if (size <= 0) return;
-            table = Marshal.AllocHGlobal(size);
-            if (GetExtendedTcpTable(table, ref size, false, 2, 5, 0) != 0) return;
-            int count = Marshal.ReadInt32(table);
-            nint row = table + 4;
-            int rowSize = Marshal.SizeOf<MIB_TCPROW_OWNER_PID>();
-            for (int i = 0; i < count; i++)
-            {
-                var r = Marshal.PtrToStructure<MIB_TCPROW_OWNER_PID>(row + i * rowSize);
-                if ((int)r.owningPid != pid) continue;
-                if (r.state != TcpStateSynSent && r.state != TcpStateEstablished) continue;
-                var del = new MIB_TCPROW
-                {
-                    state = TcpStateDeleteTcb,
-                    localAddr = r.localAddr,
-                    localPort = r.localPort,
-                    remoteAddr = r.remoteAddr,
-                    remotePort = r.remotePort
-                };
-                SetTcpEntry(ref del);
-            }
-        }
-        catch (Exception ex) { Debug.WriteLine(ex); }
-        finally { if (table != 0) Marshal.FreeHGlobal(table); }
-    }
-
-
 
     [DllImport("userenv.dll", CharSet = CharSet.Unicode)]
     private static extern int DeriveAppContainerSidFromAppContainerName(string pszAppContainerName, out nint ppsidAppContainerSid);
@@ -385,17 +372,6 @@ public static class ProcessIdentity
 
     [DllImport("iphlpapi.dll")]
     private static extern uint SetTcpEntry(ref MIB_TCPROW pTcpRow);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MIB_TCPROW_OWNER_PID
-    {
-        public uint state;
-        public uint localAddr;
-        public uint localPort;
-        public uint remoteAddr;
-        public uint remotePort;
-        public uint owningPid;
-    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MIB_TCPROW

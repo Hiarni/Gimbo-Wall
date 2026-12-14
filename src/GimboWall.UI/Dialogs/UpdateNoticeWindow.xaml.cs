@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
@@ -103,7 +102,7 @@ public partial class UpdateNoticeWindow : Window
         });
         VersionLabel.Text = $"{Strings.T("InstalledVersion")} {UpdateService.GetCurrentVersionLabel()} · " +
             $"{Strings.T("AvailableVersion")} {release.LatestVersionLabel}" + (release.PublishedAt is { } published
-            ? $" · {published.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)}" : "");
+            ? $" · {published.ToLocalTime().ToString("d", Views.LogStats.UiCulture)}" : "");
 
         NotesTitle.Text = Strings.T("UpdateHighlights");
         var notes = ReleaseNotes.Peek(release.ReleaseNotes, Strings.Current);
