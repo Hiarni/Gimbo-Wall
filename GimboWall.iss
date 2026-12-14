@@ -23,6 +23,9 @@ AppComments={#AppDescription}
 AppCopyright=© 2026 Hiarni · CyberWall © CyberGems · GPL-3.0
 VersionInfoVersion={#AppVersion}
 DefaultDirName={autopf}\{#AppName}
+; Always Program Files: the elevated app refuses to start from a folder that normal users can write to.
+DisableDirPage=yes
+UsePreviousAppDir=no
 DisableProgramGroupPage=yes
 OutputDir=.
 OutputBaseFilename=Gimbo-Wall-Setup-v{#AppVersion}
@@ -89,7 +92,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags
 Filename: "{app}\{#AppExeName}"; Parameters: "--register-startup"; Tasks: startup; Flags: runhidden; Check: not WasInstalled
 ; The optional service was stopped for the update (PrepareToInstall); bring it back.
 Filename: "{sys}\sc.exe"; Parameters: "start GimboWall"; Flags: runhidden; Check: ServiceWasRunning
-Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall shellexec runascurrentuser
+Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall runascurrentuser
 
 [UninstallRun]
 ; The optional service (installer\install.ps1) would otherwise keep running from a deleted folder.
@@ -99,7 +102,7 @@ Filename: "{sys}\sc.exe"; Parameters: "delete GimboWall"; Flags: runhidden; RunO
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall set allprofiles firewallpolicy blockinbound,allowoutbound"; Flags: runhidden; RunOnceId: "RestoreFirewallPolicy"
 Filename: "{sys}\schtasks.exe"; Parameters: "delete /tn ""GimboWall"" /f"; Flags: runhidden; RunOnceId: "RemoveStartupTask"
 Filename: "{sys}\schtasks.exe"; Parameters: "delete /tn ""GimboWall Recovery"" /f"; Flags: runhidden; RunOnceId: "RemoveRecoveryTask"
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -Command ""Get-NetFirewallRule -DisplayName 'GimboWall-*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue"""; Flags: runhidden; RunOnceId: "RemoveFirewallRules"
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -Command ""$env:PSModulePath=$env:SystemRoot+'\System32\WindowsPowerShell\v1.0\Modules'; Get-NetFirewallRule -DisplayName 'GimboWall-*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue"""; Flags: runhidden; RunOnceId: "RemoveFirewallRules"
 
 [Code]
 const
@@ -221,6 +224,24 @@ begin
   end;
 end;
 
+{ Any program can create the app's mutex; only a real GimboWall.exe from the install folder counts. }
+function GimboWallAppRunning: Boolean;
+var
+  Locator, Wmi, Procs: Variant;
+  ExePath: String;
+begin
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Wmi := Locator.ConnectServer('.', 'root\CIMV2');
+    ExePath := ExpandConstant('{app}\{#AppExeName}');
+    StringChangeEx(ExePath, '\', '\\', True);
+    Procs := Wmi.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE ExecutablePath = ''' + ExePath + '''');
+    Result := Procs.Count > 0;
+  except
+    Result := CheckForMutexes('Global\GimboWall_SingleInstance_Mutex');
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   BlockMessage, AuditMarker: String;
@@ -233,7 +254,7 @@ begin
   { Wait for the desktop app and the optional service before running firewall cleanup. }
   while True do
   begin
-    if CheckForMutexes('Global\GimboWall_SingleInstance_Mutex') then
+    if GimboWallAppRunning then
       BlockMessage := CustomMessage('CloseBeforeUninstall')
     else
     begin

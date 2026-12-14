@@ -1,0 +1,102 @@
+using GimboWall.Common.Models;
+using GimboWall.Common.Notifications;
+using GimboWall.Service.Engine;
+using GimboWall.Service.Rules;
+
+namespace GimboWall.Tests;
+
+/// <summary>Only a program proven gone from a local disk may lose its rule; everything else stays.</summary>
+public sealed class RuleCleanupTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), $"gimbowall-cleanup-{Guid.NewGuid():N}");
+    private readonly string _present;
+    private readonly string _deleted;
+
+    public RuleCleanupTests()
+    {
+        Directory.CreateDirectory(_dir);
+        _present = Path.Combine(_dir, "present.exe");
+        _deleted = Path.Combine(_dir, "deleted.exe");
+        File.WriteAllText(_present, "");
+        File.WriteAllText(_deleted, "");
+        File.Delete(_deleted);
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, recursive: true); } catch { }
+    }
+
+    private static string AbsentDrivePath()
+    {
+        var used = DriveInfo.GetDrives().Select(d => char.ToUpperInvariant(d.Name[0])).ToHashSet();
+        var letter = "QRSTUVWXYZ".First(c => !used.Contains(c));
+        return $@"{letter}:\Games\game.exe";
+    }
+
+    [Fact]
+    public void ClassifiesPresentMissingAndUnverifiable()
+    {
+        Assert.Equal(ProgramState.Present, RuleCleanup.Classify(_present));
+        Assert.Equal(ProgramState.Missing, RuleCleanup.Classify(_deleted));
+        Assert.Equal(ProgramState.Unverifiable, RuleCleanup.Classify(@"\\server\share\tool.exe"));
+        Assert.Equal(ProgramState.Unverifiable, RuleCleanup.Classify(AbsentDrivePath()));
+        Assert.Equal(ProgramState.Unverifiable, RuleCleanup.Classify("System"));
+        // A Store package is never proven uninstalled, even when its versioned file is gone.
+        Assert.Equal(ProgramState.Unverifiable, RuleCleanup.Classify(_deleted, "Microsoft.Demo_8wekyb3d8bbwe"));
+        Assert.Equal(ProgramState.Present, RuleCleanup.Classify(_present, "Microsoft.Demo_8wekyb3d8bbwe"));
+    }
+
+    [Fact]
+    public void ScanListsMissingAndCountsOnlyAbsentDrives()
+    {
+        var scan = RuleCleanup.Scan(
+        [
+            new AppRule { AppPath = _present },
+            new AppRule { AppPath = _deleted },
+            new AppRule { AppPath = AbsentDrivePath() },
+            new AppRule { AppPath = @"\\server\share\tool.exe" },
+            new AppRule { AppPath = "System" },
+        ]);
+        Assert.Equal(_deleted, Assert.Single(scan.Missing).AppPath);
+        Assert.Equal(2, scan.Unavailable);
+    }
+
+    [Fact]
+    public void RemoveRulesRemovesExactlyTheGivenPathsWithOneSave()
+    {
+        var svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
+        svc.Store.ReplaceAll(
+        [
+            new AppRule { AppPath = @"C:\Apps\a.exe" },
+            new AppRule { AppPath = @"C:\Apps\b.exe" },
+            new AppRule { AppPath = @"C:\Apps\c.exe" },
+        ]);
+        var saves = 0;
+        svc.Store.Changed += () => saves++;
+
+        svc.RemoveRules([@"C:\APPS\A.EXE", @"C:\Apps\c.exe", @"C:\Apps\not-a-rule.exe"]);
+
+        Assert.Equal(1, saves);
+        Assert.Equal(@"C:\Apps\b.exe", Assert.Single(svc.Store.All).AppPath);
+        Assert.Equal(@"C:\Apps\b.exe", Assert.Single(new RuleStore(Path.Combine(_dir, "rules.json")).All).AppPath);
+    }
+
+    [Fact]
+    public void NotificationCleanupRemovesOnlyThoseOfMissingPrograms()
+    {
+        var store = new NotificationStore(Path.Combine(_dir, "notifications.json"));
+        store.Add(AppNotificationKind.AutoBlocked, _present, "Present");
+        store.Add(AppNotificationKind.AutoBlocked, _deleted, "Deleted");
+        store.Add(AppNotificationKind.PendingDecision, _deleted, "Deleted");
+        store.Add(AppNotificationKind.AutoBlocked, AbsentDrivePath(), "Away");
+        store.Add(AppNotificationKind.ProtectionOff);
+
+        Assert.Equal(2, RuleCleanup.CountNotificationsOfMissingPrograms(store.All));
+        Assert.Equal(2, RuleCleanup.RemoveNotificationsOfMissingPrograms(store));
+
+        Assert.Equal(3, store.All.Count);
+        Assert.DoesNotContain(store.All, n => n.AppPath == _deleted);
+        Assert.Equal(3, new NotificationStore(Path.Combine(_dir, "notifications.json")).All.Count);
+    }
+}

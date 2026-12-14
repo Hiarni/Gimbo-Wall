@@ -23,6 +23,8 @@ public readonly record struct GeoResult(GeoKind Kind, string? Iso2)
 /// </summary>
 public static class GeoCountry
 {
+    // shortcut: always the newest package over TLS, unpinned and unhashed (the data changes daily); a tampered CDN only
+    // mislabels countries and flags, nothing is allowed or blocked by country. Pin version and SHA-256 if that ever changes.
     private const string V4Url = "https://cdn.jsdelivr.net/npm/@ip-location-db/geo-whois-asn-country/geo-whois-asn-country-ipv4-num.csv";
     private const string V4UrlAlt = "https://unpkg.com/@ip-location-db/geo-whois-asn-country/geo-whois-asn-country-ipv4-num.csv";
     private const string V6Url = "https://cdn.jsdelivr.net/npm/@ip-location-db/geo-whois-asn-country/geo-whois-asn-country-ipv6-num.csv";

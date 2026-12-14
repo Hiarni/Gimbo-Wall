@@ -202,15 +202,6 @@ public static class RealFirewall
         }
     }
 
-    /// <summary>
-    /// Drops the capture when the engine is handed over: the next enable captures anew, so a profile the user
-    /// switched on meanwhile is not switched off again by a capture from days ago.
-    /// </summary>
-    internal static void ForgetCapture()
-    {
-        lock (_originalInboundActions) _originalInboundActions.Clear();
-    }
-
     internal static void CaptureProfiles(dynamic policy, Dictionary<int, (int Inbound, bool Enabled)> into)
     {
         foreach (var profile in ManagedProfiles)
@@ -699,8 +690,10 @@ public static class RealFirewall
             // A shared host gets no rule at all: an allow would open every service in it (BITS carries any
             // program's data), and a block would beat the core rules. Every allow, also from a restored backup, passes here.
             var shared = IsSharedServiceHost(appPath);
+            // The kernel ("System") carries file sharing to a NAS; allowing it is the user's explicit choice and opens no other program.
+            var noAllow = shared && !appPath.Equals("System", StringComparison.OrdinalIgnoreCase);
 
-            if (outVerdict == Verdict.Allow && !shared)
+            if (outVerdict == Verdict.Allow && !noAllow)
             {
                 RemoveRule(blockOut);
                 AddAppRule(allowOut, appPath, outbound: true, allow: true);
@@ -712,7 +705,7 @@ public static class RealFirewall
                 else RemoveRule(blockOut);
             }
 
-            if (inVerdict == Verdict.Allow && !shared)
+            if (inVerdict == Verdict.Allow && !noAllow)
             {
                 RemoveRule(blockIn);
                 AddAppRule(allowIn, appPath, outbound: false, allow: true);
@@ -1201,6 +1194,18 @@ public static class RealFirewall
 
     private static string EscapePs(string value) => value.Replace("'", "''");
 
+    /// <summary>
+    /// The elevated PowerShell would otherwise load modules from the user's Documents folder first
+    /// (a planted NetSecurity module runs as admin) and honour a .NET Framework profiler set by that user.
+    /// </summary>
+    private static void UseSystemModulesOnly(ProcessStartInfo psi)
+    {
+        psi.Environment["PSModulePath"] = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\Modules");
+        psi.Environment.Remove("COR_ENABLE_PROFILING");
+        psi.Environment.Remove("COR_PROFILER");
+        psi.Environment.Remove("COR_PROFILER_PATH");
+    }
+
     private static bool RunPowerShell(string command)
     {
         try
@@ -1213,6 +1218,7 @@ public static class RealFirewall
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
+            UseSystemModulesOnly(psi);
             psi.ArgumentList.Add("-NoProfile");
             psi.ArgumentList.Add("-NonInteractive");
             psi.ArgumentList.Add("-Command");
@@ -1263,6 +1269,7 @@ public static class RealFirewall
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
+            UseSystemModulesOnly(psi);
             psi.ArgumentList.Add("-NoProfile");
             psi.ArgumentList.Add("-NonInteractive");
             psi.ArgumentList.Add("-Command");

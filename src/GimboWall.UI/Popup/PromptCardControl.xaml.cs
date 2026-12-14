@@ -60,7 +60,7 @@ public partial class PromptCardControl : UserControl
         ApplyEndpoint(ev, _resolvedHost);
         ApplyButtonRoles(ev.Direction == Direction.Inbound);
 
-        PathLbl.Text = ev.AppPath;
+        PathLbl.Text = AppIdentity.ShowPath(ev.AppPath);
         ScopeLbl.Text = Strings.T("DecisionAppliesToProgram");
 
         GeoCountry.Updated += OnGeoUpdated;

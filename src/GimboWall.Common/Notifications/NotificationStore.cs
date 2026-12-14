@@ -13,6 +13,8 @@ public sealed class NotificationStore
     private readonly object _lock = new();
     private const int MaxItems = 150;
     private bool _dirty;
+    // Ids this store has read or written: one missing from memory was removed here, one unknown was added by the other process.
+    private readonly HashSet<Guid> _known = new();
 
     public event Action? Changed;
 
@@ -143,6 +145,19 @@ public sealed class NotificationStore
         Changed?.Invoke();
     }
 
+    public int RemoveAll(Predicate<AppNotification> match)
+    {
+        int removed;
+        lock (_lock)
+        {
+            removed = _items.RemoveAll(match);
+            if (removed == 0) return 0;
+            Save();
+        }
+        Changed?.Invoke();
+        return removed;
+    }
+
     public void Clear()
     {
         lock (_lock)
@@ -198,6 +213,7 @@ public sealed class NotificationStore
             {
                 _items.Clear();
                 _items.AddRange(list.OrderByDescending(n => n.Timestamp).Take(MaxItems));
+                _known.UnionWith(list.Select(n => n.Id));
             }
         }
         catch (Exception ex)
@@ -211,10 +227,29 @@ public sealed class NotificationStore
     {
         try
         {
+            // The service and the app both write this file; keep what the other one added since we read it.
+            List<AppNotification>? onDisk = null;
+            try
+            {
+                if (System.IO.File.Exists(_path)) onDisk = JsonSerializer.Deserialize<List<AppNotification>>(AtomicFile.ReadAllTextRetrying(_path));
+            }
+            catch { }
             List<AppNotification> snap;
             lock (_lock)
             {
+                if (onDisk != null)
+                {
+                    var added = onDisk.Where(n => !_known.Contains(n.Id) && _items.All(i => i.Id != n.Id)).ToList();
+                    if (added.Count > 0)
+                    {
+                        _items.AddRange(added);
+                        _items.Sort((a, b) => b.Timestamp.CompareTo(a.Timestamp));
+                        if (_items.Count > MaxItems) _items.RemoveRange(MaxItems, _items.Count - MaxItems);
+                    }
+                    _known.UnionWith(onDisk.Select(n => n.Id));
+                }
                 snap = _items.ToList();
+                _known.UnionWith(snap.Select(n => n.Id));
                 _dirty = false;
             }
             AtomicFile.WriteAllText(_path, JsonSerializer.Serialize(snap, new JsonSerializerOptions { WriteIndented = true }));

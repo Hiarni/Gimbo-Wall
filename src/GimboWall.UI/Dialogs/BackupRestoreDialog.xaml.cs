@@ -110,7 +110,24 @@ public partial class BackupRestoreDialog : Window
         AutomationProperties.SetName(CloseHeaderBtn, Strings.T("Cancel"));
     }
 
+    private int _reloadGeneration;
+
     private void ReloadList(string? selectFilePath)
+    {
+        var generation = ++_reloadGeneration;
+        var settings = _settings;
+        // Every file is parsed and hashed: a folder full of large files (or an offline share) must not freeze the window.
+        Task.Run(() => BackupService.ListBackups(settings)).ContinueWith(t =>
+        {
+            var entries = t.IsCompletedSuccessfully ? t.Result : [];
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (generation == _reloadGeneration) ShowList(entries, selectFilePath); // else a newer reload is on its way
+            });
+        }, TaskScheduler.Default);
+    }
+
+    private void ShowList(IReadOnlyList<BackupEntryInfo> folderEntries, string? selectFilePath)
     {
         var externalItems = _items.Where(i => i.IsExternal).ToList();
         _items.Clear();
@@ -123,7 +140,6 @@ public partial class BackupRestoreDialog : Window
             }
         }
 
-        var folderEntries = BackupService.ListBackups(_settings);
         foreach (var entry in folderEntries)
         {
             if (!entry.IsValid) continue;

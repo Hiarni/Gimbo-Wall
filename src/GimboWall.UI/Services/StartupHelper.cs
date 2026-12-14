@@ -4,6 +4,7 @@ using System.Security;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using GimboWall.Common;
+using GimboWall.Common.IO;
 using Microsoft.Win32;
 
 namespace GimboWall.UI.Services;
@@ -40,18 +41,6 @@ public static class StartupHelper
         catch { }
         return IsAnotherInstance(Environment.ProcessPath, Environment.ProcessId, mutexHeldByOther, running);
     }
-
-    /// <summary>
-    /// Variables that make the .NET runtime load foreign code. The logon task starts the app elevated
-    /// with the user's own environment, which any program of that user can set.
-    /// </summary>
-    internal static bool HasCodeInjectionVariable(Func<string, string?> getVariable) =>
-        !string.IsNullOrEmpty(getVariable("DOTNET_STARTUP_HOOKS")) ||
-        !string.IsNullOrEmpty(getVariable("DOTNET_ADDITIONAL_DEPS")) ||
-        IsOn(getVariable("CORECLR_ENABLE_PROFILING")) ||
-        IsOn(getVariable("COR_ENABLE_PROFILING"));
-
-    private static bool IsOn(string? value) => !string.IsNullOrWhiteSpace(value) && value.Trim() != "0";
 
     internal static bool IsAnotherInstance(string? ownPath, int ownPid, IEnumerable<(int Pid, string? Path)> processes) =>
         ownPath != null && processes.Any(p => p.Pid != ownPid && string.Equals(p.Path, ownPath, StringComparison.OrdinalIgnoreCase));
@@ -93,76 +82,8 @@ public static class StartupHelper
     public static bool RemoveTaskAtUnsafeLocation()
     {
         var command = GetScheduledTaskCommand();
-        if (command == null || IsSecureLocation(command)) return false;
+        if (command == null || SecureLocation.IsSecure(command)) return false;
         ScheduledTask.Delete(TaskName);
-        return true;
-    }
-
-    private static readonly SecurityIdentifier[] TrustedWriters =
-    [
-        new(WellKnownSidType.BuiltinAdministratorsSid, null),
-        new(WellKnownSidType.LocalSystemSid, null),
-        new(WellKnownSidType.CreatorOwnerSid, null),
-        new("S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"), // TrustedInstaller
-    ];
-
-    // Write, append, delete, change permissions, take ownership, plus GENERIC_WRITE and GENERIC_ALL.
-    private const int ReplaceRights = 0x2 | 0x4 | 0x40 | 0x10000 | 0x40000 | 0x80000 | 0x40000000 | 0x10000000;
-
-    // On a parent folder: delete child, delete (rename), change permissions, take ownership, GENERIC_ALL.
-    // Creating entries there is harmless, as long as nobody can move the existing folder away.
-    private const int MoveAwayRights = 0x40 | 0x10000 | 0x40000 | 0x80000 | 0x10000000;
-
-    /// <summary>
-    /// A task with highest rights runs whatever file sits at its path. The file and its folder
-    /// (which covers the DLLs next to it) must only be changeable by administrators, and no
-    /// parent folder up to the drive may let anyone else rename or delete the way to it.
-    /// </summary>
-    internal static bool IsSecureLocation(string exePath)
-    {
-        try
-        {
-            var dir = new DirectoryInfo(Path.GetDirectoryName(exePath)!);
-            if (!IsProtectedFromNonAdmins(new FileInfo(exePath).GetAccessControl()) ||
-                !IsProtectedFromNonAdmins(dir.GetAccessControl()))
-                return false;
-            for (var parent = dir.Parent; parent != null; parent = parent.Parent)
-                if (!IsSafeParent(parent.GetAccessControl())) return false;
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// False when the owner is not a trusted writer (an owner may always rewrite the
-    /// permissions) or an allow entry lets anyone but administrators, SYSTEM, TrustedInstaller or
-    /// CREATOR OWNER change, replace or re-permission the entry. Inherit-only entries count
-    /// too: on a folder they reach the files inside it.
-    /// </summary>
-    internal static bool IsProtectedFromNonAdmins(FileSystemSecurity security) =>
-        IsProtected(security, ReplaceRights, includeInheritOnly: true);
-
-    /// <summary>
-    /// A parent folder only has to keep others from moving its child away. Its inherit-only
-    /// entries are left out: they reach the folders below, whose own entries are checked.
-    /// </summary>
-    internal static bool IsSafeParent(FileSystemSecurity security) =>
-        IsProtected(security, MoveAwayRights, includeInheritOnly: false);
-
-    private static bool IsProtected(FileSystemSecurity security, int rights, bool includeInheritOnly)
-    {
-        if (security.GetOwner(typeof(SecurityIdentifier)) is not SecurityIdentifier owner || !TrustedWriters.Contains(owner))
-            return false;
-        foreach (FileSystemAccessRule rule in security.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier)))
-        {
-            if (rule.AccessControlType != AccessControlType.Allow) continue;
-            if (!includeInheritOnly && rule.PropagationFlags.HasFlag(PropagationFlags.InheritOnly)) continue;
-            if (((int)rule.FileSystemRights & rights) == 0) continue;
-            if (!TrustedWriters.Contains(rule.IdentityReference)) return false;
-        }
         return true;
     }
 
@@ -264,7 +185,7 @@ public static class StartupHelper
     /// <summary>Returns false when the location of <paramref name="exePath"/> is not safe.</summary>
     private static bool CreateScheduledTask(string exePath, bool startMinimized = true)
     {
-        if (!IsSecureLocation(exePath)) return false;
+        if (!SecureLocation.IsSecure(exePath)) return false;
         ScheduledTask.Register(TaskName, BuildTaskXml(exePath, startMinimized), asSystem: false);
         return true;
     }

@@ -72,6 +72,8 @@ public sealed class Worker : BackgroundService
         }
 
         var settings = AppSettings.Load();
+        // The user may switch the language in the app; notices written here follow it without a restart.
+        GimboWall.Common.I18n.Strings.Current = settings.Language;
 
         if (!settings.FirewallEnabled)
         {
@@ -81,8 +83,7 @@ public sealed class Worker : BackgroundService
 
         if (!_fw.IsEnabled)
         {
-            // The UI may have changed the rules while it owned the engine; Enable can save the store.
-            _fw.Store.ReloadIfChanged();
+            // Enable reloads the rules the app changed while it owned the engine.
             _fw.Enable(settings.FirewallMode);
             return;
         }
@@ -101,6 +102,8 @@ public sealed class Worker : BackgroundService
         {
             // Network paths are skipped like in the app: an offline share would stall the loop.
             if (string.IsNullOrWhiteSpace(rule.AppPath) || rule.AppPath.StartsWith(@"\\") || EngineOwnership.IsOwnExe(rule.AppPath)) continue;
+            // The first pass after boot hashes every program; the app logging on must not wait for it to take over.
+            if (EngineOwnership.IsUiRunning()) break;
             var r = rule;
             SignerCheck.Run(ref r, _fw, notifications);
         }

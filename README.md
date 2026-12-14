@@ -50,6 +50,7 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 | **Schwebende Anzeige** | Kleines Fenster mit dem Datenverkehr als Kurve, kompakt oder ausführlich, auf Wunsch immer im Vordergrund |
 | **Sicherheit beim Absturz** | Solange der Schutz läuft, überwacht eine geplante Aufgabe ein Lebenszeichen. Endet Gimbo Wall unerwartet, setzt sie die Firewall nach spätestens etwa 5 Minuten auf den Windows-Standard zurück (eingehend blockieren, ausgehend erlauben) und entfernt die Sperrregeln von Gimbo Wall. So bleibt der PC nicht dauerhaft ohne Internet. Dazu ein Selbstcheck alle 5 Minuten: Er stellt eine von außen verstellte Firewall wieder her und meldet neue Freigaberegeln anderer Programme |
 | **Sicherungen** | Regeln und Einstellungen als `.gwbackup` mit Prüfsumme, automatisch täglich, wöchentlich oder bei Änderung (1 bis 7 Kopien, Ordner wählbar), vor dem Zurückspielen eine Sicherheitskopie |
+| **Aufräumen** | Regeln von Programmen, die es nicht mehr gibt, mit einem Klick entfernen (Filter „Programm fehlt“ in der Regelliste, vorher eine Sicherung), auf Wunsch täglich automatisch; Regeln auf einem gerade fehlenden Laufwerk bleiben. Dazu Benachrichtigungen zu entfernten Programmen, Protokoll leeren und alle Regeln löschen an einem Ort (Einstellungen → System) |
 | **Benachrichtigungen** | Eigene Mitteilungszentrale (sortierbar, einzeln oder alle schließen), Pause für 15 Minuten, 1 Stunde oder bis zum Neustart; Hinweis, wenn ein erlaubtes Programm aktualisiert wurde |
 | **Infobereich** | Start mit Windows (über die Aufgabenplanung, ohne Rückfrage nach Adminrechten), Schließen in den Infobereich, Menü mit Schutz an/aus und Modus, globale Tastenkürzel |
 | **Optional als Dienst** | Nach der Installation mit dem Setup richtet `install.ps1` im Programmordner einen Windows-Dienst ein, der den Schutz übernimmt, solange das Fenster geschlossen ist |
@@ -60,7 +61,7 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 
 - **Kein eigener Treiber.** Gimbo Wall installiert nichts im Kernel. Blockierte Verbindungen meldet die Windows Filtering Platform über das Sicherheitsprotokoll (Ereignis 5157), die Entscheidungen werden als Regeln der Windows-Firewall gesetzt (`HNetCfg.FwPolicy2`, ersatzweise `netsh` und PowerShell). Nach einem Windows-Update kann also nichts „kaputtgehen“.
 - **Standardmäßig blockiert.** Ein- und ausgehend gilt: Was keine Regel hat, kommt nicht durch. Alle Regeln heißen `GimboWall-…` und lassen sich auch in der Windows-Firewall finden.
-- **Nichts bleibt zurück.** Ausschalten lässt die Grundregeln für DNS, DHCP, NTP und localhost stehen; Deinstallieren setzt die Firewall auf den Windows-Standard zurück und entfernt Regeln und Aufgaben.
+- **Nichts bleibt zurück.** Ausschalten lässt die Grundregeln für DNS, DHCP, NTP und localhost stehen; Deinstallieren setzt die Firewall auf den Windows-Standard zurück (eingehend blockieren, ausgehend erlauben; eine eigene Einstellung von vorher stellt es nicht wieder her) und entfernt Regeln und Aufgaben.
 - **Daten bleiben auf dem PC.** Alles liegt in `%ProgramData%\GimboWall\` (Einstellungen, Regeln, Protokoll, Länderliste, Sicherungen, Update-Downloads). Details in [PRIVACY.md](PRIVACY.md).
 
 ## Screenshots

@@ -50,6 +50,7 @@ Prompt for every new program · rules per program and direction · live traffic 
 | **Floating widget** | Small window with the traffic graph, compact or detailed, optionally always on top |
 | **Crash safety** | While protection is on, a scheduled task watches a heartbeat. If Gimbo Wall stops unexpectedly, it resets the firewall to the Windows default (block inbound, allow outbound) within about 5 minutes and removes the Gimbo Wall block rules, so the PC is not left without internet for good. Plus a self-check every 5 minutes: it restores a firewall changed from outside and reports new allow rules of other programs |
 | **Backups** | Rules and settings as `.gwbackup` with checksum, automatically daily, weekly or on change (1 to 7 copies, folder of your choice), a safety copy before every restore |
+| **Clean up** | Remove rules of programs that no longer exist with one click (“Program missing” filter in the rule list, a backup first), optionally every day; rules on a drive that is currently missing stay. Also notifications about removed programs, clearing the log and deleting all rules in one place (Settings → System) |
 | **Notifications** | Built-in notification center (sortable, dismiss one or all), pause for 15 minutes, 1 hour or until restart; notice when an allowed program was updated |
 | **Tray** | Start with Windows (via Task Scheduler, no UAC prompt), close to tray, menu with protection on/off and mode, global shortcuts |
 | **Optional service** | After installing with the setup, `install.ps1` in the program folder sets up a Windows service that keeps protecting while the window is closed |
@@ -60,7 +61,7 @@ Prompt for every new program · rules per program and direction · live traffic 
 
 - **No driver of its own.** Gimbo Wall installs nothing in the kernel. Blocked connections are reported by the Windows Filtering Platform through the security log (event 5157), decisions are applied as Windows Firewall rules (`HNetCfg.FwPolicy2`, falling back to `netsh` and PowerShell). Nothing can "break" after a Windows update.
 - **Blocked by default.** Inbound and outbound: whatever has no rule does not get through. All rules are named `GimboWall-…` and can be found in the Windows Firewall too.
-- **Nothing left behind.** Turning it off keeps the core rules for DNS, DHCP, NTP and localhost; uninstalling resets the firewall to the Windows default and removes rules and tasks.
+- **Nothing left behind.** Turning it off keeps the core rules for DNS, DHCP, NTP and localhost; uninstalling resets the firewall to the Windows default (block inbound, allow outbound; a custom setting from before is not restored) and removes rules and tasks.
 - **Data stays on your PC.** Everything lives in `%ProgramData%\GimboWall\` (settings, rules, log, country table, backups, update downloads). Details in [PRIVACY.en.md](PRIVACY.en.md).
 
 ## Screenshots

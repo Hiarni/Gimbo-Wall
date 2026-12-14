@@ -211,6 +211,11 @@ public sealed class AppSettings
     public DateTime? LastAutoBackupUtc { get; set; } = null;
     public string? LastAutoBackupHash { get; set; } = null;
 
+    /// <summary>Removes the rules of uninstalled programs once a day (Settings › System › Clean up).</summary>
+    public bool AutoCleanupEnabled { get; set; }
+    public DateTime? LastCleanupUtc { get; set; }
+    public int LastCleanupRemoved { get; set; }
+
     /// <summary>
     /// Optional ID of the network adapter pinned for traffic speed & telemetry.
     /// Empty means automatic primary-adapter detection.
@@ -265,6 +270,7 @@ public sealed class AppSettings
         AutoBackupEnabled = restored.AutoBackupEnabled;
         AutoBackupFrequency = restored.AutoBackupFrequency;
         BackupRetentionCount = restored.BackupRetentionCount;
+        AutoCleanupEnabled = restored.AutoCleanupEnabled;
         PreferredNetworkAdapterId = restored.PreferredNetworkAdapterId ?? "";
         PreferredNetworkAdapterName = restored.PreferredNetworkAdapterName ?? "";
         NotificationsSortBy = restored.NotificationsSortBy;

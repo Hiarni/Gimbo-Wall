@@ -25,6 +25,8 @@ public sealed class FirewallService : IDisposable
     private readonly HashSet<string> _pendingHolds = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _pendingLock = new();
     private readonly Dictionary<string, (Verdict Verdict, int Pid, DateTime ExpiresUtc)> _sessions = new(StringComparer.OrdinalIgnoreCase);
+    // Every live instance a one-time allow was given to (Electron helpers, a second window): the rule goes with the last one.
+    private readonly Dictionary<string, HashSet<int>> _onceAllowPids = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _sessionLock = new();
     private readonly object _stateLock = new();
     private readonly HashSet<string> _reappliedAllows = new(StringComparer.OrdinalIgnoreCase);
@@ -68,15 +70,18 @@ public sealed class FirewallService : IDisposable
 
             OwnedByAnotherHost = false;
             _ownsEngine = true;
+            // The other host may have changed or withdrawn rules (signer check) while it owned the engine.
+            Store.ReloadIfChanged();
 
             Mode = mode == FirewallMode.Disabled ? FirewallMode.Ask : mode;
             RemoveExpiredRules();
+            DropIneffectiveAllows();
             // Disable removed the hold rules too, so a still undecided app must be held again.
             lock (_pendingLock) _pendingHolds.Clear();
             lock (_sessionLock)
             {
                 // One-time allows lost their firewall rules when the protection went off.
-                _sessions.Clear();
+                _sessions.Clear(); _onceAllowPids.Clear();
                 _reappliedAllows.Clear();
                 _syncedRuleKeys.Clear();
                 foreach (var r in Store.All)
@@ -469,11 +474,11 @@ public sealed class FirewallService : IDisposable
             }
             if (DateTime.UtcNow > s.ExpiresUtc)
             {
-                _sessions.Remove(key);
+                _sessions.Remove(key); _onceAllowPids.Remove(key);
                 verdict = default;
                 return false;
             }
-            if (s.Pid != 0 && pid != 0 && s.Pid != pid)
+            if (s.Pid != 0 && pid != 0 && s.Pid != pid && !(_onceAllowPids.TryGetValue(key, out var pids) && pids.Contains(pid)))
             {
                 // Another instance: the session stays with its process and ends when that one exits.
                 verdict = default;
@@ -510,11 +515,12 @@ public sealed class FirewallService : IDisposable
         {
             lock (_sessionLock)
                 _sessions[key] = (verdict, pid, DateTime.UtcNow.Add(SessionTtl));
+                _onceAllowPids.Remove(key);
             return;
         }
         lock (_sessionLock)
         {
-            _sessions.Remove(key);
+            _sessions.Remove(key); _onceAllowPids.Remove(key);
             _syncedRuleKeys[key] = appPath;
         }
         ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
@@ -562,8 +568,18 @@ public sealed class FirewallService : IDisposable
         lock (_sessionLock)
         {
             _reappliedAllows.Add(key);
-            // Without a process to watch, the time limit ends the session.
-            _sessions[key] = (Verdict.Allow, pid, pid > 0 ? DateTime.MaxValue : DateTime.UtcNow.Add(SessionTtl));
+            if (_sessions.TryGetValue(key, out var current) && current.Verdict == Verdict.Allow
+                && _onceAllowPids.TryGetValue(key, out var live) && live.Count > 0)
+            {
+                // Another instance already runs on a one-time allow: this one joins it instead of taking the rule over.
+                if (pid > 0) live.Add(pid);
+            }
+            else
+            {
+                // Without a process to watch, the time limit ends the session.
+                _sessions[key] = (Verdict.Allow, pid, pid > 0 ? DateTime.MaxValue : DateTime.UtcNow.Add(SessionTtl));
+                _onceAllowPids[key] = pid > 0 ? new HashSet<int> { pid } : new HashSet<int>();
+            }
         }
         RememberOnceAllow(ev.AppPath);
         if (pid > 0) EndOnceAllowWhenExited(ev.AppPath, pid);
@@ -603,9 +619,14 @@ public sealed class FirewallService : IDisposable
         var key = SafeKey(appPath);
         lock (_sessionLock)
         {
-            // A newer one-time allow for another instance of the program owns the rule now.
-            if (_sessions.TryGetValue(key, out var s) && s.Pid != pid) return;
-            _sessions.Remove(key);
+            if (_sessions.TryGetValue(key, out var s))
+            {
+                // Other instances still run on this one-time allow.
+                if (_onceAllowPids.TryGetValue(key, out var pids) && pids.Remove(pid)) { if (pids.Count > 0) return; }
+                // A newer one-time allow for another instance of the program owns the rule now.
+                else if (s.Pid != pid) return;
+            }
+            _sessions.Remove(key); _onceAllowPids.Remove(key);
             _reappliedAllows.Remove(key);
         }
         // A saved rule is never touched.
@@ -715,7 +736,7 @@ public sealed class FirewallService : IDisposable
         lock (_pendingLock) _pendingHolds.Remove(key);
         lock (_sessionLock)
         {
-            _sessions.Remove(key);
+            _sessions.Remove(key); _onceAllowPids.Remove(key);
             _syncedRuleKeys[key] = appPath;
             if (inVerdict == Verdict.Allow || outVerdict == Verdict.Allow)
                 _reappliedAllows.Add(key);
@@ -753,7 +774,7 @@ public sealed class FirewallService : IDisposable
         lock (_pendingLock) _pendingHolds.Remove(key);
         lock (_sessionLock)
         {
-            _sessions.Remove(key);
+            _sessions.Remove(key); _onceAllowPids.Remove(key);
             _reappliedAllows.Remove(key);
             _syncedRuleKeys.Remove(key);
         }
@@ -767,7 +788,7 @@ public sealed class FirewallService : IDisposable
         lock (_pendingLock) _pendingHolds.Clear();
         lock (_sessionLock)
         {
-            _sessions.Clear();
+            _sessions.Clear(); _onceAllowPids.Clear();
             _reappliedAllows.Clear();
             foreach (var r in previous)
             {
@@ -778,21 +799,38 @@ public sealed class FirewallService : IDisposable
         SyncStoreToWfp();
     }
 
-    public void ClearAllRules()
+    /// <summary>
+    /// An allow for svchost never becomes a Windows rule (it would open every service it hosts); one kept from an
+    /// older version or a backup would only show as "allowed" in the list while everything stays blocked.
+    /// </summary>
+    private void DropIneffectiveAllows()
     {
-        // Like RemoveRule for each rule, but with one save instead of one per rule; one-time allows stay.
-        var previous = Store.All.ToList();
-        lock (_pendingLock) foreach (var r in previous) _pendingHolds.Remove(SafeKey(r.AppPath));
+        var all = Store.All.ToList();
+        var keep = all.Where(r => !(RealFirewall.IsSharedServiceHost(r.AppPath) && !r.AppPath.Equals("System", StringComparison.OrdinalIgnoreCase)
+            && (r.EffectiveInboundVerdict == Verdict.Allow || r.EffectiveOutboundVerdict == Verdict.Allow))).ToList();
+        if (keep.Count != all.Count) Store.ReplaceAll(keep);
+    }
+
+    public void ClearAllRules() => RemoveRules(Store.All.Select(r => r.AppPath).ToList());
+
+    /// <summary>Like RemoveRule for each path, but with one save instead of one per rule; one-time allows stay.</summary>
+    public void RemoveRules(IReadOnlyCollection<string> appPaths)
+    {
+        var keys = appPaths.Select(SafeKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var all = Store.All.ToList();
+        var removed = all.Where(r => keys.Contains(SafeKey(r.AppPath))).ToList();
+        if (removed.Count == 0) return;
+        lock (_pendingLock) foreach (var r in removed) _pendingHolds.Remove(SafeKey(r.AppPath));
         lock (_sessionLock)
         {
-            foreach (var r in previous)
+            foreach (var r in removed)
             {
                 var key = SafeKey(r.AppPath);
-                _sessions.Remove(key);
+                _sessions.Remove(key); _onceAllowPids.Remove(key);
                 _syncedRuleKeys[key] = r.AppPath;
             }
         }
-        Store.ReplaceAll([]);
+        Store.ReplaceAll(all.Where(r => !keys.Contains(SafeKey(r.AppPath))));
         // Removes the Windows rules of every entry that was synced before.
         SyncStoreToWfp();
     }

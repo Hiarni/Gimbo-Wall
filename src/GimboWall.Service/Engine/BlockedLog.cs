@@ -171,4 +171,23 @@ public static class BlockedLog
     public static void TryDeleteTempFiles() => AtomicFile.DeleteLeftovers(System.IO.Path.GetDirectoryName(Path)!);
 
     public static string LogPath => Path;
+
+    /// <summary>Size of the log and the time of its first (oldest) entry, null when empty or unreadable.</summary>
+    public static (long Bytes, DateTime? Oldest) Info()
+    {
+        try
+        {
+            var info = new FileInfo(Path);
+            if (!info.Exists || info.Length == 0) return (0, null);
+            using var reader = new StreamReader(new FileStream(Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), Utf8NoBom);
+            var first = reader.ReadLine() ?? "";
+            return (info.Length, first.Length >= StampFormat.Length &&
+                DateTime.TryParseExact(first[..StampFormat.Length], StampFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var stamp) ? stamp : null);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"BlockedLog: could not read the log size: {ex.Message}");
+            return (0, null);
+        }
+    }
 }

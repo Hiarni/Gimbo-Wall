@@ -136,15 +136,12 @@ public partial class App : System.Windows.Application
         // The settings are not read yet: a refusal below speaks the system language.
         Strings.Current = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de" ? Lang.De : Lang.En;
 #if !DEBUG
-        // Debug builds never ship: dev.ps1 runs them elevated from the user's repo folder, and VS profiling sets these variables.
-        // shortcut: a profiler has already run when its variable is seen here (startup hooks are off in the csproj), real fix is an unelevated UI.
-        if (StartupHelper.HasCodeInjectionVariable(Environment.GetEnvironmentVariable))
-        {
-            Refuse("StartupCodeInjection");
-            return;
-        }
+        // Debug builds never ship: dev.ps1 runs them elevated from the user's repo folder.
+        // shortcut: the logon task starts us elevated with the user's environment, so a profiler set in HKCU\Environment
+        // (CORECLR_PROFILER_PATH) is loaded before any of our code runs; refusing then would only switch protection off.
+        // Startup hooks are off in the csproj. Real fix: an unelevated UI that talks to the service.
         // Elevated, a swapped GimboWall.Service.exe or DLL in a user-writable folder would run with admin rights.
-        if (Environment.IsPrivilegedProcess && !StartupHelper.IsSecureLocation(Environment.ProcessPath ?? ""))
+        if (Environment.IsPrivilegedProcess && !GimboWall.Common.IO.SecureLocation.IsSecure(Environment.ProcessPath ?? ""))
         {
             Refuse("StartupUnsafeLocation");
             return;

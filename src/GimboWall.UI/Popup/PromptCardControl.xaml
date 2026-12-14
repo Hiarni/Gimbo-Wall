@@ -30,7 +30,8 @@
                 <StackPanel Grid.Column="1" Margin="0,0,8,0">
                     <TextBlock x:Name="TitleLbl" Style="{StaticResource PopupTitle}"/>
                     <!-- Target: the host name once known, the address until then -->
-                    <TextBlock x:Name="TargetLbl" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
+                    <!-- Wrapped, never cut: the end of a host name tells whose server it really is. -->
+                    <TextBlock x:Name="TargetLbl" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                     <Grid Margin="0,2,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -141,7 +142,8 @@
                             <ColumnDefinition Width="22"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Path Style="{StaticResource PopupStateIcon}" Data="{StaticResource CheckGeo}" Stroke="{DynamicResource BadgeAllowFgBrush}"/>
+                        <!-- Neutral, not green: a program can make an allowed one reach its target first. -->
+                        <Path Style="{StaticResource PopupStateIcon}" Data="{StaticResource InfoGeo}" Stroke="{DynamicResource SubTextBrush}"/>
                         <TextBlock x:Name="TargetKnownLbl" Grid.Column="1" Style="{StaticResource PopupCheckText}"/>
                     </Grid>
 

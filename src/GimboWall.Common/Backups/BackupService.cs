@@ -490,6 +490,9 @@ public static partial class BackupService
         var clone = JsonSerializer.Deserialize<AppSettings>(raw) ?? new AppSettings();
         clone.LastAutoBackupUtc = null;
         clone.LastAutoBackupHash = null;
+        // Status, not a preference: a cleanup must not count as a settings change for "on change" backups.
+        clone.LastCleanupUtc = null;
+        clone.LastCleanupRemoved = 0;
         clone.PolicyRestoreFailed = false;
 
         if (!includeSessionGeometry)

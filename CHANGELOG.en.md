@@ -6,6 +6,52 @@
 
 # Changelog
 
+## 2.1.0
+
+- Cleanup: remove rules of programs that no longer exist with one click, with a “Program missing” filter in the rule list and optionally every day, always with a backup first
+- New “Clean up” group under Settings → System: also notifications about removed programs, clearing the connection log and deleting all rules in one place
+- Fifth security review, every finding is fixed
+- Programs without admin rights can no longer gain admin rights through setup, the data folder or PowerShell, and the prompt card can no longer be fooled with forged names
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-29.svg" alt="29 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Setup always installs to Program Files; from a folder of your choice Gimbo Wall no longer started after the update |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Launching after setup no longer goes through file associations any program can change |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Uninstalling no longer loads PowerShell modules from your Documents folder |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Another program can no longer block uninstalling by posing as a running Gimbo Wall |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | A data folder another account created beforehand is moved aside instead of taken over, so no script runs from it as SYSTEM |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | The recovery script is only set up in a properly locked data folder and calls netsh and auditpol by full path |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | The service only starts from a folder normal users cannot change |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | At logon Gimbo Wall takes over at once, even while the service is checking every program |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | Service notices follow a language change without a restart |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | Service notifications are no longer lost when the app saves at the same moment |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Firewall profiles you had switched off stay off after shutdown or an update |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Gimbo Wall only uses Windows' own modules for PowerShell |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | An allow for “System” (file sharing, e.g. to a NAS) works again |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Ineffective allows for svchost from old backups are removed instead of showing as “allowed” |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | “Allow once” for a second copy of a program no longer cuts off the first |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | When Gimbo Wall takes over from the service, rules the service withdrew meanwhile stay withdrawn |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Windows programs no longer count as unsigned when the catalog service is not ready yet at boot |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | A rule's country only comes from this program's own connections, not from one with the same file name |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Program names from file details can no longer put extra lines, reversed text or huge names on the card |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Invisible direction characters in a path are shown |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Long server names wrap instead of being cut, so the end with the real domain stays visible |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | “Target already reached by other programs” is a neutral hint instead of a green check |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | “Allow anyway” on the start page shows the program's full path |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The rule list no longer re-reads the log on every keystroke |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | Many or large files in the backup folder no longer freeze Settings and the restore dialog |
+| <picture><img src="https://img.shields.io/badge/Startup-0EA5E9?style=flat-square" alt="Startup"></picture> | A profiler variable no longer makes Gimbo Wall refuse to start, which only switched protection off |
+| <picture><img src="https://img.shields.io/badge/Build-78716C?style=flat-square" alt="Build"></picture> | Releases only come from main, actions and Inno Setup are pinned to fixed versions |
+| <picture><img src="https://img.shields.io/badge/Build-78716C?style=flat-square" alt="Build"></picture> | The release notes say the portable version belongs in a protected folder |
+| <picture><img src="https://img.shields.io/badge/Build-78716C?style=flat-square" alt="Build"></picture> | Privacy and README mention reverse DNS in log and statistics and what uninstalling resets |
+
+</details>
+
 ## 2.0.3
 
 - Fourth security review, every finding is fixed

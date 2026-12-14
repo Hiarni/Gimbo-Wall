@@ -213,12 +213,14 @@ public static class AppIdentity
     /// </summary>
     internal static string? FindTrustedCatalog(string path, SafeFileHandle handle)
     {
+        // A catalog service that is not ready yet (early at boot) is no proof of "unsigned"; such a result must not be cached.
+        var uncertain = false;
         foreach (var algorithm in new[] { "SHA256", "SHA1" })
         {
             IntPtr admin = IntPtr.Zero, catInfo = IntPtr.Zero;
             try
             {
-                if (!CryptCATAdminAcquireContext2(out admin, IntPtr.Zero, algorithm, IntPtr.Zero, 0)) continue;
+                if (!CryptCATAdminAcquireContext2(out admin, IntPtr.Zero, algorithm, IntPtr.Zero, 0)) { uncertain = true; continue; }
                 uint size = 0;
                 CryptCATAdminCalcHashFromFileHandle2(admin, handle, ref size, null, 0);
                 if (size == 0) continue;
@@ -227,7 +229,11 @@ public static class AppIdentity
 
                 var prev = IntPtr.Zero;
                 catInfo = CryptCATAdminEnumCatalogFromHash(admin, hash, size, 0, ref prev);
-                if (catInfo == IntPtr.Zero) continue;
+                if (catInfo == IntPtr.Zero)
+                {
+                    if (Marshal.GetLastPInvokeError() != ErrorNotFound) uncertain = true;
+                    continue;
+                }
                 var cat = new CATALOG_INFO { cbStruct = (uint)Marshal.SizeOf<CATALOG_INFO>() };
                 if (!CryptCATCatalogInfoFromContext(catInfo, ref cat, 0)) continue;
 
@@ -236,6 +242,7 @@ public static class AppIdentity
             catch
             {
                 // Unreadable file or missing catalog service: not proven, try the next algorithm.
+                uncertain = true;
             }
             finally
             {
@@ -243,8 +250,11 @@ public static class AppIdentity
                 if (admin != IntPtr.Zero) CryptCATAdminReleaseContext(admin, 0);
             }
         }
+        if (uncertain) throw new IOException("The catalog database could not be searched.");
         return null;
     }
+
+    private const int ErrorNotFound = 1168;
 
     private static bool VerifyCatalogMember(string catalogPath, string path, SafeFileHandle handle, byte[] hash, IntPtr admin)
     {
@@ -373,11 +383,38 @@ public static class AppIdentity
         product.Equals("Microsoft Windows Operating System", StringComparison.OrdinalIgnoreCase) ||
         product.Equals("Microsoft® Windows® Operating System", StringComparison.OrdinalIgnoreCase);
 
-    private static string? Clean(string? value)
+    private const int MaxNameLength = 100;
+
+    /// <summary>
+    /// Names come from the program's own file metadata: line breaks, direction overrides and other invisible
+    /// characters would let it forge extra lines or reverse text on the prompt card, and a huge name push the buttons away.
+    /// </summary>
+    internal static string? Clean(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
-        var trimmed = value.Trim();
-        return trimmed.Length == 0 ? null : trimmed;
+        var sb = new StringBuilder(Math.Min(value.Length, MaxNameLength * 2));
+        foreach (var c in value)
+        {
+            var visible = !char.IsControl(c) && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format && !char.IsWhiteSpace(c);
+            if (visible) sb.Append(c);
+            else if (sb.Length > 0 && sb[^1] != ' ') sb.Append(' ');
+            if (sb.Length > MaxNameLength) break;
+        }
+        var cleaned = sb.ToString().Trim();
+        if (cleaned.Length > MaxNameLength) cleaned = cleaned[..(MaxNameLength - 1)].TrimEnd() + "…";
+        return cleaned.Length == 0 ? null : cleaned;
+    }
+
+    /// <summary>A path for display: invisible and direction characters (allowed in NTFS names) are shown as their code.</summary>
+    public static string ShowPath(string path)
+    {
+        var sb = new StringBuilder(path.Length);
+        foreach (var c in path)
+        {
+            if (char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format) sb.Append($"<U+{(int)c:X4}>");
+            else sb.Append(c);
+        }
+        return sb.ToString();
     }
 
     #region WinVerifyTrust P/Invoke
@@ -449,7 +486,7 @@ public static class AppIdentity
     [DllImport("wintrust.dll", ExactSpelling = true)]
     private static extern bool CryptCATAdminCalcHashFromFileHandle2(IntPtr hCatAdmin, SafeFileHandle hFile, ref uint pcbHash, byte[]? pbHash, uint dwFlags);
 
-    [DllImport("wintrust.dll", ExactSpelling = true)]
+    [DllImport("wintrust.dll", ExactSpelling = true, SetLastError = true)]
     private static extern IntPtr CryptCATAdminEnumCatalogFromHash(IntPtr hCatAdmin, byte[] pbHash, uint cbHash, uint dwFlags, ref IntPtr phPrevCatInfo);
 
     [DllImport("wintrust.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]

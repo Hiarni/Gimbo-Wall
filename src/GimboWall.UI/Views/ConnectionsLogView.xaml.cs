@@ -432,20 +432,17 @@ public partial class ConnectionsLogView : UserControl
 
     private void Clear_Click(object sender, RoutedEventArgs e)
     {
-        var res = ConfirmDialog.Show(
-            Window.GetWindow(this),
-            Strings.T("ClearLog"),
-            Strings.T("ClearLogConfirm"),
-            Strings.T("ClearLog"),
-            Strings.T("Cancel"),
-            ConfirmIconType.Trash);
+        if (ConfirmAndClearLog(Window.GetWindow(this))) LoadLogs(force: true);
+    }
 
-        if (res)
-        {
-            BlockedLog.Clear();
-            ConnectionLogReader.Reset();
-            LoadLogs(force: true);
-        }
+    /// <summary>Asks, then empties the connection log; shared with Settings › Clean up.</summary>
+    internal static bool ConfirmAndClearLog(Window? owner)
+    {
+        if (!ConfirmDialog.Show(owner, Strings.T("ClearLog"), Strings.T("ClearLogConfirm"), Strings.T("ClearLog"), Strings.T("Cancel"), ConfirmIconType.Trash))
+            return false;
+        BlockedLog.Clear();
+        ConnectionLogReader.Reset();
+        return true;
     }
 
     private void OpenFile_Click(object sender, RoutedEventArgs e)

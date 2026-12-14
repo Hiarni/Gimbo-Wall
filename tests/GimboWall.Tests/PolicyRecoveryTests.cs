@@ -89,7 +89,7 @@ public class PolicyRecoveryTests
         var script = PolicyRecovery.BuildRecoveryScript();
         var check = script.IndexOf(@"TryOpenExisting('Global\GimboWall_Engine_Ownership'", StringComparison.Ordinal);
         Assert.True(check >= 0);
-        Assert.True(check < script.IndexOf("netsh advfirewall", StringComparison.Ordinal));
+        Assert.True(check < script.IndexOf("netsh.exe\" advfirewall", StringComparison.Ordinal));
         Assert.True(check < script.IndexOf("Remove-NetFirewallRule", StringComparison.Ordinal));
     }
 
@@ -98,6 +98,6 @@ public class PolicyRecoveryTests
     {
         var script = PolicyRecovery.BuildRecoveryScript();
         Assert.Contains("if (Test-Path $auditMarker) {", script);
-        Assert.Contains("auditpol /set", script);
+        Assert.Contains("auditpol.exe\" /set", script);
     }
 }

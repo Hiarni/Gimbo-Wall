@@ -8,6 +8,7 @@ using GimboWall.Common.Backups;
 using GimboWall.Common.I18n;
 using GimboWall.Common.Models;
 using GimboWall.Common.Settings;
+using GimboWall.Service.Engine;
 using GimboWall.UI.Controls;
 using GimboWall.UI.Dialogs;
 using GimboWall.UI.Popup;
@@ -143,6 +144,7 @@ public partial class SettingsView : UserControl
         PopulateReminder();
         UpdateAutoBlockUiState();
         AutoBackupToggle.IsChecked = _s.AutoBackupEnabled;
+        AutoCleanupToggle.IsChecked = _s.AutoCleanupEnabled;
         PopulateBackupFrequency();
         PopulateBackupRetention();
         BackupFolderBox.Text = BackupService.GetEffectiveDirectory(_s);
@@ -515,6 +517,105 @@ public partial class SettingsView : UserControl
         PopulateBackupRetention();
         UpdatePauseUiState();
         UpdateBackupUiState();
+
+        SecCleanupLbl.Text = Strings.T("SecCleanup");
+        CleanupRulesTitleLbl.Text = Strings.T("CleanupRulesTitle");
+        CleanupShowBtn.Content = Strings.T("CleanupShow");
+        CleanupRemoveBtn.Content = Strings.T("CleanupRemove");
+        AutoCleanupTitleLbl.Text = Strings.T("AutoCleanupTitle");
+        AutoCleanupDescLbl.Text = Strings.T("AutoCleanupDesc");
+        CleanupNotifTitleLbl.Text = Strings.T("CleanupNotifTitle");
+        CleanupNotifBtn.Content = Strings.T("CleanupRemove");
+        CleanupLogTitleLbl.Text = Strings.T("CleanupLogTitle");
+        CleanupLogBtn.Content = Strings.T("CleanupLogClear");
+        RefreshCleanupState();
+    }
+
+    private int _cleanupVersion;
+
+    /// <summary>Counts what can be cleaned up off the UI thread: one file lookup per rule and notification.</summary>
+    internal async void RefreshCleanupState()
+    {
+        if (Window.GetWindow(this) is not MainWindow mw) return;
+        var version = ++_cleanupVersion;
+        var rules = mw.RulesSnapshot;
+        var notifications = mw.Notifications.All;
+        try
+        {
+            var (scan, notes, log) = await Task.Run(() =>
+                (RuleCleanup.Scan(rules), RuleCleanup.CountNotificationsOfMissingPrograms(notifications), BlockedLog.Info()));
+            if (version == _cleanupVersion) ShowCleanupState(scan.Missing.Count, scan.Unavailable, notes, log.Bytes, log.Oldest);
+        }
+        catch (Exception ex)
+        {
+            App.LogError("CleanupState", ex);
+        }
+    }
+
+    internal void ShowCleanupState(int missing, int unavailable, int notifications, long logBytes, DateTime? logOldest)
+    {
+        CleanupRulesDescLbl.Text = missing switch
+        {
+            0 => Strings.T("CleanupRulesNone"),
+            1 => Strings.T("CleanupRulesFoundOne"),
+            _ => Strings.T("CleanupRulesFound", missing),
+        };
+        CleanupRulesAwayLbl.Text = unavailable == 1 ? Strings.T("CleanupRulesAwayOne") : Strings.T("CleanupRulesAway", unavailable);
+        CleanupRulesAwayLbl.Visibility = unavailable > 0 ? Visibility.Visible : Visibility.Collapsed;
+        CleanupShowBtn.Visibility = CleanupRemoveBtn.Visibility = missing > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        CleanupNotifDescLbl.Text = notifications switch
+        {
+            0 => Strings.T("CleanupNone"),
+            1 => Strings.T("CleanupNotifFoundOne"),
+            _ => Strings.T("CleanupNotifFound", notifications),
+        };
+        CleanupNotifBtn.Visibility = notifications > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        var size = NetworkSpeedService.FormatBytes(logBytes);
+        var days = logOldest is { } oldest ? Math.Max(1, (int)Math.Ceiling((DateTime.Now - oldest).TotalDays)) : 1;
+        CleanupLogDescLbl.Text = logBytes == 0 ? Strings.T("CleanupLogEmpty")
+            : days == 1 ? Strings.T("CleanupLogSizeOne", size) : Strings.T("CleanupLogSize", size, days);
+        CleanupLogBtn.Visibility = logBytes > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        CleanupLastLbl.Text = _s.LastCleanupUtc is not { } last ? Strings.T("CleanupLastNever")
+            : Strings.T(_s.LastCleanupRemoved == 1 ? "CleanupLastOne" : "CleanupLast",
+                last.ToLocalTime().ToString("g", LogStats.UiCulture), _s.LastCleanupRemoved);
+    }
+
+    private void CleanupShowBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is MainWindow mw) mw.ShowMissingRules();
+    }
+
+    private async void CleanupRemoveBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is not MainWindow mw) return;
+        CleanupRemoveBtn.IsEnabled = false;
+        try { await mw.RemoveMissingRulesAsync(); }
+        finally { CleanupRemoveBtn.IsEnabled = true; }
+        RefreshCleanupState();
+    }
+
+    private async void CleanupNotifBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is not MainWindow mw) return;
+        CleanupNotifBtn.IsEnabled = false;
+        try { await Task.Run(() => RuleCleanup.RemoveNotificationsOfMissingPrograms(mw.Notifications)); }
+        finally { CleanupNotifBtn.IsEnabled = true; }
+        RefreshCleanupState();
+    }
+
+    private void CleanupLogBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (ConnectionsLogView.ConfirmAndClearLog(Window.GetWindow(this))) RefreshCleanupState();
+    }
+
+    private void AutoCleanupToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _s.AutoCleanupEnabled = AutoCleanupToggle.IsChecked == true;
+        _s.Save();
     }
 
     private void UpdateSoundUiState()
@@ -602,6 +703,7 @@ public partial class SettingsView : UserControl
                 ClearAllBtn.IsEnabled = false;
                 try { await mw.ClearAllRulesFromSettingsAsync(); }
                 finally { ClearAllBtn.IsEnabled = true; }
+                RefreshCleanupState();
             }
         }
     }
@@ -1084,6 +1186,8 @@ public partial class SettingsView : UserControl
         _loading = wasLoading;
     }
 
+    private int _backupStateGeneration;
+
     private void UpdateBackupUiState()
     {
         bool autoEnabled = AutoBackupToggle.IsChecked == true;
@@ -1095,16 +1199,25 @@ public partial class SettingsView : UserControl
         BackupFolderResetBtn.IsEnabled = !string.Equals(effectiveDir, defaultDir, StringComparison.OrdinalIgnoreCase);
 
         DateTime? latestUtc = _s.LastAutoBackupUtc;
-        try
+        var generation = ++_backupStateGeneration;
+        var settings = _s;
+        // Every backup file is parsed and hashed: a full folder or an offline share must not freeze the window (prompts included).
+        Task.Run(() =>
         {
-            var newestEntry = BackupService.ListBackups(_s).FirstOrDefault(b => b.IsValid && !b.IsForeign);
-            if (newestEntry != null && (latestUtc == null || newestEntry.CreatedUtc > latestUtc.Value))
+            DateTime? newestUtc = null;
+            try { newestUtc = BackupService.ListBackups(settings).FirstOrDefault(b => b.IsValid && !b.IsForeign)?.CreatedUtc; }
+            catch { }
+            Dispatcher.BeginInvoke(() =>
             {
-                latestUtc = newestEntry.CreatedUtc;
-            }
-        }
-        catch { }
+                if (generation != _backupStateGeneration) return;
+                if (newestUtc is DateTime newest && (latestUtc == null || newest > latestUtc.Value)) latestUtc = newest;
+                ShowLastBackup(latestUtc);
+            });
+        });
+    }
 
+    private void ShowLastBackup(DateTime? latestUtc)
+    {
         BackupLastStatusLbl.Text = latestUtc is DateTime utc
             ? string.Format(Strings.T("BackupLastFmt"), utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"))
             : Strings.T("BackupNever");

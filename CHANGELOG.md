@@ -6,6 +6,52 @@
 
 # Änderungen
 
+## 2.1.0
+
+- Aufräumen: Regeln von Programmen, die es nicht mehr gibt, mit einem Klick entfernen, mit Filter „Programm fehlt“ in der Regelliste und auf Wunsch täglich automatisch, vorher immer eine Sicherung
+- Neue Gruppe „Aufräumen“ unter Einstellungen → System: dazu Benachrichtigungen zu entfernten Programmen, Verbindungsprotokoll leeren und alle Regeln löschen an einem Ort
+- Fünfte Sicherheitsprüfung, alle Funde sind behoben
+- Programme ohne Adminrechte erlangen über Setup, Datenordner oder PowerShell keine Adminrechte mehr, und die Abfragekarte lässt sich nicht mehr mit gefälschten Namen täuschen
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-29.svg" alt="29 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Das Setup installiert immer unter „Programme“; aus einem selbst gewählten Ordner startete Gimbo Wall nach dem Update nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Der Start nach dem Setup geht nicht mehr über Dateizuordnungen, die jedes Programm ändern kann |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Die Deinstallation lädt keine PowerShell-Module mehr aus deinem Dokumente-Ordner |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Ein fremdes Programm kann die Deinstallation nicht mehr blockieren, indem es sich als laufende Gimbo Wall ausgibt |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Ein vorab von einem anderen Konto angelegter Datenordner wird beiseitegelegt statt übernommen, damit dort kein Skript als SYSTEM läuft |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Das Notfall-Skript wird nur in einem sicher geschützten Datenordner eingerichtet und ruft netsh und auditpol mit vollem Pfad auf |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Der Dienst startet nur aus einem Ordner, den normale Benutzer nicht ändern können |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Beim Anmelden übernimmt Gimbo Wall sofort, auch wenn der Dienst gerade alle Programme prüft |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Meldungen des Dienstes folgen einem Sprachwechsel ohne Neustart |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Benachrichtigungen des Dienstes gehen nicht mehr verloren, wenn die App gleichzeitig speichert |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Ausgeschaltete Firewall-Profile bleiben nach Herunterfahren oder Update ausgeschaltet |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Gimbo Wall nutzt für PowerShell nur die Module von Windows |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Eine Freigabe für „System“ (Dateifreigaben, z. B. zum NAS) wirkt wieder |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Wirkungslose Freigaben für svchost aus alten Sicherungen werden entfernt, statt als „erlaubt“ zu erscheinen |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | „Einmal erlauben“ für eine zweite Kopie eines Programms schneidet die erste nicht mehr ab |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Übernimmt Gimbo Wall vom Dienst, gelten Regeln, die der Dienst inzwischen zurückgezogen hat |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Ist der Windows-Katalogdienst beim Start noch nicht bereit, gelten Windows-Programme nicht mehr als unsigniert |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Das Land einer Regel stammt nur noch aus den Verbindungen dieses Programms, nicht aus einem gleichnamigen |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Programmnamen aus den Dateiangaben können keine Zeilen, umgedrehten Text oder überlange Namen mehr auf die Karte bringen |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Unsichtbare Richtungszeichen im Pfad werden sichtbar angezeigt |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Lange Servernamen werden umbrochen statt abgeschnitten, das Ende mit der echten Domain bleibt sichtbar |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | „Ziel schon von anderen Programmen erreicht“ ist ein neutraler Hinweis statt eines grünen Häkchens |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | „Trotzdem erlauben“ auf der Startseite zeigt den vollen Pfad des Programms |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Die Regelliste wertet das Protokoll nicht mehr bei jedem Tastendruck neu aus |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Viele oder große Dateien im Sicherungsordner frieren Einstellungen und Wiederherstellen nicht mehr ein |
+| <picture><img src="https://img.shields.io/badge/Start-0EA5E9?style=flat-square" alt="Start"></picture> | Eine Profiler-Variable lässt Gimbo Wall nicht mehr den Start verweigern, was nur den Schutz abgeschaltet hätte |
+| <picture><img src="https://img.shields.io/badge/Bau-78716C?style=flat-square" alt="Bau"></picture> | Releases kommen nur noch von main, Aktionen und Inno Setup sind auf feste Stände festgelegt |
+| <picture><img src="https://img.shields.io/badge/Bau-78716C?style=flat-square" alt="Bau"></picture> | Die Release-Notizen sagen, dass die portable Version in einen geschützten Ordner gehört |
+| <picture><img src="https://img.shields.io/badge/Bau-78716C?style=flat-square" alt="Bau"></picture> | Datenschutz und README nennen Rückwärts-DNS in Protokoll und Statistik und was die Deinstallation zurücksetzt |
+
+</details>
+
 ## 2.0.3
 
 - Vierte Sicherheitsprüfung, alle Funde sind behoben

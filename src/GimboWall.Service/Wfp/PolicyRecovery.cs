@@ -91,6 +91,8 @@ public static class PolicyRecovery
         {
             // Through a junction the script would land in a folder the user can write, and the task runs it as SYSTEM.
             if (DataFolderSecurity.IsReparsePoint(new DirectoryInfo(DataDirectory))) return false;
+            // In a folder that could not be locked down another account may rewrite the script before SYSTEM runs it.
+            if (!DataFolderSecurity.IsHardened) return false;
             WriteRecoveryScript();
             return ScheduledTask.Register(TaskName, BuildTaskXml(), asSystem: true);
         }
@@ -120,12 +122,12 @@ public static class PolicyRecovery
             "    $sid = $owner.GetAccessControl().GetOwner([System.Security.Principal.SecurityIdentifier]).Value; $owner.Dispose()",
             "    if ($sid -eq 'S-1-5-32-544' -or $sid -eq 'S-1-5-18') { exit 0 }",
             "} } catch [System.UnauthorizedAccessException] { } catch { exit 0 }",
-            "netsh advfirewall set allprofiles firewallpolicy blockinbound,allowoutbound | Out-Null",
+            "& \"$env:SystemRoot\\System32\\netsh.exe\" advfirewall set allprofiles firewallpolicy blockinbound,allowoutbound | Out-Null",
             "Get-NetFirewallRule -DisplayName 'GimboWall-Block-*' | Remove-NetFirewallRule",
             "Get-NetFirewallRule -DisplayName 'GimboWall-Killswitch-*' | Remove-NetFirewallRule",
             $"$auditMarker = '{AuditMarkerPath}'",
             "if (Test-Path $auditMarker) {",
-            "    auditpol /set /subcategory:\"{0CCE9226-69AE-11D9-BED3-505054503030}\" /failure:disable | Out-Null",
+            "    & \"$env:SystemRoot\\System32\\auditpol.exe\" /set /subcategory:\"{0CCE9226-69AE-11D9-BED3-505054503030}\" /failure:disable | Out-Null",
             "    Remove-Item $auditMarker -Force",
             "}",
             "exit 0",
@@ -135,7 +137,8 @@ public static class PolicyRecovery
     private static void WriteRecoveryScript()
     {
         Directory.CreateDirectory(DataDirectory);
-        File.WriteAllText(ScriptPath, BuildRecoveryScript(), Encoding.UTF8);
+        // A new file object: a handle another account kept open on the old file cannot reach it.
+        AtomicFile.WriteAllText(ScriptPath, BuildRecoveryScript(), Encoding.UTF8);
     }
 
     internal static string BuildTaskXml()

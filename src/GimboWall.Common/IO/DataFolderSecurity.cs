@@ -27,6 +27,9 @@ public static class DataFolderSecurity
     /// </summary>
     public static bool Harden() => Harden(DataDirectory);
 
+    /// <summary>True once this process has fully locked the folder down; only then may SYSTEM run scripts from it.</summary>
+    public static bool IsHardened { get; private set; }
+
     internal static bool Harden(string root)
     {
         try
@@ -40,10 +43,27 @@ public static class DataFolderSecurity
             // the one to take ownership, which needs this privilege.
             EnablePrivilege("SeTakeOwnershipPrivilege");
 
+            var dacl = new DirectorySecurity();
+            dacl.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            const InheritanceFlags inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+            dacl.AddAccessRule(new FileSystemAccessRule(LocalSystem, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
+            dacl.AddAccessRule(new FileSystemAccessRule(Administrators, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
+            dacl.AddAccessRule(new FileSystemAccessRule(Users, FileSystemRights.ReadAndExecute, inherit, PropagationFlags.None, AccessControlType.Allow));
+
             var info = new DirectoryInfo(root);
             // A planted junction would redirect the changes below to its target.
             if (IsReparsePoint(info)) info.Delete();
-            info.Create();
+            // A folder another account created first may still be open with write-permission handles that
+            // survive any ACL change; it is moved aside (kept, never deleted) and replaced by a fresh one.
+            if (info.Exists && !HasTrustedOwner(info))
+            {
+                var aside = $"{root}.untrusted-{Guid.NewGuid():N}";
+                Directory.Move(root, aside);
+                Debug.WriteLine($"DataFolderSecurity: '{root}' belonged to another account and was moved to '{aside}'.");
+                info = new DirectoryInfo(root);
+            }
+            // Created with its final permissions, so no other account can open it in between.
+            if (!info.Exists) info.Create(dacl);
             // Another account may plant the junction again between Delete and Create; once the real folder exists only administrators can remove it.
             if (IsReparsePoint(info))
             {
@@ -55,13 +75,6 @@ public static class DataFolderSecurity
             var owner = new DirectorySecurity();
             owner.SetOwner(Administrators);
             info.SetAccessControl(owner);
-
-            var dacl = new DirectorySecurity();
-            dacl.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-            const InheritanceFlags inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
-            dacl.AddAccessRule(new FileSystemAccessRule(LocalSystem, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
-            dacl.AddAccessRule(new FileSystemAccessRule(Administrators, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
-            dacl.AddAccessRule(new FileSystemAccessRule(Users, FileSystemRights.ReadAndExecute, inherit, PropagationFlags.None, AccessControlType.Allow));
 
             // Writing the DACL also pushes it down to existing entries; a planted entry
             // that denies administrators makes that fail until it has been reset too.
@@ -79,6 +92,7 @@ public static class DataFolderSecurity
 
             ResetChildren(info);
             if (!daclSet) info.SetAccessControl(dacl);
+            IsHardened = true;
             return true;
         }
         catch (Exception ex)
@@ -86,6 +100,19 @@ public static class DataFolderSecurity
             Debug.WriteLine($"DataFolderSecurity: could not secure '{root}': {ex.Message}");
             // As before, a real folder whose permissions could not be fixed is still used; a link is not.
             try { return !IsReparsePoint(new DirectoryInfo(root)); } catch { return false; }
+        }
+    }
+
+    private static bool HasTrustedOwner(DirectoryInfo info)
+    {
+        try
+        {
+            var owner = info.GetAccessControl(AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier));
+            return owner == Administrators || owner == LocalSystem;
+        }
+        catch
+        {
+            return false; // A folder that hides its owner from administrators is not ours.
         }
     }
 

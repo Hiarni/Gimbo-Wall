@@ -77,6 +77,9 @@ public sealed class AppRuleRow : INotifyPropertyChanged
         }
     }
 
+    /// <summary>The program file is gone from a local disk (checked once per list refresh).</summary>
+    public bool IsMissing { get; init; }
+
     /// <summary>Newest connection-log entry of the program, read when the list is refreshed.</summary>
     public DateTime? LastLoggedUtc { get; init; }
 

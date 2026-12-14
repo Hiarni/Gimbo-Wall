@@ -28,20 +28,6 @@ public sealed class StartupSecurity203Tests : IDisposable
     }
 
     [Fact]
-    public void VariablesThatLoadForeignCodeAreRecognised()
-    {
-        static Func<string, string?> Env(params (string Name, string Value)[] vars) =>
-            name => vars.FirstOrDefault(v => v.Name == name).Value;
-
-        Assert.False(StartupHelper.HasCodeInjectionVariable(Env()));
-        Assert.False(StartupHelper.HasCodeInjectionVariable(Env(("CORECLR_ENABLE_PROFILING", "0"), ("COR_ENABLE_PROFILING", "0"), ("DOTNET_STARTUP_HOOKS", ""))));
-        Assert.True(StartupHelper.HasCodeInjectionVariable(Env(("DOTNET_STARTUP_HOOKS", @"C:\Users\x\hook.dll"))));
-        Assert.True(StartupHelper.HasCodeInjectionVariable(Env(("DOTNET_ADDITIONAL_DEPS", @"C:\Users\x\deps.json"))));
-        Assert.True(StartupHelper.HasCodeInjectionVariable(Env(("CORECLR_ENABLE_PROFILING", "1"))));
-        Assert.True(StartupHelper.HasCodeInjectionVariable(Env(("COR_ENABLE_PROFILING", "1"))));
-    }
-
-    [Fact]
     public void HardenRefusesADataFolderThatStaysALink()
     {
         var target = Path.Combine(_dir, "target");

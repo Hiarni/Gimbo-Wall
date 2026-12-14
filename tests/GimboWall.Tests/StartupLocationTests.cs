@@ -1,5 +1,5 @@
 using System.Security.AccessControl;
-using GimboWall.UI.Services;
+using GimboWall.Common.IO;
 
 namespace GimboWall.Tests;
 
@@ -14,7 +14,7 @@ public class StartupLocationTests
     {
         var sec = new DirectorySecurity();
         sec.SetSecurityDescriptorSddlForm(sddl);
-        return StartupHelper.IsProtectedFromNonAdmins(sec);
+        return SecureLocation.IsProtectedFromNonAdmins(sec);
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public class StartupLocationTests
     public void TheRealProgramFilesFolderIsSafe()
     {
         var programFiles = new DirectoryInfo(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
-        Assert.True(StartupHelper.IsProtectedFromNonAdmins(programFiles.GetAccessControl()));
+        Assert.True(SecureLocation.IsProtectedFromNonAdmins(programFiles.GetAccessControl()));
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public class StartupLocationTests
     {
         var sec = new DirectorySecurity();
         sec.SetSecurityDescriptorSddlForm(sddl);
-        return StartupHelper.IsSafeParent(sec);
+        return SecureLocation.IsSafeParent(sec);
     }
 
     [Fact]
@@ -110,12 +110,12 @@ public class StartupLocationTests
     public void AWindowsProgramIsASafeLocation()
     {
         // The whole real chain: file, folder, C:\Windows and the drive root.
-        Assert.True(StartupHelper.IsSecureLocation(Path.Combine(Environment.SystemDirectory, "cmd.exe")));
+        Assert.True(SecureLocation.IsSecure(Path.Combine(Environment.SystemDirectory, "cmd.exe")));
     }
 
     [Fact]
     public void AMissingFileIsNeverASafeLocation()
     {
-        Assert.False(StartupHelper.IsSecureLocation(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "GimboWall.exe")));
+        Assert.False(SecureLocation.IsSecure(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "GimboWall.exe")));
     }
 }

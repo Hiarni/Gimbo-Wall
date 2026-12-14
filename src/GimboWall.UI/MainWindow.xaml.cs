@@ -269,6 +269,10 @@ public partial class MainWindow : Window
         _tray = new TrayService(this, _svc);
         _backupCoordinator = new BackupCoordinator(_svc, App.Settings);
         _backupCoordinator.BackupCompleted += _ => SettingsTabContent?.NotifyBackupStatusChanged();
+        // Started here, not in Loaded: a start minimized to the tray never loads the window.
+        var cleanupTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(1) };
+        cleanupTimer.Tick += (_, _) => RunAutoCleanupIfDue();
+        cleanupTimer.Start();
         GeoCountry.Updated += OnGeoUpdated;
         GeoCountry.Warm();
         ProcessTrafficTracker.Instance.ActivityUpdated += OnActivityUpdated;
@@ -1190,6 +1194,7 @@ public partial class MainWindow : Window
     private DispatcherTimer? _refreshRulesDebounceTimer;
     private string? _pendingFilter;
     private string? _countryFilter;
+    private bool _missingFilter;
 
     internal void RefreshRules(string? filter = null)
     {
@@ -1232,6 +1237,7 @@ public partial class MainWindow : Window
             var sortBy = _sortBy;
             var sortAsc = _sortAsc;
             var countryFilter = _countryFilter;
+            var missingFilter = _missingFilter;
             var lastRemoteDict = new Dictionary<string, string>(_lastRemoteByApp, StringComparer.OrdinalIgnoreCase);
             var recentCountriesDict = new Dictionary<string, List<string>>(_recentCountriesByApp.Count, StringComparer.OrdinalIgnoreCase);
             foreach (var kvp in _recentCountriesByApp)
@@ -1239,20 +1245,23 @@ public partial class MainWindow : Window
                 recentCountriesDict[kvp.Key] = new List<string>(kvp.Value);
             }
 
-            var (blockedRows, allowedRows) = await Task.Run(() =>
+            var (blockedRows, allowedRows, missing) = await Task.Run(() =>
             {
+                // Once per rebuild: one file lookup per rule, the rows only carry the result.
+                var missing = RuleCleanup.Scan(storeRules).Missing.Select(r => r.AppPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var lastSeen = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
                 var last = LastRemoteByApp(lastSeen);
                 foreach (var entry in lastRemoteDict)
                 {
-                    if (last.TryGetValue(entry.Key, out var existingIp))
+                    var program = LogStats.ProgramKey(entry.Key);
+                    if (last.TryGetValue(program, out var existingIp))
                     {
                         var existingGeo = GeoCountry.Lookup(existingIp);
                         var newGeo = GeoCountry.Lookup(entry.Value);
                         if (existingGeo.HasCountry && !newGeo.HasCountry)
                             continue;
                     }
-                    last[entry.Key] = entry.Value;
+                    last[program] = entry.Value;
                 }
 
                 var q = string.IsNullOrWhiteSpace(filter)
@@ -1265,18 +1274,18 @@ public partial class MainWindow : Window
                     q = q.Where(r => MatchesCountryFilter(r, countryFilter, last, recentCountriesDict)).ToList();
                 }
 
+                if (missingFilter)
+                {
+                    q = q.Where(r => missing.Contains(r.AppPath)).ToList();
+                }
+
                 static bool MatchesCountryFilter(AppRule r, string targetIso, Dictionary<string, string> lastIps, Dictionary<string, List<string>> recents)
                 {
                     var norm = AppRule.Normalize(r.AppPath);
                     if (recents.TryGetValue(norm, out var rList) && rList.Any(c => string.Equals(c, targetIso, StringComparison.OrdinalIgnoreCase)))
                         return true;
 
-                    string? ip = null;
-                    if (!lastIps.TryGetValue(r.AppPath, out ip))
-                    {
-                        var fn = Path.GetFileName(r.AppPath);
-                        if (!string.IsNullOrEmpty(fn)) lastIps.TryGetValue(fn, out ip);
-                    }
+                    lastIps.TryGetValue(LogStats.ProgramKey(r.AppPath), out var ip);
                     var geo = GeoCountry.Lookup(ip);
                     if (geo.HasCountry && string.Equals(geo.Iso2, targetIso, StringComparison.OrdinalIgnoreCase))
                         return true;
@@ -1366,12 +1375,22 @@ public partial class MainWindow : Window
                     return sortAsc ? items.OrderBy(key) : items.OrderByDescending(key);
                 }
 
-                var blocked = SortRules(q.Where(r => r.Verdict == Verdict.Block)).Select(r => ToRow(r, last, recentCountriesDict, countryFilter, lastSeen)).ToList();
-                var allowed = SortRules(q.Where(r => r.Verdict == Verdict.Allow)).Select(r => ToRow(r, last, recentCountriesDict, countryFilter, lastSeen)).ToList();
-                return (blocked, allowed);
+                var blocked = SortRules(q.Where(r => r.Verdict == Verdict.Block)).Select(r => ToRow(r, last, recentCountriesDict, countryFilter, lastSeen, missing)).ToList();
+                var allowed = SortRules(q.Where(r => r.Verdict == Verdict.Allow)).Select(r => ToRow(r, last, recentCountriesDict, countryFilter, lastSeen, missing)).ToList();
+                return (blocked, allowed, missing);
             });
 
             if (gen != _refreshGeneration) return;
+            if (missingFilter && missing.Count == 0)
+            {
+                // Nothing left to show under the filter (all removed): back to the full list.
+                _missingFilter = false;
+                RefreshRules(filter);
+            }
+            MissingFilterChip.Visibility = missing.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            MissingFilterChipText.Text = $"{Strings.T("ProgramMissing")} {missing.Count}";
+            MissingFilterChip.ToolTip = Strings.T("ProgramMissingFilterTip");
+            MissingFilterChip.BorderBrush = _missingFilter ? (Brush)FindResource("BadgeWarnFgBrush") : System.Windows.Media.Brushes.Transparent;
 
             // The new rows replace the old ones: keep the selected app selected (Ctrl+C copies it).
             var selectedPath = ((AllowedGrid.SelectedItem ?? BlockedGrid.SelectedItem) as AppRuleRow)?.AppPath;
@@ -1563,17 +1582,10 @@ public partial class MainWindow : Window
     }
 
     private static AppRuleRow ToRow(AppRule rule, Dictionary<string, string> last, Dictionary<string, List<string>> recentCountries, string? countryFilter,
-        Dictionary<string, DateTime> lastSeen)
+        Dictionary<string, DateTime> lastSeen, HashSet<string> missing)
     {
-        string? ip = null;
-        if (!last.TryGetValue(rule.AppPath, out ip))
-        {
-            var fileName = Path.GetFileName(rule.AppPath);
-            if (!string.IsNullOrEmpty(fileName))
-            {
-                last.TryGetValue(fileName, out ip);
-            }
-        }
+        // Only this program's own log entries: another program with the same file name says nothing about it.
+        last.TryGetValue(LogStats.ProgramKey(rule.AppPath), out var ip);
 
         var geo = GeoCountry.Lookup(ip);
         if (!geo.HasCountry)
@@ -1603,6 +1615,7 @@ public partial class MainWindow : Window
             Rule = rule,
             Geo = geo,
             IsCountryFilterActive = isFilterActive,
+            IsMissing = missing.Contains(rule.AppPath),
             Publisher = rule.LastKnownSigner,
             LastLoggedUtc = lastSeen.TryGetValue(LogStats.ProgramKey(rule.AppPath), out var seen) ? seen : null,
             RecentCountries = recentList != null ? recentList.ToArray() : (geo.HasCountry && !string.IsNullOrEmpty(geo.Iso2) ? [geo.Iso2] : null)
@@ -1698,27 +1711,50 @@ public partial class MainWindow : Window
         }
     }
 
-    private static Dictionary<string, string> LastRemoteByApp(Dictionary<string, DateTime>? lastSeen = null)
+    private static readonly object RemoteCacheLock = new();
+    private static IReadOnlyList<ConnectionLogEntry>? _remoteCacheSource;
+    private static Dictionary<string, string> _remoteCacheMap = new(StringComparer.OrdinalIgnoreCase);
+    private static Dictionary<string, DateTime> _remoteCacheSeen = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Last remote address and last log time per program (<see cref="LogStats.ProgramKey"/>). Every search keystroke
+    /// rebuilds the list, so the walk over the whole log is only redone when the reader hands out a new snapshot.
+    /// </summary>
+    private static Dictionary<string, string> LastRemoteByApp(Dictionary<string, DateTime> lastSeen)
+    {
+        IReadOnlyList<ConnectionLogEntry> entries;
+        try { entries = ConnectionLogReader.Refresh(); }
+        catch { return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); }
+        lock (RemoteCacheLock)
+        {
+            if (!ReferenceEquals(entries, _remoteCacheSource))
+            {
+                var seen = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+                _remoteCacheMap = BuildLastRemote(entries, seen);
+                _remoteCacheSeen = seen;
+                _remoteCacheSource = entries;
+            }
+            foreach (var kv in _remoteCacheSeen) lastSeen[kv.Key] = kv.Value;
+            return new Dictionary<string, string>(_remoteCacheMap, StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    private static Dictionary<string, string> BuildLastRemote(IReadOnlyList<ConnectionLogEntry> entries, Dictionary<string, DateTime> lastSeen)
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            var entries = ConnectionLogReader.Refresh();
             ConnectionLogGeo.Resolve(entries);
 
             foreach (var entry in entries)
             {
                 try
                 {
-                    var key = entry.AppPath;
-                    if (string.IsNullOrEmpty(key)) continue;
-                    if (lastSeen != null)
-                    {
-                        // The log writes local time; a Store app's rule keeps an older versioned path.
-                        var utc = entry.Timestamp.ToUniversalTime();
-                        var program = LogStats.ProgramKey(key);
-                        if (!lastSeen.TryGetValue(program, out var seen) || utc > seen) lastSeen[program] = utc;
-                    }
+                    if (string.IsNullOrEmpty(entry.AppPath)) continue;
+                    // The log writes local time; a Store app's rule keeps an older versioned path.
+                    var key = LogStats.ProgramKey(entry.AppPath);
+                    var utc = entry.Timestamp.ToUniversalTime();
+                    if (!lastSeen.TryGetValue(key, out var seen) || utc > seen) lastSeen[key] = utc;
                     if (string.IsNullOrEmpty(entry.RemoteAddress)) continue;
 
                     var newGeo = entry.Geo.HasCountry ? entry.Geo : GeoCountry.Lookup(entry.RemoteAddress);
@@ -1730,15 +1766,6 @@ public partial class MainWindow : Window
                     }
 
                     map[key] = entry.RemoteAddress;
-
-                    var fileName = Path.GetFileName(key);
-                    if (!string.IsNullOrEmpty(fileName))
-                    {
-                        if (!map.TryGetValue(fileName, out var existingFnIp) || !GeoCountry.Lookup(existingFnIp).HasCountry)
-                        {
-                            map[fileName] = entry.RemoteAddress;
-                        }
-                    }
                 }
                 catch { }
             }
@@ -2304,6 +2331,7 @@ public partial class MainWindow : Window
         Show("CtxTempMidnightItem", !timed);
         Show("CtxMakePermanentItem", timed);
         Show("CtxEndNowItem", timed);
+        Show("CtxRemoveMissingItem", _menuRow.IsMissing);
         Item<MenuItem>("CtxCopyItem").InputGestureText = Strings.T("ShortcutCopy");
         Item<MenuItem>("CtxRemoveItem").InputGestureText = Strings.T("ShortcutDelete");
     }
@@ -2397,6 +2425,74 @@ public partial class MainWindow : Window
     private void ContextFolder_Click(object sender, RoutedEventArgs e) => ShellFolderHelper.OpenFolderAndSelect(RowFrom(sender)?.AppPath);
 
     private void ContextRemove_Click(object sender, RoutedEventArgs e) => ConfirmAndRemove(RowFrom(sender)?.Rule);
+
+    private async void ContextRemoveMissing_Click(object sender, RoutedEventArgs e) => await RemoveMissingRulesAsync();
+
+    private void MissingFilterChip_Click(object sender, RoutedEventArgs e)
+    {
+        _missingFilter = !_missingFilter;
+        RefreshRules(SearchBox.Text);
+    }
+
+    /// <summary>Settings › Clean up › Show: the Firewall tab with only the rules of removed programs.</summary>
+    internal void ShowMissingRules()
+    {
+        _missingFilter = true;
+        SelectTab(MainTab.Firewall);
+        RefreshRules(SearchBox.Text);
+    }
+
+    internal IReadOnlyCollection<AppRule> RulesSnapshot => _svc.Store.All;
+    internal NotificationStore Notifications => _notifications;
+
+    /// <summary>Asks with the first names, backs up, then removes the rules of every removed program in one go.</summary>
+    internal async Task RemoveMissingRulesAsync()
+    {
+        var missing = (await Task.Run(() => RuleCleanup.Scan(_svc.Store.All))).Missing;
+        if (missing.Count == 0)
+        {
+            RefreshRules(SearchBox.Text);
+            return;
+        }
+        var names = string.Join(", ", missing.Take(3).Select(r => r.DisplayName));
+        if (missing.Count > 3) names = Strings.T("CleanupAndMore", names, missing.Count - 3);
+        if (!ConfirmDialog.Show(this, Strings.T("CleanupRulesTitle"), Strings.T("CleanupConfirm", names), Strings.T("CleanupRemove"), Strings.T("Cancel"), ConfirmIconType.Trash))
+            return;
+        if (!TryCreateSafetyBackup(BackupReason.PreClear)) return;
+        await RemoveRulesAsync(missing);
+    }
+
+    private async Task RemoveRulesAsync(IReadOnlyList<AppRule> rules)
+    {
+        var paths = rules.Select(r => r.AppPath).ToList();
+        await RunRuleWorkAsync("Cleanup", () => _svc.RemoveRules(paths));
+        App.Settings.LastCleanupUtc = DateTime.UtcNow;
+        App.Settings.LastCleanupRemoved = paths.Count;
+        App.Settings.Save();
+        RefreshRules(SearchBox.Text);
+        SettingsTabContent.RefreshCleanupState();
+    }
+
+    private DateTime _nextAutoCleanupUtc;
+
+    // shortcut: runs only while the app runs (a minute after the start, then once a day); the service would have to do it to clean up without the app.
+    private async void RunAutoCleanupIfDue()
+    {
+        // An enable still re-creates the Windows rules from its own snapshot: wait for it.
+        if (!App.Settings.AutoCleanupEnabled || DateTime.UtcNow < _nextAutoCleanupUtc || _isEnabling || _rulesBusy) return;
+        _nextAutoCleanupUtc = DateTime.UtcNow.AddDays(1);
+        try
+        {
+            var missing = (await Task.Run(() => RuleCleanup.Scan(_svc.Store.All))).Missing;
+            // No dialog in the background: without a backup this round is skipped.
+            if (missing.Count == 0 || _backupCoordinator?.CreateSafetyBackup(BackupReason.PreClear).Success != true) return;
+            await RemoveRulesAsync(missing);
+        }
+        catch (Exception ex)
+        {
+            App.LogError("AutoCleanup", ex);
+        }
+    }
 
     private void ConfirmAndRemove(AppRule? r)
     {
@@ -2496,7 +2592,8 @@ public partial class MainWindow : Window
     private void TodayAllow_Click(object sender, RoutedEventArgs e)
     {
         if (_lastBlocked is not { } last) return;
-        if (!ConfirmDialog.Show(this, Strings.T("HomeAllowAnywayTitle"), Strings.T("HomeAllowAnywayConfirm", BlockedName(last)),
+        // The name alone can be borrowed by any file; the path tells which one is meant.
+        if (!ConfirmDialog.Show(this, Strings.T("HomeAllowAnywayTitle"), Strings.T("HomeAllowAnywayConfirm", BlockedName(last), AppIdentity.ShowPath(last.AppPath)),
                 Strings.T("Allow"), Strings.T("Cancel"), ConfirmIconType.Warning))
             return;
         SetVerdictFor(last.AppPath, true);

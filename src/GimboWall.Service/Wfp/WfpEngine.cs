@@ -45,9 +45,8 @@ public sealed class WfpEngine : IDisposable
     public void Release()
     {
         if (!_enabled) return;
+        // The capture is kept: after the handover the profiles read as our own default-deny, not as the user's.
         Stop();
-        // The next owner may change the profiles; a later enable here must capture them anew.
-        RealFirewall.ForgetCapture();
     }
 
     private void Stop()

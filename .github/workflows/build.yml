@@ -39,7 +39,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Versionsnummer pruefen (Tag oder Eingabe muss zur Version in Directory.Build.props passen)
         id: version
@@ -57,7 +57,7 @@ jobs:
           "version=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "Version $tag passt zu $projVer"
 
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '10.0.x'
 
@@ -85,7 +85,7 @@ jobs:
           Compress-Archive -Path publish-win64/* -DestinationPath "Gimbo-Wall-v$ver-Portable-win-x64.zip" -CompressionLevel Optimal
           $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $iscc) {
-            choco install innosetup --no-progress -y | Out-Null
+            choco install innosetup --version 6.5.4 --no-progress -y | Out-Null
             $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
           }
           if (-not $iscc) { throw 'Inno Setup (ISCC.exe) nicht gefunden' }
@@ -94,7 +94,7 @@ jobs:
           Get-Item "Gimbo-Wall-Setup-v$ver.exe", "Gimbo-Wall-v$ver-Portable-win-x64.zip" | Format-Table Name, Length
 
       # Fuer ein Release muessen Setup und ZIP ankommen (der Release-Job holt sie hier ab).
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         continue-on-error: ${{ steps.version.outputs.version == '' }}
         with:
           name: Gimbo-Wall
@@ -113,9 +113,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: Gimbo-Wall
 
@@ -165,12 +165,12 @@ jobs:
             $de
             ''
             Get-Fixes $defix
-            "**Setup** (empfohlen): ``$setup`` ausführen, installiert unter Programme mit Startmenü-Eintrag und Deinstallation. **Portabel**: ``$zip`` entpacken und ``GimboWall.exe`` starten. Beide brauchen Administratorrechte.", ''
+            "**Setup** (empfohlen): ``$setup`` ausführen, installiert unter Programme mit Startmenü-Eintrag und Deinstallation. **Portabel**: ``$zip`` in einen geschützten Ordner wie ``C:\Program Files\Gimbo Wall`` entpacken und ``GimboWall.exe`` starten (aus Downloads oder vom Desktop startet es nicht). Beide brauchen Administratorrechte.", ''
             '### <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> English', ''
             $en
             ''
             Get-Fixes $enfix
-            "**Setup** (recommended): run ``$setup``, installs to Program Files with a Start menu entry and uninstaller. **Portable**: unzip ``$zip`` and run ``GimboWall.exe``. Both need administrator rights.", ''
+            "**Setup** (recommended): run ``$setup``, installs to Program Files with a Start menu entry and uninstaller. **Portable**: unzip ``$zip`` into a protected folder such as ``C:\Program Files\Gimbo Wall`` and run ``GimboWall.exe`` (it won't start from Downloads or the desktop). Both need administrator rights.", ''
             '---', ''
             '| Datei / File | SHA-256 |', '|---|---|'
             "| ``$setup`` | ``$hs`` |"
@@ -179,6 +179,13 @@ jobs:
           ) -join "`n"
           [IO.File]::WriteAllText((Join-Path $PWD 'notes.md'), $notes, [Text.UTF8Encoding]::new($false))
           $PSNativeCommandUseErrorActionPreference = $false
+          # Veröffentlicht wird nur, was auf main liegt; ein Tag von einem Nebenzweig landete sonst im Update-Kanal.
+          git fetch --quiet --depth=200 origin main 2>&1 | Out-Null
+          git merge-base --is-ancestor $env:GITHUB_SHA FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) {
+            Write-Output "::error::$env:GITHUB_SHA liegt nicht auf main."
+            exit 1
+          }
           # Gibt es den Tag schon, muss er auf genau diesen Commit zeigen, sonst hingen Dateien eines anderen Stands am Release.
           git fetch --quiet --depth=1 origin "+refs/tags/$($env:VERSION):refs/tags/$($env:VERSION)" 2>&1 | Out-Null
           if ($LASTEXITCODE -eq 0) {
