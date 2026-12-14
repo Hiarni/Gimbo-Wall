@@ -1,0 +1,136 @@
+using GimboWall.Common.Models;
+using GimboWall.Service.Engine;
+using GimboWall.Service.Rules;
+using GimboWall.Service.Wfp;
+using static GimboWall.Tests.FirewallStateTests;
+
+namespace GimboWall.Tests;
+
+/// <summary>
+/// Fixes of 2.0.2 in the firewall rules: profile on/off restore, Git companions with a rule
+/// of their own, reused PIDs and one-time allows of another instance.
+/// The engine is never enabled here, so no firewall rule is touched.
+/// </summary>
+[Collection("ConnectionLog")]
+public class FirewallRules202Tests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "GimboWallTests", Guid.NewGuid().ToString("N"));
+    private readonly FirewallService _svc;
+
+    public FirewallRules202Tests()
+    {
+        Directory.CreateDirectory(_dir);
+        BlockedLog.PathOverride = Path.Combine(_dir, "blocked.log");
+        _svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
+    }
+
+    public void Dispose()
+    {
+        BlockedLog.PathOverride = null;
+        ConnectionLogReader.Reset();
+        try { Directory.Delete(_dir, recursive: true); } catch { }
+        GC.SuppressFinalize(this);
+    }
+
+    [Fact]
+    public void AProfileTheUserHadOffIsSwitchedOffAgain()
+    {
+        var policy = new FakePolicy();
+        policy.FirewallEnabled[2] = false;
+        policy.DefaultInboundAction[4] = 1;
+        var captured = new Dictionary<int, (int Inbound, bool Enabled)>();
+
+        RealFirewall.CaptureProfiles(policy, captured);
+        RealFirewall.ApplyProfileActions(policy, 0, 0);
+        RealFirewall.RestoreProfiles(policy, captured);
+
+        Assert.False(policy.FirewallEnabled[2]);
+        Assert.True(policy.FirewallEnabled[1]);
+        Assert.True(policy.FirewallEnabled[4]);
+        Assert.Equal(1, policy.DefaultInboundAction[4]);
+        Assert.All(policy.DefaultOutboundAction.Values, v => Assert.Equal(1, v));
+    }
+
+    [Fact]
+    public void WithoutACaptureNoProfileIsSwitchedOff()
+    {
+        var policy = new FakePolicy();
+
+        RealFirewall.RestoreProfiles(policy, []);
+
+        Assert.All(policy.FirewallEnabled.Values, Assert.True);
+    }
+
+    [Fact]
+    public void ACompanionWithItsOwnRuleKeepsIt()
+    {
+        const string git = @"C:\Program Files\Git\cmd\git.exe";
+        const string curl = @"C:\Program Files\Git\mingw64\bin\curl.exe";
+        const string remote = @"C:\Program Files\Git\mingw64\libexec\git-core\git-remote-https.exe";
+        string[] paths = [git, curl, remote];
+
+        Assert.Equal([git, remote], RealFirewall.WithoutOwnRules(git, paths, p => p == curl || p == git));
+        Assert.Equal(paths, RealFirewall.WithoutOwnRules(git, paths, null));
+    }
+
+    [Fact]
+    public void OnlyTheExactPathCountsAsOwnRule()
+    {
+        const string ssh = @"C:\Program Files\Git\usr\bin\ssh.exe";
+        _svc.UpdateRule(ssh, Verdict.Allow, Verdict.Allow);
+
+        Assert.True(RealFirewall.HasOwnRule!(ssh.ToUpperInvariant()));
+        Assert.False(RealFirewall.HasOwnRule!(@"C:\Program Files\Git\cmd\git.exe"));
+    }
+
+    [Fact]
+    public void APidIsOnlyKeptWhileItRunsTheSameProgram()
+    {
+        var self = Environment.ProcessPath!;
+
+        Assert.Equal(Environment.ProcessId, FirewallService.PidIfSameProgram(self.ToUpperInvariant(), Environment.ProcessId));
+        Assert.Equal(0, FirewallService.PidIfSameProgram(@"C:\Apps\Other.exe", Environment.ProcessId));
+        Assert.Equal(0, FirewallService.PidIfSameProgram(self, 0));
+    }
+
+    [Fact]
+    public void AReusedPidIsNotBoundToTheSession()
+    {
+        const string app = @"C:\Apps\Other.exe";
+
+        _svc.SetVerdict(app, Verdict.Allow, permanent: false, Event(app, Environment.ProcessId));
+
+        // Bound to no process, so every instance shares it until the time limit.
+        Assert.True(_svc.TryGetSession(app, 4242, out _));
+    }
+
+    [Fact]
+    public void AnotherInstanceDoesNotEndTheOneTimeAllow()
+    {
+        var self = Environment.ProcessPath!;
+        _svc.SetVerdict(self, Verdict.Allow, permanent: false, Event(self, Environment.ProcessId));
+
+        Assert.False(_svc.TryGetSession(self, Environment.ProcessId + 4, out _));
+        Assert.True(_svc.TryGetSession(self, Environment.ProcessId, out var verdict));
+        Assert.Equal(Verdict.Allow, verdict);
+    }
+
+    [Fact]
+    public void AnAllowOnceCoversASecondCopyAgainstAHold()
+    {
+        var self = Environment.ProcessPath!;
+        Assert.False(_svc.HasAllowOnceFor(self));
+        _svc.SetVerdict(self, Verdict.Allow, permanent: false, Event(self, Environment.ProcessId));
+        Assert.True(_svc.HasAllowOnceFor(self));
+    }
+
+    private static ConnectionEvent Event(string app, int pid) => new()
+    {
+        AppPath = app,
+        RemoteAddress = "93.184.216.34",
+        RemotePort = 443,
+        Protocol = "TCP",
+        Direction = Direction.Outbound,
+        ProcessId = pid,
+    };
+}

@@ -191,7 +191,7 @@ public sealed class WfpBlockWatcher : IDisposable
             if (string.IsNullOrWhiteSpace(resolvedPath)) return;
 
             // Exclude GimboWall binaries
-            if (resolvedPath.Contains("GimboWall", StringComparison.OrdinalIgnoreCase)) return;
+            if (EngineOwnership.IsOwnExe(resolvedPath)) return;
 
             // Debounce rapid repeat attempts (within 5 seconds per executable)
             var now = DateTime.UtcNow;

@@ -4,9 +4,10 @@ using System.IO;
 namespace GimboWall.UI.Services;
 
 /// <summary>
-/// Opens web links through Explorer. Gimbo Wall runs elevated, and a browser started by
-/// ShellExecute from here would inherit administrator rights; the running desktop Explorer
-/// takes the link over and starts the browser with the user's normal rights.
+/// Opens web links, files and folders through Explorer. Gimbo Wall runs elevated, and whatever
+/// ShellExecute starts from here (a per-user handler a program without admin rights may have set)
+/// would inherit administrator rights; the running desktop Explorer takes the request over and
+/// starts the handler with the user's normal rights.
 /// </summary>
 public static class ShellOpen
 {
@@ -16,9 +17,8 @@ public static class ShellOpen
         if (!IsWebUrl(url, out var uri)) return false;
         try
         {
-            var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
-            using var started = Process.Start(new ProcessStartInfo(explorer, $"\"{uri.AbsoluteUri}\"") { UseShellExecute = false });
-            return started != null;
+            Explorer($"\"{uri.AbsoluteUri}\"");
+            return true;
         }
         catch (Exception ex)
         {
@@ -26,6 +26,13 @@ public static class ShellOpen
             return false;
         }
     }
+
+    /// <summary>
+    /// Starts Explorer by its full path, never through a handler lookup, with raw arguments:
+    /// a quoted path opens it, <c>/select,"path"</c> shows it in its folder. Throws like Process.Start.
+    /// </summary>
+    public static void Explorer(string arguments) =>
+        Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), arguments) { UseShellExecute = false })?.Dispose();
 
     // AbsoluteUri escapes quotes and spaces, so the link stays one argument.
     internal static bool IsWebUrl(string? url, out Uri uri) =>

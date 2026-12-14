@@ -445,7 +445,7 @@ public partial class ConnectionsLogView : UserControl
     {
         var path = BlockedLog.LogPath;
         if (!File.Exists(path)) return;
-        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
+        try { ShellOpen.Explorer($"\"{path}\""); }
         catch { }
     }
 

@@ -12,6 +12,7 @@ public sealed class NotificationStore
     private readonly List<AppNotification> _items = new();
     private readonly object _lock = new();
     private const int MaxItems = 150;
+    private bool _dirty;
 
     public event Action? Changed;
 
@@ -68,9 +69,17 @@ public sealed class NotificationStore
                     _items.RemoveAt(_items.Count - 1);
             }
             if (save) Save();
+            else _dirty = true;
         }
         Changed?.Invoke();
         return item;
+    }
+
+    /// <summary>Saves the refreshes that <see cref="Add"/> kept in memory only; call it on exit.</summary>
+    public void Flush()
+    {
+        lock (_lock)
+            if (_dirty) Save();
     }
 
     public void MarkAllRead()
@@ -203,7 +212,11 @@ public sealed class NotificationStore
         try
         {
             List<AppNotification> snap;
-            lock (_lock) snap = _items.ToList();
+            lock (_lock)
+            {
+                snap = _items.ToList();
+                _dirty = false;
+            }
             AtomicFile.WriteAllText(_path, JsonSerializer.Serialize(snap, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex)

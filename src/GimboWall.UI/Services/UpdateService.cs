@@ -77,7 +77,8 @@ public static class UpdateService
 
         try
         {
-            GimboWall.Service.Wfp.RealFirewall.EnsureSelfAllowed();
+            // About 18 Windows Firewall COM calls; kept off the UI thread that starts the check.
+            await Task.Run(GimboWall.Service.Wfp.RealFirewall.EnsureSelfAllowed, cancellationToken).ConfigureAwait(false);
             var json = await GitHubHttp.GetStringAsync(
                 $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest",
                 cancellationToken).ConfigureAwait(false);
@@ -365,7 +366,8 @@ public static class UpdateService
         {
             FileName = installerPath,
             Arguments = "/SILENT /SP- /SUPPRESSMSGBOXES /NORESTART",
-            UseShellExecute = true
+            // Already elevated, so the setup starts directly; ShellExecute would look up a per-user handler for .exe.
+            UseShellExecute = false
         }) ?? throw new InvalidOperationException("The update installer did not start.");
 
         System.Windows.Application.Current.Shutdown();

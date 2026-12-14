@@ -39,8 +39,14 @@ public static class DataFolderSecurity
 
             var info = new DirectoryInfo(root);
             // A planted junction would redirect the changes below to its target.
-            if (info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint)) info.Delete();
+            if (IsReparsePoint(info)) info.Delete();
             info.Create();
+            // Another account may plant the junction again between Delete and Create; once the real folder exists only administrators can remove it.
+            if (IsReparsePoint(info))
+            {
+                Debug.WriteLine($"DataFolderSecurity: '{root}' is a link again, its target is left untouched.");
+                return;
+            }
 
             // Owner first: only the owner is sure to be allowed to rewrite the DACL.
             var owner = new DirectorySecurity();
@@ -75,6 +81,13 @@ public static class DataFolderSecurity
         {
             Debug.WriteLine($"DataFolderSecurity: could not secure '{root}': {ex.Message}");
         }
+    }
+
+    /// <summary>Reads the attributes fresh from disk; a junction or symbolic link counts, even when its target is gone.</summary>
+    internal static bool IsReparsePoint(DirectoryInfo info)
+    {
+        info.Refresh();
+        return info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint);
     }
 
     /// <summary>

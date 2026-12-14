@@ -22,7 +22,7 @@ internal static class ShellFolderHelper
                 if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return;
 
                 // Direct folder launch (sub-200ms) - opens exactly one instance instantly
-                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+                ShellOpen.Explorer($"\"{dir}\"");
             }
             catch (Exception ex)
             {

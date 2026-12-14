@@ -32,6 +32,7 @@ internal static class ReleaseNotes
             var line = raw.Trim();
             if (line.Length == 0 || line[0] is '#' or '|' or '>' or '<' ||
                 line.StartsWith("---", StringComparison.Ordinal) ||
+                line.StartsWith("**Setup**", StringComparison.Ordinal) ||
                 line.Contains("Full changelog:", StringComparison.OrdinalIgnoreCase) ||
                 line.Contains("Crafted with precision", StringComparison.OrdinalIgnoreCase))
                 continue;

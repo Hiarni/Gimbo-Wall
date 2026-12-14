@@ -20,8 +20,16 @@ public static class HostAppResolver
     {
         if (string.IsNullOrEmpty(path)) return false;
         var name = Path.GetFileName(path);
-        return name.Equals("msedgewebview2.exe", StringComparison.OrdinalIgnoreCase)
-            || name.Equals("msedge.exe", StringComparison.OrdinalIgnoreCase);
+        if (!name.Equals("msedgewebview2.exe", StringComparison.OrdinalIgnoreCase)
+            && !name.Equals("msedge.exe", StringComparison.OrdinalIgnoreCase)) return false;
+
+        // Any program can be named like the runtime: only Microsoft's folders under Program Files hold the real one.
+        string full;
+        try { full = Path.GetFullPath(path); }
+        catch { return false; }
+        return new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles }
+            .Select(Environment.GetFolderPath)
+            .Any(dir => dir.Length > 0 && full.StartsWith(Path.Combine(dir, "Microsoft") + "\\", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -64,34 +72,23 @@ public static class HostAppResolver
         if (dirMatch.Success)
         {
             var dir = dirMatch.Groups[1].Success ? dirMatch.Groups[1].Value : dirMatch.Groups[2].Value;
-            if (PackagePath.TryGetFamilyName(dir, out _))
+            if (!PackagePath.TryGetFamilyName(dir, out var pfn))
             {
-                hostPath = dir;
-                return true;
+                var packages = dir.IndexOf(@"\Packages\", StringComparison.OrdinalIgnoreCase);
+                if (packages >= 0) pfn = dir[(packages + @"\Packages\".Length)..].Split('\\')[0];
             }
-            var packages = dir.IndexOf(@"\Packages\", StringComparison.OrdinalIgnoreCase);
-            if (packages >= 0)
+            // Like the exe name, the folder only names a package: one of its processes must have started the helper.
+            if (!string.IsNullOrEmpty(pfn))
             {
-                var rest = dir[(packages + @"\Packages\".Length)..];
-                var pfn = rest.Split('\\')[0];
-                if (!string.IsNullOrEmpty(pfn))
+                foreach (var ancestor in ancestors)
                 {
-                    foreach (var p in Process.GetProcesses())
+                    var img = ProcessIdentity.GetImagePath(ancestor);
+                    if (img != null && PackagePath.TryGetFamilyName(img, out var fam) &&
+                        fam.Equals(pfn, StringComparison.OrdinalIgnoreCase))
                     {
-                        try
-                        {
-                            if (!ancestors.Contains(p.Id)) continue;
-                            var img = ProcessIdentity.GetImagePath(p.Id);
-                            if (img != null && PackagePath.TryGetFamilyName(img, out var fam) &&
-                                fam.Equals(pfn, StringComparison.OrdinalIgnoreCase))
-                            {
-                                hostPath = img;
-                                hostPid = p.Id;
-                                return true;
-                            }
-                        }
-                        catch { }
-                        finally { p.Dispose(); }
+                        hostPath = img;
+                        hostPid = ancestor;
+                        return true;
                     }
                 }
             }

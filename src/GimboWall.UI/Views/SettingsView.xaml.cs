@@ -1222,7 +1222,7 @@ public partial class SettingsView : UserControl
         try
         {
             Directory.CreateDirectory(dir);
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+            ShellOpen.Explorer($"\"{dir}\"");
         }
         catch (Exception ex)
         {

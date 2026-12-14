@@ -93,8 +93,10 @@ public static partial class BackupService
         {
             if (Directory.Exists(dir))
             {
+                // In a folder users can write to, a planted or foreign backup must not stand in for ours.
+                var written = IsDefaultDirectory(dir) ? null : ReadWrittenHashes();
                 hasAnyAutoFileInDir = Directory.EnumerateFiles(dir, $"*{FileExtension}", SearchOption.TopDirectoryOnly)
-                    .Any(p => AutoBackupNameRegex().IsMatch(Path.GetFileName(p)));
+                    .Any(p => AutoBackupNameRegex().IsMatch(Path.GetFileName(p)) && (written == null || IsWrittenBackup(p, written)));
             }
         }
         catch { }
@@ -378,6 +380,9 @@ public static partial class BackupService
         }
     }
 
+    private static bool IsWrittenBackup(string path, HashSet<string> written) =>
+        LoadAndVerify(path) is { Success: true, Document: { } doc } && written.Contains(doc.ContentSha256);
+
     private static void RememberWrittenHash(string hash)
     {
         try
@@ -442,7 +447,7 @@ public static partial class BackupService
         if (!IsDefaultDirectory(directory))
         {
             var written = ReadWrittenHashes();
-            matching.RemoveAll(p => LoadAndVerify(p) is not { Success: true, Document: { } doc } || !written.Contains(doc.ContentSha256));
+            matching.RemoveAll(p => !IsWrittenBackup(p, written));
         }
 
         if (justWritten != null)

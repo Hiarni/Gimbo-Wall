@@ -6,6 +6,42 @@
 
 # Changelog
 
+## 2.0.2
+
+- Third security review, every finding is fixed
+- Programs without admin rights can no longer allow themselves as a WebView2 helper, block protection or gain admin rights through Gimbo Wall
+- After a Windows Firewall reset the PC stays online
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-20.svg" alt="20 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | A program posing as a WebView2 helper no longer gets another app's allow |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | After a Windows Firewall reset the self-check also restores DNS, DHCP and its own rules instead of leaving the PC offline |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | A program without admin rights can no longer block protection from taking over |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | The service only steps aside for the real Gimbo Wall, not for a file with the same name |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | The recovery script can no longer be fooled by a taken name |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Open file and show in folder no longer start another program with admin rights |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Securing the data folder can no longer be redirected to another folder |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | A decision for Git no longer overwrites your own rules for Git's curl, ssh and helpers |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Switching off also turns firewall profiles off again that were off before |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | An allow no longer goes to another program that has taken over the process number meanwhile |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Allow once no longer cuts off the first copy of a program when a second one starts |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Programs with “GimboWall” in their path are asked about and logged like any other |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Quitting during “Clear all” or “Restore” waits until all old rules are removed |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | “Clear all” and “Restore” wait for a running mode switch instead of silently doing nothing |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | Foreign backups in a custom folder no longer prevent your own automatic backups |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | The update check no longer makes the window hang briefly |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | The update notice never shows the setup paragraph instead of what's new |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Notifications keep their latest time after a restart |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Sleeping network drives no longer delay prompts |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The “All time” statistics no longer stay empty after a wrongly set clock |
+
+</details>
+
 ## 2.0.1
 
 - Second security review, every finding is fixed

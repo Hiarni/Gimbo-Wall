@@ -290,6 +290,8 @@ public partial class MainWindow : Window
             MenuToggleHelper.Attach(SearchIconBtn, RecentSearchesMenu, beforeOpen: () => PopulateRecentSearchesMenu(RecentSearchesMenu));
         Closed += (_, _) =>
         {
+            // A rule rewrite cut off by the exit leaves old Windows allow rules behind; the work never needs the UI thread.
+            Task.WaitAny(_ruleWork);
             _backupCoordinator?.Dispose();
             _alertsPauseExpiryTimer?.Stop();
             FloatingAlertsController.PauseStateChanged -= OnFloatingAlertsPauseStateChanged;
@@ -333,6 +335,8 @@ public partial class MainWindow : Window
                 App.Settings.Save();
             }
             _svc.Dispose();
+            // Refreshed unread notifications are only kept in memory until now.
+            _notifications.Flush();
         };
         StateChanged += (_, _) =>
         {
@@ -645,24 +649,27 @@ public partial class MainWindow : Window
 
     public async Task ClearAllRulesFromSettingsAsync()
     {
-        if (_rulesBusy || !TryCreateSafetyBackup(BackupReason.PreClear)) return;
+        if (!TryCreateSafetyBackup(BackupReason.PreClear)) return;
         await RunRuleWorkAsync("ClearAllRules", _svc.ClearAllRules);
         RefreshRules(SearchBox.Text);
     }
 
-    private bool _rulesBusy;
+    private int _ruleJobs;
+    private bool _rulesBusy => _ruleJobs > 0;
+    private Task _ruleWork = Task.CompletedTask;
 
     /// <summary>
     /// Work that rewrites every firewall rule (one COM call each) runs off the UI thread, like the enable;
-    /// the switch and the mode box wait meanwhile.
+    /// the switch and the mode box wait meanwhile. Jobs run one after another, and closing waits for the last.
     /// </summary>
     private async Task RunRuleWorkAsync(string source, Action work)
     {
-        _rulesBusy = true;
+        _ruleJobs++;
         UpdateStatus();
         try
         {
-            await Task.Run(work);
+            // Runs after the previous job whether it failed or not; that one logged its own error.
+            await (_ruleWork = _ruleWork.ContinueWith(_ => work(), TaskScheduler.Default));
         }
         catch (Exception ex)
         {
@@ -670,7 +677,7 @@ public partial class MainWindow : Window
         }
         finally
         {
-            _rulesBusy = false;
+            _ruleJobs--;
             UpdateStatus();
         }
     }
@@ -708,7 +715,7 @@ public partial class MainWindow : Window
 
     public async Task<bool> RestoreFromBackupAsync(BackupDocument doc, bool restoreRules, bool restoreSettings)
     {
-        if (doc == null || _rulesBusy) return false;
+        if (doc == null) return false;
 
         // Always snapshot the live state before applying any backup.
         if (!TryCreateSafetyBackup(BackupReason.PreRestore)) return false;

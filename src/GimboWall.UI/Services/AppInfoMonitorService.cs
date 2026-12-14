@@ -42,7 +42,8 @@ public sealed class AppInfoMonitorService
     public void CheckApp(string? appPath)
     {
         if (_notifications == null || _svc == null) return;
-        if (string.IsNullOrWhiteSpace(appPath) || !File.Exists(appPath)) return;
+        // A network path would hold every blocked event on this thread until the share times out.
+        if (string.IsNullOrWhiteSpace(appPath) || appPath.StartsWith(@"\\") || !File.Exists(appPath)) return;
         if (appPath.Contains("GimboWall", StringComparison.OrdinalIgnoreCase)) return;
 
         try

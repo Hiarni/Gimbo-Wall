@@ -189,6 +189,7 @@ public static class LogStats
             // The log keeps about a month; the cap only guards against a far-off stray timestamp.
             start = entries.Min(e => e.Timestamp).Date;
             if (start < now.Date.AddDays(-365)) start = now.Date.AddDays(-365);
+            if (start > now.Date) start = now.Date; // every entry lies ahead after the clock was set back
             count = (now.Date - start).Days + 1;
         }
         else

@@ -6,6 +6,42 @@
 
 # Änderungen
 
+## 2.0.2
+
+- Dritte Sicherheitsprüfung, alle Funde sind behoben
+- Programme ohne Adminrechte können sich nicht mehr als WebView2-Helfer freischalten, den Schutz blockieren oder über Gimbo Wall Adminrechte bekommen
+- Nach einem Zurücksetzen der Windows-Firewall bleibt der PC online
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-20.svg" alt="20 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Ein Programm, das sich als WebView2-Helfer ausgibt, bekommt keine Freigabe einer anderen App mehr |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Nach einem Zurücksetzen der Windows-Firewall stellt der Selbstcheck auch DNS, DHCP und die eigenen Regeln wieder her, statt den PC offline zu lassen |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Ein Programm ohne Adminrechte kann die Übernahme des Schutzes nicht mehr blockieren |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Der Dienst tritt nur noch für die echte Gimbo Wall zur Seite, nicht für eine Datei mit gleichem Namen |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Das Notfall-Skript lässt sich nicht mehr durch einen belegten Namen täuschen |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Datei öffnen und Ordner zeigen starten kein fremdes Programm mehr mit Adminrechten |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Das Absichern des Datenordners lässt sich nicht mehr auf einen anderen Ordner umlenken |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Eine Entscheidung für Git überschreibt keine eigenen Regeln für Gits curl, ssh und Helfer mehr |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Ausschalten stellt auch Firewall-Profile wieder ab, die vorher aus waren |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Eine Freigabe geht nicht mehr an ein anderes Programm, das die Prozessnummer inzwischen übernommen hat |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Einmal erlauben trennt die erste Kopie eines Programms nicht mehr, wenn eine zweite startet |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Programme mit „GimboWall“ im Pfad werden normal abgefragt und protokolliert |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Beenden während „Alle löschen“ oder „Wiederherstellen“ wartet, bis alle alten Regeln entfernt sind |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | „Alle löschen“ und „Wiederherstellen“ warten auf einen laufenden Moduswechsel, statt still nichts zu tun |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Fremde Sicherungen in einem eigenen Ordner verhindern keine eigenen automatischen Sicherungen mehr |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Die Update-Prüfung lässt das Fenster nicht mehr kurz hängen |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Der Update-Hinweis zeigt nie den Setup-Absatz statt der Neuerungen |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Benachrichtigungen behalten nach einem Neustart ihre letzte Zeit |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Schlafende Netzlaufwerke halten Abfragen nicht mehr auf |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Die Statistik „Gesamt“ bleibt nach einer falsch gestellten Uhr nicht mehr leer |
+
+</details>
+
 ## 2.0.1
 
 - Zweite Sicherheitsprüfung, alle Funde sind behoben

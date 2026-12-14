@@ -353,13 +353,13 @@ public partial class PromptCardControl : UserControl
             var path = Event.AppPath;
             if (File.Exists(path))
             {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+                ShellOpen.Explorer($"/select,\"{path}\"");
                 return;
             }
             var dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
             {
-                Process.Start(new ProcessStartInfo("explorer.exe", dir) { UseShellExecute = true });
+                ShellOpen.Explorer($"\"{dir}\"");
                 return;
             }
             ShowFeedback(Strings.T("FolderOpenFailed"));

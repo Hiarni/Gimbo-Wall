@@ -32,12 +32,12 @@ public static class RealFirewall
     private const string CoreRuleMarker = "-Core-";
 
     /// <summary>
-    /// Inbound action captured before GimboWall switched the machine to default-deny,
-    /// so the original configuration can be restored. The outbound action is not
-    /// captured on purpose: "block everything" is the state GimboWall applies itself,
-    /// so it can never be treated as the user's own configuration.
+    /// Inbound action and on/off state per profile captured before GimboWall switched the
+    /// machine to default-deny, so the original configuration can be restored. The outbound
+    /// action is not captured on purpose: "block everything" is the state GimboWall applies
+    /// itself, so it can never be treated as the user's own configuration.
     /// </summary>
-    private static readonly Dictionary<int, int> _originalInboundActions = new();
+    private static readonly Dictionary<int, (int Inbound, bool Enabled)> _originalInboundActions = new();
 
     /// <summary>
     /// Serializes the per-application rule changes. Each one removes and re-adds
@@ -193,16 +193,22 @@ public static class RealFirewall
             lock (_originalInboundActions)
             {
                 if (_originalInboundActions.Count > 0) return;
-                foreach (var profile in ManagedProfiles)
-                {
-                    var inbound = Convert.ToInt32(policy.DefaultInboundAction[profile]);
-                    _originalInboundActions[profile] = inbound;
-                }
+                CaptureProfiles(policy, _originalInboundActions);
             }
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"RealFirewall: could not capture the original firewall policy: {ex.Message}");
+        }
+    }
+
+    internal static void CaptureProfiles(dynamic policy, Dictionary<int, (int Inbound, bool Enabled)> into)
+    {
+        foreach (var profile in ManagedProfiles)
+        {
+            int inbound = Convert.ToInt32(policy.DefaultInboundAction[profile]);
+            bool enabled = Convert.ToBoolean(policy.FirewallEnabled[profile]);
+            into[profile] = (inbound, enabled);
         }
     }
 
@@ -333,22 +339,26 @@ public static class RealFirewall
     /// default-deny state it had applied itself, and restoring that would leave the
     /// host without connectivity as soon as the application rules are removed.
     ///
-    /// The inbound action is the one the user had configured, so the machine goes
-    /// back to the configuration it had before GimboWall touched it.
+    /// The inbound action and the on/off state are the ones the user had configured, so
+    /// the machine goes back to the configuration it had before GimboWall touched it.
     /// </summary>
     private static void ApplyRestoredActions(dynamic? policy)
     {
         if (policy == null) return;
 
-        lock (_originalInboundActions)
+        lock (_originalInboundActions) RestoreProfiles(policy, _originalInboundActions);
+    }
+
+    internal static void RestoreProfiles(dynamic policy, Dictionary<int, (int Inbound, bool Enabled)> captured)
+    {
+        foreach (var profile in ManagedProfiles)
         {
-            foreach (var profile in ManagedProfiles)
-            {
-                _originalInboundActions.TryGetValue(profile, out var capturedInbound);
-                var actions = ResolveRestoredActions(null, capturedInbound);
-                try { policy.DefaultOutboundAction[profile] = actions.Outbound; } catch { }
-                try { policy.DefaultInboundAction[profile] = actions.Inbound; } catch { }
-            }
+            var known = captured.TryGetValue(profile, out var c);
+            var actions = ResolveRestoredActions(null, known ? c.Inbound : null);
+            try { policy.DefaultOutboundAction[profile] = actions.Outbound; } catch { }
+            try { policy.DefaultInboundAction[profile] = actions.Inbound; } catch { }
+            // The enable switched every profile on; one the user had off (LAN games, shares) goes back off.
+            if (known && !c.Enabled) try { policy.FirewallEnabled[profile] = false; } catch { }
         }
     }
 
@@ -405,6 +415,9 @@ public static class RealFirewall
     {
         blocking = true;
         if (!IsAdmin || GetFwPolicy() is not { } policy || !IsTampered(policy, killswitch)) return false;
+        // A firewall reset deletes the core and self rules too; without them DNS and DHCP stay cut.
+        EnsureSelfAllowed();
+        EnsureCoreServicesAllowed();
         blocking = ApplyDefaultDenyPolicy();
         if (killswitch) SetKillswitch(true);
         return true;
@@ -1106,8 +1119,18 @@ public static class RealFirewall
             catch { }
         }
 
-        return result.ToList();
+        return WithoutOwnRules(appPath, result, HasOwnRule);
     }
+
+    /// <summary>Tells whether a program has a saved rule of its own. Set by the engine that owns the rule store.</summary>
+    internal static Func<string, bool>? HasOwnRule { get; set; }
+
+    /// <summary>
+    /// Drops the companions the user decided on by their own rule: allowing or removing git.exe
+    /// must not undo a block of Git's curl.exe or an allow of its ssh.exe.
+    /// </summary>
+    internal static List<string> WithoutOwnRules(string appPath, IEnumerable<string> paths, Func<string, bool>? hasOwnRule)
+        => paths.Where(p => hasOwnRule == null || p.Equals(appPath, StringComparison.OrdinalIgnoreCase) || !hasOwnRule(p)).ToList();
 
     private static void ApplyPackageBlock(string pfn)
     {

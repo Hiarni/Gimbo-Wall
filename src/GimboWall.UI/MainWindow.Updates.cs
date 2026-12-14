@@ -280,7 +280,7 @@ public partial class MainWindow
 
             if (_updatesClosed) return;
             if (archive)
-                Process.Start(new ProcessStartInfo(Path.GetDirectoryName(package)!) { UseShellExecute = true })?.Dispose();
+                ShellOpen.Explorer($"\"{Path.GetDirectoryName(package)}\"");
             else
                 UpdateService.LaunchInstallerAndExit(package);
         }

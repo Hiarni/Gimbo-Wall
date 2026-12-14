@@ -51,7 +51,7 @@ public sealed class ConnectionMonitor : IDisposable
 
         // Skip own processes
         if (_ownPids.Contains(ev.ProcessId)) return;
-        if (ev.AppPath.Contains("GimboWall", StringComparison.OrdinalIgnoreCase)) return;
+        if (EngineOwnership.IsOwnExe(ev.AppPath)) return;
 
         var rawPath = ev.AppPath;
         var rawPid = ev.ProcessId;
@@ -125,7 +125,7 @@ public sealed class ConnectionMonitor : IDisposable
                 string? path = GetPath(c.Pid);
                 if (path == null) continue;
                 if (_ownPids.Contains(c.Pid)) continue;
-                if (path.Contains("GimboWall", StringComparison.OrdinalIgnoreCase)) continue;
+                if (EngineOwnership.IsOwnExe(path)) continue;
 
                 var pid = c.Pid;
                 if (HostAppResolver.TryResolveHost(c.Pid, path, out var hostPath, out var hostPid))
@@ -164,6 +164,13 @@ public sealed class ConnectionMonitor : IDisposable
 
                 // Established, so some rule let it through; holding a shared service host would cut DNS (see above).
                 if (RealFirewall.IsSharedServiceHost(path)) continue;
+
+                // Another copy got through on the path rule of an allow-once: holding it would cut that copy off too.
+                if (_svc.HasAllowOnceFor(path))
+                {
+                    TryRecordAllowedActivity(ev);
+                    continue;
+                }
 
                 _svc.HoldPending(ev);
                 if (_svc.Mode == FirewallMode.BlockAll || _svc.Mode == FirewallMode.Killswitch)

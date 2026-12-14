@@ -1,5 +1,10 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Text;
 using System.Threading;
+using GimboWall.Service.Wfp;
 
 namespace GimboWall.Service.Engine;
 
@@ -28,6 +33,21 @@ public static class EngineOwnership
 
     private static Semaphore? _owner;
 
+    private static readonly SecurityIdentifier Administrators = new(WellKnownSidType.BuiltinAdministratorsSid, null);
+    private static readonly SecurityIdentifier LocalSystem = new(WellKnownSidType.LocalSystemSid, null);
+
+    /// <summary>
+    /// The owner this process gives its objects: Administrators for the elevated app and the service,
+    /// the own user only for an unelevated test run.
+    /// </summary>
+    private static readonly SecurityIdentifier? Self = WindowsIdentity.GetCurrent().Owner;
+
+    /// <summary>
+    /// Any user can create a Global\ semaphore; only one owned by Administrators or SYSTEM comes from a real host.
+    /// </summary>
+    internal static bool IsTrustedOwner(IdentityReference? owner) =>
+        owner is SecurityIdentifier sid && (sid == Administrators || sid == LocalSystem || sid == Self);
+
     /// <summary>
     /// Tries to become the owner of the engine. Returns false when another host
     /// (the Windows service, for instance) already owns it.
@@ -40,8 +60,19 @@ public static class EngineOwnership
 
             try
             {
+                var security = new SemaphoreSecurity();
+                foreach (var sid in new[] { Administrators, LocalSystem, Self })
+                {
+                    if (sid != null) security.AddAccessRule(new SemaphoreAccessRule(sid, SemaphoreRights.FullControl, AccessControlType.Allow));
+                }
+
                 // The object dies with the last handle, so a crashed owner frees it for the next one.
-                var owner = new Semaphore(1, 1, Name);
+                var owner = SemaphoreAcl.Create(1, 1, Name, out var createdNew, security);
+                if (!createdNew && !IsTrustedOwner(owner.GetAccessControl().GetOwner(typeof(SecurityIdentifier))))
+                {
+                    owner.Dispose();
+                    return TakeOverSquattedName();
+                }
                 if (!owner.WaitOne(timeout ?? TimeSpan.Zero))
                 {
                     owner.Dispose();
@@ -51,12 +82,36 @@ public static class EngineOwnership
                 _owner = owner;
                 return true;
             }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
+            {
+                // A real host always lets Administrators and SYSTEM in and makes a semaphore: anything else was planted.
+                return TakeOverSquattedName();
+            }
             catch (Exception ex)
             {
                 Debug.WriteLine($"EngineOwnership: could not acquire the engine ownership: {ex.Message}");
                 return false;
             }
         }
+    }
+
+    /// <summary>
+    /// Another program holds the name. Going ahead is safe: both real hosts run elevated and the service
+    /// still steps aside while the app runs (IsUiRunning), so only the guard against a start-up race is lost.
+    /// </summary>
+    private static bool TakeOverSquattedName()
+    {
+        try
+        {
+            File.AppendAllText(Path.Combine(PolicyRecovery.DataDirectory, "error.log"),
+                $"{DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture)} [EngineOwnership] {Name} was created by another program; the engine runs without it.{Environment.NewLine}",
+                Encoding.UTF8);
+        }
+        catch { }
+
+        // Stands in for the planted object, so Release and IsOwned work as usual.
+        _owner = new Semaphore(0, 1);
+        return true;
     }
 
     public static void Release()
@@ -101,7 +156,32 @@ public static class EngineOwnership
     private static bool IsUiProcessRunning()
     {
         var processes = Process.GetProcessesByName("GimboWall");
-        foreach (var p in processes) p.Dispose();
-        return processes.Length > 0;
+        try
+        {
+            // A GimboWall.exe copied anywhere else is not the app: only the one next to this program counts.
+            return processes.Any(p => IsExeIn(AppContext.BaseDirectory, ProcessIdentity.GetImagePath(p.Id), "GimboWall.exe"));
+        }
+        finally
+        {
+            foreach (var p in processes) p.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Our own two programs, which ship in one folder. Another path that merely contains
+    /// "GimboWall" is an ordinary app and gets asked about like any other.
+    /// </summary>
+    public static bool IsOwnExe(string? path) =>
+        IsExeIn(AppContext.BaseDirectory, path, "GimboWall.exe", "GimboWall.Service.exe");
+
+    internal static bool IsExeIn(string dir, string? path, params string[] names)
+    {
+        if (string.IsNullOrEmpty(path)) return false;
+        try
+        {
+            var full = Path.GetFullPath(path);
+            return names.Any(n => full.Equals(Path.GetFullPath(Path.Combine(dir, n)), StringComparison.OrdinalIgnoreCase));
+        }
+        catch { return false; }
     }
 }

@@ -695,13 +695,13 @@ public partial class AppInfoToast : Window
         {
             if (File.Exists(appPath))
             {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{appPath}\"") { UseShellExecute = true });
+                ShellOpen.Explorer($"/select,\"{appPath}\"");
                 return;
             }
             var dir = Path.GetDirectoryName(appPath);
             if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
             {
-                Process.Start(new ProcessStartInfo("explorer.exe", dir) { UseShellExecute = true });
+                ShellOpen.Explorer($"\"{dir}\"");
             }
         }
         catch { }

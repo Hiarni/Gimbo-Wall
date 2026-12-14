@@ -48,6 +48,8 @@ public sealed class FirewallService : IDisposable
     internal FirewallService(RuleStore store)
     {
         Store = store;
+        // Exact path only: TryGet also matches siblings of a Store package, which must keep following the app.
+        RealFirewall.HasOwnRule = p => Store.TryGet(p, out var r) && SafeKey(r.AppPath) == SafeKey(p);
         Store.SaveFailed += () => OnSelfCheckNotice?.Invoke(new AppNotification { Kind = AppNotificationKind.RulesNotSaved });
         Monitor.OnNewConnection += ev => OnAskConnection?.Invoke(ev);
     }
@@ -448,6 +450,13 @@ public sealed class FirewallService : IDisposable
         ProcessIdentity.TerminateTcpConnections(pid, appPath);
     }
 
+    /// <summary>True while any process of this program holds an unexpired allow-once.</summary>
+    public bool HasAllowOnceFor(string appPath)
+    {
+        lock (_sessionLock)
+            return _sessions.TryGetValue(SafeKey(appPath), out var s) && s.Verdict == Verdict.Allow && DateTime.UtcNow <= s.ExpiresUtc;
+    }
+
     public bool TryGetSession(string appPath, int pid, out Verdict verdict)
     {
         var key = SafeKey(appPath);
@@ -466,7 +475,7 @@ public sealed class FirewallService : IDisposable
             }
             if (s.Pid != 0 && pid != 0 && s.Pid != pid)
             {
-                _sessions.Remove(key);
+                // Another instance: the session stays with its process and ends when that one exits.
                 verdict = default;
                 return false;
             }
@@ -490,7 +499,7 @@ public sealed class FirewallService : IDisposable
         if (ev != null) BlockedLog.Append(ev, verdict, decision);
         var key = SafeKey(appPath);
         lock (_pendingLock) _pendingHolds.Remove(key);
-        var pid = ev?.ProcessId ?? 0;
+        var pid = PidIfSameProgram(appPath, ev?.ProcessId ?? 0);
         if (verdict == Verdict.Allow) Wfp.ApplyAppRule(appPath, Verdict.Block, Verdict.Allow, pid);
         else if (verdict == Verdict.Block) Wfp.BlockApp(appPath, pid);
         if (verdict == Verdict.Allow)
@@ -533,6 +542,7 @@ public sealed class FirewallService : IDisposable
     /// </summary>
     public void AllowRequest(ConnectionEvent ev, bool alsoInbound, bool permanent)
     {
+        var pid = PidIfSameProgram(ev.AppPath, ev.ProcessId);
         var existing = Store.TryGet(ev.AppPath, out var saved) ? saved : null;
         var inbound = ev.Direction == Direction.Inbound;
         var inVerdict = inbound || alsoInbound ? Verdict.Allow : existing?.EffectiveInboundVerdict ?? Verdict.Block;
@@ -540,14 +550,13 @@ public sealed class FirewallService : IDisposable
         BlockedLog.Append(ev, Verdict.Allow, permanent ? LogDecision.Prompt : LogDecision.Temporary);
         if (permanent)
         {
-            UpdateRule(ev.AppPath, inVerdict, outVerdict, ev.ProcessId,
+            UpdateRule(ev.AppPath, inVerdict, outVerdict, pid,
                 inboundUndecided: inVerdict == Verdict.Block && existing?.InboundVerdict == null,
                 outboundUndecided: outVerdict == Verdict.Block && existing?.OutboundVerdict == null);
             return;
         }
 
         var key = SafeKey(ev.AppPath);
-        var pid = ev.ProcessId;
         lock (_pendingLock) _pendingHolds.Remove(key);
         Wfp.ApplyAppRule(ev.AppPath, inVerdict, outVerdict, pid);
         lock (_sessionLock)
@@ -558,6 +567,8 @@ public sealed class FirewallService : IDisposable
         }
         RememberOnceAllow(ev.AppPath);
         if (pid > 0) EndOnceAllowWhenExited(ev.AppPath, pid);
+        // The process that asked is gone (its PID may run another program now), so its one-time allow ends.
+        else if (ev.ProcessId > 0) EndOnceAllow(ev.AppPath, 0);
     }
 
     private void EndOnceAllowWhenExited(string appPath, int pid)
@@ -698,6 +709,7 @@ public sealed class FirewallService : IDisposable
     public bool UpdateRule(string appPath, Verdict inVerdict, Verdict outVerdict, int pid = 0, DateTime? expiresUtc = null,
         bool inboundUndecided = false, bool outboundUndecided = false)
     {
+        pid = PidIfSameProgram(appPath, pid);
         var key = SafeKey(appPath);
         lock (_pendingLock) _pendingHolds.Remove(key);
         lock (_sessionLock)
@@ -783,6 +795,13 @@ public sealed class FirewallService : IDisposable
         // Removes the Windows rules of every entry that was synced before.
         SyncStoreToWfp();
     }
+
+    /// <summary>
+    /// The PID while it still runs <paramref name="appPath"/>, else 0. A decision can come minutes after
+    /// the event, and a PID Windows reused would hand the allow and its package to another app.
+    /// </summary>
+    internal static int PidIfSameProgram(string appPath, int pid)
+        => pid > 0 && ProcessIdentity.GetImagePath(pid) is { } image && SafeKey(image) == SafeKey(appPath) ? pid : 0;
 
     private static string SafeKey(string appPath)
     {

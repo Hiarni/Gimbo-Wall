@@ -111,8 +111,12 @@ public static class PolicyRecovery
             $"    if ($age.TotalMinutes -lt {HeartbeatMaxAge.TotalMinutes:0.##}) {{ exit 0 }}",
             "}",
             // A stale heartbeat alone is no proof (sleep, clock jump): the owner holds this semaphore until it lets go or dies.
+            // Any user can create the name: it only counts when owned by Administrators or SYSTEM (a real one never shuts SYSTEM out).
             "$owner = $null",
-            $"try {{ if ([System.Threading.Semaphore]::TryOpenExisting('{Engine.EngineOwnership.DefaultName}', [ref]$owner)) {{ $owner.Dispose(); exit 0 }} }} catch {{ exit 0 }}",
+            $"try {{ if ([System.Threading.Semaphore]::TryOpenExisting('{Engine.EngineOwnership.DefaultName}', [System.Security.AccessControl.SemaphoreRights]::ReadPermissions, [ref]$owner)) {{",
+            "    $sid = $owner.GetAccessControl().GetOwner([System.Security.Principal.SecurityIdentifier]).Value; $owner.Dispose()",
+            "    if ($sid -eq 'S-1-5-32-544' -or $sid -eq 'S-1-5-18') { exit 0 }",
+            "} } catch [System.UnauthorizedAccessException] { } catch { exit 0 }",
             "netsh advfirewall set allprofiles firewallpolicy blockinbound,allowoutbound | Out-Null",
             "Get-NetFirewallRule -DisplayName 'GimboWall-Block-*' | Remove-NetFirewallRule",
             "Get-NetFirewallRule -DisplayName 'GimboWall-Killswitch-*' | Remove-NetFirewallRule",
