@@ -15,6 +15,7 @@ public class FirewallStateTests
         public Dictionary<int, int> DefaultOutboundAction { get; } = new() { [1] = 0, [2] = 0, [4] = 0 };
         public Dictionary<int, int> DefaultInboundAction { get; } = new() { [1] = 0, [2] = 0, [4] = 0 };
         public Dictionary<int, bool> FirewallEnabled { get; } = new() { [1] = true, [2] = true, [4] = true };
+        public Dictionary<int, bool> NotificationsDisabled { get; } = new() { [1] = false, [2] = false, [4] = false };
         public int LocalPolicyModifyState { get; set; }
         public FakeRules Rules { get; } = new();
     }

@@ -37,7 +37,7 @@ public class FirewallRules203Tests
     public void UnderAGroupPolicyOverrideNoProfileIsSwitchedOff()
     {
         var policy = new FakePolicy { LocalPolicyModifyState = 1 };
-        var captured = new Dictionary<int, (int Inbound, bool Enabled)> { [1] = (0, true), [2] = (0, false), [4] = (1, true) };
+        var captured = new Dictionary<int, (int Inbound, bool Enabled, bool Quiet)> { [1] = (0, true, false), [2] = (0, false, false), [4] = (1, true, false) };
 
         RealFirewall.RestoreProfiles(policy, captured);
 

@@ -38,7 +38,7 @@ public class FirewallRules202Tests : IDisposable
         var policy = new FakePolicy();
         policy.FirewallEnabled[2] = false;
         policy.DefaultInboundAction[4] = 1;
-        var captured = new Dictionary<int, (int Inbound, bool Enabled)>();
+        var captured = new Dictionary<int, (int Inbound, bool Enabled, bool Quiet)>();
 
         RealFirewall.CaptureProfiles(policy, captured);
         RealFirewall.ApplyProfileActions(policy, 0, 0);
@@ -49,6 +49,27 @@ public class FirewallRules202Tests : IDisposable
         Assert.True(policy.FirewallEnabled[4]);
         Assert.Equal(1, policy.DefaultInboundAction[4]);
         Assert.All(policy.DefaultOutboundAction.Values, v => Assert.Equal(1, v));
+    }
+
+    [Fact]
+    public void WindowsOwnBlockDialogIsOffWhileProtectedAndComesBackAsItWas()
+    {
+        var policy = new FirewallStateTests.FakePolicy();
+        policy.NotificationsDisabled[1] = true;
+        var captured = new Dictionary<int, (int Inbound, bool Enabled, bool Quiet)>();
+
+        RealFirewall.CaptureProfiles(policy, captured);
+        RealFirewall.ApplyProfileActions(policy, 0, 0);
+        Assert.All(policy.NotificationsDisabled.Values, Assert.True);
+
+        RealFirewall.RestoreProfiles(policy, captured);
+        Assert.True(policy.NotificationsDisabled[1]);
+        Assert.False(policy.NotificationsDisabled[2]);
+        Assert.False(policy.NotificationsDisabled[4]);
+
+        RealFirewall.ApplyProfileActions(policy, 0, 0);
+        RealFirewall.RestoreProfiles(policy, []);
+        Assert.All(policy.NotificationsDisabled.Values, Assert.False);
     }
 
     [Fact]

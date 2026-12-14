@@ -40,7 +40,7 @@ public static class RealFirewall
     /// action is not captured on purpose: "block everything" is the state GimboWall applies
     /// itself, so it can never be treated as the user's own configuration.
     /// </summary>
-    private static readonly Dictionary<int, (int Inbound, bool Enabled)> _originalInboundActions = new();
+    private static readonly Dictionary<int, (int Inbound, bool Enabled, bool Quiet)> _originalInboundActions = new();
 
     /// <summary>
     /// Serializes the per-application rule changes. Each one removes and re-adds
@@ -214,7 +214,7 @@ public static class RealFirewall
         }
     }
 
-    internal static void CaptureOriginalActions(dynamic policy, string? savedPath, Dictionary<int, (int Inbound, bool Enabled)> into)
+    internal static void CaptureOriginalActions(dynamic policy, string? savedPath, Dictionary<int, (int Inbound, bool Enabled, bool Quiet)> into)
     {
         if (into.Count > 0) return;
         // After a handover the live policy is the previous owner's default-deny; its capture of the user's state is on disk.
@@ -230,16 +230,16 @@ public static class RealFirewall
     // Fields: the (Inbound, Enabled) tuple has no properties.
     private static readonly JsonSerializerOptions ProfilesJson = new() { IncludeFields = true };
 
-    internal static void SaveProfiles(string path, Dictionary<int, (int Inbound, bool Enabled)> captured)
+    internal static void SaveProfiles(string path, Dictionary<int, (int Inbound, bool Enabled, bool Quiet)> captured)
         => AtomicFile.WriteAllText(path, JsonSerializer.Serialize(captured, ProfilesJson));
 
     /// <summary>False, and nothing loaded, when the file is missing, unreadable or lacks a managed profile.</summary>
-    internal static bool TryLoadProfiles(string path, Dictionary<int, (int Inbound, bool Enabled)> into)
+    internal static bool TryLoadProfiles(string path, Dictionary<int, (int Inbound, bool Enabled, bool Quiet)> into)
     {
         try
         {
             if (!File.Exists(path)) return false;
-            var loaded = JsonSerializer.Deserialize<Dictionary<int, (int Inbound, bool Enabled)>>(AtomicFile.ReadAllTextRetrying(path), ProfilesJson);
+            var loaded = JsonSerializer.Deserialize<Dictionary<int, (int Inbound, bool Enabled, bool Quiet)>>(AtomicFile.ReadAllTextRetrying(path), ProfilesJson);
             if (loaded == null || !ManagedProfiles.All(p => loaded.TryGetValue(p, out var v) && v.Inbound is ActionAllow or ActionBlock)) return false;
             foreach (var p in ManagedProfiles) into[p] = loaded[p];
             return true;
@@ -251,13 +251,15 @@ public static class RealFirewall
         }
     }
 
-    internal static void CaptureProfiles(dynamic policy, Dictionary<int, (int Inbound, bool Enabled)> into)
+    internal static void CaptureProfiles(dynamic policy, Dictionary<int, (int Inbound, bool Enabled, bool Quiet)> into)
     {
         foreach (var profile in ManagedProfiles)
         {
             int inbound = Convert.ToInt32(policy.DefaultInboundAction[profile]);
             bool enabled = Convert.ToBoolean(policy.FirewallEnabled[profile]);
-            into[profile] = (inbound, enabled);
+            bool quiet = false;
+            try { quiet = Convert.ToBoolean(policy.NotificationsDisabled[profile]); } catch { }
+            into[profile] = (inbound, enabled, quiet);
         }
     }
 
@@ -280,6 +282,8 @@ public static class RealFirewall
             try { policy.FirewallEnabled[profile] = true; } catch { }
             try { policy.DefaultOutboundAction[profile] = outbound; } catch { }
             try { policy.DefaultInboundAction[profile] = inbound; } catch { }
+            // Windows' own "blocked some features" dialog would answer for Gimbo Wall and add rules it does not know.
+            try { policy.NotificationsDisabled[profile] = true; } catch { }
         }
     }
 
@@ -406,7 +410,7 @@ public static class RealFirewall
         }
     }
 
-    internal static void RestoreProfiles(dynamic policy, Dictionary<int, (int Inbound, bool Enabled)> captured)
+    internal static void RestoreProfiles(dynamic policy, Dictionary<int, (int Inbound, bool Enabled, bool Quiet)> captured)
     {
         // Under a Group Policy override the captured on/off state is the policy's, not the user's local choice.
         var gpOverride = false;
@@ -419,6 +423,8 @@ public static class RealFirewall
             try { policy.DefaultInboundAction[profile] = actions.Inbound; } catch { }
             // The enable switched every profile on; one the user had off (LAN games, shares) goes back off.
             if (known && !c.Enabled && !gpOverride) try { policy.FirewallEnabled[profile] = false; } catch { }
+            // Not captured (older file, unreadable policy): back to the Windows default, the dialog on.
+            try { policy.NotificationsDisabled[profile] = known && c.Quiet; } catch { }
         }
     }
 

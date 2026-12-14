@@ -34,24 +34,24 @@ public class Fixes211bEngineTests : IDisposable
     public void AFileLeftBehindIsIgnoredWhileTheUsersOwnPolicyIsLive()
     {
         var path = Path.Combine(_dir, "original-profiles.json");
-        RealFirewall.SaveProfiles(path, new() { [1] = (0, false), [2] = (0, false), [4] = (0, false) });
+        RealFirewall.SaveProfiles(path, new() { [1] = (0, false, false), [2] = (0, false, false), [4] = (0, false, false) });
 
         // Outbound open: the user's own policy is live, the file (all profiles off) is stale.
         var open = new FirewallStateTests.FakePolicy();
         foreach (var p in new[] { 1, 2, 4 }) { open.DefaultOutboundAction[p] = 1; open.DefaultInboundAction[p] = 1; }
-        var captured = new Dictionary<int, (int Inbound, bool Enabled)>();
+        var captured = new Dictionary<int, (int Inbound, bool Enabled, bool Quiet)>();
         RealFirewall.CaptureOriginalActions(open, path, captured);
-        Assert.Equal((1, true), captured[2]);
+        Assert.Equal((1, true, false), captured[2]);
 
         // The file now holds the live state, so the next owner after a handover restores that one.
-        var reloaded = new Dictionary<int, (int Inbound, bool Enabled)>();
+        var reloaded = new Dictionary<int, (int Inbound, bool Enabled, bool Quiet)>();
         Assert.True(RealFirewall.TryLoadProfiles(path, reloaded));
-        Assert.Equal((1, true), reloaded[4]);
+        Assert.Equal((1, true, false), reloaded[4]);
 
         // Outbound blocked (the previous owner's default-deny): the file is the user's state.
-        var fromFile = new Dictionary<int, (int Inbound, bool Enabled)>();
+        var fromFile = new Dictionary<int, (int Inbound, bool Enabled, bool Quiet)>();
         RealFirewall.CaptureOriginalActions(new FirewallStateTests.FakePolicy(), path, fromFile);
-        Assert.Equal((1, true), fromFile[1]);
+        Assert.Equal((1, true, false), fromFile[1]);
     }
 
     [Theory]

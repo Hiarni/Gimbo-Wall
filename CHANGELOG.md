@@ -6,6 +6,10 @@
 
 # Änderungen
 
+## 2.1.2
+
+- Solange Gimbo Wall schützt, zeigt Windows seine eigene Meldung „Die Windows Defender Firewall hat einige Features dieser App blockiert“ nicht mehr; danach ist sie wieder wie vorher
+
 ## 2.1.1
 
 - Sechste und siebte Sicherheitsprüfung, alle Funde sind behoben

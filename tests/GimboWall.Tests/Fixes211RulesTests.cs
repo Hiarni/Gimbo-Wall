@@ -46,16 +46,23 @@ public class Fixes211RulesTests : IDisposable
     public void TheCapturedProfilesSurviveTheProcess()
     {
         var path = Path.Combine(_dir, "original-profiles.json");
-        RealFirewall.SaveProfiles(path, new() { [1] = (0, true), [2] = (1, false), [4] = (0, true) });
+        RealFirewall.SaveProfiles(path, new() { [1] = (0, true, true), [2] = (1, false, false), [4] = (0, true, false) });
 
-        var loaded = new Dictionary<int, (int Inbound, bool Enabled)>();
+        var loaded = new Dictionary<int, (int Inbound, bool Enabled, bool Quiet)>();
         Assert.True(RealFirewall.TryLoadProfiles(path, loaded));
-        Assert.Equal((1, false), loaded[2]);
-        Assert.Equal((0, true), loaded[4]);
+        Assert.Equal((1, false, false), loaded[2]);
+        Assert.Equal((0, true, false), loaded[4]);
+        Assert.True(loaded[1].Quiet);
+
+        // A file from 2.1.1 has no third value: the dialog counts as on, the Windows default.
+        File.WriteAllText(path, """{"1":{"Item1":0,"Item2":true},"2":{"Item1":0,"Item2":true},"4":{"Item1":1,"Item2":true}}""");
+        var older = new Dictionary<int, (int Inbound, bool Enabled, bool Quiet)>();
+        Assert.True(RealFirewall.TryLoadProfiles(path, older));
+        Assert.False(older[4].Quiet);
 
         // A file that lacks a profile or holds a value the firewall does not know is ignored as a whole.
         File.WriteAllText(path, """{"1":{"Item1":0,"Item2":true},"2":{"Item1":7,"Item2":true},"4":{"Item1":0,"Item2":true}}""");
-        var none = new Dictionary<int, (int Inbound, bool Enabled)>();
+        var none = new Dictionary<int, (int Inbound, bool Enabled, bool Quiet)>();
         Assert.False(RealFirewall.TryLoadProfiles(path, none));
         Assert.Empty(none);
         Assert.False(RealFirewall.TryLoadProfiles(Path.Combine(_dir, "missing.json"), none));
