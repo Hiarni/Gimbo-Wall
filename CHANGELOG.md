@@ -6,6 +6,11 @@
 
 # Änderungen
 
+## 2.1.9
+
+- Nach dem Ausschalten oder Beenden greift der Schutz beim nächsten Einschalten deutlich schneller: Gimbo Wall löscht keine Regeln mehr, die es gar nicht gibt (jeder dieser Aufrufe kostete rund 20 ms, pro Programm bisher sechs statt zwei)
+- Scheitert „Datei öffnen“ im Verbindungsprotokoll, erscheint eine Meldung statt nichts
+
 ## 2.1.8
 
 - „Internetverbindung getrennt“ kommt erst, wenn auch eine zweite Prüfung 5 Sekunden später scheitert, und jede Prüfadresse hat 5 statt 2,5 Sekunden Zeit

@@ -103,6 +103,7 @@ public static class Strings
         ["DismissPromptTooltip"] = ("Close without deciding (asks again)", "Ohne Entscheidung schließen (fragt erneut)"),
         ["CountdownAutoBlockTooltip"] = ("When the timer ends, the app is blocked automatically.", "Läuft die Zeit ab, wird das Programm automatisch blockiert."),
         ["CountdownManualTooltip"] = ("When the timer ends, this prompt closes without blocking and comes back as set under “Ask again”.", "Läuft die Zeit ab, schließt sich diese Anfrage ohne zu blockieren und kommt wieder, wie unter „Erneut fragen“ eingestellt."),
+        ["LogOpenFailed"] = ("Could not open the log. {0}", "Protokoll konnte nicht geöffnet werden. {0}"),
         ["FolderOpenFailed"] = ("Could not open the folder.", "Ordner konnte nicht geöffnet werden."),
         ["AutoBlockedTitle"] = ("Blocked automatically", "Automatisch blockiert"),
         ["AutoBlockedDesc"] = ("{0} was blocked because the prompt timed out.", "{0} wurde blockiert, weil die Anfrage abgelaufen ist."),

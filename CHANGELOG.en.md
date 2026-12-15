@@ -6,6 +6,11 @@
 
 # Changelog
 
+## 2.1.9
+
+- After switching off or quitting, protection takes hold much faster the next time: Gimbo Wall no longer removes rules that do not exist (each of those calls cost about 20 ms, six per program instead of two)
+- If “Open file” in the connection log fails, a message appears instead of nothing
+
 ## 2.1.8
 
 - “Internet connection lost” only appears when a second check 5 seconds later fails too, and each check address gets 5 instead of 2.5 seconds

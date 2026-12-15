@@ -458,7 +458,11 @@ public partial class ConnectionsLogView : UserControl
                 source.CopyTo(target);
             ShellOpen.Explorer($"\"{copy}\"");
         }
-        catch { }
+        catch (Exception ex)
+        {
+            App.LogError("OpenLog", ex);
+            ConfirmDialog.Show(Window.GetWindow(this), "Gimbo Wall", Strings.T("LogOpenFailed", ex.Message), Strings.T("Ok"), string.Empty, ConfirmIconType.Warning);
+        }
     }
 
     // ---- Details of the clicked row ----

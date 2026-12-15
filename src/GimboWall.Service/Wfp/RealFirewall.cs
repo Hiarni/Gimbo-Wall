@@ -113,7 +113,44 @@ public static class RealFirewall
     public static bool TryEnableBlockAll(Action? provisionRules = null)
     {
         lock (_ruleLock) _active = true;
-        return EnableDefaultDeny(PrepareDefaultDenyRules, provisionRules ?? (() => { }), ApplyDefaultDenyPolicy);
+        try { return EnableDefaultDeny(PrepareDefaultDenyRules, provisionRules ?? (() => { }), ApplyDefaultDenyPolicy); }
+        finally { SetKnownRuleNames(null); }
+    }
+
+    // The rule names in the firewall while the enable provisions its rules. Each remove costs about 20 ms, also for a
+    // missing rule, and after a stop none of the app rules exist: skipping those removes makes the enable ~3x faster.
+    // shortcut: a rule another process adds during the enable is not in the snapshot; only the engine owner writes them.
+    private static HashSet<string>? _knownRuleNames;
+
+    internal static void SetKnownRuleNames(IEnumerable<string>? names)
+        => _knownRuleNames = names == null ? null : new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>False only when the snapshot says the rule is not there; <paramref name="forget"/> drops it from the snapshot.</summary>
+    internal static bool MayExist(string name, bool forget)
+    {
+        var known = _knownRuleNames;
+        if (known == null) return true;
+        lock (known) return forget ? known.Remove(name) : known.Contains(name);
+    }
+
+    internal static void Remember(string name)
+    {
+        var known = _knownRuleNames;
+        if (known != null) lock (known) known.Add(name);
+    }
+
+    private static void SnapshotRuleNames(dynamic policy)
+    {
+        var names = new List<string>();
+        try
+        {
+            foreach (dynamic rule in policy.Rules)
+            {
+                try { if ((string?)rule.Name is { Length: > 0 } n) names.Add(n); } catch { }
+            }
+            SetKnownRuleNames(names);
+        }
+        catch (Exception ex) { Debug.WriteLine(ex); }
     }
 
     /// <summary>
@@ -150,6 +187,7 @@ public static class RealFirewall
         RemoveLegacyRules();
         EnsureSelfAllowed();
         EnsureCoreServicesAllowed();
+        if (policy != null) SnapshotRuleNames(policy);
         return true;
     }
 
@@ -1054,6 +1092,7 @@ public static class RealFirewall
 
     private static void RemoveRule(string name)
     {
+        if (!MayExist(name, forget: true)) return;
         try
         {
             dynamic? policy = GetFwPolicy();
@@ -1076,7 +1115,7 @@ public static class RealFirewall
             if (FwRuleType != null && GetFwPolicy() is { } policy && Activator.CreateInstance(FwRuleType) is { } created)
             {
                 dynamic rule = created;
-                try { policy.Rules.Remove(name); } catch { }
+                if (MayExist(name, forget: true)) try { policy.Rules.Remove(name); } catch { }
                 rule.Name = name;
                 configure(rule);
                 rule.Action = allow ? 1 : 0; // 1 = Allow, 0 = Block
@@ -1084,6 +1123,7 @@ public static class RealFirewall
                 rule.Profiles = 0x7FFFFFFF;
                 rule.Enabled = true;
                 policy.Rules.Add(rule);
+                Remember(name);
                 return true;
             }
         }
