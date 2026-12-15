@@ -29,6 +29,13 @@ public class ConnectionAttributionTests
         Assert.Equal(@"\\nas\tools\app.exe", WfpBlockWatcher.MapDevicePath(@"\device\mup\nas\tools\app.exe", Volumes));
     }
 
+    [Theory]
+    [InlineData(@"C:\Spiele\games\x.exe", @"C:\Spiele\games\x.exe")]
+    [InlineData(@"C:\Other\y.exe", null)]
+    [InlineData(null, null)]
+    public void AVolumeWithoutLetterTakesThePathOfTheSameProcess(string? image, string? expected) =>
+        Assert.Equal(expected, WfpBlockWatcher.MatchImagePath(@"\device\harddiskvolume9\games\x.exe", image));
+
     [Fact]
     public void AnUnknownVolumeIsNotGuessed()
     {

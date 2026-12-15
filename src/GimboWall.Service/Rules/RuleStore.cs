@@ -66,9 +66,19 @@ public sealed class RuleStore
     /// <returns>False when the file could not be written: the rule only lasts until the next start.</returns>
     public bool Upsert(AppRule rule)
     {
-        lock (_lock) _rules[AppRule.Normalize(rule.AppPath)] = rule;
+        lock (_lock)
+        {
+            var key = AppRule.Normalize(rule.AppPath);
+            // A fresh allow trusts the file the user was just shown: a hash or signer kept from an earlier allow would
+            // revoke it at once when the program updated while it was blocked.
+            if (Allows(rule) && (!_rules.TryGetValue(key, out var old) || !Allows(old)))
+                rule = rule with { LastKnownHash = null, LastKnownSigner = null };
+            _rules[key] = rule;
+        }
         return Save();
     }
+
+    private static bool Allows(AppRule r) => r.EffectiveOutboundVerdict == Verdict.Allow || r.EffectiveInboundVerdict == Verdict.Allow;
 
     /// <summary>
     /// Copies only the file metadata (version, size, write time, icon hash, signer) of
@@ -88,6 +98,7 @@ public sealed class RuleStore
                 LastKnownWriteTimeUtc = metadata.LastKnownWriteTimeUtc,
                 LastKnownIconHash = metadata.LastKnownIconHash,
                 LastKnownSigner = metadata.LastKnownSigner,
+                LastKnownHash = metadata.LastKnownHash,
             };
         }
         Save();

@@ -835,10 +835,13 @@ public partial class SettingsView : UserControl
     {
         ChangelogPanel.Children.Clear();
         var entries = ChangelogNotes.Load(Strings.Current);
+        const int shownEarlier = 5; // a long list: older versions only on request, as in Gimbo Air
+        var older = new StackPanel { Visibility = Visibility.Collapsed };
         for (int i = 0; i < entries.Count; i++)
         {
             var entry = entries[i];
             bool current = i == 0;
+            var panel = i <= shownEarlier ? ChangelogPanel : older;
             if (i == 1)
                 ChangelogPanel.Children.Add(new TextBlock
                 {
@@ -899,9 +902,24 @@ public partial class SettingsView : UserControl
                 body.Visibility = body.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
                 SetArrow();
             };
-            ChangelogPanel.Children.Add(button);
-            ChangelogPanel.Children.Add(body);
+            panel.Children.Add(button);
+            panel.Children.Add(body);
         }
+        if (older.Children.Count == 0) return;
+
+        var hidden = entries.Count - 1 - shownEarlier;
+        string More() => Strings.T(hidden == 1 ? "ChangelogShowOlderOne" : "ChangelogShowOlder", hidden);
+        var label = new TextBlock { Text = More(), FontSize = 12.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(22, 4, 0, 0) }
+            .WithResource(TextBlock.ForegroundProperty, "AccentBrush");
+        var more = new Button { Content = label, Style = (Style)FindResource("ChangelogHeaderButton") };
+        more.Click += (_, _) =>
+        {
+            var open = older.Visibility != Visibility.Visible;
+            older.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            label.Text = open ? Strings.T("ChangelogShowLess") : More();
+        };
+        ChangelogPanel.Children.Add(older);
+        ChangelogPanel.Children.Add(more);
     }
 
     private void WinServiceToggle_Click(object sender, RoutedEventArgs e)

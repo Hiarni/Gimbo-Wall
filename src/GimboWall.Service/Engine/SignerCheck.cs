@@ -1,5 +1,6 @@
 using GimboWall.Common;
 using GimboWall.Common.I18n;
+using GimboWall.Common.IO;
 using GimboWall.Common.Models;
 using GimboWall.Common.Notifications;
 
@@ -24,6 +25,14 @@ public static class SignerCheck
     }
 
     /// <summary>
+    /// Content of an allowed program that was unsigned in a folder other programs can write: the first hash is remembered,
+    /// any other one revokes. A file signed later counts as other content too, since anyone can buy a certificate.
+    /// </summary>
+    public static Change EvaluateContent(string? lastKnownHash, string currentHash) =>
+        lastKnownHash == null ? Change.Remember
+        : string.Equals(lastKnownHash, currentHash, StringComparison.OrdinalIgnoreCase) ? Change.None : Change.Revoke;
+
+    /// <summary>
     /// Checks the signer of an allowed rule and remembers a first one in <paramref name="rule"/>.
     /// Returns the notice text when the allow was withdrawn, otherwise null.
     /// </summary>
@@ -37,6 +46,24 @@ public static class SignerCheck
         // Not checkable right now, or signed without a readable signer: no verdict either way.
         if (sig is not { } s || (s.Signed && string.IsNullOrEmpty(s.Publisher))) return null;
         var current = s.Signed ? s.Publisher : null;
+
+        // shortcut: the first hash is taken at the first check after the allow (up to a minute later), not at the click; pinning it there needs every allow path to hash.
+        if (rule.LastKnownSigner == null && !SecureLocation.IsSecure(rule.AppPath))
+        {
+            if (AppIdentity.TryGetFileHash(rule.AppPath) is not { } hash) return null;
+            switch (EvaluateContent(rule.LastKnownHash, hash))
+            {
+                case Change.Remember:
+                    rule = rule with { LastKnownHash = hash, LastKnownSigner = current };
+                    svc.Store.UpdateMetadata(rule);
+                    return null;
+                case Change.Revoke:
+                    var swapped = Strings.T("NotifAppFileSwappedDesc", rule.DisplayName);
+                    svc.RemoveRule(rule.AppPath);
+                    notifications.Add(AppNotificationKind.AppExecutableChanged, rule.AppPath, rule.DisplayName, swapped);
+                    return swapped;
+            }
+        }
 
         switch (Evaluate(rule.LastKnownSigner, current))
         {

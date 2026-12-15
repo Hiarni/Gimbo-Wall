@@ -2615,7 +2615,7 @@ public partial class MainWindow : Window
             TodayLastBlockedText.Text = e == null ? "" : Strings.T("HomeLastBlocked",
                 $"{BlockedName(e)} {(e.Direction == Direction.Inbound ? "←" : "→")} {HostNames.Known(e.RemoteAddress) ?? e.RemoteAddress}",
                 LogStats.Ago(e.Timestamp, now));
-            TodayLastBlockedText.ToolTip = e?.AppPath;
+            TodayLastBlockedText.ToolTip = e == null ? null : AppIdentity.ShowPath(e.AppPath);
             // Allow is outbound only (see SetVerdictFor), so it is offered for outbound blocks the rule does not allow yet.
             // Never for svchost: one click would let every Windows service out.
             TodayAllowBtn.Visibility = e is { Direction: Direction.Outbound, AppPath.Length: > 0 } && RuleFor(e.AppPath)?.GetVerdictFor(Direction.Outbound) != Verdict.Allow
@@ -2652,6 +2652,7 @@ public partial class MainWindow : Window
             Strings.T("Allow"), Strings.T("Cancel"), ConfirmIconType.Warning);
         // An Enter meant for another window must not allow unread: only a click on "Allow" does.
         dlg.OkBtn.IsDefault = false;
+        dlg.RefuseWhenCovered = true; // like the prompt card: an overlay could paint another program's path over this one
         // From the toast this window may be in the tray or minimized and cannot own a dialog then.
         if (IsVisible && WindowState != WindowState.Minimized) dlg.Owner = this;
         return dlg.ShowDialog() == true;

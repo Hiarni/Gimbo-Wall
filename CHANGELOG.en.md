@@ -6,6 +6,28 @@
 
 # Changelog
 
+## 2.1.7
+
+- “What's new” in the settings shows only the 5 latest earlier versions, older ones can be expanded
+- Tenth and eleventh security review: a swapped unsigned program loses its permission, and the click guard also covers the “Allow program?” dialog
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-7.svg" alt="7 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | When an allowed unsigned program in a folder any program can write to is swapped or suddenly signed, the permission is withdrawn and you are asked again |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Programs on a drive without its own letter (mounted as a folder) get a prompt instead of staying blocked without a word |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | When the service stops, a pass still running can no longer switch protection back on |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | A prompt card that arrives just before the timeout gets at least a minute instead of being blocked after a few seconds |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | “Allow” in the “Allow program?” dialog is held back while a window of another program lies over it |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Copies for the editor and Explorer (log, portable update) go to their own folder under ProgramData that only admins can write to, so they can no longer be bent onto other files; each new copy replaces the old one |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The path of the last blocked program on the home page shows invisible reversing characters |
+
+</details>
+
 ## 2.1.6
 
 - Ninth security review, all findings fixed: “Allow” on a prompt card is held back while a foreign window lies over it

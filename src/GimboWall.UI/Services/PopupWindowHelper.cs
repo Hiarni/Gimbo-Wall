@@ -68,6 +68,42 @@ public static class PopupWindowHelper
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
+    /// <summary>
+    /// True (and the user told why) when a window of another program lies over <paramref name="window"/>: it could paint a
+    /// false name, path or signature over it while clicks pass through to the real button. Used before every allow.
+    /// </summary>
+    internal static bool RefuseWhenCovered(Window window)
+    {
+        if (CoveringProgram(window) is not { } other) return false;
+        new Dialogs.ConfirmDialog(GimboWall.Common.I18n.Strings.T("PromptCoveredTitle"), GimboWall.Common.I18n.Strings.T("PromptCovered", other),
+            GimboWall.Common.I18n.Strings.T("Ok"), iconType: Dialogs.ConfirmIconType.Warning) { Owner = window, Topmost = window.Topmost }.ShowDialog();
+        return true;
+    }
+
+    private static string? CoveringProgram(Window window)
+    {
+        var own = new WindowInteropHelper(window).Handle;
+        if (own == IntPtr.Zero || !GetWindowRect(own, out var mine)) return null;
+        var h = own;
+        for (var i = 0; i < 1000 && (h = GetWindow(h, GwHwndPrev)) != IntPtr.Zero; i++)
+        {
+            if (!IsWindowVisible(h) || !GetWindowRect(h, out var r)) continue;
+            if (r.Right <= mine.Left || r.Left >= mine.Right || r.Bottom <= mine.Top || r.Top >= mine.Bottom) continue;
+            if (DwmGetWindowAttribute(h, DwmwaCloaked, out var cloaked, sizeof(int)) == 0 && cloaked != 0) continue; // another desktop
+            GetWindowThreadProcessId(h, out var pid);
+            if (pid == Environment.ProcessId) continue;
+            try { using var p = System.Diagnostics.Process.GetProcessById((int)pid); return p.ProcessName; } catch { return pid.ToString(); }
+        }
+        return null;
+    }
+
+    private const uint GwHwndPrev = 3;
+    private const int DwmwaCloaked = 14;
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out int value, int size);
+
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromPoint(System.Drawing.Point pt, uint dwFlags);
 

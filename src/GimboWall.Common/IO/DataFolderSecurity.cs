@@ -31,13 +31,25 @@ public static class DataFolderSecurity
     /// <summary>True once this process has fully locked the folder down; only then may SYSTEM run scripts from it.</summary>
     public static bool IsHardened { get; private set; }
 
-    internal static bool Harden(string root)
+    /// <summary>
+    /// %ProgramData%\GimboWall-Copies, where only administrators write and every user reads, or null when it cannot be
+    /// secured. Copies for programs with the user's rights (editor, Explorer) go here: in a user folder a link could bend
+    /// the name onto any file, and this elevated app would overwrite or delete that file.
+    /// </summary>
+    public static string? CopiesDirectory()
+    {
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GimboWall-Copies");
+        return Harden(root, usersMayRead: true) ? root : null;
+    }
+
+    internal static bool Harden(string root, bool usersMayRead = false)
     {
         try
         {
             using (var identity = WindowsIdentity.GetCurrent())
             {
-                if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) return !File.Exists(root) && !IsReparsePoint(new DirectoryInfo(root));
+                // The copies folder is only of use once secured: a folder users can write is just what it replaces.
+                if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) return !usersMayRead && !File.Exists(root) && !IsReparsePoint(new DirectoryInfo(root));
             }
 
             // A folder planted by another account may deny administrators every right but
@@ -49,6 +61,8 @@ public static class DataFolderSecurity
             const InheritanceFlags inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
             dacl.AddAccessRule(new FileSystemAccessRule(LocalSystem, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
             dacl.AddAccessRule(new FileSystemAccessRule(Administrators, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
+            if (usersMayRead)
+                dacl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null), FileSystemRights.ReadAndExecute, inherit, PropagationFlags.None, AccessControlType.Allow));
 
             var info = new DirectoryInfo(root);
             // A planted junction would redirect the changes below to its target.
@@ -97,14 +111,14 @@ public static class DataFolderSecurity
 
             ResetChildren(info);
             if (!daclSet) info.SetAccessControl(dacl);
-            IsHardened = true;
+            if (!usersMayRead) IsHardened = true;
             return true;
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"DataFolderSecurity: could not secure '{root}': {ex.Message}");
-            // As before, a real folder whose permissions could not be fixed is still used; a link is not.
-            try { return Directory.Exists(root) && !IsReparsePoint(new DirectoryInfo(root)); } catch { return false; }
+            // As before, a real folder whose permissions could not be fixed is still used; a link is not. The copies folder is not.
+            try { return !usersMayRead && Directory.Exists(root) && !IsReparsePoint(new DirectoryInfo(root)); } catch { return false; }
         }
     }
 

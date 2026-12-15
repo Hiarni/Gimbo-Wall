@@ -25,6 +25,7 @@ public sealed class Worker : BackgroundService
 
     private readonly FirewallService _fw = new();
     private DateTime _nextSignerCheck;
+    private volatile bool _stopping;
 
     // The service only runs the engine while the app is closed; the app reads the file on its next start.
     public Worker()
@@ -105,15 +106,18 @@ public sealed class Worker : BackgroundService
         {
             // Network paths are skipped like in the app: an offline share would stall the loop.
             if (string.IsNullOrWhiteSpace(rule.AppPath) || rule.AppPath.StartsWith(@"\\") || EngineOwnership.IsOwnExe(rule.AppPath)) continue;
-            // The first pass after boot hashes every program; the app logging on must not wait for it to take over.
-            if (EngineOwnership.IsUiRunning()) break;
+            // The first pass after boot hashes every program; the app logging on or a stop must not wait for it.
+            if (_stopping || EngineOwnership.IsUiRunning()) break;
             var r = rule;
             SignerCheck.Run(ref r, _fw, notifications);
         }
     }
 
-    public override Task StopAsync(CancellationToken ct)
+    public override async Task StopAsync(CancellationToken ct)
     {
+        // The loop ends first: a tick still running could enable the engine again after the restore below.
+        _stopping = true;
+        await base.StopAsync(ct);
         // On a Windows shutdown a Disable would start every boot unprotected: the handover keeps the default-deny, and the
         // armed recovery task opens the machine if no engine takes over within minutes. Any other stop (uninstall, sc stop) restores.
         if (ShutdownLifetime.SystemShuttingDown && _fw.IsEnabled && AppSettings.Load().FirewallEnabled) _fw.HandOver();
@@ -121,7 +125,6 @@ public sealed class Worker : BackgroundService
         {
             Debug.WriteLine("Worker: the firewall policy could not be restored while stopping the service.");
         }
-        return base.StopAsync(ct);
     }
 }
 

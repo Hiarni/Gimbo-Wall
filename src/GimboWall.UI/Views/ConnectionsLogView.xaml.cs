@@ -452,8 +452,10 @@ public partial class ConnectionsLogView : UserControl
         try
         {
             // The editor runs without admin rights and the data folder is for admins only: it gets a copy.
-            var copy = Path.Combine(Path.GetTempPath(), "GimboWall-blocked.log");
-            File.Copy(path, copy, overwrite: true);
+            string copy;
+            using (var target = ShellOpen.CreateUserCopy("blocked.log", out copy))
+            using (var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                source.CopyTo(target);
             ShellOpen.Explorer($"\"{copy}\"");
         }
         catch { }

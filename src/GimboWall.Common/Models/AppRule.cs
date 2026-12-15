@@ -18,6 +18,8 @@ public sealed record AppRule
     public DateTime? LastKnownWriteTimeUtc { get; init; }
     public string? LastKnownIconHash { get; init; }
     public string? LastKnownSigner { get; init; }
+    /// <summary>SHA-256 of an allowed program that is unsigned in a folder other programs can write; its content is all that tells a swap.</summary>
+    public string? LastKnownHash { get; init; }
     /// <summary>End of a time-limited allow; null keeps the rule for good.</summary>
     public DateTime? ExpiresUtc { get; init; }
     /// <summary>Verdicts a time-limited allow goes back to when it runs out; null when there was no rule before.</summary>

@@ -281,11 +281,9 @@ public partial class MainWindow
             if (_updatesClosed) return;
             if (archive)
             {
-                // Explorer runs without admin rights and cannot open the data folder: the checked file is copied to Downloads.
-                var downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-                Directory.CreateDirectory(downloads);
-                var copy = Path.Combine(downloads, Path.GetFileName(package));
-                await using (var target = new FileStream(copy, FileMode.Create, FileAccess.Write, FileShare.None))
+                // Explorer runs without admin rights and cannot open the data folder: it is shown a copy of the checked file.
+                string copy;
+                await using (var target = ShellOpen.CreateUserCopy(Path.GetFileName(package), out copy))
                 {
                     verified.Position = 0;
                     await verified.CopyToAsync(target, _updateLifetime.Token);

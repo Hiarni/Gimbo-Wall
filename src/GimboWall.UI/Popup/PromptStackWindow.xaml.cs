@@ -1,7 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Windows.Interop;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Input;
@@ -117,10 +114,10 @@ public partial class PromptStackWindow : Window
         _cards.Add(card);
         CardsContainer.Children.Add(card);
 
-        // The countdown starts with the first card only: else a new card every few seconds would keep all of them from ever timing out.
-        if (!IsPreview && _cards.Count == 1)
+        // The first card gets the full time; a later one at least a minute to be read, never a reset for all (at most 20 cards).
+        if (!IsPreview)
         {
-            _remaining = _timeoutSeconds;
+            _remaining = _cards.Count == 1 ? _timeoutSeconds : Math.Max(_remaining, Math.Min(_timeoutSeconds, 60));
             UpdateCountdownLabel();
         }
 
@@ -268,40 +265,7 @@ public partial class PromptStackWindow : Window
     /// True (and the user told why) when a window of another program lies over the stack: it could paint a false name or
     /// signature over a card while clicks pass through to the real button. Blocking stays possible.
     /// </summary>
-    internal bool RefuseCoveredAllow()
-    {
-        if (IsPreview || CoveringProgram() is not { } other) return false;
-        var dlg = new Dialogs.ConfirmDialog(Strings.T("PromptCoveredTitle"), Strings.T("PromptCovered", other), Strings.T("Ok"),
-            iconType: Dialogs.ConfirmIconType.Warning) { Owner = this, Topmost = true };
-        dlg.ShowDialog();
-        return true;
-    }
-
-    private string? CoveringProgram()
-    {
-        var own = new WindowInteropHelper(this).Handle;
-        if (own == IntPtr.Zero || !GetWindowRect(own, out var mine)) return null;
-        var h = own;
-        for (var i = 0; i < 1000 && (h = GetWindow(h, GwHwndPrev)) != IntPtr.Zero; i++)
-        {
-            if (!IsWindowVisible(h) || !GetWindowRect(h, out var r)) continue;
-            if (r.Right <= mine.Left || r.Left >= mine.Right || r.Bottom <= mine.Top || r.Top >= mine.Bottom) continue;
-            if (DwmGetWindowAttribute(h, DwmwaCloaked, out var cloaked, sizeof(int)) == 0 && cloaked != 0) continue; // another desktop
-            GetWindowThreadProcessId(h, out var pid);
-            if (pid == Environment.ProcessId) continue;
-            try { using var p = Process.GetProcessById((int)pid); return p.ProcessName; } catch { return pid.ToString(); }
-        }
-        return null;
-    }
-
-    private const uint GwHwndPrev = 3;
-    private const int DwmwaCloaked = 14;
-    private struct Rect { public int Left, Top, Right, Bottom; }
-    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
-    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
-    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out Rect rect);
-    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
-    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out int value, int size);
+    internal bool RefuseCoveredAllow() => !IsPreview && PopupWindowHelper.RefuseWhenCovered(this);
 
     private void AllowAll_Click(object sender, RoutedEventArgs e)
     {

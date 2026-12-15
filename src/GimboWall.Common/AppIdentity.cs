@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
@@ -107,6 +108,24 @@ public static class AppIdentity
     /// What changes whenever the file does (USN 0 where the volume has none), or null when it cannot be opened.
     /// Opened for attributes only, so no share mode of another program stands in the way.
     /// </summary>
+    private static readonly ConcurrentDictionary<string, ((long Usn, long Length, DateTime WriteTime) Key, string Hash)> Hashes = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>SHA-256 of the file in hex, or null when it cannot be read. Hashed again only after the file changed.</summary>
+    public static string? TryGetFileHash(string path)
+    {
+        try
+        {
+            // Without a change journal (FAT/exFAT) size and time can be faked back: then the file is always hashed again.
+            if (TryGetChangeKey(path) is { Usn: not 0 } key && Hashes.TryGetValue(path, out var cached) && cached.Key == key) return cached.Hash;
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var fileKey = GetChangeKey(file.SafeFileHandle);
+            var hash = Convert.ToHexString(SHA256.HashData(file));
+            Hashes[path] = (fileKey, hash);
+            return hash;
+        }
+        catch { return null; }
+    }
+
     public static (long Usn, long Length, DateTime WriteTime)? TryGetChangeKey(string path)
     {
         try

@@ -6,6 +6,28 @@
 
 # Änderungen
 
+## 2.1.7
+
+- Unter „Neuerungen“ in den Einstellungen stehen nur noch die 5 neuesten früheren Versionen, ältere lassen sich aufklappen
+- Zehnte und elfte Sicherheitsprüfung: Ein ausgetauschtes, unsigniertes Programm verliert seine Freigabe, und der Klickschutz gilt auch im Dialog „Programm erlauben?“
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-7.svg" alt="7 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Wird ein erlaubtes, unsigniertes Programm in einem Ordner, den jedes Programm beschreiben darf, ausgetauscht oder plötzlich signiert, wird die Freigabe zurückgenommen und neu gefragt |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Programme auf einem Laufwerk ohne eigenen Buchstaben (als Ordner eingebunden) bekommen eine Abfrage, statt still gesperrt zu bleiben |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Beim Stoppen des Dienstes kann ein noch laufender Durchgang den Schutz nicht mehr wieder einschalten |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Eine Abfragekarte, die kurz vor Ablauf dazukommt, hat mindestens eine Minute Zeit, statt nach wenigen Sekunden gesperrt zu werden |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | „Erlauben“ im Dialog „Programm erlauben?“ ist gesperrt, solange ein Fenster eines anderen Programms darüber liegt |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Kopien für Editor und Explorer (Protokoll, Update der portablen Version) landen in einem eigenen Ordner unter ProgramData, in den nur Admins schreiben dürfen, und lassen sich nicht mehr auf fremde Dateien umbiegen; jede neue Kopie ersetzt die alte |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Der Pfad beim zuletzt blockierten Programm auf der Startseite zeigt unsichtbare Umkehr-Zeichen sichtbar an |
+
+</details>
+
 ## 2.1.6
 
 - Neunte Sicherheitsprüfung, alle Funde sind behoben: „Erlauben“ auf einer Abfragekarte ist gesperrt, solange ein fremdes Fenster darüber liegt

@@ -189,7 +189,7 @@ public sealed class WfpBlockWatcher : IDisposable
             if (parsed == null) return;
 
             // Null for "System", "-" and volumes that cannot be mapped to a drive.
-            var resolvedPath = ResolveNtDevicePath(parsed.AppPath);
+            var resolvedPath = ResolveNtDevicePath(parsed.AppPath, parsed.ProcessId);
             if (string.IsNullOrWhiteSpace(resolvedPath)) return;
 
             // Exclude GimboWall binaries
@@ -344,7 +344,7 @@ public sealed class WfpBlockWatcher : IDisposable
     }
 
     /// <summary>Drive letter path of an NT device path, or null when no known volume matches (never guessed).</summary>
-    private string? ResolveNtDevicePath(string path)
+    private string? ResolveNtDevicePath(string path, int pid)
     {
         if (string.IsNullOrWhiteSpace(path)) return path;
         if (path.Length >= 2 && path[1] == ':') return path; // Already a drive letter path
@@ -356,7 +356,19 @@ public sealed class WfpBlockWatcher : IDisposable
         if (resolved != null) return resolved;
 
         RefreshDeviceMap(afterMiss: true);
-        lock (_mapLock) return MapDevicePath(path, _deviceMap);
+        lock (_mapLock) resolved = MapDevicePath(path, _deviceMap);
+        // A volume mounted in a folder has no drive letter: the running process still knows its path.
+        return resolved ?? MatchImagePath(path, ProcessIdentity.GetImagePath(pid));
+    }
+
+    /// <summary>
+    /// The path of the reporting process when it ends in the same folders and name as the device path, else null:
+    /// a PID that was reused in the meantime belongs to another program and is not taken.
+    /// </summary>
+    internal static string? MatchImagePath(string devicePath, string? imagePath)
+    {
+        var rest = devicePath.IndexOf('\\', @"\Device\".Length);
+        return imagePath != null && rest > 0 && imagePath.EndsWith(devicePath[rest..], StringComparison.OrdinalIgnoreCase) ? imagePath : null;
     }
 
     /// <summary>

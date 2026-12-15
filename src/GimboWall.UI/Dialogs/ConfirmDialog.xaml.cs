@@ -96,8 +96,12 @@ public partial class ConfirmDialog : Window
         }
     }
 
+    /// <summary>Set for an allow: OK is refused while a window of another program lies over the dialog.</summary>
+    public bool RefuseWhenCovered { get; set; }
+
     private void Ok_Click(object sender, RoutedEventArgs e)
     {
+        if (RefuseWhenCovered && PopupWindowHelper.RefuseWhenCovered(this)) return;
         DialogResult = true;
         Close();
     }
