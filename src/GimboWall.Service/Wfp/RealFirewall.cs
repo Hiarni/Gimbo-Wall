@@ -225,7 +225,7 @@ public static class RealFirewall
         if (savedPath != null && !blocked) SaveProfiles(savedPath, into);
     }
 
-    private static string OriginalProfilesPath => Path.Combine(DataFolderSecurity.DataDirectory, "original-profiles.json");
+    internal static string OriginalProfilesPath => Path.Combine(DataFolderSecurity.DataDirectory, "original-profiles.json");
 
     // Fields: the (Inbound, Enabled) tuple has no properties.
     private static readonly JsonSerializerOptions ProfilesJson = new() { IncludeFields = true };
@@ -625,8 +625,7 @@ public static class RealFirewall
             AddFwServicePortRule("GimboWall-Allow-Core-DHCP-Out", "67", isUdp: true, "Dhcp");
             AddFwServicePortRule("GimboWall-Allow-Core-DHCPv6-Out", "547", isUdp: true, "Dhcp");
             AddFwServicePortRule("GimboWall-Allow-Core-NTP-Out", "123", isUdp: true, "W32Time");
-            var settings = GimboWall.Common.Settings.AppSettings.Load();
-            ApplyWindowsServiceRules(settings.AllowWindowsUpdate, settings.AllowMicrosoftAccount);
+            ApplyWindowsServiceRules();
 
             // Clean up legacy rule names if any exist
             RemoveRule("GimboWall-Allow-Core-Loopback-Out");
@@ -1132,21 +1131,44 @@ public static class RealFirewall
 
     internal static string WebServiceRuleName(string service) => $"{CoreRulePrefix}Web-{service}";
 
-    /// <summary>Web access (TCP 80/443) for Windows services: bound to one service each, and for all of svchost with the Windows Update switch.</summary>
-    public static void ApplyWindowsServiceRules(bool windowsUpdate, bool account)
+    private static readonly object WindowsServiceRuleLock = new();
+
+    /// <summary>
+    /// Web access (TCP 80/443) for Windows services from the saved switches: bound to one service each, and for all of
+    /// svchost with the Windows Update switch. <paramref name="missingOnly"/>: the self-check only puts back deleted rules.
+    /// </summary>
+    public static void ApplyWindowsServiceRules(bool missingOnly = false)
     {
         if (!IsAdmin) return;
-        foreach (var s in AlwaysWebServices) AddFwServicePortRule(WebServiceRuleName(s), "80,443", isUdp: false, s);
-        foreach (var s in AccountServices) SetWebRule(s, account);
-        foreach (var s in LegacyUpdateServices) RemoveRule(WebServiceRuleName(s));
-        if (windowsUpdate) AddFwServicePortRule(WindowsUpdateRuleName, "80,443", isUdp: false, service: null);
-        else RemoveRule(WindowsUpdateRuleName);
-
-        static void SetWebRule(string service, bool on)
+        // Read inside the lock: of two quick clicks, or a click during the enable, the last run applies the latest switch.
+        lock (WindowsServiceRuleLock)
         {
-            if (on) AddFwServicePortRule(WebServiceRuleName(service), "80,443", isUdp: false, service);
-            else RemoveRule(WebServiceRuleName(service));
+            var settings = GimboWall.Common.Settings.AppSettings.Load();
+            foreach (var (name, service, on) in WindowsServiceRulePlan(settings.AllowWindowsUpdate, settings.AllowMicrosoftAccount))
+            {
+                if (!on) RemoveRule(name);
+                else if (!missingOnly || !RuleExists(name)) AddFwServicePortRule(name, "80,443", isUdp: false, service);
+            }
         }
+    }
+
+    /// <summary>Every Windows service web rule, with its service (null: all of svchost) and whether the switches want it.</summary>
+    internal static IEnumerable<(string Name, string? Service, bool On)> WindowsServiceRulePlan(bool windowsUpdate, bool account)
+    {
+        foreach (var s in AlwaysWebServices) yield return (WebServiceRuleName(s), s, true);
+        foreach (var s in AccountServices) yield return (WebServiceRuleName(s), s, account);
+        foreach (var s in LegacyUpdateServices) yield return (WebServiceRuleName(s), s, false);
+        yield return (WindowsUpdateRuleName, null, windowsUpdate);
+    }
+
+    private static bool RuleExists(string name)
+    {
+        try
+        {
+            dynamic? policy = GetFwPolicy();
+            return policy != null && policy.Rules.Item(name) != null;
+        }
+        catch { return false; } // Item throws for a missing rule
     }
 
     /// <summary>Outbound allow for remote ports from svchost, limited to one Windows service unless service is null.</summary>

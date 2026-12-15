@@ -107,6 +107,16 @@ public class PolicyRecoveryTests
     }
 
     [Fact]
+    public void TheRecoveryScriptGivesBackTheUsersProfilesAndWindowsNotice()
+    {
+        var script = PolicyRecovery.BuildRecoveryScript();
+        Assert.Contains("original-profiles.json'", script);
+        Assert.Contains("-NotifyOnListen (Flag (-not $v.Item3))", script);
+        Assert.Contains("Remove-Item $profiles -Force", script); // else the next enable keeps the stale file
+        Assert.True(script.IndexOf("Set-NetFirewallProfile", StringComparison.Ordinal) > script.IndexOf("netsh.exe\" advfirewall", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void TheRecoveryScriptRestoresTheAuditPolicyOnlyWhenGimboWallChangedIt()
     {
         var script = PolicyRecovery.BuildRecoveryScript();

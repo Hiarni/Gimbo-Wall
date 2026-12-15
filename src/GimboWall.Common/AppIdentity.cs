@@ -129,7 +129,8 @@ public static class AppIdentity
     private static (bool Signed, string? Publisher) GetSignature(string path)
     {
         if (!File.Exists(path)) return (false, null);
-        if (TryGetChangeKey(path) is { } key && Signatures.TryGetValue(path, out var cached) && cached.Key == key)
+        // Without a change journal (FAT/exFAT sticks) size and time can be faked back: then the signer is always read again.
+        if (TryGetChangeKey(path) is { Usn: not 0 } key && Signatures.TryGetValue(path, out var cached) && cached.Key == key)
         {
             return (cached.Signed, cached.Publisher);
         }

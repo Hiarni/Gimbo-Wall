@@ -24,6 +24,12 @@ public class ConnectionAttributionTests
     }
 
     [Fact]
+    public void AProgramOnANetworkShareGetsItsUncPath()
+    {
+        Assert.Equal(@"\\nas\tools\app.exe", WfpBlockWatcher.MapDevicePath(@"\device\mup\nas\tools\app.exe", Volumes));
+    }
+
+    [Fact]
     public void AnUnknownVolumeIsNotGuessed()
     {
         Assert.Null(WfpBlockWatcher.MapDevicePath(@"\Device\HarddiskVolume3\Apps\a.exe", Volumes));

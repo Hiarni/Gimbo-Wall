@@ -15,7 +15,7 @@ public class DataFolderSecurityTests : IDisposable
     }
 
     [Fact]
-    public void TheFolderBelongsToAdministratorsAndUsersCanOnlyRead()
+    public void TheFolderBelongsToAdministratorsAndUsersCannotOpenIt()
     {
         Directory.CreateDirectory(Path.Combine(_dir, "backups"));
         var file = Path.Combine(_dir, "rules.json");
@@ -33,11 +33,9 @@ public class DataFolderSecurityTests : IDisposable
         var rootSec = new DirectoryInfo(_dir).GetAccessControl();
         Assert.Equal(admins, rootSec.GetOwner(typeof(SecurityIdentifier)));
         Assert.True(rootSec.AreAccessRulesProtected);
+        // Read access would be enough to open a file exclusively and lock Gimbo Wall out of it.
         foreach (FileSystemAccessRule rule in rootSec.GetAccessRules(true, true, typeof(SecurityIdentifier)))
-        {
-            if (rule.IdentityReference.Equals(users))
-                Assert.Equal(0, (int)(rule.FileSystemRights & (FileSystemRights.WriteData | FileSystemRights.AppendData | FileSystemRights.Delete)));
-        }
+            Assert.NotEqual(users, rule.IdentityReference);
 
         var fileSec = new FileInfo(file).GetAccessControl();
         Assert.Equal(admins, fileSec.GetOwner(typeof(SecurityIdentifier)));

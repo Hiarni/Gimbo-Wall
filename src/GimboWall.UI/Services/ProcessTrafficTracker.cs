@@ -131,12 +131,12 @@ public sealed class ProcessTrafficTracker : IDisposable
         {
             if (isBlocked)
             {
-                state.LastBlockedEndpoint = $"{remoteAddress}:{remotePort}";
+                state.LastBlockedEndpoint = GimboWall.Common.NetworkEndpoint.Join(remoteAddress, remotePort);
                 state.LastBlockedUtc = DateTime.UtcNow;
             }
             else
             {
-                state.LastEndpoint = $"{remoteAddress}:{remotePort}";
+                state.LastEndpoint = GimboWall.Common.NetworkEndpoint.Join(remoteAddress, remotePort);
                 state.LastActivityUtc = DateTime.UtcNow;
             }
         }
@@ -467,13 +467,13 @@ public sealed class ProcessTrafficTracker : IDisposable
 
                 if (!activeByPath.TryGetValue(path, out var current))
                 {
-                    activeByPath[path] = (1, $"{conn.Remote}:{conn.Port}");
+                    activeByPath[path] = (1, GimboWall.Common.NetworkEndpoint.Join(conn.Remote, conn.Port));
                 }
                 else
                 {
                     activeByPath[path] = (
                         current.Established + 1,
-                        current.Endpoint ?? $"{conn.Remote}:{conn.Port}");
+                        current.Endpoint ?? GimboWall.Common.NetworkEndpoint.Join(conn.Remote, conn.Port));
                 }
             }
 

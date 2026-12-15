@@ -10,7 +10,8 @@ namespace GimboWall.Common.IO;
 /// Locks down %ProgramData%\GimboWall. The folder inherits the ProgramData defaults, where
 /// every user may create files and whoever creates the folder first owns it. It holds the
 /// recovery script that runs as SYSTEM and all rules and settings, so only SYSTEM and
-/// administrators may change it; users keep read access.
+/// administrators may open it: with read access a program could open a file exclusively and
+/// lock Gimbo Wall out of its own rules and settings.
 /// </summary>
 public static class DataFolderSecurity
 {
@@ -19,7 +20,6 @@ public static class DataFolderSecurity
 
     private static readonly SecurityIdentifier Administrators = new(WellKnownSidType.BuiltinAdministratorsSid, null);
     private static readonly SecurityIdentifier LocalSystem = new(WellKnownSidType.LocalSystemSid, null);
-    private static readonly SecurityIdentifier Users = new(WellKnownSidType.BuiltinUsersSid, null);
 
     /// <summary>
     /// Changes nothing without administrator rights. Never throws. False when the folder is a link
@@ -49,7 +49,6 @@ public static class DataFolderSecurity
             const InheritanceFlags inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
             dacl.AddAccessRule(new FileSystemAccessRule(LocalSystem, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
             dacl.AddAccessRule(new FileSystemAccessRule(Administrators, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
-            dacl.AddAccessRule(new FileSystemAccessRule(Users, FileSystemRights.ReadAndExecute, inherit, PropagationFlags.None, AccessControlType.Allow));
 
             var info = new DirectoryInfo(root);
             // A planted junction would redirect the changes below to its target.

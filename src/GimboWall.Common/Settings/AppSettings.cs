@@ -248,8 +248,9 @@ public sealed class AppSettings
         NotificationPosition = restored.NotificationPosition;
         NotificationMonitor = restored.NotificationMonitor;
         AutoCheckForUpdates = restored.AutoCheckForUpdates;
-        AllowWindowsUpdate = restored.AllowWindowsUpdate;
-        AllowMicrosoftAccount = restored.AllowMicrosoftAccount;
+        // A backup may close these openings, never open them: one from before 2.1.3 reads as "on".
+        if (!restored.AllowWindowsUpdate) AllowWindowsUpdate = false;
+        if (!restored.AllowMicrosoftAccount) AllowMicrosoftAccount = false;
         // Like FirewallEnabled: a backup may switch autostart on, never off (protection would be gone after the next logon).
         if (restored.RunAtStartup) RunAtStartup = true;
         StartMinimized = restored.StartMinimized;

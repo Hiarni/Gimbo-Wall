@@ -6,6 +6,32 @@
 
 # Changelog
 
+## 2.1.5
+
+- Eighth security review, all findings fixed: programs without admin rights can no longer open the data folder and so can no longer delete rules through it
+- The note on “Windows Update” now says openly that any program can send and receive data through it
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-11.svg" alt="11 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | A restore can only switch Windows Update and Microsoft account off, never on, and the allowances follow at once |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Switching twice in quick succession no longer leaves the Windows Update allowance open while the switch shows “off” |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | If another tool deletes the Windows Update allowance, the self-check puts it back within 5 minutes |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | A program copying itself under thousands of new names can no longer flood the Windows Firewall with rules; open prompts are cleaned up at the next enable |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Programs on network shares are now asked about and logged instead of blocked silently |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | An allow for a signed program on a USB stick or memory card no longer covers a forged copy of the same size |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | IPv6 addresses in the rule list show their country and flag again |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | After a crash the recovery task also restores Windows’ blocked-features notice and the firewall profiles |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | If Windows refuses the autostart task you get a message; if it goes missing later, Gimbo Wall creates it again at start |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The widget no longer crashes Gimbo Wall when it is closed with Alt+F4 and opened again |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Switching Windows Update from the tray no longer wipes a backup folder typed but not yet applied |
+
+</details>
+
 ## 2.1.4
 
 - Windows Update now really downloads: Windows Update and BITS connect in the name of the signed-in user, so the 2.1.3 allowance never matched. The switch now lets all Windows services reach the web (ports 80 and 443)

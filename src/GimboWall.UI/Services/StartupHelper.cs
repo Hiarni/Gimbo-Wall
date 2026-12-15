@@ -50,10 +50,10 @@ public static class StartupHelper
         IsAnotherInstance(ownPath, ownPid, processes) || (mutexHeldByOther && processes.Any(p => p.Pid != ownPid));
 
     /// <summary>
-    /// Returns false when no task was created because the app lies in a folder that
-    /// programs without administrator rights may write to.
+    /// Null when it worked, else the text key of the problem: "UnsafeStartupLocation" when the app lies in a folder
+    /// programs without administrator rights may write to, "StartupTaskFailed" when Windows refused the task.
     /// </summary>
-    public static bool SetStartupEnabled(bool enable, bool startMinimized = true)
+    public static string? SetStartupEnabled(bool enable, bool startMinimized = true)
     {
         try
         {
@@ -62,17 +62,18 @@ public static class StartupHelper
                 var exePath = ResolveStartupExecutable();
                 if (!string.IsNullOrEmpty(exePath) && File.Exists(exePath))
                 {
+                    if (!SecureLocation.IsSecure(exePath)) return "UnsafeStartupLocation";
                     // Elevated apps require a Scheduled Task with HIGHEST runlevel to start at logon without UAC prompts
-                    return CreateScheduledTask(exePath, startMinimized);
+                    return CreateScheduledTask(exePath, startMinimized) ? null : "StartupTaskFailed";
                 }
             }
             else
             {
                 ScheduledTask.Delete(TaskName);
             }
+            return null;
         }
-        catch { }
-        return true;
+        catch { return enable ? "StartupTaskFailed" : null; }
     }
 
     /// <summary>
@@ -95,8 +96,7 @@ public static class StartupHelper
     {
         try
         {
-            if (!IsStartupEnabled()) return;
-
+            // The caller checks the setting too: a task that is missing although autostart is on is created again.
             var exePath = ResolveStartupExecutable();
             if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath)) return;
 
@@ -182,12 +182,11 @@ public static class StartupHelper
         return null;
     }
 
-    /// <summary>Returns false when the location of <paramref name="exePath"/> is not safe.</summary>
+    /// <summary>False when the location of <paramref name="exePath"/> is not safe or Windows refused the task.</summary>
     private static bool CreateScheduledTask(string exePath, bool startMinimized = true)
     {
         if (!SecureLocation.IsSecure(exePath)) return false;
-        ScheduledTask.Register(TaskName, BuildTaskXml(exePath, startMinimized), asSystem: false);
-        return true;
+        return ScheduledTask.Register(TaskName, BuildTaskXml(exePath, startMinimized), asSystem: false);
     }
 
     /// <summary>Program the existing logon task starts, or null when there is none or it cannot be read.</summary>

@@ -73,6 +73,23 @@ public class FirewallRuleCleanupTests
         Assert.Contains(" protocol=TCP remoteport=80,443 ", update);
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    public void TheSwitchesDecideWhichWindowsServiceRulesExist(bool windowsUpdate, bool account)
+    {
+        var plan = RealFirewall.WindowsServiceRulePlan(windowsUpdate, account).ToList();
+        var on = plan.ToDictionary(p => p.Name, p => p.On);
+        Assert.Equal(windowsUpdate, on[RealFirewall.WindowsUpdateRuleName]);
+        Assert.Equal(account, on[RealFirewall.WebServiceRuleName("wlidsvc")]);
+        Assert.True(on[RealFirewall.WebServiceRuleName("CryptSvc")]);
+        // The service-bound update rules of 2.1.3 never matched (Windows Update connects as the user) and always go.
+        Assert.False(on[RealFirewall.WebServiceRuleName("BITS")]);
+        Assert.False(on[RealFirewall.WebServiceRuleName("wuauserv")]);
+        Assert.Null(plan.Single(p => p.Name == RealFirewall.WindowsUpdateRuleName).Service);
+    }
+
     [Fact]
     public void TheNetshFallbackBindsTheCoreRuleToTheWindowsService()
     {

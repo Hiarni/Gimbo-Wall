@@ -65,4 +65,13 @@ public class NetworkEndpointTests
     {
         Assert.Null(NetworkEndpoint.ExtractAddress(endpoint));
     }
+
+    [Theory]
+    [InlineData("2606:4700::6810:84e5", "[2606:4700::6810:84e5]:443")]
+    [InlineData("1.2.3.4", "1.2.3.4:443")]
+    public void AJoinedEndpointReadsBackToItsAddress(string address, string joined)
+    {
+        Assert.Equal(joined, NetworkEndpoint.Join(address, 443));
+        Assert.Equal(address, NetworkEndpoint.ExtractAddress(joined));
+    }
 }

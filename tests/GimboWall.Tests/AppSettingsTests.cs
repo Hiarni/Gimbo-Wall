@@ -125,4 +125,18 @@ public class AppSettingsTests
         Assert.Equal(0, live.PopupAutoBlockSeconds);
         Assert.Equal(15, live.PromptReminderMinutes);
     }
+
+    [Fact]
+    public void ARestoreMayCloseTheWindowsServiceOpeningsButNeverOpenThem()
+    {
+        var off = new AppSettings { AllowWindowsUpdate = false, AllowMicrosoftAccount = false };
+        off.ApplyRestoredPreferences(JsonSerializer.Deserialize<AppSettings>("{}")!); // a backup from before 2.1.3
+        Assert.False(off.AllowWindowsUpdate);
+        Assert.False(off.AllowMicrosoftAccount);
+
+        var on = new AppSettings();
+        on.ApplyRestoredPreferences(new AppSettings { AllowWindowsUpdate = false, AllowMicrosoftAccount = false });
+        Assert.False(on.AllowWindowsUpdate);
+        Assert.False(on.AllowMicrosoftAccount);
+    }
 }

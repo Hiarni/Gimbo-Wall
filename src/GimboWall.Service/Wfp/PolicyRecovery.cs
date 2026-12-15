@@ -135,6 +135,17 @@ public static class PolicyRecovery
             "    & \"$env:SystemRoot\\System32\\auditpol.exe\" /set /subcategory:\"{0CCE9226-69AE-11D9-BED3-505054503030}\" /failure:disable | Out-Null",
             "    Remove-Item $auditMarker -Force",
             "}",
+            // Gimbo Wall switched the profiles on and Windows' own "blocked some features" notice off: the user's state comes back.
+            // Without that, the next enable would capture Gimbo Wall's own settings as the user's.
+            $"$profiles = '{RealFirewall.OriginalProfilesPath}'",
+            "function Flag($on) { if ($on) { 'True' } else { 'False' } }",
+            "if (Test-Path $profiles) {",
+            "    $saved = Get-Content $profiles -Raw | ConvertFrom-Json",
+            "    foreach ($p in @(@('1', 'Domain'), @('2', 'Private'), @('4', 'Public'))) {",
+            "        $v = $saved.($p[0]); if ($v) { Set-NetFirewallProfile -Name $p[1] -Enabled (Flag $v.Item2) -NotifyOnListen (Flag (-not $v.Item3)) }",
+            "    }",
+            "    Remove-Item $profiles -Force",
+            "} else { Set-NetFirewallProfile -All -NotifyOnListen True }",
             "exit 0",
         });
     }

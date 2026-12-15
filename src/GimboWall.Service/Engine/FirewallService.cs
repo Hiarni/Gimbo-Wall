@@ -362,6 +362,8 @@ public sealed class FirewallService : IDisposable
         if (stateChanged) OnProtectionStateChanged?.Invoke();
         if (!watchRules) return;
 
+        // A Windows Update switch showing "on" while a cleanup tool deleted its rule would keep updates cut.
+        RealFirewall.ApplyWindowsServiceRules(missingOnly: true);
         foreach (var rule in ForeignRuleWatch.CheckForNew())
             OnSelfCheckNotice?.Invoke(new AppNotification { Kind = AppNotificationKind.ForeignRule, AppPath = rule.AppPath, AppName = rule.Name });
     }
@@ -430,12 +432,15 @@ public sealed class FirewallService : IDisposable
         return verdict == Verdict.Block ? LogDecision.Mode : LogDecision.Unknown;
     }
 
+    private const int MaxHeldApps = 200;
+
     public void HoldPending(ConnectionEvent ev)
     {
         if (!IsEnabled) return;
         var key = SafeKey(ev.AppPath);
         bool first;
-        lock (_pendingLock) first = _pendingHolds.Add(key);
+        int held;
+        lock (_pendingLock) { first = _pendingHolds.Add(key); held = _pendingHolds.Count; }
         // Decided while this event was on its way: a hold now would lay block rules over the fresh allow.
         // Any instance on an allow-once counts too: the block rule of a hold would cut it as well.
         if (first && (Store.TryGet(ev.AppPath, out _) || TryGetSession(ev.AppPath, ev.ProcessId, out _) || HasAllowOnceFor(ev.AppPath)))
@@ -445,7 +450,12 @@ public sealed class FirewallService : IDisposable
         }
         try
         {
-            if (first) Wfp.HoldApp(ev.AppPath, PidIfSameProgram(ev.AppPath, ev.ProcessId));
+            // Past the cap the default-deny still blocks the program: one copying itself under new names cannot flood the firewall.
+            if (first && held <= MaxHeldApps)
+            {
+                Wfp.HoldApp(ev.AppPath, PidIfSameProgram(ev.AppPath, ev.ProcessId));
+                RememberOnceAllow(ev.AppPath); // like a one-time allow: the next enable removes the hold if it is still undecided
+            }
         }
         catch
         {

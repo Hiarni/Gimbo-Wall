@@ -775,6 +775,7 @@ public partial class MainWindow : Window
             Strings.Current = App.Settings.Language;
             ThemeManager.Apply(App.Settings.Theme);
             StartupHelper.SetStartupEnabled(App.Settings.RunAtStartup, App.Settings.StartMinimized);
+            SetWindowsServiceAccess(); // the restored switches need their firewall rules
             AllowedExpander.IsExpanded = App.Settings.AllowedRulesExpanded;
             BlockedExpander.IsExpanded = App.Settings.BlockedRulesExpanded;
             UpdateExpanderRowHeights();
@@ -2794,10 +2795,6 @@ public partial class MainWindow : Window
         return (isMasterOn, serviceMode);
     }
 
-    /// <summary>
-    /// Shows or hides the floating traffic widget and keeps the setting in sync so it comes
-    /// back on the next start when it was left open.
-    /// </summary>
     /// <summary>Web access for Windows Update or the Microsoft account services; home page, tray and settings all switch it here.</summary>
     public void SetWindowsServiceAccess(bool? windowsUpdate = null, bool? account = null)
     {
@@ -2805,9 +2802,10 @@ public partial class MainWindow : Window
         if (account is { } acc) App.Settings.AllowMicrosoftAccount = acc;
         App.Settings.Save();
         UpdateWinUpdateToggle();
-        if (SettingsTabContent.IsVisible) SettingsTabContent.LoadCurrentSettings();
-        var (w, a) = (App.Settings.AllowWindowsUpdate, App.Settings.AllowMicrosoftAccount);
-        _ = Task.Run(() => GimboWall.Service.Wfp.RealFirewall.ApplyWindowsServiceRules(w, a));
+        // Only the two switches: reloading the whole page would drop a folder path typed but not yet applied.
+        SettingsTabContent.WinUpdateSettingToggle.IsChecked = App.Settings.AllowWindowsUpdate;
+        SettingsTabContent.MsAccountToggle.IsChecked = App.Settings.AllowMicrosoftAccount;
+        _ = Task.Run(() => GimboWall.Service.Wfp.RealFirewall.ApplyWindowsServiceRules());
     }
 
     private void UpdateWinUpdateToggle()
@@ -2827,6 +2825,10 @@ public partial class MainWindow : Window
     private void WinUpdatePill_Click(object sender, MouseButtonEventArgs e)
         => SetWindowsServiceAccess(windowsUpdate: !App.Settings.AllowWindowsUpdate);
 
+    /// <summary>
+    /// Shows or hides the floating traffic widget and keeps the setting in sync so it comes
+    /// back on the next start when it was left open.
+    /// </summary>
     public void SetTrafficWidgetVisible(bool visible)
     {
         bool boundsUpdated = false;
@@ -2835,6 +2837,8 @@ public partial class MainWindow : Window
             if (_trafficWidget == null)
             {
                 _trafficWidget = new Dialogs.FloatingTrafficWidget();
+                // Alt+F4 really closes it; a closed window cannot be shown again.
+                _trafficWidget.Closed += (_, _) => { _trafficWidget = null; UpdateWidgetButtonState(false); };
                 _trafficWidget.CloseRequested += () => SetTrafficWidgetVisible(false);
                 _trafficWidget.AlwaysOnTopChanged += onTop =>
                 {

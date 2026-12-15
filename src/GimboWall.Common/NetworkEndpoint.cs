@@ -51,6 +51,9 @@ public static class NetworkEndpoint
         return hasHost ? $"{address} · {pid}" : pid;
     }
 
+    /// <summary>"address:port", an IPv6 address in brackets so <see cref="ExtractAddress"/> reads it back.</summary>
+    public static string Join(string address, int port) => address.Contains(':') ? $"[{address}]:{port}" : $"{address}:{port}";
+
     public static string? ExtractAddress(string? endpoint)
     {
         if (string.IsNullOrWhiteSpace(endpoint)) return null;

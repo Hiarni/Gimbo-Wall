@@ -6,6 +6,32 @@
 
 # Änderungen
 
+## 2.1.5
+
+- Achte Sicherheitsprüfung, alle Funde sind behoben: Programme ohne Adminrechte können den Datenordner nicht mehr öffnen und darüber keine Regeln mehr löschen
+- Der Hinweis bei „Windows Update“ sagt jetzt offen, dass darüber jedes Programm Daten senden und empfangen kann
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-11.svg" alt="11 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Eine Wiederherstellung kann Windows Update und Microsoft-Konto nur noch ausschalten, nie einschalten, und die Freigaben folgen sofort |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Zweimal schnell umschalten lässt die Windows-Update-Freigabe nicht mehr offen, während der Schalter „aus“ zeigt |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Löscht ein anderes Werkzeug die Windows-Update-Freigabe, setzt der Selbstcheck sie nach spätestens 5 Minuten neu |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Ein Programm, das sich tausendfach unter neuem Namen kopiert, kann die Windows-Firewall nicht mehr mit Regeln füllen; offene Abfragen räumt das nächste Einschalten auf |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Programme von Netzlaufwerken werden jetzt abgefragt und protokolliert statt still gesperrt |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Eine Freigabe für ein signiertes Programm auf USB-Stick oder Speicherkarte gilt nicht mehr für eine gefälschte Kopie gleicher Größe |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | IPv6-Adressen in der Regelliste zeigen wieder Land und Flagge |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Nach einem Absturz stellt die Notfall-Aufgabe auch die Windows-Meldung zu blockierten Features und die Firewall-Profile wieder her |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Kann Windows die Autostart-Aufgabe nicht anlegen, gibt es eine Meldung; fehlt sie später, legt Gimbo Wall sie beim Start neu an |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Das Widget lässt Gimbo Wall nicht mehr abstürzen, wenn es mit Alt+F4 geschlossen und wieder geöffnet wird |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Umschalten von Windows Update im Infobereich löscht keinen eingetippten, noch nicht übernommenen Sicherungsordner mehr |
+
+</details>
+
 ## 2.1.4
 
 - Windows Update lädt jetzt wirklich: Windows Update und BITS verbinden sich im Namen des angemeldeten Benutzers, darum griff die Freigabe aus 2.1.3 nie. Der Schalter erlaubt jetzt allen Windows-Diensten Webverbindungen (Port 80 und 443)

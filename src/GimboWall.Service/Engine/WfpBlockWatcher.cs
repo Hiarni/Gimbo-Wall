@@ -365,6 +365,9 @@ public sealed class WfpBlockWatcher : IDisposable
     /// </summary>
     internal static string? MapDevicePath(string path, IReadOnlyDictionary<string, string> deviceMap)
     {
+        // A program started from a network share: no drive letter maps to the redirector.
+        const string mup = @"\Device\Mup\";
+        if (path.StartsWith(mup, StringComparison.OrdinalIgnoreCase) && path.Length > mup.Length) return @"\\" + path[mup.Length..];
         foreach (var (devicePrefix, driveLetter) in deviceMap)
         {
             var prefix = devicePrefix.TrimEnd('\\') + "\\";

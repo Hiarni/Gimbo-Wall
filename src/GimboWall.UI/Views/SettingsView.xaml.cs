@@ -726,11 +726,11 @@ public partial class SettingsView : UserControl
     {
         if (_loading) return;
         var enabled = StartupToggle.IsChecked == true;
-        if (!StartupHelper.SetStartupEnabled(enabled, _s.StartMinimized))
+        if (StartupHelper.SetStartupEnabled(enabled, _s.StartMinimized) is { } problem)
         {
             enabled = false;
             StartupToggle.IsChecked = false;
-            ConfirmDialog.Show(Window.GetWindow(this), Strings.T("UnsafeStartupLocationTitle"), Strings.T("UnsafeStartupLocation"), Strings.T("Ok"), null, ConfirmIconType.Warning);
+            ConfirmDialog.Show(Window.GetWindow(this), Strings.T("UnsafeStartupLocationTitle"), Strings.T(problem), Strings.T("Ok"), null, ConfirmIconType.Warning);
         }
         _s.RunAtStartup = enabled;
         _s.Save();
