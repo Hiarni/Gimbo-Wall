@@ -6,6 +6,10 @@
 
 # Änderungen
 
+## 2.1.10
+
+- Der Changelog in den Einstellungen zeigt nur noch die aktuelle Version, alle früheren liegen zugeklappt unter „Frühere Versionen“
+
 ## 2.1.9
 
 - Nach dem Ausschalten oder Beenden greift der Schutz beim nächsten Einschalten deutlich schneller: Gimbo Wall löscht keine Regeln mehr, die es gar nicht gibt (jeder dieser Aufrufe kostete rund 20 ms, pro Programm bisher sechs statt zwei)

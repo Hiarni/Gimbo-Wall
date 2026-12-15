@@ -830,26 +830,65 @@ public partial class SettingsView : UserControl
         UpdateAvailableNotes.Visibility = notes.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>Installed version open, earlier versions folded; each shows its main points and fixes.</summary>
+    /// <summary>Only the installed version shows, folded; earlier versions sit folded under one header, each with its main points and fixes.</summary>
     private void BuildChangelog()
     {
         ChangelogPanel.Children.Clear();
         var entries = ChangelogNotes.Load(Strings.Current);
         const int shownEarlier = 5; // a long list: older versions only on request, as in Gimbo Air
+        var earlier = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(20, 0, 0, 0) };
         var older = new StackPanel { Visibility = Visibility.Collapsed };
+
+        // A header with an arrow that folds target in and out.
+        Button Toggle(UIElement target, string text, string teaserText, double fontSize)
+        {
+            var arrow = new System.Windows.Shapes.Path
+            {
+                Width = 10, Height = 10, Margin = new Thickness(2, 0, 10, 0), Stretch = Stretch.Uniform, StrokeThickness = 1.6,
+                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
+                VerticalAlignment = VerticalAlignment.Center
+            }.WithResource(System.Windows.Shapes.Shape.StrokeProperty, "SubTextBrush");
+            var title = new TextBlock
+            {
+                Text = text, FontSize = fontSize, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center
+            }.WithResource(TextBlock.ForegroundProperty, "TextBrush");
+            var teaser = new TextBlock
+            {
+                Text = teaserText, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
+            }.WithResource(TextBlock.ForegroundProperty, "SubTextBrush");
+            var head = new DockPanel();
+            DockPanel.SetDock(arrow, Dock.Left);
+            DockPanel.SetDock(title, Dock.Left);
+            head.Children.Add(arrow);
+            head.Children.Add(title);
+            head.Children.Add(teaser);
+            void SetArrow() => arrow.Data = Geometry.Parse(target.Visibility == Visibility.Visible ? "M 1 3 L 5 7 L 9 3" : "M 3 1 L 7 5 L 3 9");
+            SetArrow();
+
+            var button = new Button { Content = head, Style = (Style)FindResource("ChangelogHeaderButton") };
+            System.Windows.Automation.AutomationProperties.SetName(button, text);
+            button.Click += (_, _) =>
+            {
+                target.Visibility = target.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+                SetArrow();
+            };
+            return button;
+        }
+
         for (int i = 0; i < entries.Count; i++)
         {
             var entry = entries[i];
             bool current = i == 0;
-            var panel = i <= shownEarlier ? ChangelogPanel : older;
+            var panel = current ? ChangelogPanel : i <= shownEarlier ? earlier : older;
             if (i == 1)
-                ChangelogPanel.Children.Add(new TextBlock
-                {
-                    Text = Strings.T("ChangelogEarlier"), FontSize = 12, FontWeight = FontWeights.SemiBold,
-                    Margin = new Thickness(6, 12, 0, 4)
-                }.WithResource(TextBlock.ForegroundProperty, "SubTextBrush"));
+            {
+                var group = Toggle(earlier, Strings.T("ChangelogEarlier"), "  ·  " + (entries.Count - 1), 13.5);
+                group.Margin = new Thickness(0, 8, 0, 0);
+                ChangelogPanel.Children.Add(group);
+                ChangelogPanel.Children.Add(earlier);
+            }
 
-            var body = new StackPanel { Margin = new Thickness(26, 2, 0, current ? 0 : 8) };
+            var body = new StackPanel { Margin = new Thickness(26, 2, 0, current ? 0 : 8), Visibility = Visibility.Collapsed };
             foreach (var point in entry.Points)
                 body.Children.Add(new TextBlock
                 {
@@ -868,41 +907,11 @@ public partial class SettingsView : UserControl
                         Text = "•  " + fix, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 1)
                     }.WithResource(TextBlock.ForegroundProperty, "SubTextBrush"));
             }
-            body.Visibility = Visibility.Collapsed;
 
-            var arrow = new System.Windows.Shapes.Path
-            {
-                Width = 10, Height = 10, Margin = new Thickness(2, 0, 10, 0), Stretch = Stretch.Uniform, StrokeThickness = 1.6,
-                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
-                VerticalAlignment = VerticalAlignment.Center
-            }.WithResource(System.Windows.Shapes.Shape.StrokeProperty, "SubTextBrush");
-            var title = new TextBlock
-            {
-                Text = current ? Strings.T("ChangelogCurrent", entry.Version) : entry.Version,
-                FontSize = 13.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center
-            }.WithResource(TextBlock.ForegroundProperty, "TextBrush");
-            var teaser = new TextBlock
-            {
-                Text = current || entry.Points.Length == 0 ? "" : "  ·  " + entry.Points[0],
-                FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
-            }.WithResource(TextBlock.ForegroundProperty, "SubTextBrush");
-            var head = new DockPanel();
-            DockPanel.SetDock(arrow, Dock.Left);
-            DockPanel.SetDock(title, Dock.Left);
-            head.Children.Add(arrow);
-            head.Children.Add(title);
-            head.Children.Add(teaser);
-            void SetArrow() => arrow.Data = Geometry.Parse(body.Visibility == Visibility.Visible ? "M 1 3 L 5 7 L 9 3" : "M 3 1 L 7 5 L 3 9");
-            SetArrow();
-
-            var button = new Button { Content = head, Style = (Style)FindResource("ChangelogHeaderButton") };
-            System.Windows.Automation.AutomationProperties.SetName(button, title.Text);
-            button.Click += (_, _) =>
-            {
-                body.Visibility = body.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-                SetArrow();
-            };
-            panel.Children.Add(button);
+            panel.Children.Add(Toggle(body,
+                current ? Strings.T("ChangelogCurrent", entry.Version) : entry.Version,
+                current || entry.Points.Length == 0 ? "" : "  ·  " + entry.Points[0],
+                current ? 13.5 : 13));
             panel.Children.Add(body);
         }
         if (older.Children.Count == 0) return;
@@ -918,8 +927,8 @@ public partial class SettingsView : UserControl
             older.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             label.Text = open ? Strings.T("ChangelogShowLess") : More();
         };
-        ChangelogPanel.Children.Add(older);
-        ChangelogPanel.Children.Add(more);
+        earlier.Children.Add(older);
+        earlier.Children.Add(more);
     }
 
     private void WinServiceToggle_Click(object sender, RoutedEventArgs e)

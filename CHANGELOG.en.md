@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 2.1.10
+
+- The changelog in the settings shows only the current version, all earlier ones sit folded under “Earlier versions”
+
 ## 2.1.9
 
 - After switching off or quitting, protection takes hold much faster the next time: Gimbo Wall no longer removes rules that do not exist (each of those calls cost about 20 ms, six per program instead of two)
