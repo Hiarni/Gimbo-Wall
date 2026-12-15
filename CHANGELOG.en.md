@@ -6,6 +6,11 @@
 
 # Changelog
 
+## 2.1.3
+
+- Windows Update works again while Gimbo Wall protects. A new switch for it sits on the home page, in the tray menu and in the settings (group “Windows services”)
+- Windows certificate checks and internet detection are always allowed, Microsoft account and app notifications by switch. Each of these allowances only applies to its own Windows service
+
 ## 2.1.2
 
 - While Gimbo Wall protects, Windows no longer shows its own “Windows Defender Firewall has blocked some features of this app” dialog; afterwards it is back as before

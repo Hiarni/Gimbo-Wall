@@ -39,6 +39,10 @@ public sealed class AppSettings
     public PopupPosition NotificationPosition { get; set; } = PopupPosition.BottomRight;
     public int NotificationMonitor { get; set; } = -1; // -1 = Active monitor under cursor
     public bool AutoCheckForUpdates { get; set; } = true;
+    /// <summary>Windows Update, Store and BITS may reach the web while protection is on.</summary>
+    public bool AllowWindowsUpdate { get; set; } = true;
+    /// <summary>Microsoft account sign-in and app notifications may reach the web while protection is on.</summary>
+    public bool AllowMicrosoftAccount { get; set; } = true;
     public string? SkippedUpdateVersion { get; set; }
     public bool RunAtStartup { get; set; } = true;
     public bool StartMinimized { get; set; } = true;
@@ -244,6 +248,8 @@ public sealed class AppSettings
         NotificationPosition = restored.NotificationPosition;
         NotificationMonitor = restored.NotificationMonitor;
         AutoCheckForUpdates = restored.AutoCheckForUpdates;
+        AllowWindowsUpdate = restored.AllowWindowsUpdate;
+        AllowMicrosoftAccount = restored.AllowMicrosoftAccount;
         // Like FirewallEnabled: a backup may switch autostart on, never off (protection would be gone after the next logon).
         if (restored.RunAtStartup) RunAtStartup = true;
         StartMinimized = restored.StartMinimized;

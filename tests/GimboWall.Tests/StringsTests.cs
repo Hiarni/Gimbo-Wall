@@ -101,7 +101,8 @@ public class StringsTests
             "Sound_kalimba",
             "Sound_sonar",
             "RuleDetails",
-            "RuleVersion"
+            "RuleVersion",
+            "WindowsUpdate"
         };
 
         var previous = Strings.Current;

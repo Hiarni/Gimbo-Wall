@@ -620,11 +620,13 @@ public static class RealFirewall
             // Bound to the Windows services, so other programs cannot use DNS or NTP to
             // get data past the firewall. The names stay, so an update replaces the
             // earlier rules that were open to every program.
-            AddFwServicePortRule("GimboWall-Allow-Core-DNS-UDP", 53, isUdp: true, "Dnscache");
-            AddFwServicePortRule("GimboWall-Allow-Core-DNS-TCP", 53, isUdp: false, "Dnscache");
-            AddFwServicePortRule("GimboWall-Allow-Core-DHCP-Out", 67, isUdp: true, "Dhcp");
-            AddFwServicePortRule("GimboWall-Allow-Core-DHCPv6-Out", 547, isUdp: true, "Dhcp");
-            AddFwServicePortRule("GimboWall-Allow-Core-NTP-Out", 123, isUdp: true, "W32Time");
+            AddFwServicePortRule("GimboWall-Allow-Core-DNS-UDP", "53", isUdp: true, "Dnscache");
+            AddFwServicePortRule("GimboWall-Allow-Core-DNS-TCP", "53", isUdp: false, "Dnscache");
+            AddFwServicePortRule("GimboWall-Allow-Core-DHCP-Out", "67", isUdp: true, "Dhcp");
+            AddFwServicePortRule("GimboWall-Allow-Core-DHCPv6-Out", "547", isUdp: true, "Dhcp");
+            AddFwServicePortRule("GimboWall-Allow-Core-NTP-Out", "123", isUdp: true, "W32Time");
+            var settings = GimboWall.Common.Settings.AppSettings.Load();
+            ApplyWindowsServiceRules(settings.AllowWindowsUpdate, settings.AllowMicrosoftAccount);
 
             // Clean up legacy rule names if any exist
             RemoveRule("GimboWall-Allow-Core-Loopback-Out");
@@ -1119,24 +1121,47 @@ public static class RealFirewall
 
     private static string SvchostPath => Path.Combine(Environment.SystemDirectory, "svchost.exe");
 
-    /// <summary>Outbound allow for one remote port, limited to one Windows service in svchost.</summary>
-    private static void AddFwServicePortRule(string name, int port, bool isUdp, string service)
+    // Windows services in svchost that never prompt (one svchost rule would open them all), so each gets its own web rule.
+    internal static readonly string[] AlwaysWebServices = { "CryptSvc", "NlaSvc", "netprofm" }; // certificate checks, "internet available"
+    // BITS takes download jobs from any program, so it sits behind the switch with Windows Update.
+    internal static readonly string[] WindowsUpdateServices = { "wuauserv", "UsoSvc", "DoSvc", "BITS", "InstallService" };
+    internal static readonly string[] AccountServices = { "wlidsvc", "TokenBroker", "WpnService" };
+
+    internal static string WebServiceRuleName(string service) => $"{CoreRulePrefix}Web-{service}";
+
+    /// <summary>Web access (TCP 80/443) for the Windows services above, each rule bound to its one service.</summary>
+    public static void ApplyWindowsServiceRules(bool windowsUpdate, bool account)
+    {
+        if (!IsAdmin) return;
+        foreach (var s in AlwaysWebServices) AddFwServicePortRule(WebServiceRuleName(s), "80,443", isUdp: false, s);
+        foreach (var s in WindowsUpdateServices) SetWebRule(s, windowsUpdate);
+        foreach (var s in AccountServices) SetWebRule(s, account);
+
+        static void SetWebRule(string service, bool on)
+        {
+            if (on) AddFwServicePortRule(WebServiceRuleName(service), "80,443", isUdp: false, service);
+            else RemoveRule(WebServiceRuleName(service));
+        }
+    }
+
+    /// <summary>Outbound allow for remote ports, limited to one Windows service in svchost.</summary>
+    private static void AddFwServicePortRule(string name, string ports, bool isUdp, string service)
     {
         if (TryAddComRule(name, outbound: true, allow: true, r =>
             {
                 r.ApplicationName = SvchostPath;
                 r.serviceName = service;
                 r.Protocol = isUdp ? 17 : 6; // 17 = UDP, 6 = TCP; before the ports
-                r.RemotePorts = port.ToString();
+                r.RemotePorts = ports;
             }))
             return;
 
-        RunNetsh(ServicePortRuleNetshArgs(name, port, isUdp, service));
+        RunNetsh(ServicePortRuleNetshArgs(name, ports, isUdp, service));
     }
 
-    internal static string ServicePortRuleNetshArgs(string name, int port, bool isUdp, string service)
+    internal static string ServicePortRuleNetshArgs(string name, string ports, bool isUdp, string service)
         => $"advfirewall firewall add rule name=\"{name}\" dir=out action=allow program=\"{SvchostPath}\" service={service} " +
-           $"protocol={(isUdp ? "UDP" : "TCP")} remoteport={port} enable=yes profile=any";
+           $"protocol={(isUdp ? "UDP" : "TCP")} remoteport={ports} enable=yes profile=any";
 
     private static List<string> GetCompanionBinaries(string appPath)
     {

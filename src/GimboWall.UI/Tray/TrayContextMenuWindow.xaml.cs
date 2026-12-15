@@ -350,6 +350,9 @@ public partial class TrayContextMenuWindow : Window
         var widgetLabel = Strings.T("TrayFloatingWidget");
         WidgetText.Text = widgetLabel;
         AutomationProperties.SetName(WidgetSwitch, widgetLabel);
+        WinUpdateText.Text = Strings.T("WindowsUpdate");
+        AutomationProperties.SetName(WinUpdateSwitch, Strings.T("WindowsUpdate"));
+        WinUpdateSwitch.ToolTip = Strings.T("WinUpdateDesc");
         HelpText.Text = Strings.T("Help");
         HelpSubTitleText.Text = Strings.T("Help");
         SubHelpText.Text = Strings.T("TrayGuide");
@@ -602,6 +605,9 @@ public partial class TrayContextMenuWindow : Window
         ModeAskCheck.Visibility = modeBox.SelectedIndex == 0 ? Visibility.Visible : Visibility.Hidden;
         ModeBlockAllCheck.Visibility = modeBox.SelectedIndex == 1 ? Visibility.Visible : Visibility.Hidden;
         ModeKillswitchCheck.Visibility = modeBox.SelectedIndex == 2 ? Visibility.Visible : Visibility.Hidden;
+        bool winUpdate = App.Settings.AllowWindowsUpdate;
+        WinUpdateSwitch.IsChecked = winUpdate;
+        WinUpdateIcon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, winUpdate ? "AccentBrush" : "SubTextBrush");
         _updatingUi = false;
     }
 
@@ -645,6 +651,13 @@ public partial class TrayContextMenuWindow : Window
         if (_updatingUi) return;
         // The main toggle runs the enable/disable with its warnings and notifications, and refreshes this menu.
         _mainWindow.MasterToggle.IsChecked = MasterSwitch.IsChecked;
+    }
+
+    private void WinUpdateSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_updatingUi) return;
+        _mainWindow.SetWindowsServiceAccess(windowsUpdate: WinUpdateSwitch.IsChecked == true);
+        UpdateProtectionState();
     }
 
     private void WidgetSwitch_Changed(object sender, RoutedEventArgs e)

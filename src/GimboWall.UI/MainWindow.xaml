@@ -1258,6 +1258,11 @@
                                                           IsTabStop="False" FocusVisualStyle="{x:Null}"
                                                           SelectionChanged="ModeBox_SelectionChanged"/>
                                             </StackPanel>
+                                            <StackPanel x:Name="WinUpdateFact" Orientation="Horizontal" Margin="0,0,0,2" Background="Transparent">
+                                                <TextBlock Text=" · " Foreground="{DynamicResource SubTextBrush}" FontSize="12" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="WinUpdateLbl" Text="Windows Update" Foreground="{DynamicResource SubTextBrush}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                <CheckBox x:Name="WinUpdateToggle" Style="{StaticResource MiniToggle}" VerticalAlignment="Center" Click="WinUpdateToggle_Click"/>
+                                            </StackPanel>
                                         </WrapPanel>
 
                                         <!-- Only shown when there is something to say (starting, simulated, service, no admin rights) -->

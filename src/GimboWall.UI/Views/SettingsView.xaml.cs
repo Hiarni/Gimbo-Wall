@@ -137,6 +137,8 @@ public partial class SettingsView : UserControl
         StartMinimizedToggle.IsChecked = _s.StartMinimized;
         MinimizeToTrayToggle.IsChecked = _s.MinimizeToTrayOnClose;
         UpdateNotificationsToggle.IsChecked = _s.AutoCheckForUpdates;
+        WinUpdateSettingToggle.IsChecked = _s.AllowWindowsUpdate;
+        MsAccountToggle.IsChecked = _s.AllowMicrosoftAccount;
         LoadHotkeyBox(GlobalHotkeyBox, GlobalHotkeyService.MainHotkeyId, _s.GlobalHotkey);
         LoadHotkeyBox(WidgetHotkeyBox, GlobalHotkeyService.WidgetHotkeyId, _s.WidgetHotkey);
         AutoBlockToggle.IsChecked = _s.PopupAutoBlockEnabled;
@@ -519,6 +521,14 @@ public partial class SettingsView : UserControl
         UpdateBackupUiState();
 
         SecCleanupLbl.Text = Strings.T("SecCleanup");
+        SecWinServicesLbl.Text = Strings.T("SecWinServices");
+        WinUpdateTitleLbl.Text = Strings.T("WindowsUpdate");
+        WinUpdateDescLbl.Text = Strings.T("WinUpdateDesc");
+        MsAccountTitleLbl.Text = Strings.T("MsAccountServices");
+        MsAccountDescLbl.Text = Strings.T("MsAccountServicesDesc");
+        WinServicesAlwaysLbl.Text = Strings.T("WinServicesAlways");
+        System.Windows.Automation.AutomationProperties.SetName(WinUpdateSettingToggle, Strings.T("WindowsUpdate"));
+        System.Windows.Automation.AutomationProperties.SetName(MsAccountToggle, Strings.T("MsAccountServices"));
         CleanupRulesTitleLbl.Text = Strings.T("CleanupRulesTitle");
         CleanupShowBtn.Content = Strings.T("CleanupShow");
         CleanupRemoveBtn.Content = Strings.T("CleanupRemove");
@@ -892,6 +902,12 @@ public partial class SettingsView : UserControl
             ChangelogPanel.Children.Add(button);
             ChangelogPanel.Children.Add(body);
         }
+    }
+
+    private void WinServiceToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading || Window.GetWindow(this) is not MainWindow mw) return;
+        mw.SetWindowsServiceAccess(WinUpdateSettingToggle.IsChecked == true, MsAccountToggle.IsChecked == true);
     }
 
     private void UpdateNotificationsToggle_Click(object sender, RoutedEventArgs e)

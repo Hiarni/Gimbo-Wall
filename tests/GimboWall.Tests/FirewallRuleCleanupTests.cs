@@ -54,9 +54,25 @@ public class FirewallRuleCleanupTests
     }
 
     [Fact]
+    public void WindowsServiceWebRulesAreCoreRulesAndBitsOnlyComesWithTheUpdateSwitch()
+    {
+        var all = RealFirewall.AlwaysWebServices.Concat(RealFirewall.WindowsUpdateServices).Concat(RealFirewall.AccountServices).ToList();
+        Assert.Equal(all.Count, all.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        // Kept when protection goes off, like DNS: they are allows bound to one service each.
+        Assert.All(all, s => Assert.False(RealFirewall.IsRemovableOwnedRule(RealFirewall.WebServiceRuleName(s))));
+        // BITS carries any program's downloads, so it must never be in the always-on list.
+        Assert.DoesNotContain("BITS", RealFirewall.AlwaysWebServices, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("wuauserv", RealFirewall.WindowsUpdateServices);
+
+        var args = RealFirewall.ServicePortRuleNetshArgs(RealFirewall.WebServiceRuleName("wuauserv"), "80,443", isUdp: false, "wuauserv");
+        Assert.Contains(" service=wuauserv ", args);
+        Assert.Contains(" protocol=TCP remoteport=80,443 ", args);
+    }
+
+    [Fact]
     public void TheNetshFallbackBindsTheCoreRuleToTheWindowsService()
     {
-        var args = RealFirewall.ServicePortRuleNetshArgs("GimboWall-Allow-Core-DNS-UDP", 53, isUdp: true, "Dnscache");
+        var args = RealFirewall.ServicePortRuleNetshArgs("GimboWall-Allow-Core-DNS-UDP", "53", isUdp: true, "Dnscache");
 
         Assert.Contains($"program=\"{Path.Combine(Environment.SystemDirectory, "svchost.exe")}\"", args);
         Assert.Contains(" service=Dnscache ", args);

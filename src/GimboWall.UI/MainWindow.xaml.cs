@@ -562,6 +562,7 @@ public partial class MainWindow : Window
         AboutTabContent?.RefreshLanguage();
         NotificationsTabContent?.RefreshLanguage();
         ModeLbl.Text = Strings.T("Mode");
+        UpdateWinUpdateToggle();
         SearchPlaceholder.Text = Strings.T("SearchPlaceholder");
         var rangeLabel = _firewallTimeWindowSeconds switch
         {
@@ -2797,6 +2798,31 @@ public partial class MainWindow : Window
     /// Shows or hides the floating traffic widget and keeps the setting in sync so it comes
     /// back on the next start when it was left open.
     /// </summary>
+    /// <summary>Web access for Windows Update or the Microsoft account services; home page, tray and settings all switch it here.</summary>
+    public void SetWindowsServiceAccess(bool? windowsUpdate = null, bool? account = null)
+    {
+        if (windowsUpdate is { } wu) App.Settings.AllowWindowsUpdate = wu;
+        if (account is { } acc) App.Settings.AllowMicrosoftAccount = acc;
+        App.Settings.Save();
+        UpdateWinUpdateToggle();
+        if (SettingsTabContent.IsVisible) SettingsTabContent.LoadCurrentSettings();
+        var (w, a) = (App.Settings.AllowWindowsUpdate, App.Settings.AllowMicrosoftAccount);
+        _ = Task.Run(() => GimboWall.Service.Wfp.RealFirewall.ApplyWindowsServiceRules(w, a));
+    }
+
+    private void UpdateWinUpdateToggle()
+    {
+        WinUpdateToggle.IsChecked = App.Settings.AllowWindowsUpdate;
+        WinUpdateLbl.Text = Strings.T("WindowsUpdate");
+        var tip = Strings.T(App.Settings.AllowWindowsUpdate ? "WinUpdateTipOn" : "WinUpdateTipOff");
+        WinUpdateToggle.ToolTip = tip;
+        WinUpdateLbl.ToolTip = tip;
+        AutomationProperties.SetName(WinUpdateToggle, Strings.T("WindowsUpdate"));
+    }
+
+    private void WinUpdateToggle_Click(object sender, RoutedEventArgs e)
+        => SetWindowsServiceAccess(windowsUpdate: WinUpdateToggle.IsChecked == true);
+
     public void SetTrafficWidgetVisible(bool visible)
     {
         bool boundsUpdated = false;

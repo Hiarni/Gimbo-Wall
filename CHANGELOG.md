@@ -6,6 +6,11 @@
 
 # Änderungen
 
+## 2.1.3
+
+- Windows Update funktioniert wieder, während Gimbo Wall schützt. Neu ist ein Schalter dafür auf der Startseite, im Infobereich-Menü und in den Einstellungen (Gruppe „Windows-Dienste“)
+- Zertifikatsprüfung und Internet-Erkennung von Windows sind immer erlaubt, Microsoft-Konto und App-Benachrichtigungen per Schalter. Jede dieser Freigaben gilt nur für ihren eigenen Windows-Dienst
+
 ## 2.1.2
 
 - Solange Gimbo Wall schützt, zeigt Windows seine eigene Meldung „Die Windows Defender Firewall hat einige Features dieser App blockiert“ nicht mehr; danach ist sie wieder wie vorher
