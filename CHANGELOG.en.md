@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 2.1.8
+
+- “Internet connection lost” only appears when a second check 5 seconds later fails too, and each check address gets 5 instead of 2.5 seconds
+
 ## 2.1.7
 
 - “What's new” in the settings shows only the 5 latest earlier versions, older ones can be expanded

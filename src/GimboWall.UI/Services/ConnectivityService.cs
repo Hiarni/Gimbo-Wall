@@ -16,7 +16,7 @@ public sealed class ConnectivityService
     private readonly DispatcherTimer _timer;
     private static readonly HttpClient HttpClient = new()
     {
-        Timeout = TimeSpan.FromSeconds(2.5)
+        Timeout = TimeSpan.FromSeconds(5)
     };
 
     private NotificationStore? _store;
@@ -87,7 +87,7 @@ public sealed class ConnectivityService
 
         try
         {
-            bool online = await ProbeConnectivityAsync();
+            bool online = await ConfirmedAsync(ProbeConnectivityAsync, _isOnline, TimeSpan.FromSeconds(5));
             UpdateState(online);
             return online;
         }
@@ -95,6 +95,18 @@ public sealed class ConnectivityService
         {
             Interlocked.Exchange(ref _isChecking, 0);
         }
+    }
+
+    /// <summary>
+    /// A loss counts only when a second probe a moment later fails too: one slow answer (DNS, a busy router)
+    /// would otherwise report the internet gone and back again within seconds.
+    /// </summary>
+    internal static async Task<bool> ConfirmedAsync(Func<Task<bool>> probe, bool wasOnline, TimeSpan retryAfter)
+    {
+        var online = await probe();
+        if (online || !wasOnline) return online;
+        await Task.Delay(retryAfter);
+        return await probe();
     }
 
     private static async Task<bool> ProbeConnectivityAsync()

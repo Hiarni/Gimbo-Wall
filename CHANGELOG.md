@@ -6,6 +6,10 @@
 
 # Änderungen
 
+## 2.1.8
+
+- „Internetverbindung getrennt“ kommt erst, wenn auch eine zweite Prüfung 5 Sekunden später scheitert, und jede Prüfadresse hat 5 statt 2,5 Sekunden Zeit
+
 ## 2.1.7
 
 - Unter „Neuerungen“ in den Einstellungen stehen nur noch die 5 neuesten früheren Versionen, ältere lassen sich aufklappen
