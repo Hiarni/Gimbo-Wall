@@ -929,7 +929,7 @@ public partial class MainWindow : Window
         {
             RememberLastRemote(ev, isBlocked: true);
             _notifications.Add(AppNotificationKind.SilentBlock, ev.AppPath, ev.DisplayName,
-                string.IsNullOrEmpty(ev.RemoteAddress) ? null : $"{ev.RemoteAddress}:{ev.RemotePort}");
+                string.IsNullOrEmpty(ev.RemoteAddress) ? null : NetworkEndpoint.Join(ev.RemoteAddress, ev.RemotePort));
         });
     }
 
@@ -951,7 +951,7 @@ public partial class MainWindow : Window
     {
         RememberLastRemote(ev, isBlocked: true);
         _notifications.Add(AppNotificationKind.AutoBlocked, ev.AppPath, ev.DisplayName,
-            string.IsNullOrEmpty(ev.RemoteAddress) ? null : $"{ev.RemoteAddress}:{ev.RemotePort}");
+            string.IsNullOrEmpty(ev.RemoteAddress) ? null : NetworkEndpoint.Join(ev.RemoteAddress, ev.RemotePort));
         _tray?.NotifyAutoBlock(ev.DisplayName);
         if (App.Settings.ToastAutoBlockEnabled)
         {
@@ -972,7 +972,7 @@ public partial class MainWindow : Window
     internal void RecordPendingDecision(ConnectionEvent ev)
     {
         _notifications.Add(AppNotificationKind.PendingDecision, ev.AppPath, ev.DisplayName,
-            string.IsNullOrEmpty(ev.RemoteAddress) ? null : $"{ev.RemoteAddress}:{ev.RemotePort}");
+            string.IsNullOrEmpty(ev.RemoteAddress) ? null : NetworkEndpoint.Join(ev.RemoteAddress, ev.RemotePort));
     }
 
     internal void ClearPendingDecision(string appPath)
@@ -2646,12 +2646,16 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Asked before any one-click allow: the name alone can be borrowed by any file; the path tells which one is meant.</summary>
-    internal bool ConfirmAllowProgram(string name, string appPath) =>
-        ConfirmDialog.Show(
-            // From the toast this window may be in the tray or minimized and cannot own a dialog then.
-            IsVisible && WindowState != WindowState.Minimized ? this : null,
-            Strings.T("HomeAllowAnywayTitle"), Strings.T("HomeAllowAnywayConfirm", name, AppIdentity.ShowPath(appPath)),
+    internal bool ConfirmAllowProgram(string name, string appPath)
+    {
+        var dlg = new ConfirmDialog(Strings.T("HomeAllowAnywayTitle"), Strings.T("HomeAllowAnywayConfirm", name, AppIdentity.ShowPath(appPath)),
             Strings.T("Allow"), Strings.T("Cancel"), ConfirmIconType.Warning);
+        // An Enter meant for another window must not allow unread: only a click on "Allow" does.
+        dlg.OkBtn.IsDefault = false;
+        // From the toast this window may be in the tray or minimized and cannot own a dialog then.
+        if (IsVisible && WindowState != WindowState.Minimized) dlg.Owner = this;
+        return dlg.ShowDialog() == true;
+    }
 
     /// <summary>Connections tab filtered to the program, optionally to a period and a verdict.</summary>
     public void ShowConnectionsFor(string appPath, StatPeriod period = StatPeriod.AllTime, Verdict? verdict = null)

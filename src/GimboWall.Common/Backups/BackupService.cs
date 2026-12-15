@@ -75,9 +75,10 @@ public static partial class BackupService
             var dir = new DirectoryInfo(Path.GetFullPath(path));
             if (TrustedFolderOverride != null && string.Equals(dir.FullName, TrustedFolderOverride, StringComparison.OrdinalIgnoreCase)) return true;
             while (dir is { Exists: false }) dir = dir.Parent;
-            if (dir == null || !SecureLocation.IsProtectedFromNonAdmins(dir.GetAccessControl())) return false;
+            // A junction is checked by its target's permissions, but whoever created it can point it elsewhere afterwards.
+            if (dir == null || DataFolderSecurity.IsReparsePoint(dir) || !SecureLocation.IsProtectedFromNonAdmins(dir.GetAccessControl())) return false;
             for (var parent = dir.Parent; parent != null; parent = parent.Parent)
-                if (!SecureLocation.IsSafeParent(parent.GetAccessControl())) return false;
+                if (DataFolderSecurity.IsReparsePoint(parent) || !SecureLocation.IsSafeParent(parent.GetAccessControl())) return false;
             return true;
         }
         catch
@@ -160,6 +161,7 @@ public static partial class BackupService
         };
 
         var elapsed = now - utcLast;
+        if (elapsed < TimeSpan.Zero) elapsed = TimeSpan.MaxValue; // a clock that was ahead must not stop the backups until it is reached again
         return settings.AutoBackupFrequency switch
         {
             BackupFrequency.OnChange => !string.Equals(settings.LastAutoBackupHash, currentDedupHash, StringComparison.Ordinal),

@@ -6,6 +6,38 @@
 
 # Changelog
 
+## 2.1.6
+
+- Ninth security review, all findings fixed: “Allow” on a prompt card is held back while a foreign window lies over it
+- “Open file” and the portable update work again with the protected data folder
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-17.svg" alt="17 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | “Allow” on a prompt card is held back while a window of another program lies over it and could paint over the name or signature |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | At most 20 prompt cards at once, further ones wait in the notifications |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | A new prompt card no longer resets the countdown of the others, so expired prompts are blocked again |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | A new prompt card no longer takes the keyboard, and Enter no longer confirms the “Allow program?” dialog |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Allow in the Traffic tab asks with the path, as everywhere else |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | The rule list and the edit dialog show invisible reversing characters in the path, as the prompt card does |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | The cap of 200 held programs counts only hold rules really laid and can no longer be filled for good |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | A file planted under the data folder's name is moved aside instead of Gimbo Wall silently saving nothing |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | The recovery script also restores the inbound setting and respects a Group Policy |
+| <picture><img src="https://img.shields.io/badge/Setup-0EA5E9?style=flat-square" alt="Setup"></picture> | Uninstalling shortly after a crash restores the firewall profiles and the Windows notice |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | Many block entries no longer push out an unread security warning, read and routine entries go first |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | “Open file” works again: the editor gets a copy, since it may not read the protected data folder |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The portable update puts the checked ZIP file in Downloads and shows it there |
+| <picture><img src="https://img.shields.io/badge/Backups-F59E0B?style=flat-square" alt="Backups"></picture> | “Open” for the default backup folder shows the restore list instead of an Explorer whose “Continue” would have opened the folder to every program |
+| <picture><img src="https://img.shields.io/badge/Backups-F59E0B?style=flat-square" alt="Backups"></picture> | A custom backup folder that is a junction or lies inside one is refused |
+| <picture><img src="https://img.shields.io/badge/Backups-F59E0B?style=flat-square" alt="Backups"></picture> | Automatic backups keep running after the clock was set ahead |
+| <picture><img src="https://img.shields.io/badge/Backups-F59E0B?style=flat-square" alt="Backups"></picture> | Backup times use a colon in every Windows region |
+
+</details>
+
 ## 2.1.5
 
 - Eighth security review, all findings fixed: programs without admin rights can no longer open the data folder and so can no longer delete rules through it

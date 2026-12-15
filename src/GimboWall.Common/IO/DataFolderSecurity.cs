@@ -37,7 +37,7 @@ public static class DataFolderSecurity
         {
             using (var identity = WindowsIdentity.GetCurrent())
             {
-                if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) return !IsReparsePoint(new DirectoryInfo(root));
+                if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) return !File.Exists(root) && !IsReparsePoint(new DirectoryInfo(root));
             }
 
             // A folder planted by another account may deny administrators every right but
@@ -58,6 +58,12 @@ public static class DataFolderSecurity
             if (info.Exists && !HasTrustedOwner(info))
             {
                 // Held open, it is not used at all: reset in place it would look trusted to the next start while the planter's handle can still write.
+                if (!TryMoveAside(root)) return false;
+                info = new DirectoryInfo(root);
+            }
+            // A plain file under the folder's name (any user may create one in ProgramData) would make every save fail.
+            if (File.Exists(root))
+            {
                 if (!TryMoveAside(root)) return false;
                 info = new DirectoryInfo(root);
             }
@@ -98,7 +104,7 @@ public static class DataFolderSecurity
         {
             Debug.WriteLine($"DataFolderSecurity: could not secure '{root}': {ex.Message}");
             // As before, a real folder whose permissions could not be fixed is still used; a link is not.
-            try { return !IsReparsePoint(new DirectoryInfo(root)); } catch { return false; }
+            try { return Directory.Exists(root) && !IsReparsePoint(new DirectoryInfo(root)); } catch { return false; }
         }
     }
 

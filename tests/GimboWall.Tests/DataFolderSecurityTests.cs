@@ -15,6 +15,23 @@ public class DataFolderSecurityTests : IDisposable
     }
 
     [Fact]
+    public void AFilePlantedUnderTheFolderNameIsNeverUsedAsTheFolder()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_dir)!);
+        File.WriteAllText(_dir, "planted");
+        try
+        {
+            var ok = DataFolderSecurity.Harden(_dir);
+            using var identity = WindowsIdentity.GetCurrent();
+            if (new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
+                Assert.True(ok && Directory.Exists(_dir)); // moved aside, a real folder took its place
+            else
+                Assert.False(ok);
+        }
+        finally { try { File.Delete(_dir); } catch { } }
+    }
+
+    [Fact]
     public void TheFolderBelongsToAdministratorsAndUsersCannotOpenIt()
     {
         Directory.CreateDirectory(Path.Combine(_dir, "backups"));

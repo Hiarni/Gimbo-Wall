@@ -23,7 +23,7 @@ public partial class BackupRestoreDialog : Window
         public string FilePath => Entry.FilePath;
         public string FileName => Entry.FileName;
 
-        public string DateDisplay => Entry.CreatedUtc.ToLocalTime().ToString("yyyy-MM-dd  HH:mm:ss");
+        public string DateDisplay => Entry.CreatedUtc.ToLocalTime().ToString("yyyy-MM-dd  HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
 
         public string ReasonLabel => Entry.Reason switch
         {

@@ -29,6 +29,7 @@ public class PromptManager
     /// prompt would reopen immediately and trap the user in a loop.
     /// </summary>
     private static readonly TimeSpan RepromptCooldown = TimeSpan.FromSeconds(60);
+    private const int MaxCards = 20;
 
     public void Initialize(FirewallService svc, MainWindow mainWindow)
     {
@@ -57,6 +58,13 @@ public class PromptManager
                     _snoozeUntil.Remove(key);
                 }
                 if (_deciding.Contains(key) || !_pendingKeys.Add(key)) return;
+                // A program copying itself under new names must not bury the stack: past the cap it waits in the notifications.
+                if (_activeStack is { ActiveCount: >= MaxCards })
+                {
+                    _pendingKeys.Remove(key);
+                    _mainWindow?.RecordPendingDecision(ev);
+                    return;
+                }
 
                 AutoBlockToast.CloseAll();
 

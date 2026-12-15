@@ -11,7 +11,7 @@ public sealed class NotificationStore
     private readonly string _path;
     private readonly List<AppNotification> _items = new();
     private readonly object _lock = new();
-    private const int MaxItems = 150;
+    internal const int MaxItems = 150;
     private bool _dirty;
     // Ids this store has read or written: one missing from memory was removed here, one unknown was added by the other process.
     private readonly HashSet<Guid> _known = new();
@@ -34,6 +34,22 @@ public sealed class NotificationStore
     public int UnreadCount
     {
         get { lock (_lock) return _items.Count(n => !n.Read); }
+    }
+
+    /// <summary>
+    /// Cuts the newest-first list down to the cap. Read entries and routine ones go first: a program that is blocked under
+    /// many names must not push an unread warning about itself out of the list.
+    /// </summary>
+    internal static void Trim(List<AppNotification> items)
+    {
+        while (items.Count > MaxItems)
+        {
+            var oldest = items.FindLastIndex(n => n.Read);
+            if (oldest < 0) oldest = items.FindLastIndex(n => n.Kind is AppNotificationKind.SilentBlock or AppNotificationKind.AutoBlocked
+                or AppNotificationKind.PendingDecision or AppNotificationKind.InternetLost or AppNotificationKind.InternetRestored
+                or AppNotificationKind.AppVersionChanged or AppNotificationKind.UpdateAvailable);
+            items.RemoveAt(oldest < 0 ? items.Count - 1 : oldest);
+        }
     }
 
     public AppNotification Add(AppNotificationKind kind, string? appPath = null, string? appName = null, string? detail = null)
@@ -67,8 +83,7 @@ public sealed class NotificationStore
                     Detail = detail
                 };
                 _items.Insert(0, item);
-                while (_items.Count > MaxItems)
-                    _items.RemoveAt(_items.Count - 1);
+                Trim(_items);
             }
             if (save) Save();
             else _dirty = true;
@@ -244,7 +259,7 @@ public sealed class NotificationStore
                     {
                         _items.AddRange(added);
                         _items.Sort((a, b) => b.Timestamp.CompareTo(a.Timestamp));
-                        if (_items.Count > MaxItems) _items.RemoveRange(MaxItems, _items.Count - MaxItems);
+                        Trim(_items);
                     }
                     _known.UnionWith(onDisk.Select(n => n.Id));
                 }

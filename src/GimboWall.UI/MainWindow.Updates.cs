@@ -280,7 +280,18 @@ public partial class MainWindow
 
             if (_updatesClosed) return;
             if (archive)
-                ShellOpen.Explorer($"\"{Path.GetDirectoryName(package)}\"");
+            {
+                // Explorer runs without admin rights and cannot open the data folder: the checked file is copied to Downloads.
+                var downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+                Directory.CreateDirectory(downloads);
+                var copy = Path.Combine(downloads, Path.GetFileName(package));
+                await using (var target = new FileStream(copy, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    verified.Position = 0;
+                    await verified.CopyToAsync(target, _updateLifetime.Token);
+                }
+                ShellOpen.Explorer($"/select,\"{copy}\"");
+            }
             else
                 UpdateService.LaunchInstallerAndExit(package);
         }

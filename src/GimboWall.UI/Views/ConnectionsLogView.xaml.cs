@@ -449,7 +449,13 @@ public partial class ConnectionsLogView : UserControl
     {
         var path = BlockedLog.LogPath;
         if (!File.Exists(path)) return;
-        try { ShellOpen.Explorer($"\"{path}\""); }
+        try
+        {
+            // The editor runs without admin rights and the data folder is for admins only: it gets a copy.
+            var copy = Path.Combine(Path.GetTempPath(), "GimboWall-blocked.log");
+            File.Copy(path, copy, overwrite: true);
+            ShellOpen.Explorer($"\"{copy}\"");
+        }
         catch { }
     }
 

@@ -448,10 +448,16 @@ public sealed class FirewallService : IDisposable
             lock (_pendingLock) _pendingHolds.Remove(key);
             return;
         }
+        // Past the cap the default-deny still blocks the program: one copying itself under new names cannot flood the firewall.
+        // Not kept in the set either, so it counts only laid holds and a later event can still hold the program.
+        if (first && held > MaxHeldApps)
+        {
+            lock (_pendingLock) _pendingHolds.Remove(key);
+            return;
+        }
         try
         {
-            // Past the cap the default-deny still blocks the program: one copying itself under new names cannot flood the firewall.
-            if (first && held <= MaxHeldApps)
+            if (first)
             {
                 Wfp.HoldApp(ev.AppPath, PidIfSameProgram(ev.AppPath, ev.ProcessId));
                 RememberOnceAllow(ev.AppPath); // like a one-time allow: the next enable removes the hold if it is still undecided

@@ -141,8 +141,12 @@ public static class PolicyRecovery
             "function Flag($on) { if ($on) { 'True' } else { 'False' } }",
             "if (Test-Path $profiles) {",
             "    $saved = Get-Content $profiles -Raw | ConvertFrom-Json",
+            // Like RestoreProfiles: under a Group Policy override the captured on/off state is the policy's, not the user's.
+            "    $gpOverride = (New-Object -ComObject HNetCfg.FwPolicy2).LocalPolicyModifyState -eq 1",
             "    foreach ($p in @(@('1', 'Domain'), @('2', 'Private'), @('4', 'Public'))) {",
-            "        $v = $saved.($p[0]); if ($v) { Set-NetFirewallProfile -Name $p[1] -Enabled (Flag $v.Item2) -NotifyOnListen (Flag (-not $v.Item3)) }",
+            "        $v = $saved.($p[0]); if (-not $v) { continue }",
+            "        Set-NetFirewallProfile -Name $p[1] -DefaultInboundAction $(if ($v.Item1 -eq 1) { 'Allow' } else { 'Block' }) -NotifyOnListen (Flag (-not $v.Item3))",
+            "        if (-not $v.Item2 -and -not $gpOverride) { Set-NetFirewallProfile -Name $p[1] -Enabled False }",
             "    }",
             "    Remove-Item $profiles -Force",
             "} else { Set-NetFirewallProfile -All -NotifyOnListen True }",

@@ -302,8 +302,9 @@ public partial class PromptCardControl : UserControl
         catch { }
     }
 
-    private void Allow_Click(object s, RoutedEventArgs e) => TriggerDecision(PopupDecision.AllowAlways);
-    private void AllowOnce_Click(object s, RoutedEventArgs e) => TriggerDecision(PopupDecision.AllowOnce);
+    private void Allow_Click(object s, RoutedEventArgs e) { if (!Covered()) TriggerDecision(PopupDecision.AllowAlways); }
+    private void AllowOnce_Click(object s, RoutedEventArgs e) { if (!Covered()) TriggerDecision(PopupDecision.AllowOnce); }
+    private bool Covered() => Window.GetWindow(this) is PromptStackWindow stack && stack.RefuseCoveredAllow();
     private void Block_Click(object s, RoutedEventArgs e) => TriggerDecision(PopupDecision.BlockAlways);
     private void Dismiss_Click(object s, RoutedEventArgs e) => TriggerDecision(PopupDecision.Dismiss);
 

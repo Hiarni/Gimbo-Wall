@@ -70,6 +70,8 @@ public static class Strings
         ["TempAllowUntilMidnight"] = ("Until midnight", "Bis Mitternacht"),
         ["TempAllowMinutesLeft"] = ("{0} min left", "noch {0} min"),
         ["TempAllowUntil"] = ("until {0}", "bis {0}"),
+        ["PromptCoveredTitle"] = ("Allow held back", "Erlauben gesperrt"),
+        ["PromptCovered"] = ("A window of another program ({0}) lies over the request. Allow is held back so nothing on the card can be faked; Block still works. Move or close that window, then try again.", "Ein Fenster eines anderen Programms ({0}) liegt über der Abfrage. Erlauben ist gesperrt, damit niemand die Angaben auf der Karte fälschen kann. Blockieren geht weiter. Schieb oder schließe das Fenster und versuche es erneut."),
         ["StartupTaskFailed"] = ("Windows did not accept the autostart task (Task Scheduler). Gimbo Wall would not start at logon. Please try again later.", "Windows hat die Aufgabe für den Autostart nicht angenommen (Aufgabenplanung). Gimbo Wall würde beim Anmelden nicht starten. Bitte später erneut versuchen."),
         ["UnsafeStartupLocationTitle"] = ("Autostart not possible", "Autostart nicht möglich"),
         ["UnsafeStartupTaskRemovedTitle"] = ("Autostart turned off", "Autostart ausgeschaltet"),

@@ -6,6 +6,38 @@
 
 # Änderungen
 
+## 2.1.6
+
+- Neunte Sicherheitsprüfung, alle Funde sind behoben: „Erlauben“ auf einer Abfragekarte ist gesperrt, solange ein fremdes Fenster darüber liegt
+- „Protokoll öffnen“ und das Update der portablen Version funktionieren wieder mit dem geschützten Datenordner
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-17.svg" alt="17 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | „Erlauben“ auf einer Abfragekarte ist gesperrt, solange ein Fenster eines anderen Programms darüber liegt und Name oder Signatur übermalen könnte |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Höchstens 20 Abfragekarten gleichzeitig, weitere warten unter Benachrichtigungen |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Eine neue Abfragekarte setzt den Countdown der anderen nicht mehr zurück, abgelaufene Abfragen werden wieder gesperrt |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Eine neue Abfragekarte nimmt nicht mehr die Tastatur, und im Dialog „Programm erlauben?“ bestätigt die Eingabetaste nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Erlauben im Reiter „Datenverkehr“ fragt wie überall sonst mit Pfad nach |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Regelliste und Bearbeiten-Dialog zeigen unsichtbare Umkehr-Zeichen im Pfad sichtbar an, wie die Abfragekarte |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Die Grenze von 200 gehaltenen Programmen zählt nur noch wirklich gesetzte Halte-Regeln und lässt sich nicht mehr dauerhaft füllen |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Eine Datei mit dem Namen des Datenordners wird beiseitegelegt, statt dass Gimbo Wall still nichts mehr speichert |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Das Notfall-Skript stellt auch die Einstellung für eingehende Verbindungen zurück und beachtet eine Gruppenrichtlinie |
+| <picture><img src="https://img.shields.io/badge/Setup-0EA5E9?style=flat-square" alt="Setup"></picture> | Die Deinstallation kurz nach einem Absturz stellt Firewall-Profile und die Windows-Meldung zurück |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | Viele Sperr-Meldungen verdrängen keine ungelesene Sicherheitswarnung mehr, zuerst gehen gelesene und einfache Einträge |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | „Protokoll öffnen“ funktioniert wieder: der Editor bekommt eine Kopie, weil er den geschützten Datenordner nicht lesen darf |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Das Update der portablen Version legt die geprüfte ZIP-Datei in „Downloads“ und zeigt sie dort |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-F59E0B?style=flat-square" alt="Sicherungen"></picture> | „Öffnen“ beim Standard-Sicherungsordner zeigt die Liste zum Wiederherstellen, statt einen Explorer, dessen „Fortsetzen“ den Ordner für alle Programme geöffnet hätte |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-F59E0B?style=flat-square" alt="Sicherungen"></picture> | Ein eigener Sicherungsordner, der eine Verknüpfung (Junction) ist oder in einer liegt, wird abgelehnt |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-F59E0B?style=flat-square" alt="Sicherungen"></picture> | Nach einer vorgestellten Uhr laufen automatische Sicherungen weiter |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-F59E0B?style=flat-square" alt="Sicherungen"></picture> | Uhrzeiten bei Sicherungen haben in jeder Windows-Region einen Doppelpunkt |
+
+</details>
+
 ## 2.1.5
 
 - Achte Sicherheitsprüfung, alle Funde sind behoben: Programme ohne Adminrechte können den Datenordner nicht mehr öffnen und darüber keine Regeln mehr löschen

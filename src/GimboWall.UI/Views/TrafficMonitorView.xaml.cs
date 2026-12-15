@@ -349,7 +349,12 @@ public partial class TrafficMonitorView : UserControl
     private void ContextVerdict_Click(object sender, RoutedEventArgs e)
     {
         if (GetItemFromMenuSender(sender) is not { } item || string.IsNullOrWhiteSpace(item.AppPath)) return;
-        if (IsBlocked(item.AppPath)) SetVerdict(item.AppPath, allow: true);
+        if (IsBlocked(item.AppPath))
+        {
+            // Like every other one-click allow: the row shows only the name the program picked itself.
+            if (Window.GetWindow(this) is MainWindow mw && mw.ConfirmAllowProgram(item.DisplayName, item.AppPath))
+                SetVerdict(item.AppPath, allow: true);
+        }
         else ConfirmAndBlock(item.AppPath, item.DisplayName);
     }
 

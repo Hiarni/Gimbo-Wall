@@ -267,7 +267,7 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  BlockMessage, AuditMarker: String;
+  BlockMessage, AuditMarker, RecoveryScript: String;
   ServiceState: Cardinal;
   ResultCode: Integer;
 begin
@@ -297,6 +297,18 @@ begin
       Abort;
     if MsgBox(BlockMessage, mbInformation, MB_RETRYCANCEL) <> IDRETRY then
       Abort;
+  end;
+
+  { After a crash the recovery task may not have run yet, and [UninstallRun] removes it: its script gives back the
+    firewall profiles and Windows' own notice now. Everything is stopped, so the heartbeat only delays it. }
+  RecoveryScript := ExpandConstant('{commonappdata}\GimboWall\recovery.ps1');
+  if FileExists(RecoveryScript) then
+  begin
+    DeleteFile(ExpandConstant('{commonappdata}\GimboWall\engine-heartbeat.txt'));
+    if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+       '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + RecoveryScript + '"',
+       '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+      Log('Could not run the recovery script.');
   end;
 
   { After a crash the audit setting for dropped packets stays on; only the recovery task, removed below, would undo it. }

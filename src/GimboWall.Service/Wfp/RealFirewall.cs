@@ -1166,7 +1166,7 @@ public static class RealFirewall
         try
         {
             dynamic? policy = GetFwPolicy();
-            return policy != null && policy.Rules.Item(name) != null;
+            return policy?.Rules.Item(name) != null;
         }
         catch { return false; } // Item throws for a missing rule
     }

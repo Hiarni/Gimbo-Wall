@@ -674,9 +674,9 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
-                        <TextBlock services:SearchHighlight.Text="{Binding AppPath}"
+                        <TextBlock services:SearchHighlight.Text="{Binding ShownPath}"
                                    services:SearchHighlight.SearchTerm="{Binding Tag, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding AppPath}">
+                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding ShownPath}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
                                     <Style.Triggers>

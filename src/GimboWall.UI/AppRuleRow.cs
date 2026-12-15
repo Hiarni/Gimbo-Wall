@@ -57,6 +57,8 @@ public sealed class AppRuleRow : INotifyPropertyChanged
     private double _uploadBps;
 
     public string AppPath => Rule.AppPath;
+    /// <summary>The path as shown: invisible and direction-changing characters made visible, as on the prompt card.</summary>
+    public string ShownPath => GimboWall.Common.AppIdentity.ShowPath(Rule.AppPath);
     public string DisplayName => Rule.DisplayName;
     public Verdict Verdict => Rule.Verdict;
     public Direction Direction => Rule.Direction;

@@ -49,8 +49,8 @@ public partial class EditRuleDialog : Window
         Title = Strings.T("WindowEditRule");
 
         AppNameLbl.Text = DisplayName;
-        AppPathLbl.Text = AppPath;
-        AppPathLbl.ToolTip = AppPath;
+        AppPathLbl.Text = GimboWall.Common.AppIdentity.ShowPath(AppPath);
+        AppPathLbl.ToolTip = AppPathLbl.Text;
 
         CountryFlag.CountryCode = CountryCode ?? "";
         CountryFlag.HasCountry = HasCountry;

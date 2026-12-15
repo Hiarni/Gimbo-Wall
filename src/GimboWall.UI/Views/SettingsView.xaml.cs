@@ -1239,7 +1239,7 @@ public partial class SettingsView : UserControl
     private void ShowLastBackup(DateTime? latestUtc)
     {
         BackupLastStatusLbl.Text = latestUtc is DateTime utc
-            ? string.Format(Strings.T("BackupLastFmt"), utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"))
+            ? string.Format(Strings.T("BackupLastFmt"), utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))
             : Strings.T("BackupNever");
     }
 
@@ -1352,6 +1352,12 @@ public partial class SettingsView : UserControl
     private void BackupFolderOpenBtn_Click(object sender, RoutedEventArgs e)
     {
         var dir = BackupService.GetEffectiveDirectory(_s);
+        // Explorer runs without admin rights and cannot open the data folder (its "Continue" would open it to every program): the restore list shows those backups.
+        if (dir.StartsWith(GimboWall.Common.IO.DataFolderSecurity.DataDirectory, StringComparison.OrdinalIgnoreCase))
+        {
+            BackupRestoreBtn_Click(sender, e);
+            return;
+        }
         try
         {
             Directory.CreateDirectory(dir);

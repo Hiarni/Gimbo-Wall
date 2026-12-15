@@ -12,6 +12,9 @@ on:
       - 'GimboWall.slnx'
       - 'Directory.Build.props'
       - '.github/workflows/build.yml'
+  # Dependabot proposals are built before they are merged; no version, so no release.
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       version:

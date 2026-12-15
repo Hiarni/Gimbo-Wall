@@ -112,6 +112,8 @@ public class PolicyRecoveryTests
         var script = PolicyRecovery.BuildRecoveryScript();
         Assert.Contains("original-profiles.json'", script);
         Assert.Contains("-NotifyOnListen (Flag (-not $v.Item3))", script);
+        Assert.Contains("-DefaultInboundAction $(if ($v.Item1 -eq 1) { 'Allow' } else { 'Block' })", script);
+        Assert.Contains("if (-not $v.Item2 -and -not $gpOverride)", script);
         Assert.Contains("Remove-Item $profiles -Force", script); // else the next enable keeps the stale file
         Assert.True(script.IndexOf("Set-NetFirewallProfile", StringComparison.Ordinal) > script.IndexOf("netsh.exe\" advfirewall", StringComparison.Ordinal));
     }
