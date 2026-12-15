@@ -6,6 +6,11 @@
 
 # Änderungen
 
+## 2.1.4
+
+- Windows Update lädt jetzt wirklich: Windows Update und BITS verbinden sich im Namen des angemeldeten Benutzers, darum griff die Freigabe aus 2.1.3 nie. Der Schalter erlaubt jetzt allen Windows-Diensten Webverbindungen (Port 80 und 443)
+- Der Schalter für Windows Update sitzt auf der Startseite jetzt mit Symbol als eigene Kachel neben dem Schutz-Schalter
+
 ## 2.1.3
 
 - Windows Update funktioniert wieder, während Gimbo Wall schützt. Neu ist ein Schalter dafür auf der Startseite, im Infobereich-Menü und in den Einstellungen (Gruppe „Windows-Dienste“)

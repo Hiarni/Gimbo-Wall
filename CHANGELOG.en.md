@@ -6,6 +6,11 @@
 
 # Changelog
 
+## 2.1.4
+
+- Windows Update now really downloads: Windows Update and BITS connect in the name of the signed-in user, so the 2.1.3 allowance never matched. The switch now lets all Windows services reach the web (ports 80 and 443)
+- The Windows Update switch on the home page now sits next to the protection switch as its own tile with an icon
+
 ## 2.1.3
 
 - Windows Update works again while Gimbo Wall protects. A new switch for it sits on the home page, in the tray menu and in the settings (group “Windows services”)

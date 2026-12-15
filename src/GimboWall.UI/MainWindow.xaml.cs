@@ -2812,16 +2812,20 @@ public partial class MainWindow : Window
 
     private void UpdateWinUpdateToggle()
     {
-        WinUpdateToggle.IsChecked = App.Settings.AllowWindowsUpdate;
+        var on = App.Settings.AllowWindowsUpdate;
+        WinUpdateToggle.IsChecked = on;
         WinUpdateLbl.Text = Strings.T("WindowsUpdate");
-        var tip = Strings.T(App.Settings.AllowWindowsUpdate ? "WinUpdateTipOn" : "WinUpdateTipOff");
-        WinUpdateToggle.ToolTip = tip;
-        WinUpdateLbl.ToolTip = tip;
+        WinUpdateIcon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, on ? "AccentBrush" : "SubTextBrush");
+        WinUpdatePill.ToolTip = Strings.T(on ? "WinUpdateTipOn" : "WinUpdateTipOff");
         AutomationProperties.SetName(WinUpdateToggle, Strings.T("WindowsUpdate"));
     }
 
     private void WinUpdateToggle_Click(object sender, RoutedEventArgs e)
         => SetWindowsServiceAccess(windowsUpdate: WinUpdateToggle.IsChecked == true);
+
+    // The switch itself marks its click handled, so this only runs for the icon and the name.
+    private void WinUpdatePill_Click(object sender, MouseButtonEventArgs e)
+        => SetWindowsServiceAccess(windowsUpdate: !App.Settings.AllowWindowsUpdate);
 
     public void SetTrafficWidgetVisible(bool visible)
     {
@@ -2945,6 +2949,7 @@ public partial class MainWindow : Window
         var wideFacts = e.NewSize.Width >= 1000;
         StatusFacts.MaxWidth = wideFacts ? double.PositiveInfinity : 250;
         FactsSeparator.Visibility = wideFacts ? Visibility.Visible : Visibility.Collapsed;
+        WinUpdateLbl.Visibility = wideFacts ? Visibility.Visible : Visibility.Collapsed;
 
         QueueRulesColumnSync();
     }

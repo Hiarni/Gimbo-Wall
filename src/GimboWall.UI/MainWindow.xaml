@@ -486,6 +486,32 @@
         </Style>
 
         <!-- Mini Toggle Switch for DataGrid Rows -->
+        <Style x:Key="MidToggle" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid>
+                            <Border x:Name="Track" Width="36" Height="20" CornerRadius="10" Background="{DynamicResource SwitchTrackBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"/>
+                            <Ellipse x:Name="Thumb" Width="14" Height="14" Fill="#CBD5E1" HorizontalAlignment="Left" Margin="3,0,0,0"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                                <Setter TargetName="Thumb" Property="Margin" Value="0,0,3,0"/>
+                                <Setter TargetName="Thumb" Property="Fill" Value="#FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource TextBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="MiniToggle" TargetType="CheckBox">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -1244,6 +1270,17 @@
                                         <DockPanel>
                                             <CheckBox x:Name="MasterToggle" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource MasterToggleSwitch}"
                                                       Checked="MasterToggle_Changed" Unchecked="MasterToggle_Changed" VerticalAlignment="Center"/>
+                                            <!-- Windows Update through the firewall (same setting as tray and settings); smaller than the protection switch on purpose -->
+                                            <Border x:Name="WinUpdatePill" DockPanel.Dock="Right" Margin="16,0,0,0" Padding="10,4,6,4" CornerRadius="14" VerticalAlignment="Center"
+                                                    Background="{DynamicResource CardSecondaryBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                                    Cursor="Hand" ToolTipService.InitialShowDelay="300" MouseLeftButtonUp="WinUpdatePill_Click">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path x:Name="WinUpdateIcon" Data="M 20 11 A 8 8 0 1 0 17.7 16.7 M 20 5 V 11 H 14" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.6"
+                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" Stretch="Uniform" Fill="Transparent" VerticalAlignment="Center"/>
+                                                    <TextBlock x:Name="WinUpdateLbl" Text="Windows Update" Foreground="{DynamicResource TextBrush}" FontSize="12" VerticalAlignment="Center" Margin="7,0,8,0"/>
+                                                    <CheckBox x:Name="WinUpdateToggle" Style="{StaticResource MidToggle}" VerticalAlignment="Center" Click="WinUpdateToggle_Click"/>
+                                                </StackPanel>
+                                            </Border>
                                             <TextBlock x:Name="MasterLabel" Text="Geschützt" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" FontSize="20"
                                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                         </DockPanel>
@@ -1257,11 +1294,6 @@
                                                 <ComboBox x:Name="ModeBox" Height="24" Width="124" FontSize="12" Style="{StaticResource ModeComboBoxStyle}"
                                                           IsTabStop="False" FocusVisualStyle="{x:Null}"
                                                           SelectionChanged="ModeBox_SelectionChanged"/>
-                                            </StackPanel>
-                                            <StackPanel x:Name="WinUpdateFact" Orientation="Horizontal" Margin="0,0,0,2" Background="Transparent">
-                                                <TextBlock Text=" · " Foreground="{DynamicResource SubTextBrush}" FontSize="12" VerticalAlignment="Center"/>
-                                                <TextBlock x:Name="WinUpdateLbl" Text="Windows Update" Foreground="{DynamicResource SubTextBrush}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                                <CheckBox x:Name="WinUpdateToggle" Style="{StaticResource MiniToggle}" VerticalAlignment="Center" Click="WinUpdateToggle_Click"/>
                                             </StackPanel>
                                         </WrapPanel>
 

@@ -56,17 +56,21 @@ public class FirewallRuleCleanupTests
     [Fact]
     public void WindowsServiceWebRulesAreCoreRulesAndBitsOnlyComesWithTheUpdateSwitch()
     {
-        var all = RealFirewall.AlwaysWebServices.Concat(RealFirewall.WindowsUpdateServices).Concat(RealFirewall.AccountServices).ToList();
+        var all = RealFirewall.AlwaysWebServices.Concat(RealFirewall.AccountServices).ToList();
         Assert.Equal(all.Count, all.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         // Kept when protection goes off, like DNS: they are allows bound to one service each.
         Assert.All(all, s => Assert.False(RealFirewall.IsRemovableOwnedRule(RealFirewall.WebServiceRuleName(s))));
+        Assert.False(RealFirewall.IsRemovableOwnedRule(RealFirewall.WindowsUpdateRuleName));
         // BITS carries any program's downloads, so it must never be in the always-on list.
         Assert.DoesNotContain("BITS", RealFirewall.AlwaysWebServices, StringComparer.OrdinalIgnoreCase);
-        Assert.Contains("wuauserv", RealFirewall.WindowsUpdateServices);
 
-        var args = RealFirewall.ServicePortRuleNetshArgs(RealFirewall.WebServiceRuleName("wuauserv"), "80,443", isUdp: false, "wuauserv");
-        Assert.Contains(" service=wuauserv ", args);
-        Assert.Contains(" protocol=TCP remoteport=80,443 ", args);
+        var bound = RealFirewall.ServicePortRuleNetshArgs(RealFirewall.WebServiceRuleName("CryptSvc"), "80,443", isUdp: false, "CryptSvc");
+        Assert.Contains(" service=CryptSvc ", bound);
+        Assert.Contains(" protocol=TCP remoteport=80,443 ", bound);
+        // The Windows Update rule is for svchost as a whole: Windows Update connects with the user's token.
+        var update = RealFirewall.ServicePortRuleNetshArgs(RealFirewall.WindowsUpdateRuleName, "80,443", isUdp: false, null);
+        Assert.DoesNotContain("service=", update);
+        Assert.Contains(" protocol=TCP remoteport=80,443 ", update);
     }
 
     [Fact]

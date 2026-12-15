@@ -1123,19 +1123,24 @@ public static class RealFirewall
 
     // Windows services in svchost that never prompt (one svchost rule would open them all), so each gets its own web rule.
     internal static readonly string[] AlwaysWebServices = { "CryptSvc", "NlaSvc", "netprofm" }; // certificate checks, "internet available"
-    // BITS takes download jobs from any program, so it sits behind the switch with Windows Update.
-    internal static readonly string[] WindowsUpdateServices = { "wuauserv", "UsoSvc", "DoSvc", "BITS", "InstallService" };
     internal static readonly string[] AccountServices = { "wlidsvc", "TokenBroker", "WpnService" };
+    // Windows Update and BITS connect with the signed-in user's token (impersonation), so a rule bound to their
+    // service never matches (seen live in 2.1.3). The switch therefore opens web ports for every service in svchost;
+    // BITS already takes downloads from any program, so this adds little. These 2.1.3 rules are only removed.
+    private static readonly string[] LegacyUpdateServices = { "wuauserv", "UsoSvc", "DoSvc", "BITS", "InstallService" };
+    internal static readonly string WindowsUpdateRuleName = CoreRulePrefix + "Web-svchost";
 
     internal static string WebServiceRuleName(string service) => $"{CoreRulePrefix}Web-{service}";
 
-    /// <summary>Web access (TCP 80/443) for the Windows services above, each rule bound to its one service.</summary>
+    /// <summary>Web access (TCP 80/443) for Windows services: bound to one service each, and for all of svchost with the Windows Update switch.</summary>
     public static void ApplyWindowsServiceRules(bool windowsUpdate, bool account)
     {
         if (!IsAdmin) return;
         foreach (var s in AlwaysWebServices) AddFwServicePortRule(WebServiceRuleName(s), "80,443", isUdp: false, s);
-        foreach (var s in WindowsUpdateServices) SetWebRule(s, windowsUpdate);
         foreach (var s in AccountServices) SetWebRule(s, account);
+        foreach (var s in LegacyUpdateServices) RemoveRule(WebServiceRuleName(s));
+        if (windowsUpdate) AddFwServicePortRule(WindowsUpdateRuleName, "80,443", isUdp: false, service: null);
+        else RemoveRule(WindowsUpdateRuleName);
 
         static void SetWebRule(string service, bool on)
         {
@@ -1144,13 +1149,13 @@ public static class RealFirewall
         }
     }
 
-    /// <summary>Outbound allow for remote ports, limited to one Windows service in svchost.</summary>
-    private static void AddFwServicePortRule(string name, string ports, bool isUdp, string service)
+    /// <summary>Outbound allow for remote ports from svchost, limited to one Windows service unless service is null.</summary>
+    private static void AddFwServicePortRule(string name, string ports, bool isUdp, string? service)
     {
         if (TryAddComRule(name, outbound: true, allow: true, r =>
             {
                 r.ApplicationName = SvchostPath;
-                r.serviceName = service;
+                if (service != null) r.serviceName = service;
                 r.Protocol = isUdp ? 17 : 6; // 17 = UDP, 6 = TCP; before the ports
                 r.RemotePorts = ports;
             }))
@@ -1159,8 +1164,8 @@ public static class RealFirewall
         RunNetsh(ServicePortRuleNetshArgs(name, ports, isUdp, service));
     }
 
-    internal static string ServicePortRuleNetshArgs(string name, string ports, bool isUdp, string service)
-        => $"advfirewall firewall add rule name=\"{name}\" dir=out action=allow program=\"{SvchostPath}\" service={service} " +
+    internal static string ServicePortRuleNetshArgs(string name, string ports, bool isUdp, string? service)
+        => $"advfirewall firewall add rule name=\"{name}\" dir=out action=allow program=\"{SvchostPath}\"{(service != null ? $" service={service}" : "")} " +
            $"protocol={(isUdp ? "UDP" : "TCP")} remoteport={ports} enable=yes profile=any";
 
     private static List<string> GetCompanionBinaries(string appPath)

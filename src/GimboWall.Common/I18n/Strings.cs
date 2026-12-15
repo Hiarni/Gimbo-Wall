@@ -283,7 +283,7 @@ public static class Strings
         ["FloatingWidgetTooltip"] = ("Toggle floating network widget", "Schwebendes Netzwerk-Widget ein/aus"),
         ["TrayFloatingWidget"] = ("Floating widget", "Schwebendes Widget"),
         ["WindowsUpdate"] = ("Windows Update", "Windows Update"),
-        ["WinUpdateDesc"] = ("Updates for Windows and the Store may download. This includes BITS, which other programs can hand downloads to as well.", "Updates für Windows und den Store dürfen laden. Dazu gehört BITS, dem auch andere Programme Downloads übergeben können."),
+        ["WinUpdateDesc"] = ("Windows services (svchost) may reach websites (ports 80 and 443), so Windows Update and the Store can download. Windows Update works in the name of the signed-in user, so it cannot be allowed on its own. This also opens BITS, which other programs can hand downloads to.", "Windows-Dienste (svchost) dürfen Webseiten erreichen (Port 80 und 443), damit Windows Update und der Store laden können. Windows Update arbeitet im Namen des angemeldeten Benutzers und lässt sich darum nicht einzeln freigeben. Damit ist auch BITS offen, dem andere Programme Downloads übergeben können."),
         ["WinUpdateTipOn"] = ("Windows Update may download updates. Click to block it.", "Windows Update darf Updates laden. Klicken zum Sperren."),
         ["WinUpdateTipOff"] = ("Windows Update is blocked. Click to allow it.", "Windows Update ist gesperrt. Klicken zum Erlauben."),
         ["SecWinServices"] = ("Windows services", "Windows-Dienste"),
