@@ -68,6 +68,9 @@ Prompt for every new program · rules per program and direction · live traffic 
 
 <table>
 <tr>
+<td colspan="2" align="center"><img src="docs/screenshots/en/prompt.png" width="560" alt="Prompt"><br><sub><b>Prompt · program, destination with IP, signature and advice</b></sub></td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/screenshots/en/traffic.png" alt="Traffic"><br><sub><b>Live traffic · most active programs</b></sub></td>
 <td width="50%"><img src="docs/screenshots/en/connections.png" alt="Connections"><br><sub><b>Connections by day · details for the selection</b></sub></td>
 </tr>

@@ -68,6 +68,9 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 
 <table>
 <tr>
+<td colspan="2" align="center"><img src="docs/screenshots/prompt.png" width="560" alt="Abfrage"><br><sub><b>Abfrage · Programm, Ziel mit IP, Signatur und Empfehlung</b></sub></td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/screenshots/traffic.png" alt="Datenverkehr"><br><sub><b>Datenverkehr live · aktivste Programme</b></sub></td>
 <td width="50%"><img src="docs/screenshots/connections.png" alt="Verbindungen"><br><sub><b>Verbindungen nach Tagen · Details zur Auswahl</b></sub></td>
 </tr>
