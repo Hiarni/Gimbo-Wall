@@ -362,6 +362,8 @@ public partial class ConnectionsLogView : UserControl
         _selectNewest = false;
         LogGrid.SelectedItem = select;
         if (select != null) LogGrid.ScrollIntoView(select);
+        // A new list can drop the selection without SelectionChanged (hidden in the tray), so the panel follows the selection here too.
+        SyncDetails();
     }
 
     private void RestoreColumnWidths()
@@ -467,9 +469,14 @@ public partial class ConnectionsLogView : UserControl
 
     // ---- Details of the clicked row ----
 
-    private void LogGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void LogGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => SyncDetails();
+
+    internal void SyncDetails()
     {
-        if (LogGrid.SelectedItem is LogItem item) ShowDetails(item);
+        if (LogGrid.SelectedItem is LogItem item)
+        {
+            if (!ReferenceEquals(item, _detail) || DetailPanel.Visibility != Visibility.Visible) ShowDetails(item);
+        }
         else
         {
             _detail = null;
@@ -477,7 +484,11 @@ public partial class ConnectionsLogView : UserControl
         }
     }
 
-    private void DetailClose_Click(object sender, RoutedEventArgs e) => LogGrid.SelectedItem = null;
+    private void DetailClose_Click(object sender, RoutedEventArgs e)
+    {
+        LogGrid.SelectedItem = null;
+        SyncDetails();
+    }
 
     /// <summary>The current rule's verdict for the direction of this connection.</summary>
     private bool IsAllowedNow(LogItem item) => Main?.RuleFor(item.AppPath)?.GetVerdictFor(item.Direction) == Verdict.Allow;

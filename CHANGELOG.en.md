@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 3.0.2
+
+- The details below the connections log close with ✕ again after reopening from the tray and no longer stay behind with an old entry
+
 ## 3.0.1
 
 - Switching “Prompts too” in the tray during a running pause now shows in the main window right away (before, a pause until restart only showed it after a restart)

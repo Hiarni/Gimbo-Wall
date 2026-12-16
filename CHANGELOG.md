@@ -6,6 +6,10 @@
 
 # Änderungen
 
+## 3.0.2
+
+- Die Details unter dem Verbindungsprotokoll lassen sich nach dem Wiederöffnen aus dem Infobereich wieder mit ✕ schließen und bleiben nicht mehr mit einem alten Eintrag stehen
+
 ## 3.0.1
 
 - Schaltest du im Infobereich „Auch Abfragen“ während einer laufenden Pause um, zeigt das Hauptfenster das sofort an (vorher erst nach einem Neustart, bei einer Pause bis zum Neustart)
