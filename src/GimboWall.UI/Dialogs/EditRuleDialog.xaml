@@ -256,11 +256,12 @@
                     </Border>
 
                     <!-- Quick Presets -->
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="2,12,0,0">
-                        <Button x:Name="PresetClientBtn" Content="Standard Client (Outgoing only)" Style="{StaticResource PresetChipButton}" Click="PresetClient_Click" Margin="0,0,8,0"/>
-                        <Button x:Name="PresetBothBtn" Content="Full Access (Both)" Style="{StaticResource PresetChipButton}" Click="PresetBoth_Click" Margin="0,0,8,0"/>
-                        <Button x:Name="PresetBlockBtn" Content="Block All" Style="{StaticResource PresetChipButton}" Click="PresetBlock_Click"/>
-                    </StackPanel>
+                    <!-- Wraps instead of clipping: a scrollbar or a longer language takes the room a fixed row needs. -->
+                    <WrapPanel HorizontalAlignment="Left" Margin="2,12,0,-8">
+                        <Button x:Name="PresetClientBtn" Content="Standard Client (Outgoing only)" Style="{StaticResource PresetChipButton}" Click="PresetClient_Click" Margin="0,0,8,8"/>
+                        <Button x:Name="PresetBothBtn" Content="Full Access (Both)" Style="{StaticResource PresetChipButton}" Click="PresetBoth_Click" Margin="0,0,8,8"/>
+                        <Button x:Name="PresetBlockBtn" Content="Block All" Style="{StaticResource PresetChipButton}" Click="PresetBlock_Click" Margin="0,0,0,8"/>
+                    </WrapPanel>
 
                     <!-- Read-only details; the rows are added in code because most of them are optional -->
                     <Border Background="{DynamicResource CardSecondaryBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="9" Padding="14,9" Margin="0,14,0,0">

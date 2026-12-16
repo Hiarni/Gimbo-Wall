@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 3.0.3
+
+- Nothing gets cut off any more: the quick presets in “Edit rule” wrap to a second line when room is short, the statistics cards wrap their title and description, and the widget shows the full network adapter name (very long names shortened with a tooltip)
+
 ## 3.0.2
 
 - The details below the connections log close with ✕ again after reopening from the tray and no longer stay behind with an old entry

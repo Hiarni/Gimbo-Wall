@@ -6,6 +6,10 @@
 
 # Änderungen
 
+## 3.0.3
+
+- Nichts wird mehr abgeschnitten: Die Schnellwahl in „Regel bearbeiten“ bricht bei wenig Platz in eine zweite Zeile um, die Karten der Statistik brechen Titel und Beschreibung um, und das Widget zeigt den Namen der Netzwerkkarte in voller Länge (sehr lange Namen gekürzt mit Tooltip)
+
 ## 3.0.2
 
 - Die Details unter dem Verbindungsprotokoll lassen sich nach dem Wiederöffnen aus dem Infobereich wieder mit ✕ schließen und bleiben nicht mehr mit einem alten Eintrag stehen

@@ -261,6 +261,7 @@ public partial class FloatingTrafficWidget : Window
         SessionDownVal.Text = NetworkSpeedService.FormatBytes(_snapshot.TotalBytesReceived);
         SessionUpVal.Text = NetworkSpeedService.FormatBytes(_snapshot.TotalBytesSent);
         AdapterVal.Text = string.IsNullOrWhiteSpace(_snapshot.AdapterName) ? "-" : _snapshot.AdapterName;
+        AdapterVal.ToolTip = AdapterVal.Text;
         // Red while readings are muted, amber while protection is off (traffic is real but
         // unfiltered) and green while protection is active, mirroring the main indicator.
         StatusDot.Fill = IsMuted ? OfflineDotBrush : !_firewallActive ? WarningDotBrush : OnlineDotBrush;
