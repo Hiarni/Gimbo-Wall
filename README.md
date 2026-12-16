@@ -31,7 +31,7 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 4. Alle Entscheidungen stehen auf der Seite **Firewall** und lassen sich dort umschalten, bearbeiten oder löschen.
 
 > Zeigt Windows eine SmartScreen-Warnung (das Setup ist nicht signiert): *Weitere Informationen* → *Trotzdem ausführen*.
-> Die Prüfsummen (SHA-256) beider Dateien stehen in den Release-Notizen.
+> Die Prüfsummen (SHA-256) beider Dateien stehen in den Release-Notizen. Seit 3.1.0 sind sie zusätzlich mit dem Gimbo-Schlüssel signiert; Gimbo Wall installiert nur Updates mit gültiger Signatur.
 
 ## Funktionen
 
@@ -54,7 +54,7 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 | **Benachrichtigungen** | Eigene Mitteilungszentrale (sortierbar, einzeln oder alle schließen), Pause für 15 Minuten, 1 Stunde oder bis zum Neustart, im Infobereich auf Wunsch „Auch Abfragen“ (Ruhemodus: neue Programme bleiben gesperrt und warten hier auf deine Entscheidung); Hinweis, wenn ein erlaubtes Programm aktualisiert wurde |
 | **Infobereich** | Start mit Windows (über die Aufgabenplanung, ohne Rückfrage nach Adminrechten), Schließen in den Infobereich, Menü mit Schutz an/aus und Modus, globale Tastenkürzel |
 | **Optional als Dienst** | Nach der Installation mit dem Setup richtet `install.ps1` im Programmordner einen Windows-Dienst ein, der den Schutz übernimmt, solange das Fenster geschlossen ist |
-| **Updates** | Prüft GitHub auf eine neue Version (beim Start oder per „Jetzt prüfen“ unter Einstellungen → System, dort auch der Changelog: die aktuelle Version, frühere zugeklappt), zeigt die Neuerungen mit Fortschritt in MB und installiert erst nach Prüfung der SHA-256-Prüfsumme |
+| **Updates** | Prüft GitHub auf eine neue Version (beim Start oder per „Jetzt prüfen“ unter Einstellungen → System, dort auch der Changelog: die aktuelle Version, frühere zugeklappt), zeigt die Neuerungen mit Fortschritt in MB und installiert erst nach Prüfung der SHA-256-Prüfsumme und ihrer Signatur mit dem Gimbo-Schlüssel |
 | **Aussehen** | Drei Designs (Gimbo Wall dunkel, Grau, Hell), Windows-11-Fensterrahmen, Deutsch und Englisch |
 
 ## So funktioniert es

@@ -22,12 +22,14 @@ public sealed record UpdateCheckResult(
     DateTimeOffset? PublishedAt,
     bool IsUpdateAvailable,
     string? CheckErrorKey,
-    string? ReleaseNotes = null)
+    string? ReleaseNotes = null,
+    bool SignatureMissing = false)
 {
     public bool IsCheckError => CheckErrorKey is not null;
     public string StatusMessage => CheckErrorKey is { } key ? Strings.T(key) : "";
     public string? PackageError =>
         !UpdateService.IsGitHubUrl(DownloadUrl) || !UpdateService.IsPackageName(AssetName) ? "UpdateNoPackage" :
+        SignatureMissing ? "UpdateNotSigned" :
         !UpdateService.IsSha256(AssetSha256) ? "UpdateVerifyUnavailable" : null;
 }
 
@@ -37,6 +39,13 @@ public static class UpdateService
 {
     private const string RepoOwner = "Hiarni";
     private const string RepoName = "Gimbo-Wall";
+
+    /// <summary>
+    /// Public half of the Gimbo release key (ECDSA P-256). The private half never leaves the maintainer's PC,
+    /// so a hijacked GitHub account alone cannot ship an update: its checksum would lack this signature.
+    /// </summary>
+    private const string ReleasePublicKey =
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEY17IkfehibhVpfmGC4h0kt1b6QXaCzVynZzdr0Ibz7iSvvnkT+8VSGMuR5zUBccxXTsyIMCxtP+lw90BXVDVWg==";
 
     public static Version GetCurrentVersion()
     {
@@ -102,7 +111,7 @@ public static class UpdateService
     /// <summary>Only the installed copy has the uninstaller next to it; a portable copy updates from the ZIP.</summary>
     internal static bool IsInstalledCopy => File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe"));
 
-    internal static UpdateCheckResult ParseRelease(string json, Version currentVersion, bool installedCopy)
+    internal static UpdateCheckResult ParseRelease(string json, Version currentVersion, bool installedCopy, string? publicKey = null)
     {
         try
         {
@@ -143,8 +152,17 @@ public static class UpdateService
                 }
             }
 
+            // The checksum counts only with a signature over it, and only for a package of this very version.
+            bool signatureMissing = false;
+            if (sha256 is not null && !(assetName!.Contains("-" + tag, StringComparison.OrdinalIgnoreCase) &&
+                    IsSigned(notes, assetName, sha256, publicKey ?? ReleasePublicKey)))
+            {
+                sha256 = null;
+                signatureMissing = true;
+            }
+
             return new UpdateCheckResult(installed, latest, tag, releaseUrl,
-                downloadUrl, assetName, sha256, publishedAt, latest > installed, null, notes);
+                downloadUrl, assetName, sha256, publishedAt, latest > installed, null, notes, signatureMissing);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException)
         {
@@ -199,6 +217,28 @@ public static class UpdateService
             if (IsSha256(value)) return value;
         }
         return null;
+    }
+
+    /// <summary>
+    /// The release notes end with a hidden block, one line per package: "&lt;name&gt; &lt;base64 signature&gt;",
+    /// signed over "&lt;name&gt;\n&lt;sha256 in lower case&gt;" (tool: GitHub-Tools\release-signing).
+    /// </summary>
+    internal static bool IsSigned(string? notes, string assetName, string sha256, string publicKey)
+    {
+        if (string.IsNullOrEmpty(notes)) return false;
+        var match = Regex.Match(notes, $@"^{Regex.Escape(assetName)} ([A-Za-z0-9+/]+={{0,2}})\s*$", RegexOptions.Multiline);
+        if (!match.Success) return false;
+        try
+        {
+            using var key = ECDsa.Create();
+            key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(publicKey), out _);
+            return key.VerifyData(System.Text.Encoding.UTF8.GetBytes($"{assetName}\n{sha256.ToLowerInvariant()}"),
+                Convert.FromBase64String(match.Groups[1].Value), HashAlgorithmName.SHA256);
+        }
+        catch (Exception ex) when (ex is FormatException or CryptographicException)
+        {
+            return false;
+        }
     }
 
     private static string? ExtractHashFromBody(string? body, string assetName)

@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 3.1.0
+
+- Updates are now signed: Gimbo Wall installs an update only when its checksum is signed with the Gimbo key. A hijacked GitHub account alone can no longer ship a fake update
+
 ## 3.0.3
 
 - Nothing gets cut off any more: the quick presets in “Edit rule” wrap to a second line when room is short, the statistics cards wrap their title and description, and the widget shows the full network adapter name (very long names shortened with a tooltip)

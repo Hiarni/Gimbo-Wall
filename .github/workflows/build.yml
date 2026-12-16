@@ -198,12 +198,14 @@ jobs:
               exit 1
             }
           }
-          # Gibt es das Release schon (z. B. erneuter Lauf), Dateien ersetzen und die Notizen mit den neuen SHA-256-Werten erneuern; der Tag bleibt.
+          # Das Release entsteht als Entwurf: veröffentlicht wird es erst, wenn die Prüfsummen am PC des Maintainers
+          # signiert sind (GitHub-Tools\release-signing). Ohne Signatur nimmt die App das Update nicht an.
+          # Gibt es das Release schon (z. B. erneuter Lauf), Dateien ersetzen, Notizen erneuern und zurück auf Entwurf; der Tag bleibt.
           gh release view "$env:VERSION" --json tagName 2>&1 | Out-Null
           if ($LASTEXITCODE -eq 0) {
             gh release upload "$env:VERSION" $setup $zip --clobber
-            if ($LASTEXITCODE -eq 0) { gh release edit "$env:VERSION" --notes-file notes.md }
+            if ($LASTEXITCODE -eq 0) { gh release edit "$env:VERSION" --notes-file notes.md --draft=true }
           } else {
-            gh release create "$env:VERSION" $setup $zip --target "${{ github.sha }}" --title "Gimbo Wall $env:VERSION" --notes-file notes.md
+            gh release create "$env:VERSION" $setup $zip --draft --target "${{ github.sha }}" --title "Gimbo Wall $env:VERSION" --notes-file notes.md
           }
           if ($LASTEXITCODE -ne 0) { throw "gh release scheiterte (Exit-Code $LASTEXITCODE)" }

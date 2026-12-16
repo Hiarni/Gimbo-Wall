@@ -402,6 +402,7 @@ public static class Strings
         ["ViewReleases"] = ("View releases and changelogs", "Releases und Changelogs ansehen"),
         ["UpdateVerifyFailed"] = ("The downloaded package does not match the published checksum. Download it again.", "Das heruntergeladene Paket passt nicht zur veröffentlichten Prüfsumme. Bitte erneut herunterladen."),
         ["UpdateVerifyUnavailable"] = ("The release does not publish a checksum, so the update cannot be verified and will not be installed.", "Für dieses Release gibt es keine Prüfsumme. Das Update lässt sich nicht prüfen und wird nicht installiert."),
+        ["UpdateNotSigned"] = ("This update does not carry a valid Gimbo signature, so it will not be installed. Download it from the release page only if you trust it.", "Dieses Update hat keine gültige Gimbo-Signatur und wird darum nicht installiert. Lade es nur von der Release-Seite, wenn du ihm vertraust."),
         ["SystemHeader"] = ("System", "System"),
         ["RunAtStartup"] = ("Run Gimbo Wall when Windows starts", "Gimbo Wall mit Windows starten"),
         ["RunAtStartupDesc"] = ("Automatically launches Gimbo Wall when you sign in to Windows.", "Startet Gimbo Wall automatisch, wenn du dich bei Windows anmeldest."),

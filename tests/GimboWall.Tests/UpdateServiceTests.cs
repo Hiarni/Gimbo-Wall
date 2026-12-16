@@ -21,8 +21,9 @@ public sealed class UpdateServiceTests : IDisposable
         var portableHash = new string('c', 64);
         var notes = $"### Highlights\n- New release\n**Portable**: https://www.virustotal.com/gui/file/{portableHash}\n" +
                     $"**Installer**: https://www.virustotal.com/gui/file/{installerHash}";
+        notes = Signed(notes, (portable, portableHash), (installer, installerHash));
         var json = ReleaseJson(notes, [Asset(portable, $"sha256:{portableHash}"), Asset(installer)]);
-        var result = UpdateService.ParseRelease(json, new Version(1, 0, 0, 0), installedCopy: true);
+        var result = UpdateService.ParseRelease(json, new Version(1, 0, 0, 0), installedCopy: true, TestPublicKey);
 
         Assert.True(result.IsUpdateAvailable);
         Assert.Equal(notes, result.ReleaseNotes);
@@ -31,7 +32,7 @@ public sealed class UpdateServiceTests : IDisposable
         Assert.Null(result.PackageError);
 
         // A portable copy must not run the setup: it gets the ZIP for its own runtime.
-        var portableResult = UpdateService.ParseRelease(json, new Version(1, 0, 0, 0), installedCopy: false);
+        var portableResult = UpdateService.ParseRelease(json, new Version(1, 0, 0, 0), installedCopy: false, TestPublicKey);
         Assert.Equal(portable, portableResult.AssetName);
         Assert.Equal(portableHash, portableResult.AssetSha256);
 
@@ -128,6 +129,48 @@ public sealed class UpdateServiceTests : IDisposable
         File.Delete(Destination);
         Assert.False(File.Exists(Destination));
     }
+
+    [Fact]
+    public void ParseRelease_RefusesAChecksumWithoutAMatchingSignature()
+    {
+        var installer = "Gimbo-Wall-Setup-v2.0.0.exe";
+        var hash = new string('d', 64);
+        UpdateCheckResult Parse(string notes, string? key = TestPublicKeyMarker) => UpdateService.ParseRelease(
+            ReleaseJson(notes, [Asset(installer, $"sha256:{hash}")]), new Version(1, 0, 0, 0), installedCopy: true,
+            key == TestPublicKeyMarker ? TestPublicKey : key);
+
+        Assert.Null(Parse(Signed("x", (installer, hash))).PackageError);
+
+        foreach (var notes in new[]
+        {
+            "no signature block",
+            Signed("x", (installer, new string('e', 64))),            // signature over another checksum
+            Signed("x", ("Gimbo-Wall-Setup-v1.0.0.exe", hash)),      // signature of an older package
+        })
+        {
+            var result = Parse(notes);
+            Assert.Equal("UpdateNotSigned", result.PackageError);
+            Assert.Null(result.AssetSha256);
+        }
+
+        // Signed with a key that is not the one built into the app.
+        var foreign = Parse(Signed("x", (installer, hash)), key: null);
+        Assert.Equal("UpdateNotSigned", foreign.PackageError);
+
+        // A package named for another version cannot ride on this release's signature.
+        var renamed = UpdateService.ParseRelease(ReleaseJson(Signed("x", ("Gimbo-Wall-Setup-v1.0.0.exe", hash)),
+            [Asset("Gimbo-Wall-Setup-v1.0.0.exe", $"sha256:{hash}")]), new Version(0, 9), installedCopy: true, TestPublicKey);
+        Assert.Equal("UpdateNotSigned", renamed.PackageError);
+    }
+
+    private const string TestPublicKeyMarker = "test";
+    private static readonly ECDsa TestKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    private static readonly string TestPublicKey = Convert.ToBase64String(TestKey.ExportSubjectPublicKeyInfo());
+
+    /// <summary>Appends the hidden signature block the release tool writes.</summary>
+    private static string Signed(string notes, params (string Name, string Sha256)[] packages) =>
+        notes + "\n\n<!-- gimbo-signature\n" + string.Concat(packages.Select(p => p.Name + " " + Convert.ToBase64String(
+            TestKey.SignData(System.Text.Encoding.UTF8.GetBytes($"{p.Name}\n{p.Sha256}"), HashAlgorithmName.SHA256)) + "\n")) + "-->";
 
     private static object Asset(string name, string? digest = null) =>
         new { name, browser_download_url = $"{ReleaseRoot}/download/v2.0.0/{name}", digest };

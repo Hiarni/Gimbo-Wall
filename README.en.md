@@ -31,7 +31,7 @@ Prompt for every new program · rules per program and direction · live traffic 
 4. All decisions are listed on the **Firewall** page, where you can switch, edit or delete them.
 
 > If Windows shows a SmartScreen warning (the setup is not signed): *More info* → *Run anyway*.
-> The SHA-256 checksums of both files are listed in the release notes.
+> The SHA-256 checksums of both files are listed in the release notes. Since 3.1.0 they are also signed with the Gimbo key; Gimbo Wall installs only updates with a valid signature.
 
 ## Features
 
@@ -54,7 +54,7 @@ Prompt for every new program · rules per program and direction · live traffic 
 | **Notifications** | Built-in notification center (sortable, dismiss one or all), pause for 15 minutes, 1 hour or until restart, in the tray optionally "Prompts too" (quiet mode: new programs stay blocked and wait here for your decision); notice when an allowed program was updated |
 | **Tray** | Start with Windows (via Task Scheduler, no UAC prompt), close to tray, menu with protection on/off and mode, global shortcuts |
 | **Optional service** | After installing with the setup, `install.ps1` in the program folder sets up a Windows service that keeps protecting while the window is closed |
-| **Updates** | Checks GitHub for a new version (at startup or with "Check Now" under Settings → System, which also shows the changelog: the current version, earlier ones folded), shows what's new with progress in MB and installs only after verifying the SHA-256 checksum |
+| **Updates** | Checks GitHub for a new version (at startup or with "Check Now" under Settings → System, which also shows the changelog: the current version, earlier ones folded), shows what's new with progress in MB and installs only after verifying the SHA-256 checksum and its signature with the Gimbo key |
 | **Look** | Three themes (Gimbo Wall dark, Gray, Light), Windows 11 window frame, German and English |
 
 ## How it works

@@ -6,6 +6,10 @@
 
 # Änderungen
 
+## 3.1.0
+
+- Updates sind jetzt signiert: Gimbo Wall installiert ein Update nur, wenn seine Prüfsumme mit dem Gimbo-Schlüssel unterschrieben ist. Ein übernommenes GitHub-Konto allein kann so kein falsches Update mehr verteilen
+
 ## 3.0.3
 
 - Nichts wird mehr abgeschnitten: Die Schnellwahl in „Regel bearbeiten“ bricht bei wenig Platz in eine zweite Zeile um, die Karten der Statistik brechen Titel und Beschreibung um, und das Widget zeigt den Namen der Netzwerkkarte in voller Länge (sehr lange Namen gekürzt mit Tooltip)
