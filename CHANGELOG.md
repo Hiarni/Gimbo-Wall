@@ -6,6 +6,11 @@
 
 # Änderungen
 
+## 2.1.11
+
+- Neues Aussehen für Abfragen und Meldungen: großes Programmsymbol in einem farbigen Kopf (rot bei eingehenden Verbindungen), darunter alle Angaben als beschriftete Liste (Ziel, Dienst, Land, Signatur, Herausgeber, Eingehend, Bekannt, Pfad), größere Schrift und Meldungen in voller Breite
+- Ziele zeigen neben dem Namen immer auch die IP-Adresse, etwa „one.one.one.one (1.1.1.1)“, auf der Startseite, im Verbindungsprotokoll, in der Statistik und bei der Regel
+
 ## 2.1.10
 
 - Der Changelog in den Einstellungen zeigt nur noch die aktuelle Version, alle früheren liegen zugeklappt unter „Frühere Versionen“

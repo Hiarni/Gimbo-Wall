@@ -19,6 +19,13 @@ public static class HostNames
     public static string? Known(string? address) =>
         address != null && Cache.TryGetValue(address, out var t) && t.IsCompletedSuccessfully ? t.Result : null;
 
+    /// <summary>"name (address)" when the name is known, else the address: a name alone (one.one.one.one) hides which IP it was.</summary>
+    public static string Display(string address) => Label(Known(address), address);
+
+    /// <summary>"name (address)", or the address when there is no name or the name is the address itself.</summary>
+    public static string Label(string? name, string address) =>
+        string.IsNullOrEmpty(name) || name.Equals(address, StringComparison.OrdinalIgnoreCase) ? address : $"{name} ({address})";
+
     /// <summary>Looks the address up once; null when it has no name. Never throws.</summary>
     public static Task<string?> ResolveAsync(string address) =>
         // Offline every lookup only waits for its timeout and they pile up; not cached, so it is retried once online.

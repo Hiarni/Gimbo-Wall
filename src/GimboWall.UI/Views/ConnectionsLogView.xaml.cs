@@ -58,7 +58,7 @@ public class LogItem : INotifyPropertyChanged
         get => _host;
         set { _host = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Target))); }
     }
-    public string Target => _host ?? (RemoteAddress.Length > 0 ? RemoteAddress : RemoteEndpoint);
+    public string Target => RemoteAddress.Length > 0 ? HostNames.Label(_host, RemoteAddress) : RemoteEndpoint;
     public string ServiceText => LogStats.ServicePort(Entry) is > 0 and var port ? "  ·  " + ServiceNames.Label(port) : "";
 
     public event PropertyChangedEventHandler? PropertyChanged;

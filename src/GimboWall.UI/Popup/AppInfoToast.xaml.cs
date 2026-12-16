@@ -48,6 +48,7 @@ public partial class AppInfoToast : Window
         public required TextBlock CardBadgeLbl { get; init; }
         public required TextBlock CardTitleLbl { get; init; }
         public required Grid IconHost { get; init; }
+        public required Border HeadTint { get; init; }
         public required TextBlock DescLbl { get; init; }
         public required StackPanel ActionsPanel { get; init; }
         public required Border PathBox { get; init; }
@@ -148,6 +149,7 @@ public partial class AppInfoToast : Window
         var cardRoot = new Border
         {
             Style = (Style)FindResource("PopupCard"),
+            Padding = new Thickness(0),
             Cursor = System.Windows.Input.Cursors.Hand
         };
 
@@ -213,8 +215,14 @@ public partial class AppInfoToast : Window
         Grid.SetColumn(cardDismissBtn, 2);
         cardHeaderRow.Children.Add(cardDismissBtn);
 
-        Grid.SetRow(cardHeaderRow, 0);
-        outerGrid.Children.Add(cardHeaderRow);
+        // Head band like the prompt card: tinted by the kind of notice, fading into the card.
+        var head = new Grid();
+        var headTint = new Border { Style = (Style)FindResource("PopupHeadTint") };
+        head.Children.Add(headTint);
+        var headStack = new StackPanel { Margin = new Thickness(16, 12, 10, 14) };
+        head.Children.Add(headStack);
+        headStack.Children.Add(cardHeaderRow);
+        outerGrid.Children.Add(head);
 
         // Main card body: icon, message and quiet tools like the prompt card; the path goes into the check box.
         var bodyGrid = new Grid();
@@ -226,19 +234,19 @@ public partial class AppInfoToast : Window
 
         var iconHost = new Grid
         {
-            Width = 22,
-            Height = 22,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 0, 10, 0)
+            Width = 48,
+            Height = 48,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 14, 0)
         };
         bodyGrid.Children.Add(iconHost);
 
         var descLbl = new TextBlock
         {
-            FontSize = 12,
+            FontSize = 13,
             FontWeight = FontWeights.Normal,
             TextWrapping = TextWrapping.Wrap,
-            LineHeight = 17,
+            LineHeight = 19,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 8, 0)
         };
@@ -249,8 +257,8 @@ public partial class AppInfoToast : Window
         var actionsStack = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, -3, -6, 0)
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 0)
         };
         var searchBtn = CreateActionIconButton(
             "M6,1.2 C3.4,1.2 1.2,3.4 1.2,6 C1.2,8.6 3.4,10.8 6,10.8 C7.1,10.8 8.1,10.4 8.9,9.8 L11.1,12 L12,11.1 L9.8,8.9 C10.4,8.1 10.8,7.1 10.8,6 C10.8,3.4 8.6,1.2 6,1.2 Z M6,2.6 A3.4,3.4 0 1 0 6,9.4 A3.4,3.4 0 1 0 6,2.6 Z",
@@ -267,7 +275,7 @@ public partial class AppInfoToast : Window
         Grid.SetColumn(actionsStack, 2);
         bodyGrid.Children.Add(actionsStack);
 
-        var pathBox = new Border { Style = (Style)FindResource("PopupCheckPanel") };
+        var pathBox = new Border { Style = (Style)FindResource("PopupCheckPanel"), Margin = new Thickness(16, 0, 16, 14) };
         var pathRow = new Grid();
         pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
         pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -287,11 +295,9 @@ public partial class AppInfoToast : Window
         pathRow.Children.Add(pathLbl);
         pathBox.Child = pathRow;
         Grid.SetRow(pathBox, 1);
-        Grid.SetColumnSpan(pathBox, 3);
-        bodyGrid.Children.Add(pathBox);
+        outerGrid.Children.Add(pathBox);
 
-        Grid.SetRow(bodyGrid, 1);
-        outerGrid.Children.Add(bodyGrid);
+        headStack.Children.Add(bodyGrid);
         cardRoot.Child = outerGrid;
 
         var entry = new ToastCardEntry
@@ -307,6 +313,7 @@ public partial class AppInfoToast : Window
             CardBadgeLbl = cardBadgeLbl,
             CardTitleLbl = cardTitleLbl,
             IconHost = iconHost,
+            HeadTint = headTint,
             DescLbl = descLbl,
             ActionsPanel = actionsStack,
             PathBox = pathBox,
@@ -369,6 +376,9 @@ public partial class AppInfoToast : Window
 
         var hasPath = !string.IsNullOrWhiteSpace(entry.AppPath);
         entry.ActionsPanel.Visibility = entry.PathBox.Visibility = hasPath ? Visibility.Visible : Visibility.Collapsed;
+        // Without the path box the head is the whole card, so the tint follows all four corners.
+        entry.HeadTint.CornerRadius = hasPath ? new CornerRadius(11, 11, 0, 0) : new CornerRadius(11);
+        entry.HeadTint.SetResourceReference(Border.BackgroundProperty, AccentFor(entry.BadgeType));
         if (hasPath)
         {
             entry.PathLbl.Text = GimboWall.Common.AppIdentity.ShowPath(entry.AppPath!);
@@ -528,9 +538,27 @@ public partial class AppInfoToast : Window
         }
     }
 
+    private static string AccentFor(ToastBadgeType type) => type switch
+    {
+        ToastBadgeType.Success => "BadgeAllowFgBrush",
+        ToastBadgeType.Danger => "BadgeBlockFgBrush",
+        ToastBadgeType.Warning => "BadgeWarnFgBrush",
+        _ => "AccentBrush"
+    };
+
     private static void PopulateIconHost(Grid iconHost, string? appPath, ToastBadgeType type)
     {
         iconHost.Children.Clear();
+        // Round bubble in the colour of the notice, like the head band.
+        var bubble = new Border { CornerRadius = new CornerRadius(24) };
+        bubble.SetResourceReference(Border.BackgroundProperty, type switch
+        {
+            ToastBadgeType.Success => "BadgeAllowBgBrush",
+            ToastBadgeType.Danger => "BadgeBlockBgBrush",
+            ToastBadgeType.Warning => "BadgeWarnBgBrush",
+            _ => "SelectionBgBrush"
+        });
+        iconHost.Children.Add(bubble);
 
         if (!string.IsNullOrWhiteSpace(appPath))
         {
@@ -539,8 +567,8 @@ public partial class AppInfoToast : Window
             {
                 var img = new Image
                 {
-                    Width = 22,
-                    Height = 22,
+                    Width = 30,
+                    Height = 30,
                     Source = icon
                 };
                 RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
@@ -561,8 +589,8 @@ public partial class AppInfoToast : Window
                     StrokeStartLineCap = PenLineCap.Round,
                     StrokeEndLineCap = PenLineCap.Round,
                     Stretch = Stretch.Uniform,
-                    Width = 18,
-                    Height = 18,
+                    Width = 24,
+                    Height = 24,
                     Fill = System.Windows.Media.Brushes.Transparent
                 };
                 vectorIcon.SetResourceReference(Shape.StrokeProperty, "BadgeBlockFgBrush");
@@ -576,8 +604,8 @@ public partial class AppInfoToast : Window
                     StrokeStartLineCap = PenLineCap.Round,
                     StrokeEndLineCap = PenLineCap.Round,
                     Stretch = Stretch.Uniform,
-                    Width = 18,
-                    Height = 18,
+                    Width = 24,
+                    Height = 24,
                     Fill = System.Windows.Media.Brushes.Transparent
                 };
                 vectorIcon.SetResourceReference(Shape.StrokeProperty, "BadgeAllowFgBrush");
@@ -591,8 +619,8 @@ public partial class AppInfoToast : Window
                     StrokeStartLineCap = PenLineCap.Round,
                     StrokeEndLineCap = PenLineCap.Round,
                     Stretch = Stretch.Uniform,
-                    Width = 18,
-                    Height = 18,
+                    Width = 24,
+                    Height = 24,
                     Fill = System.Windows.Media.Brushes.Transparent
                 };
                 vectorIcon.SetResourceReference(Shape.StrokeProperty, "BadgeWarnFgBrush");
@@ -602,8 +630,8 @@ public partial class AppInfoToast : Window
                 {
                     Data = Geometry.Parse("M 12 2 C 6.48 2 2 6.48 2 12 C 2 17.52 6.48 22 12 22 C 17.52 22 22 17.52 22 12 C 22 6.48 17.52 2 12 2 Z M 12 7 A 1.25 1.25 0 1 1 12 9.5 A 1.25 1.25 0 1 1 12 7 Z M 11 11 L 13 11 L 13 17 L 11 17 Z"),
                     Stretch = Stretch.Uniform,
-                    Width = 18,
-                    Height = 18
+                    Width = 24,
+                    Height = 24
                 };
                 vectorIcon.SetResourceReference(Shape.FillProperty, "AccentBrush");
                 break;

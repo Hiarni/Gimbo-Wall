@@ -324,7 +324,7 @@ public partial class StatisticsView : UserControl
             var host = HostNames.Known(r.Key);
             return new StatItem
             {
-                Name = host ?? r.Key,
+                Name = HostNames.Label(host, r.Key),
                 Subtitle = Plural(r.Distinct, "StatsProgramsOne", "StatsProgramsMany"),
                 CountryCode = geo.HasCountry ? geo.Iso2 ?? "" : "",
                 HasCountry = geo.HasCountry,

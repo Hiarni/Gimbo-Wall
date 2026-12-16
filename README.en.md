@@ -26,7 +26,6 @@ Prompt for every new program · rules per program and direction · live traffic 
 
 1. **Setup** (recommended): run `Gimbo-Wall-Setup-v….exe` from [Releases](../../releases/latest). It installs to Program Files, adds a Start menu entry and can be removed under "Apps" (which restores the Windows Firewall to its default and removes its rules and tasks).
    **Portable**: unzip `Gimbo-Wall-v…-Portable-win-x64.zip` into a protected folder such as `C:\Program Files\Gimbo Wall` and run `GimboWall.exe`. It does not start from Downloads or the desktop, because any program could swap its files there. Both need administrator rights, without them no firewall can set rules.
-   **winget**: `winget install Hiarni.GimboWall` installs the setup (once Microsoft has approved the package).
 2. On start the protection is on and the mode is **Ask to connect**: when a program without a rule tries to go online, a card shows its name, path, destination and direction.
 3. **Always allow** for programs you trust, **Block** for the rest, **Allow once** to try something out (this session only).
 4. All decisions are listed on the **Firewall** page, where you can switch, edit or delete them.

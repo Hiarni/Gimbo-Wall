@@ -93,7 +93,7 @@ public partial class EditRuleDialog : Window
             ActivityChart.Buckets = days;
             ActivityChart.Visibility = Visibility.Visible;
             var culture = LogStats.UiCulture;
-            var target = HostNames.Known(last.RemoteAddress) ?? last.RemoteAddress;
+            var target = HostNames.Display(last.RemoteAddress);
             ActivityLbl.Text = Strings.T(total == 1 ? "RuleActivityWeekOne" : "RuleActivityWeekMany", total.ToString("N0", culture), blocked.ToString("N0", culture))
                 + " · " + Strings.T("RuleActivityLast", target, LogStats.Ago(last.Timestamp, now));
         }

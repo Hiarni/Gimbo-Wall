@@ -1,7 +1,7 @@
 <Window x:Class="GimboWall.UI.Popup.AutoBlockToast"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Gimbo Wall" Width="460" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize"
+        Title="Gimbo Wall" Width="564" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize"
         Topmost="True" Background="Transparent" AllowsTransparency="True" ShowInTaskbar="False" WindowStartupLocation="Manual"
         TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" TextOptions.TextHintingMode="Fixed"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
@@ -20,30 +20,33 @@
                 <DropShadowEffect Color="Black" Opacity="0.5" BlurRadius="16" ShadowDepth="4"/>
             </Border.Effect>
         </Border>
-        <Border Margin="20" Style="{StaticResource PopupCard}">
+        <Border Margin="20" Style="{StaticResource PopupCard}" Padding="0">
             <StackPanel>
                 <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <Image Style="{StaticResource PopupAppIcon}"
-                           Source="{Binding Event.AppPath, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource PathToIconConverter}}"/>
-                    <StackPanel Grid.Column="1" Margin="0,0,8,0">
-                        <TextBlock x:Name="TitleLbl" Style="{StaticResource PopupTitle}"/>
-                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
-                            <Border Style="{StaticResource PopupTag}" Background="{DynamicResource BadgeBlockBgBrush}" BorderBrush="{DynamicResource BadgeBlockFgBrush}">
-                                <TextBlock x:Name="BadgeLbl" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource BadgeBlockFgBrush}" VerticalAlignment="Center"/>
+                    <Border Style="{StaticResource PopupHeadTint}" Background="{DynamicResource BadgeBlockFgBrush}"/>
+                    <Grid Margin="16,14,10,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource PopupIconTile}">
+                            <Image Width="30" Height="30" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                   Source="{Binding Event.AppPath, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource PathToIconConverter}}"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                            <TextBlock x:Name="TitleLbl" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"/>
+                            <Border Style="{StaticResource PopupPill}" Background="{DynamicResource BadgeBlockBgBrush}" HorizontalAlignment="Left" Margin="0,5,0,0">
+                                <TextBlock x:Name="BadgeLbl" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BadgeBlockFgBrush}"/>
                             </Border>
                         </StackPanel>
-                    </StackPanel>
-                    <Button x:Name="CloseBtn" Grid.Column="2" Style="{StaticResource PopupGhostButton}" Margin="0,-3,-6,0" Click="Close_Click">
-                        <Path Width="9" Height="9" Stretch="Uniform" Data="M 1 1 L 9 9 M 9 1 L 1 9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                    </Button>
+                        <Button x:Name="CloseBtn" Grid.Column="2" Style="{StaticResource PopupGhostButton}" VerticalAlignment="Top" Click="Close_Click">
+                            <Path Width="9" Height="9" Stretch="Uniform" Data="M 1 1 L 9 9 M 9 1 L 1 9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        </Button>
+                    </Grid>
                 </Grid>
 
-                <Border Style="{StaticResource PopupCheckPanel}">
+                <StackPanel Margin="18,12,18,16">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="22"/>
@@ -52,9 +55,8 @@
                         <Path Style="{StaticResource PopupStateIcon}" Data="{StaticResource BlockedGeo}" Stroke="{DynamicResource BadgeBlockFgBrush}"/>
                         <TextBlock x:Name="DescLbl" Grid.Column="1" Style="{StaticResource PopupCheckText}"/>
                     </Grid>
-                </Border>
-
-                <Button x:Name="UndoBtn" Style="{StaticResource PopupPrimaryButton}" HorizontalAlignment="Right" Margin="0,12,0,0" Click="Undo_Click"/>
+                    <Button x:Name="UndoBtn" Style="{StaticResource PopupPrimaryButton}" HorizontalAlignment="Right" Margin="0,14,0,0" Click="Undo_Click"/>
+                </StackPanel>
             </StackPanel>
         </Border>
     </Grid>

@@ -26,7 +26,6 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 
 1. **Setup** (empfohlen): `Gimbo-Wall-Setup-v….exe` aus [Releases](../../releases/latest) ausführen. Es installiert unter „Programme“, legt einen Startmenü-Eintrag an und lässt sich unter „Apps“ wieder entfernen (dabei stellt es die Windows-Firewall auf den Ausgangszustand zurück und entfernt seine Regeln und Aufgaben).
    **Portabel**: `Gimbo-Wall-v…-Portable-win-x64.zip` in einen geschützten Ordner wie `C:\Program Files\Gimbo Wall` entpacken und `GimboWall.exe` starten. Aus Downloads oder vom Desktop startet Gimbo Wall nicht, weil dort jedes Programm seine Dateien austauschen könnte. Beide brauchen Administratorrechte, sonst kann keine Firewall Regeln setzen.
-   **winget**: `winget install Hiarni.GimboWall` installiert das Setup (sobald Microsoft das Paket freigegeben hat).
 2. Beim Start ist der Schutz an und der Modus **Vor dem Verbinden fragen**: Will ein Programm ohne Regel ins Netz, erscheint eine Karte mit Name, Pfad, Ziel und Richtung.
 3. **Immer erlauben** für Programme, denen du vertraust, **Blockieren** für den Rest, **Einmal erlauben** zum Ausprobieren (gilt nur für diese Sitzung).
 4. Alle Entscheidungen stehen auf der Seite **Firewall** und lassen sich dort umschalten, bearbeiten oder löschen.

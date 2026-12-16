@@ -135,6 +135,8 @@ public partial class PromptCardControl : UserControl
         InboundWarnLbl.Text = Strings.T("InboundWarning") + " " + Strings.T("InboundOnlyThisDirection");
         NoListenLbl.Text = Strings.T("NoInboundListening");
         AlsoInboundChk.Content = Strings.T("AlsoAllowInbound");
+        foreach (var row in Rows.Children.OfType<Grid>())
+            if (row.Children.OfType<TextBlock>().FirstOrDefault() is { Tag: string key } label) label.Text = Strings.T(key);
     }
 
     private async Task ShowListeningPortsAsync(ConnectionEvent ev)
@@ -193,7 +195,9 @@ public partial class PromptCardControl : UserControl
     private void ApplyIdentity()
     {
         var inbound = Event.Direction == Direction.Inbound;
-        TitleLbl.Text = Strings.T(inbound ? "AppWantsInbound" : "AppWantsToConnect", _identity.ProductName);
+        AppNameLbl.Text = _identity.ProductName;
+        AppNameLbl.ToolTip = _identity.ProductName;
+        TitleLbl.Text = Strings.T(inbound ? "PromptWantsInbound" : "PromptWantsOnline");
 
         // Green only for a verified signature, embedded or from a signed Windows catalog.
         _trusted = _identityChecked && _identity.IsSigned;
@@ -240,6 +244,7 @@ public partial class PromptCardControl : UserControl
         var brush = inbound ? "BadgeBlockFgBrush" : "AccentBrush";
         DirectionPillText.SetResourceReference(TextBlock.ForegroundProperty, brush);
         DirectionArrow.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, brush);
+        HeadTint.SetResourceReference(Border.BackgroundProperty, brush);
         DirectionPillText.Text = Strings.T(inbound ? "Inbound" : "Outbound");
         DirectionArrow.Data = Geometry.Parse(inbound
             ? "M 5 1.5 L 5 11 M 5 11 L 1.6 6.7 M 5 11 L 8.4 6.7"
@@ -249,17 +254,14 @@ public partial class PromptCardControl : UserControl
 
     private void ApplyEndpoint(ConnectionEvent ev, string? host = null)
     {
-        TargetLbl.Text = string.IsNullOrWhiteSpace(host) ? ev.RemoteAddress : host;
+        TargetLbl.Text = HostNames.Label(host, ev.RemoteAddress);
         TargetLbl.ToolTip = TargetLbl.Text;
-        // With a name the address moves to the small line; without one it is already the target.
-        DetailLbl.Text = string.IsNullOrWhiteSpace(host)
-            ? $"{NetworkEndpoint.ServiceLabel(ev.Protocol, ev.RemotePort)} · Port {ev.RemotePort}"
-            : NetworkEndpoint.FormatPrimary(ev.Protocol, ev.RemoteAddress, ev.RemotePort);
-        MetaLbl.Text = NetworkEndpoint.FormatSecondary(ev.RemoteAddress, ev.ProcessId, hasHost: false);
+        DetailLbl.Text = $"{NetworkEndpoint.ServiceLabel(ev.Protocol, ev.RemotePort)} · Port {ev.RemotePort} · "
+            + NetworkEndpoint.FormatSecondary(ev.RemoteAddress, ev.ProcessId, hasHost: false);
         var geo = GeoCountry.Lookup(ev.RemoteAddress);
         CountryMark.Apply(geo);
         CountryLbl.Text = geo.Kind == GeoKind.Unknown ? "" : CountryDisplay.Label(geo);
-        CountryLbl.Visibility = string.IsNullOrEmpty(CountryLbl.Text) ? Visibility.Collapsed : Visibility.Visible;
+        CountryRow.Visibility = string.IsNullOrEmpty(CountryLbl.Text) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void ApplyButtonRoles(bool inbound)

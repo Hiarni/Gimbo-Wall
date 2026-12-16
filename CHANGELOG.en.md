@@ -6,6 +6,11 @@
 
 # Changelog
 
+## 2.1.11
+
+- New look for requests and notices: a large program icon in a coloured head (red for inbound connections), below it every detail as a labelled list (target, service, location, signature, publisher, inbound, known, path), larger text and notices at full width
+- Destinations always show the IP address next to the name, such as “one.one.one.one (1.1.1.1)”, on the home page, in the connection log, in the statistics and on the rule
+
 ## 2.1.10
 
 - The changelog in the settings shows only the current version, all earlier ones sit folded under “Earlier versions”

@@ -2613,7 +2613,7 @@ public partial class MainWindow : Window
 
             var e = _lastBlocked;
             TodayLastBlockedText.Text = e == null ? "" : Strings.T("HomeLastBlocked",
-                $"{BlockedName(e)} {(e.Direction == Direction.Inbound ? "←" : "→")} {HostNames.Known(e.RemoteAddress) ?? e.RemoteAddress}",
+                $"{BlockedName(e)} {(e.Direction == Direction.Inbound ? "←" : "→")} {HostNames.Display(e.RemoteAddress)}",
                 LogStats.Ago(e.Timestamp, now));
             TodayLastBlockedText.ToolTip = e == null ? null : AppIdentity.ShowPath(e.AppPath);
             // Allow is outbound only (see SetVerdictFor), so it is offered for outbound blocks the rule does not allow yet.
