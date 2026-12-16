@@ -6,6 +6,10 @@
 
 # Änderungen
 
+## 3.0.1
+
+- Schaltest du im Infobereich „Auch Abfragen“ während einer laufenden Pause um, zeigt das Hauptfenster das sofort an (vorher erst nach einem Neustart, bei einer Pause bis zum Neustart)
+
 ## 3.0.0
 
 - Neue Update-Meldung im Stil der Abfragen: farbiger Kopf mit Logo, „v2.1.12 → v3.0.0 · Datum“, beim Laden MB und Prozent, darunter die Neuerungen und „und 7 Fehlerbehebungen“. Ist das Update geladen, wird der Kopf grün

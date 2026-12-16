@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 3.0.1
+
+- Switching “Prompts too” in the tray during a running pause now shows in the main window right away (before, a pause until restart only showed it after a restart)
+
 ## 3.0.0
 
 - New update notice in the style of the requests: coloured head with the logo, “v2.1.12 → v3.0.0 · date”, MB and percent while downloading, then the new features and “and 7 fixes”. Once the update is downloaded the head turns green

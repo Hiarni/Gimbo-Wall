@@ -745,6 +745,7 @@ public partial class TrayContextMenuWindow : Window
         if (App.Settings.PausePromptsToo == on) return;
         App.Settings.PausePromptsToo = on;
         App.Settings.Save();
+        FloatingAlertsController.NotifyPauseChanged();
     }
 
     private void PauseDuration_Click(object sender, RoutedEventArgs e)

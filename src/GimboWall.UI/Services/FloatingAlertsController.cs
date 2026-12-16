@@ -43,6 +43,9 @@ internal static class FloatingAlertsController
         PauseStateChanged?.Invoke();
     }
 
+    /// <summary>"Prompts too" switched: the pause labels mention it, so they must refresh like on pause and resume.</summary>
+    public static void NotifyPauseChanged() => PauseStateChanged?.Invoke();
+
     public static void Resume()
     {
         if (App.Settings.ClearFloatingAlertsPause())

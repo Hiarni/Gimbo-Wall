@@ -42,6 +42,13 @@ public class PromptManager
         return _activeStack != null && _activeStack.IsVisible && _activeStack.ActiveCount > 0;
     }
 
+    /// <summary>
+    /// Quiet mode: no card now, the program stays blocked and waits in Notifications for a decision.
+    /// A card that is already open stays and keeps its retries.
+    /// </summary>
+    internal static bool HeldByQuietMode(AppSettings? settings, bool cardOpen, DateTime nowUtc)
+        => !cardOpen && settings?.ArePromptsPaused(nowUtc) == true;
+
     public void Enqueue(ConnectionEvent ev)
     {
         var app = Application.Current;
@@ -58,8 +65,7 @@ public class PromptManager
                     _snoozeUntil.Remove(key);
                 }
                 if (_deciding.Contains(key)) return;
-                // Quiet mode: no card now, the program stays blocked and waits in Notifications for a decision.
-                if (App.Settings?.ArePromptsPaused() == true && !_pendingKeys.Contains(key))
+                if (HeldByQuietMode(App.Settings, _pendingKeys.Contains(key), DateTime.UtcNow))
                 {
                     _mainWindow?.RecordPendingDecision(ev);
                     return;

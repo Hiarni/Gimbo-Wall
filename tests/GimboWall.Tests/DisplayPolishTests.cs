@@ -60,8 +60,13 @@ public class DisplayPolishTests
         Assert.True(s.ArePromptsPaused(now));
         Assert.False(s.ArePromptsPaused(now.AddHours(2))); // the pause ran out
 
+        Assert.True(PromptManager.HeldByQuietMode(s, cardOpen: false, now));
+        Assert.False(PromptManager.HeldByQuietMode(s, cardOpen: true, now)); // an open card keeps its program
+        Assert.False(PromptManager.HeldByQuietMode(null, cardOpen: false, now));
+
         s.PausePromptsToo = false;
         Assert.False(s.ArePromptsPaused(now)); // alerts paused, prompts still come
+        Assert.False(PromptManager.HeldByQuietMode(s, cardOpen: false, now));
 
         var previous = Strings.Current;
         try
