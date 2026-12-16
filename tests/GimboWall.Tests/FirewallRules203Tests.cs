@@ -23,6 +23,16 @@ public class FirewallRules203Tests
     }
 
     [Fact]
+    public void DefenderProgramsAreRecognisedForNoBlockRule()
+    {
+        Assert.True(RealFirewall.IsDefenderProgram(Path.Combine(ProgramFiles, "Windows Defender", "MsMpEng.exe")));
+        Assert.True(RealFirewall.IsDefenderProgram(@"c:\programdata\microsoft\windows defender\platform\4.18.26110.10-0\nissrv.exe"));
+        Assert.False(RealFirewall.IsDefenderProgram(Path.Combine(ProgramFiles, "Windows Defender Fake.exe")));
+        Assert.False(RealFirewall.IsDefenderProgram(Path.Combine(ProgramFiles, "Mozilla Firefox", "firefox.exe")));
+        Assert.False(RealFirewall.IsDefenderProgram("System"));
+    }
+
+    [Fact]
     public void GitCompanionsOnlyComeFromProgramFiles()
     {
         Assert.True(RealFirewall.IsUnderProgramFiles(Path.Combine(ProgramFiles, "Git")));

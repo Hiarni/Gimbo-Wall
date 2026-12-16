@@ -810,6 +810,9 @@ public static class RealFirewall
             // HTTP.sys traffic, so its allow is held to the local subnet.
             var system = appPath.Equals("System", StringComparison.OrdinalIgnoreCase);
             var noAllow = shared && !system;
+            // Defender treats any rule that blocks its own programs as tampering (Behavior:Win32/WDBlockFirewallRule)
+            // and removes it with a threat alert. Without a rule the default-deny still holds them.
+            var noBlock = shared || IsDefenderProgram(appPath);
 
             if (outVerdict == Verdict.Allow && !noAllow)
             {
@@ -819,7 +822,7 @@ public static class RealFirewall
             else
             {
                 RemoveRule(allowOut);
-                if (!shared) AddAppRule(blockOut, appPath, outbound: true, allow: false);
+                if (!noBlock) AddAppRule(blockOut, appPath, outbound: true, allow: false);
                 else RemoveRule(blockOut);
             }
 
@@ -831,7 +834,7 @@ public static class RealFirewall
             else
             {
                 RemoveRule(allowIn);
-                if (!shared) AddAppRule(blockIn, appPath, outbound: false, allow: false);
+                if (!noBlock) AddAppRule(blockIn, appPath, outbound: false, allow: false);
                 else RemoveRule(blockIn);
             }
         }
@@ -856,6 +859,24 @@ public static class RealFirewall
             var full = Path.GetFullPath(expanded);
             return full.Equals(SvchostPath, StringComparison.OrdinalIgnoreCase)
                 || full.Equals(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86), "svchost.exe"), StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Microsoft Defender's own programs (engine, platform updates, network inspection).</summary>
+    public static bool IsDefenderProgram(string? appPath)
+    {
+        if (string.IsNullOrEmpty(appPath)) return false;
+        try
+        {
+            var full = Path.GetFullPath(Environment.ExpandEnvironmentVariables(appPath));
+            string[] roots =
+            [
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Windows Defender"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Windows Defender"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Microsoft", "Windows Defender"),
+            ];
+            return roots.Any(r => full.StartsWith(r + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
         }
         catch { return false; }
     }

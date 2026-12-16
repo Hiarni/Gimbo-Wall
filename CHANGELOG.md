@@ -6,6 +6,11 @@
 
 # Änderungen
 
+## 3.1.1
+
+- Abfragen: „Erlauben“ und „Immer erlauben“ werden nicht mehr bei jedem Hinfahren mit der Maus kurz grau. Die Sperre greift nur noch, wenn ein fremdes Fenster unter der ruhenden Maus verschwindet oder sich die Knöpfe unter der Maus verschieben
+- Windows Defender meldet keine „Bedrohung“ mehr: Gimbo Wall legt für Defenders eigene Programme keine Sperr-Regeln mehr an (Defender hielt sie für Manipulation). Gesperrt bleiben sie durch die Grundsperre; vorhandene Regeln verschwinden beim nächsten Einschalten
+
 ## 3.1.0
 
 - Updates sind jetzt signiert: Gimbo Wall installiert ein Update nur, wenn seine Prüfsumme mit dem Gimbo-Schlüssel unterschrieben ist. Ein übernommenes GitHub-Konto allein kann so kein falsches Update mehr verteilen

@@ -6,6 +6,11 @@
 
 # Changelog
 
+## 3.1.1
+
+- Prompts: "Allow" and "Always allow" no longer turn grey for a moment every time you move the mouse onto them. The guard now only applies when a foreign window vanishes under a resting pointer or the buttons shift under the pointer
+- Windows Defender no longer reports a "threat": Gimbo Wall no longer creates block rules for Defender's own programs (Defender took them for tampering). The default deny still holds them; existing rules go away the next time protection is switched on
+
 ## 3.1.0
 
 - Updates are now signed: Gimbo Wall installs an update only when its checksum is signed with the Gimbo key. A hijacked GitHub account alone can no longer ship a fake update

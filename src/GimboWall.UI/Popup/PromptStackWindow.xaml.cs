@@ -26,6 +26,9 @@ public partial class PromptStackWindow : Window
     private int _remaining = DefaultTimeoutSeconds;
     private bool _countdownPaused;
     private bool _isClosing;
+    private readonly DispatcherTimer _pointerTimer = new() { Interval = TimeSpan.FromMilliseconds(50) };
+    private System.Drawing.Point _lastPointer;
+    private long _lastPointerMove;
 
     public bool IsPreview { get; }
     public int ActiveCount => _cards.Count;
@@ -54,8 +57,16 @@ public partial class PromptStackWindow : Window
         _countdownTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _countdownTimer.Tick += (_, _) => TickCountdown();
         _guardAllowButtons = PopupWindowHelper.CreateClickGuard(SetAllowButtonsEnabled);
-        // A window that covered the card and vanished under the pointer must not turn the next click into "Allow".
-        MouseEnter += (_, _) => { _countdownPaused = true; _guardAllowButtons(); };
+        // A window that covered the card and vanished under a still pointer must not turn the next click into "Allow".
+        // Moving the pointer in yourself is no such case: the buttons stay usable instead of greying out on every visit.
+        _pointerTimer.Tick += (_, _) => SamplePointer();
+        _pointerTimer.Start();
+        MouseEnter += (_, _) =>
+        {
+            _countdownPaused = true;
+            SamplePointer();
+            if (PointerWasStill(_lastPointerMove, Environment.TickCount64)) _guardAllowButtons();
+        };
 
         if (IsPreview)
         {
@@ -147,9 +158,28 @@ public partial class PromptStackWindow : Window
         if (!e.HeightChanged || sender is not PromptCardControl card) return;
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            if (!_isClosing && _cards.Contains(card)) RecalculateLayoutAndPosition();
+            // Details filling in move the buttons; that only matters while the pointer is over them.
+            if (!_isClosing && _cards.Contains(card)) RecalculateLayoutAndPosition(guard: IsMouseOver);
         });
     }
+
+    /// <summary>The pointer counts as still when it has not moved for longer than one sampling step plus slack.</summary>
+    internal static bool PointerWasStill(long lastMoveTick, long nowTick) => nowTick - lastMoveTick > 150;
+
+    private void SamplePointer()
+    {
+        if (!GetCursorPos(out var p)) return;
+        var point = new System.Drawing.Point(p.X, p.Y);
+        if (point == _lastPointer) return;
+        _lastPointer = point;
+        _lastPointerMove = Environment.TickCount64;
+    }
+
+    private struct CursorPoint { public int X; public int Y; }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out CursorPoint point);
 
     public void RemoveCard(PromptCardControl card, PopupDecision decision, bool timedOut = false)
     {
@@ -205,7 +235,7 @@ public partial class PromptStackWindow : Window
         }
     }
 
-    public void RecalculateLayoutAndPosition()
+    public void RecalculateLayoutAndPosition(bool guard = true)
     {
         if (_cards.Count <= MaxVisibleCards)
         {
@@ -239,7 +269,7 @@ public partial class PromptStackWindow : Window
 
         // Every add, removal or move shifts the cards under the pointer: hold the allow
         // and bulk buttons off for a moment. Blocking a single card stays instant.
-        _guardAllowButtons();
+        if (guard) _guardAllowButtons();
     }
 
     private void SetAllowButtonsEnabled(bool enabled)
@@ -413,6 +443,7 @@ public partial class PromptStackWindow : Window
     {
         _isClosing = true;
         _countdownTimer.Stop();
+        _pointerTimer.Stop();
         base.OnClosed(e);
         if (_activePreview == this)
         {

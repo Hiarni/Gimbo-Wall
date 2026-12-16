@@ -50,6 +50,15 @@ public class DisplayPolishTests
     }
 
     [Fact]
+    public void ClickGuard_OnlyForAStillPointer()
+    {
+        // Moved 40 ms ago: the user is moving in, the buttons stay usable.
+        Assert.False(GimboWall.UI.Popup.PromptStackWindow.PointerWasStill(lastMoveTick: 1_000, nowTick: 1_040));
+        // Not moved for a second: a covering window vanished under it, hold the buttons off.
+        Assert.True(GimboWall.UI.Popup.PromptStackWindow.PointerWasStill(lastMoveTick: 1_000, nowTick: 2_000));
+    }
+
+    [Fact]
     public void QuietModeHoldsPromptsOnlyWhileThePauseRunsWithPromptsIncluded()
     {
         var now = new DateTime(2026, 12, 16, 12, 0, 0, DateTimeKind.Utc);
