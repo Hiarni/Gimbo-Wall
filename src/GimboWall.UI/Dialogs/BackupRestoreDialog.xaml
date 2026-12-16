@@ -313,8 +313,9 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Button x:Name="CancelBtn" Grid.Column="1" Content="Cancel" Style="{StaticResource SecondaryButtonStyle}" MinWidth="92" Margin="0,0,10,0" Click="CancelBtn_Click"/>
-                    <Button x:Name="RestoreBtn" Grid.Column="2" Content="Restore selected" Style="{StaticResource PrimaryButtonStyle}" MinWidth="136" IsEnabled="False" Click="RestoreBtn_Click"/>
+                    <!-- Primary first, like the other dialogs (Confirm, Edit rule). -->
+                    <Button x:Name="RestoreBtn" Grid.Column="1" Content="Restore selected" Style="{StaticResource PrimaryButtonStyle}" MinWidth="136" Margin="0,0,10,0" IsEnabled="False" Click="RestoreBtn_Click"/>
+                    <Button x:Name="CancelBtn" Grid.Column="2" Content="Cancel" Style="{StaticResource SecondaryButtonStyle}" MinWidth="92" Click="CancelBtn_Click"/>
                 </Grid>
             </Border>
         </Grid>

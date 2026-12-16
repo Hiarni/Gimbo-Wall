@@ -57,7 +57,14 @@ public class PromptManager
                     if (DateTime.UtcNow < until) return;
                     _snoozeUntil.Remove(key);
                 }
-                if (_deciding.Contains(key) || !_pendingKeys.Add(key)) return;
+                if (_deciding.Contains(key)) return;
+                // Quiet mode: no card now, the program stays blocked and waits in Notifications for a decision.
+                if (App.Settings?.ArePromptsPaused() == true && !_pendingKeys.Contains(key))
+                {
+                    _mainWindow?.RecordPendingDecision(ev);
+                    return;
+                }
+                if (!_pendingKeys.Add(key)) return;
                 // A program copying itself under new names must not bury the stack: past the cap it waits in the notifications.
                 if (_activeStack is { ActiveCount: >= MaxCards })
                 {

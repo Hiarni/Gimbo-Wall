@@ -29,8 +29,9 @@ public partial class ConfirmDialog : Window
 
         AppTitleLbl.Text = string.IsNullOrWhiteSpace(appName) ? System.IO.Path.GetFileNameWithoutExtension(appPath) : appName;
         MessageLbl.Text = Strings.T("RemoveRuleConfirm");
-        OkBtn.Content = Strings.T("Ok");
+        OkBtn.Content = Strings.T("CleanupRemove");
         CancelBtn.Content = Strings.T("Cancel");
+        ApplyTone(ConfirmIconType.Trash);
 
         var icon = IconConv.Convert(appPath, typeof(ImageSource), null!, null!) as ImageSource;
         if (icon != null)
@@ -79,6 +80,20 @@ public partial class ConfirmDialog : Window
         if (iconType == ConfirmIconType.Check) CheckPath.Visibility = Visibility.Visible;
         else if (iconType == ConfirmIconType.Trash) TrashPath.Visibility = Visibility.Visible;
         else AlertPath.Visibility = Visibility.Visible;
+        ApplyTone(iconType);
+    }
+
+    /// <summary>The head takes the dialog's colour; deleting gets a red button like "Block", so it never looks like a plain OK.</summary>
+    private void ApplyTone(ConfirmIconType iconType)
+    {
+        HeadTint.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, iconType switch
+        {
+            ConfirmIconType.Trash => "BadgeBlockFgBrush",
+            ConfirmIconType.Check => "BadgeAllowFgBrush",
+            ConfirmIconType.Info => "AccentBrush",
+            _ => "BadgeWarnFgBrush"
+        });
+        if (iconType == ConfirmIconType.Trash) OkBtn.Style = (Style)FindResource("PopupDangerButton");
     }
 
     public static bool Show(Window? owner, string title, string message, string okText, string? cancelText = null, ConfirmIconType iconType = ConfirmIconType.Default)

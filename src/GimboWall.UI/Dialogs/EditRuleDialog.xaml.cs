@@ -55,6 +55,8 @@ public partial class EditRuleDialog : Window
         CountryFlag.CountryCode = CountryCode ?? "";
         CountryFlag.HasCountry = HasCountry;
         CountryNameLbl.Text = CountryLabel;
+        // No connection seen yet: say nothing rather than "unknown place" with a map icon.
+        CountryBadge.Visibility = Geo.Kind == GeoKind.Unknown ? Visibility.Collapsed : Visibility.Visible;
         if (RecentCountries != null && RecentCountries.Count > 1)
         {
             var others = RecentCountries.Where(c => !string.Equals(c, CountryCode, StringComparison.OrdinalIgnoreCase)).ToList();

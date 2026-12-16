@@ -428,6 +428,7 @@ public static class AppIdentity
     /// <summary>A path for display: invisible and direction characters (allowed in NTFS names) are shown as their code.</summary>
     public static string ShowPath(string path)
     {
+        path = OnDiskCase(path);
         var sb = new StringBuilder(path.Length);
         foreach (var c in path)
         {
@@ -436,6 +437,34 @@ public static class AppIdentity
             else sb.Append(c);
         }
         return sb.ToString();
+    }
+
+    private static readonly ConcurrentDictionary<string, string> DiskCase = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Windows often reports program paths in lower case; show them as written on disk. Local fixed drives only
+    /// (a network path could stall the UI); any doubt, such as two names differing only in case, keeps the path as given.
+    /// </summary>
+    internal static string OnDiskCase(string path)
+    {
+        if (path.Length < 4 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\' || path.IndexOfAny(['*', '?']) >= 0) return path;
+        // shortcut: one entry per program path for the app's lifetime; fine for the few hundred programs a PC talks with.
+        return DiskCase.GetOrAdd(path, static p =>
+        {
+            try
+            {
+                if (new DriveInfo(p[..1]).DriveType != DriveType.Fixed) return p;
+                var result = char.ToUpperInvariant(p[0]) + @":\";
+                foreach (var part in p[3..].Split('\\', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var matches = new DirectoryInfo(result).EnumerateFileSystemInfos(part).Take(2).ToArray();
+                    if (matches.Length != 1 || !matches[0].Name.Equals(part, StringComparison.OrdinalIgnoreCase)) return p;
+                    result = Path.Combine(result, matches[0].Name);
+                }
+                return result;
+            }
+            catch { return p; }
+        });
     }
 
     #region WinVerifyTrust P/Invoke

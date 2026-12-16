@@ -30,7 +30,7 @@
 
                     <Border Style="{StaticResource PopupIconTile}">
                         <Image Width="30" Height="30" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
-                               Source="{Binding Event.AppPath, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource PathToIconConverter}}"/>
+                               Source="{Binding Event.AppPath, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource PathToIconConverter}, TargetNullValue={StaticResource GenericAppImage}}"/>
                     </Border>
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">

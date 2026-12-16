@@ -85,6 +85,10 @@ public sealed class AppSettings
     public bool ToastAutoBlockEnabled { get; set; } = true;
     public bool FloatingAlertsPausedPermanent { get; set; } = false;
     public DateTime? FloatingAlertsPausedUntilUtc { get; set; } = null;
+    /// <summary>Quiet mode: the tray pause also holds back permission prompts; new programs stay blocked and wait in Notifications.</summary>
+    public bool PausePromptsToo { get; set; } = false;
+
+    public bool ArePromptsPaused(DateTime? nowUtc = null) => PausePromptsToo && IsFloatingAlertsPaused(nowUtc);
 
     /// <summary>
     /// Normalizes the stored pause expiry timestamp to UTC.

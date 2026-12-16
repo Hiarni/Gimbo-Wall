@@ -68,6 +68,9 @@ public partial class PromptStackWindow : Window
         }
         else
         {
+            // The bar has the colour of what happens at zero: red when the card then blocks, the accent when it just closes.
+            CountdownBar.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, _autoBlockEnabled ? "BadgeBlockFgBrush" : "AccentBrush");
+            CountdownBar.Visibility = Visibility.Visible;
             CountdownBadge.ToolTip = Strings.T(_autoBlockEnabled ? "CountdownAutoBlockTooltip" : "CountdownManualTooltip");
             AutomationProperties.SetName(CountdownBadge, Strings.T(_autoBlockEnabled ? "CountdownAutoBlockTooltip" : "CountdownManualTooltip"));
             UpdateCountdownLabel();
@@ -117,6 +120,7 @@ public partial class PromptStackWindow : Window
         card.HeaderBar.MouseLeftButtonDown += Drag_MouseLeftButtonDown;
         _cards.Add(card);
         CardsContainer.Children.Add(card);
+        if (!IsPreview) PopupWindowHelper.FadeIn(card);
 
         // The first card gets the full time; a later one at least a minute to be read, never a reset for all (at most 20 cards).
         if (!IsPreview)
@@ -250,6 +254,8 @@ public partial class PromptStackWindow : Window
     {
         if (!card.IsVisible) return false;
         var top = card.TransformToAncestor(CardsScrollViewer).Transform(new System.Windows.Point(0, 0)).Y;
+        // A card still sliding in (FadeIn) is drawn a few pixels lower; judge where it lands.
+        if (card.RenderTransform is System.Windows.Media.TranslateTransform slide) top -= slide.Y;
         return top >= -1 && top + card.ActualHeight <= CardsScrollViewer.ActualHeight + 1;
     }
 
@@ -272,6 +278,13 @@ public partial class PromptStackWindow : Window
     {
         var clock = TimeSpan.FromSeconds(Math.Max(0, _remaining)).ToString(@"m\:ss");
         CountdownLbl.Text = clock;
+        if (_timeoutSeconds > 0)
+        {
+            var share = Math.Clamp((double)_remaining / _timeoutSeconds, 0, 1);
+            // One second per tick, so the bar slides evenly instead of jumping.
+            CountdownScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(share, TimeSpan.FromSeconds(SystemParameters.ClientAreaAnimation ? 1 : 0)));
+        }
     }
 
     /// <summary>

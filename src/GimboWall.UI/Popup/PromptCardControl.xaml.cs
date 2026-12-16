@@ -234,6 +234,9 @@ public partial class PromptCardControl : UserControl
         var harmless = _trusted && _listenChecked && !_listens && Event.Direction != Direction.Inbound;
         RecommendLbl.Text = Strings.T(harmless ? "PromptLooksFine" : "PromptLookCloser");
         SetState(RecommendIcon, RecommendLbl, harmless);
+        // Outbound only (inbound keeps its warning roles): green when all checks passed, plain when the card says look closer.
+        if (Event.Direction != Direction.Inbound)
+            AllowBtn.Style = (Style)FindResource(harmless ? "PopupAllowButton" : "PopupSecondaryButton");
     }
 
     /// <summary>Green check, orange warning or a neutral "still checking", from the theme brushes so every design follows.</summary>
@@ -263,8 +266,9 @@ public partial class PromptCardControl : UserControl
     {
         TargetLbl.Text = HostNames.Label(host, ev.RemoteAddress);
         TargetLbl.ToolTip = TargetLbl.Text;
-        DetailLbl.Text = $"{NetworkEndpoint.ServiceLabel(ev.Protocol, ev.RemotePort)} · Port {ev.RemotePort} · "
-            + NetworkEndpoint.FormatSecondary(ev.RemoteAddress, ev.ProcessId, hasHost: false);
+        // An event without a process (PID 0) shows no "PID 0".
+        DetailLbl.Text = $"{NetworkEndpoint.ServiceLabel(ev.Protocol, ev.RemotePort)} · Port {ev.RemotePort}"
+            + (ev.ProcessId > 0 ? $" · PID {ev.ProcessId}" : "");
         var geo = GeoCountry.Lookup(ev.RemoteAddress);
         CountryMark.Apply(geo);
         CountryLbl.Text = geo.Kind == GeoKind.Unknown ? "" : CountryDisplay.Label(geo);

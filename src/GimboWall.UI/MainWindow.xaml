@@ -940,6 +940,31 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Small filter chips in the program column header ("Program missing", "New"). -->
+        <Style x:Key="HeaderChipButton" TargetType="Button">
+            <Setter Property="DockPanel.Dock" Value="Right"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ChipBd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="6,1.5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ChipBd" Property="Opacity" Value="0.85"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <!-- Custom Window Frame Container -->
@@ -1501,22 +1526,14 @@
                                             </Border.Style>
                                             <DockPanel>
                                                 <!-- Only shown while rules of removed programs exist; toggles the filter -->
-                                                <Button x:Name="MissingFilterChip" DockPanel.Dock="Right" Visibility="Collapsed" Margin="0,0,8,0" VerticalAlignment="Center"
-                                                        Background="{DynamicResource BadgeWarnBgBrush}" BorderBrush="Transparent" BorderThickness="1"
-                                                        Cursor="Hand" Click="MissingFilterChip_Click">
-                                                    <Button.Template>
-                                                        <ControlTemplate TargetType="Button">
-                                                            <Border x:Name="ChipBd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="6,1.5">
-                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                            </Border>
-                                                            <ControlTemplate.Triggers>
-                                                                <Trigger Property="IsMouseOver" Value="True">
-                                                                    <Setter TargetName="ChipBd" Property="Opacity" Value="0.85"/>
-                                                                </Trigger>
-                                                            </ControlTemplate.Triggers>
-                                                        </ControlTemplate>
-                                                    </Button.Template>
+                                                <Button x:Name="MissingFilterChip" Style="{StaticResource HeaderChipButton}"
+                                                        Background="{DynamicResource BadgeWarnBgBrush}" Click="MissingFilterChip_Click">
                                                     <TextBlock x:Name="MissingFilterChipText" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BadgeWarnFgBrush}"/>
+                                                </Button>
+                                                <!-- Shown while rules from the last 7 days exist: only those, newest first, to undo a decision fast -->
+                                                <Button x:Name="NewFilterChip" Style="{StaticResource HeaderChipButton}"
+                                                        Background="{DynamicResource SelectionBgBrush}" Click="NewFilterChip_Click">
+                                                    <TextBlock x:Name="NewFilterChipText" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
                                                 </Button>
                                                 <TextBlock x:Name="ProgramHeaderText" Text="Program" Foreground="{DynamicResource TextBrush}"
                                                            FontWeight="Bold" FontSize="11" Margin="10,0" VerticalAlignment="Center"/>

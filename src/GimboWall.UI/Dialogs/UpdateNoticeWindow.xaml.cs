@@ -44,7 +44,7 @@ public partial class UpdateNoticeWindow : Window
         {
             var screen = screens[monitorIndex];
             var (scaleX, scaleY) = PopupWindowHelper.GetMonitorScale(screen);
-            Width = Math.Min(480, Math.Max(1, screen.WorkingArea.Width / scaleX - 16));
+            Width = Math.Min(564, Math.Max(1, screen.WorkingArea.Width / scaleX - 16));
             MaxHeight = Math.Max(1, screen.WorkingArea.Height / scaleY - 16);
             UiScale.ApplyTo(this); // the width above is the 100 % width
         }
@@ -100,15 +100,22 @@ public partial class UpdateNoticeWindow : Window
             UpdatePhase.Ready => "UpdateReady",
             _ => "UpdateAvailableTitle"
         });
-        VersionLabel.Text = $"{Strings.T("InstalledVersion")} {UpdateService.GetCurrentVersionLabel()} · " +
-            $"{Strings.T("AvailableVersion")} {release.LatestVersionLabel}" + (release.PublishedAt is { } published
-            ? $" · {published.ToLocalTime().ToString("d", Views.LogStats.UiCulture)}" : "");
+        // Green once the download is in and its checksum matched (VerifyDownloadAsync), the accent before.
+        HeadTint.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty,
+            _phase == UpdatePhase.Ready ? "BadgeAllowFgBrush" : "AccentBrush");
+        VersionLabel.Text = _phase == UpdatePhase.Ready
+            ? Strings.T("UpdateReadyDetail", release.LatestVersionLabel)
+            : $"{UpdateService.GetCurrentVersionLabel()} → {release.LatestVersionLabel}" + (release.PublishedAt is { } published
+                ? $" · {published.ToLocalTime().ToString("d", Views.LogStats.UiCulture)}" : "");
 
         NotesTitle.Text = Strings.T("UpdateHighlights");
         var notes = ReleaseNotes.Peek(release.ReleaseNotes, Strings.Current);
         NotesList.ItemsSource = notes;
         NotesUnavailable.Text = Strings.T("UpdateNotesUnavailable");
         NotesUnavailable.Visibility = VisibleWhen(notes.Length == 0);
+        var fixes = notes.Length == 0 ? 0 : ReleaseNotes.FixCount(release.ReleaseNotes, Strings.Current);
+        MoreFixesText.Text = fixes == 1 ? Strings.T("UpdateMoreFix") : Strings.T("UpdateMoreFixes", fixes);
+        MoreFixesText.Visibility = VisibleWhen(fixes > 0);
         var error = _error ?? (available ? release.PackageError : null);
         ErrorText.Text = error is null ? "" : Strings.T(error);
         ErrorRow.Visibility = VisibleWhen(error is not null);
@@ -138,14 +145,15 @@ public partial class UpdateNoticeWindow : Window
     {
         _progress = progress;
         var label = Strings.T("UpdateDownloadProgress");
-        var downloaded = $"{progress.Downloaded / 1_000_000d:0.0} MB";
-        var total = progress.Total is > 0 ? $" / {progress.Total.Value / 1_000_000d:0.0} MB" : "";
-        ProgressText.Text = $"{label}   {downloaded}{total}";
+        var culture = Views.LogStats.UiCulture;
+        string Mb(long bytes) => (bytes / 1_000_000d).ToString("0.0", culture) + " MB";
+        bool known = progress.Total is > 0;
+        var percent = known ? Math.Min(100, 100d * progress.Downloaded / progress.Total!.Value) : 0;
+        ProgressText.Text = known ? Strings.T("UpdateDownloadedOf", Mb(progress.Downloaded), Mb(progress.Total!.Value)) : Mb(progress.Downloaded);
+        PercentText.Text = known ? $"{Math.Floor(percent).ToString(culture)} %" : "";
         AutomationProperties.SetName(DownloadProgressBar, label);
-        DownloadProgressBar.IsIndeterminate = progress.Total is not > 0;
-        DownloadProgressBar.Value = progress.Total is > 0
-            ? Math.Min(100, 100d * progress.Downloaded / progress.Total.Value)
-            : 0;
+        DownloadProgressBar.IsIndeterminate = !known;
+        DownloadProgressBar.Value = percent;
     }
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)

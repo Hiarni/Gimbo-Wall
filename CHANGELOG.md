@@ -6,6 +6,32 @@
 
 # Änderungen
 
+## 3.0.0
+
+- Neue Update-Meldung im Stil der Abfragen: farbiger Kopf mit Logo, „v2.1.12 → v3.0.0 · Datum“, beim Laden MB und Prozent, darunter die Neuerungen und „und 7 Fehlerbehebungen“. Ist das Update geladen, wird der Kopf grün
+- Abfragen und Meldungen gleiten sanft herein, und ein dünner Balken am unteren Rand zeigt die Restzeit: rot, wenn die Abfrage danach blockiert, sonst in der Akzentfarbe
+- „Immer erlauben“ wird grün, wenn alle Prüfungen unauffällig sind; heißt die Empfehlung „Genauer ansehen“, bleibt der Knopf neutral
+- Ruhemodus: Beim Pausieren der Hinweise im Infobereich lassen sich mit „Auch Abfragen“ auch die Abfragen anhalten. Neue Programme bleiben dann gesperrt und warten unter Benachrichtigungen auf deine Entscheidung
+- Regelliste mit Filter „Neu“: zeigt die Regeln der letzten 7 Tage, neueste zuerst; ein Klick macht eine Entscheidung rückgängig
+- Rückfragen zum Löschen haben einen roten Kopf und einen Knopf, der sagt, was passiert („Entfernen“, „Löschen“) statt „OK“
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-7.svg" alt="7 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Pfade erscheinen in ihrer echten Schreibweise statt so, wie Windows sie meldet (etwa „c:\users\…“ klein geschrieben) |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Fehlt die Prozessnummer, steht in der Abfrage kein „PID 0“ mehr |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Gibt es die Programmdatei nicht mehr, zeigen Abfrage und Sperr-Meldung ein schlichtes Programmsymbol statt einer leeren Kachel |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Installierte und neue Version stehen einheitlich mit „v“ davor |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | „Das ist neu“ steht ohne eigenen Kasten im Fenster, wie bei den Abfragen |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Im Dialog „Sicherung wiederherstellen“ steht der Hauptknopf zuerst, wie in allen anderen Dialogen |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | „Regel bearbeiten“ zeigt keinen „Unbekannten Ort“ mehr, wenn noch keine Verbindung bekannt ist |
+
+</details>
+
 ## 2.1.12
 
 - Abfragen und Meldungen ohne doppelten Rahmen: eine einzelne Abfrage ist das ganze Fenster, Einstellungen und Restzeit sitzen in ihrem Kopf. Ab zwei Abfragen kommt die Leiste mit „Alle erlauben“ und „Alle blockieren“ dazu, und die Karten liegen randlos untereinander, getrennt durch eine Linie

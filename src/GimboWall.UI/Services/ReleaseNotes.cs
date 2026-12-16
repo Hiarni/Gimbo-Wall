@@ -11,18 +11,12 @@ internal static class ReleaseNotes
     {
         if (string.IsNullOrWhiteSpace(body)) return [];
 
-        const RegexOptions html = RegexOptions.IgnoreCase | RegexOptions.Singleline;
         const string details = @"<details\b[^>]*>\s*<summary\b[^>]*>(?<title>.*?)</summary>(?<notes>.*?)</details>";
-        // Gimbo release notes carry one "### … Deutsch" and one "### … English" section.
-        var (wanted, other) = language == Lang.De ? ("Deutsch", "English") : ("English", "Deutsch");
-        var section = Regex.Match(body,
-            $@"^#{{1,6}}[^\r\n]*\b{wanted}\b[^\r\n]*\r?\n(?<notes>.*?)(?=^#{{1,6}}[^\r\n]*\b{other}\b|\z)",
-            html | RegexOptions.Multiline);
-        var content = section.Success ? section.Groups["notes"].Value : Regex.Replace(body, details, "", html);
-        content = Regex.Replace(content, @"<!--.*?-->|<p\b[^>]*>.*?</p>|```.*?```", "", html);
+        var content = Section(body, language) ?? Regex.Replace(body, details, "", Html);
+        content = Regex.Replace(content, @"<!--.*?-->|<p\b[^>]*>.*?</p>|```.*?```", "", Html);
         content = Regex.Replace(content,
             @"^#{2,6}[^\S\r\n]+[^\r\n]*?(?:Before you install|Antes de instalar|Downloads|Descargas|VirusTotal|Checksums)[^\r\n]*(?:\r?\n|\z).*?(?=^#{1,6}[^\S\r\n]|\z)",
-            "", html | RegexOptions.Multiline);
+            "", Html | RegexOptions.Multiline);
 
         var topLevel = new List<string>();
         var nested = new List<string>();
@@ -46,6 +40,22 @@ internal static class ReleaseNotes
         }
         return (topLevel.Count > 0 ? topLevel : nested.Count > 0 ? nested : paragraphs).Distinct().Take(4).ToArray();
     }
+
+    private const RegexOptions Html = RegexOptions.IgnoreCase | RegexOptions.Singleline;
+
+    /// <summary>The "### … Deutsch" or "### … English" part of Gimbo release notes, or null when there is none.</summary>
+    private static string? Section(string body, Lang language)
+    {
+        var (wanted, other) = language == Lang.De ? ("Deutsch", "English") : ("English", "Deutsch");
+        var section = Regex.Match(body,
+            $@"^#{{1,6}}[^\r\n]*\b{wanted}\b[^\r\n]*\r?\n(?<notes>.*?)(?=^#{{1,6}}[^\r\n]*\b{other}\b|\z)",
+            Html | RegexOptions.Multiline);
+        return section.Success ? section.Groups["notes"].Value : null;
+    }
+
+    /// <summary>Fix rows ("| &lt;badge&gt; | text |") in this language's part of the notes; the header row has no badge.</summary>
+    internal static int FixCount(string? body, Lang language) => string.IsNullOrWhiteSpace(body) ? 0
+        : Regex.Matches(Section(body, language) ?? body, @"^\|\s*<picture>", RegexOptions.Multiline).Count;
 
     internal static string Clean(string line)
     {

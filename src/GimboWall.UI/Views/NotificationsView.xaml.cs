@@ -338,7 +338,7 @@ public partial class NotificationsView : UserControl
     {
         if (_store == null) return;
         var owner = Window.GetWindow(this);
-        if (!ConfirmDialog.Show(owner, Strings.T("ClearNotifications"), Strings.T("ClearNotificationsConfirm"), Strings.T("Ok"), Strings.T("Cancel"), ConfirmIconType.Trash))
+        if (!ConfirmDialog.Show(owner, Strings.T("ClearNotifications"), Strings.T("ClearNotificationsConfirm"), Strings.T("ClearNotifications"), Strings.T("Cancel"), ConfirmIconType.Trash))
             return;
 
         _openedUnread.Clear();

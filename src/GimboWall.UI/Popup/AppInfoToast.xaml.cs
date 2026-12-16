@@ -43,7 +43,6 @@ public partial class AppInfoToast : Window
         public ToastBadgeType BadgeType { get; set; }
         public string? BadgeText { get; set; }
         public required Border CardRoot { get; init; }
-        public required Grid CardHeaderRow { get; init; }
         public required Border CardBadgeBorder { get; init; }
         public required TextBlock CardBadgeLbl { get; init; }
         public required TextBlock CardTitleLbl { get; init; }
@@ -135,6 +134,7 @@ public partial class AppInfoToast : Window
             var entry = CreateCardEntry(normalizedTitle, message, appPath, badgeType, badgeText);
             _items.Add(entry);
             CardsContainer.Children.Add(entry.CardRoot);
+            PopupWindowHelper.FadeIn(entry.CardRoot);
         }
 
         // Reset countdown timer so user has full time to read newly arrived notification
@@ -314,7 +314,6 @@ public partial class AppInfoToast : Window
             BadgeType = badgeType,
             BadgeText = badgeText,
             CardRoot = cardRoot,
-            CardHeaderRow = cardHeaderRow,
             CardBadgeBorder = cardBadgeBorder,
             CardBadgeLbl = cardBadgeLbl,
             CardTitleLbl = cardTitleLbl,

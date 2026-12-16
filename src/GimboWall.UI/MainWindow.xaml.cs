@@ -1211,6 +1211,8 @@ public partial class MainWindow : Window
     private string? _pendingFilter;
     private string? _countryFilter;
     private bool _missingFilter;
+    private bool _newFilter;
+    private static readonly TimeSpan NewRuleSpan = TimeSpan.FromDays(7);
 
     internal void RefreshRules(string? filter = null)
     {
@@ -1254,6 +1256,8 @@ public partial class MainWindow : Window
             var sortAsc = _sortAsc;
             var countryFilter = _countryFilter;
             var missingFilter = _missingFilter;
+            var newFilter = _newFilter;
+            var newSince = DateTime.UtcNow - NewRuleSpan;
             var lastRemoteDict = new Dictionary<string, string>(_lastRemoteByApp, StringComparer.OrdinalIgnoreCase);
             var recentCountriesDict = new Dictionary<string, List<string>>(_recentCountriesByApp.Count, StringComparer.OrdinalIgnoreCase);
             foreach (var kvp in _recentCountriesByApp)
@@ -1261,7 +1265,7 @@ public partial class MainWindow : Window
                 recentCountriesDict[kvp.Key] = new List<string>(kvp.Value);
             }
 
-            var (blockedRows, allowedRows, missing) = await Task.Run(() =>
+            var (blockedRows, allowedRows, missing, newCount) = await Task.Run(() =>
             {
                 // Once per rebuild: one file lookup per rule, the rows only carry the result.
                 var missing = RuleCleanup.Scan(storeRules).Missing.Select(r => r.AppPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -1293,6 +1297,12 @@ public partial class MainWindow : Window
                 if (missingFilter)
                 {
                     q = q.Where(r => missing.Contains(r.AppPath)).ToList();
+                }
+
+                var newCount = storeRules.Count(r => r.CreatedAt >= newSince);
+                if (newFilter)
+                {
+                    q = q.Where(r => r.CreatedAt >= newSince).ToList();
                 }
 
                 static bool MatchesCountryFilter(AppRule r, string targetIso, Dictionary<string, string> lastIps, Dictionary<string, List<string>> recents)
@@ -1383,6 +1393,7 @@ public partial class MainWindow : Window
 
                 IEnumerable<AppRule> SortRules(IEnumerable<AppRule> items)
                 {
+                    if (newFilter) return items.OrderByDescending(r => r.CreatedAt);
                     if (hasSearchFilter)
                     {
                         var ranked = items.OrderBy(r => GetSearchRank(r, searchFilter!));
@@ -1393,7 +1404,7 @@ public partial class MainWindow : Window
 
                 var blocked = SortRules(q.Where(r => r.Verdict == Verdict.Block)).Select(r => ToRow(r, last, recentCountriesDict, countryFilter, lastSeen, missing)).ToList();
                 var allowed = SortRules(q.Where(r => r.Verdict == Verdict.Allow)).Select(r => ToRow(r, last, recentCountriesDict, countryFilter, lastSeen, missing)).ToList();
-                return (blocked, allowed, missing);
+                return (blocked, allowed, missing, newCount);
             });
 
             if (gen != _refreshGeneration) return;
@@ -1407,6 +1418,15 @@ public partial class MainWindow : Window
             MissingFilterChipText.Text = $"{Strings.T("ProgramMissing")} {missing.Count}";
             MissingFilterChip.ToolTip = Strings.T("ProgramMissingFilterTip");
             MissingFilterChip.BorderBrush = _missingFilter ? (Brush)FindResource("BadgeWarnFgBrush") : System.Windows.Media.Brushes.Transparent;
+            if (newFilter && newCount == 0)
+            {
+                _newFilter = false;
+                RefreshRules(filter);
+            }
+            NewFilterChip.Visibility = newCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+            NewFilterChipText.Text = $"{Strings.T("RulesNewChip")} {newCount}";
+            NewFilterChip.ToolTip = Strings.T("RulesNewChipTip");
+            NewFilterChip.BorderBrush = _newFilter ? (Brush)FindResource("AccentBrush") : System.Windows.Media.Brushes.Transparent;
 
             // The new rows replace the old ones: keep the selected app selected (Ctrl+C copies it).
             var selectedPath = ((AllowedGrid.SelectedItem ?? BlockedGrid.SelectedItem) as AppRuleRow)?.AppPath;
@@ -2454,6 +2474,12 @@ public partial class MainWindow : Window
     private void ContextRemove_Click(object sender, RoutedEventArgs e) => ConfirmAndRemove(RowFrom(sender)?.Rule);
 
     private async void ContextRemoveMissing_Click(object sender, RoutedEventArgs e) => await RemoveMissingRulesAsync();
+
+    private void NewFilterChip_Click(object sender, RoutedEventArgs e)
+    {
+        _newFilter = !_newFilter;
+        RefreshRules(SearchBox.Text);
+    }
 
     private void MissingFilterChip_Click(object sender, RoutedEventArgs e)
     {

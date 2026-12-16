@@ -342,6 +342,9 @@ public partial class TrayContextMenuWindow : Window
         Pause24hText.Text = Strings.T("PauseAlerts24h");
         Pause24hSubText.Text = Strings.T("PauseAlertsSuggested");
         PausePermanentText.Text = Strings.T("PauseAlertsPermanent");
+        PausePromptsText.Text = Strings.T("PausePromptsToo");
+        PausePromptsSubText.Text = Strings.T("PausePromptsTooSub");
+        AutomationProperties.SetName(PausePromptsSwitch, Strings.T("PausePromptsToo"));
         SettingsText.Text = Strings.T("Settings");
         ModeSubTitleText.Text = Strings.T("Mode").TrimEnd(':');
         ModeAskText.Text = Strings.T("ModeAsk");
@@ -365,6 +368,7 @@ public partial class TrayContextMenuWindow : Window
 
     private void UpdatePauseAlertsState()
     {
+        PausePromptsSwitch.IsChecked = App.Settings.PausePromptsToo;
         var pausedStatus = FloatingAlertsController.GetPausedStatusLabel(App.Settings);
         bool paused = !string.IsNullOrEmpty(pausedStatus);
         PauseAlertsBtn.Visibility = paused ? Visibility.Collapsed : Visibility.Visible;
@@ -733,6 +737,14 @@ public partial class TrayContextMenuWindow : Window
     {
         FloatingAlertsController.Resume();
         CloseMenu();
+    }
+
+    private void PausePromptsSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        var on = PausePromptsSwitch.IsChecked == true;
+        if (App.Settings.PausePromptsToo == on) return;
+        App.Settings.PausePromptsToo = on;
+        App.Settings.Save();
     }
 
     private void PauseDuration_Click(object sender, RoutedEventArgs e)

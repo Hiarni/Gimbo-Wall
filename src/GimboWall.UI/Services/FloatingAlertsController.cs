@@ -21,20 +21,17 @@ internal static class FloatingAlertsController
         if (settings == null || !settings.IsFloatingAlertsPaused(nowUtc))
             return null;
 
-        if (settings.FloatingAlertsPausedPermanent)
-            return Strings.T("FloatingAlertsPausedPermanently");
-
-        if (settings.GetFloatingAlertsPauseExpiryUtc() is DateTime expiryUtc)
-            return Strings.T("FloatingAlertsPausedUntil", expiryUtc.ToLocalTime().ToString("t"));
-
-        return null;
+        var label = settings.FloatingAlertsPausedPermanent ? Strings.T("FloatingAlertsPausedPermanently")
+            : settings.GetFloatingAlertsPauseExpiryUtc() is DateTime expiryUtc ? Strings.T("FloatingAlertsPausedUntil", expiryUtc.ToLocalTime().ToString("t"))
+            : null;
+        return label is not null && settings.PausePromptsToo ? $"{label} · {Strings.T("PromptsPausedToo")}" : label;
     }
 
     public static string? GetPausedBannerDescription(AppSettings? settings, DateTime? nowUtc = null)
     {
         var status = GetPausedStatusLabel(settings, nowUtc);
         if (string.IsNullOrEmpty(status)) return null;
-        return $"{status}. {Strings.T("FloatingAlertsPausedBannerDesc")}";
+        return $"{status}. {Strings.T(settings!.PausePromptsToo ? "PromptsPausedBannerDesc" : "FloatingAlertsPausedBannerDesc")}";
     }
 
     public static void Pause(TimeSpan? duration)

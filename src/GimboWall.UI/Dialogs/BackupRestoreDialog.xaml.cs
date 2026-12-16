@@ -300,7 +300,7 @@ public partial class BackupRestoreDialog : Window
         if (BackupListBox.SelectedItem is not BackupItemViewModel selected || selected.IsExternal) return;
 
         var msg = string.Format(Strings.T("BackupDeleteConfirmMsg"), selected.FileName);
-        var confirm = new ConfirmDialog(Strings.T("BackupDeleteConfirmTitle"), msg, Strings.T("Ok"), Strings.T("Cancel"), ConfirmIconType.Trash)
+        var confirm = new ConfirmDialog(Strings.T("BackupDeleteConfirmTitle"), msg, Strings.T("BackupDeleteSelectedBtn"), Strings.T("Cancel"), ConfirmIconType.Trash)
         {
             Owner = this
         };

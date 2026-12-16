@@ -28,7 +28,7 @@ public partial class AutoBlockToast : Window
         Title = Strings.T("WindowAutoBlocked");
 
         SourceInitialized += (_, _) => PopupWindowHelper.ApplyNoActivateChrome(this);
-        Loaded += (_, _) => PositionToast();
+        Loaded += (_, _) => { PositionToast(); if (Content is FrameworkElement root) PopupWindowHelper.FadeIn(root); };
 
         var name = ev.DisplayName;
         TitleLbl.Text = Strings.T("AutoBlockedTitle");

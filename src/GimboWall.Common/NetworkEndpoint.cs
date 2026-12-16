@@ -38,19 +38,6 @@ public static class NetworkEndpoint
         return string.IsNullOrWhiteSpace(protocol) ? "TCP" : protocol.ToUpperInvariant();
     }
 
-    public static string FormatPrimary(string protocol, string address, int port, string? host = null)
-    {
-        var service = ServiceLabel(protocol, port);
-        var dest = string.IsNullOrWhiteSpace(host) ? address : host;
-        return $"{service} · {dest}:{port}";
-    }
-
-    public static string FormatSecondary(string address, int processId, bool hasHost)
-    {
-        var pid = $"PID {processId}";
-        return hasHost ? $"{address} · {pid}" : pid;
-    }
-
     /// <summary>"address:port", an IPv6 address in brackets so <see cref="ExtractAddress"/> reads it back.</summary>
     public static string Join(string address, int port) => address.Contains(':') ? $"[{address}]:{port}" : $"{address}:{port}";
 

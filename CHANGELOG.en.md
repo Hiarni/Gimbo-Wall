@@ -6,6 +6,32 @@
 
 # Changelog
 
+## 3.0.0
+
+- New update notice in the style of the requests: coloured head with the logo, “v2.1.12 → v3.0.0 · date”, MB and percent while downloading, then the new features and “and 7 fixes”. Once the update is downloaded the head turns green
+- Requests and notices slide in gently, and a thin bar at the bottom shows the time left: red when the request then blocks, otherwise in the accent colour
+- “Always allow” turns green when all checks look harmless; when the advice is “Look closer” the button stays neutral
+- Quiet mode: when pausing notices in the tray, “Prompts too” also holds the requests. New programs then stay blocked and wait in Notifications for your decision
+- Rule list with a “New” filter: shows the rules of the last 7 days, newest first; one click undoes a decision
+- Delete confirmations have a red head and a button that says what happens (“Remove”, “Delete”) instead of “OK”
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-7.svg" alt="7 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Paths show as written on disk instead of the way Windows reports them (such as “c:\users\…” in lower case) |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | When the process number is missing, the request no longer shows “PID 0” |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | When the program file is gone, the request and the block notice show a plain program icon instead of an empty tile |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | The installed and the new version both carry a “v” |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | “What's new” sits in the window without a box of its own, like in the requests |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | In “Restore backup” the main button comes first, like in every other dialog |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | “Edit rule” no longer shows “Unknown location” when no connection is known yet |
+
+</details>
+
 ## 2.1.12
 
 - Requests and notices without a double frame: a single request is the whole window, with settings and the remaining time in its head. From two requests on, the bar with “Allow all” and “Block all” joins and the cards sit borderless one below the other, split by a line

@@ -73,6 +73,17 @@
         </Setter>
     </Style>
 
+    <!-- Stand-in when a program has no icon (its file is gone): a plain window, grey enough for every design. -->
+    <DrawingImage x:Key="GenericAppImage">
+        <DrawingImage.Drawing>
+            <GeometryDrawing Geometry="M3,4 H21 V20 H3 Z M3,8 H21">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#8A8A98" Thickness="1.6" LineJoin="Round"/>
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
     <Style x:Key="PopupIconTile" TargetType="Border">
         <Setter Property="Width" Value="48"/>
         <Setter Property="Height" Value="48"/>
@@ -174,6 +185,13 @@
         <Setter Property="Foreground" Value="#FFFFFF"/>
         <Setter Property="Padding" Value="13,0"/>
         <Setter Property="MinWidth" Value="74"/>
+    </Style>
+
+    <!-- "Allow always" when every check passed: the green of the allow badges, readable in every design. -->
+    <Style x:Key="PopupAllowButton" TargetType="Button" BasedOn="{StaticResource PopupPrimaryButton}">
+        <Setter Property="Background" Value="{DynamicResource BadgeAllowBgBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource BadgeAllowFgBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BadgeAllowFgBrush}"/>
     </Style>
 
     <Style x:Key="PopupBlockButton" TargetType="Button">

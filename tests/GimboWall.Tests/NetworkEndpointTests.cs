@@ -21,32 +21,6 @@ public class NetworkEndpointTests
         Assert.Equal("TCP", NetworkEndpoint.ServiceLabel("", 51234));
     }
 
-    [Fact]
-    public void FormatPrimaryUsesTheHostNameWhenAvailable()
-    {
-        var result = NetworkEndpoint.FormatPrimary("TCP", "93.184.216.34", 443, "example.com");
-        Assert.Equal("HTTPS · example.com:443", result);
-    }
-
-    [Fact]
-    public void FormatPrimaryFallsBackToTheAddress()
-    {
-        var result = NetworkEndpoint.FormatPrimary("TCP", "93.184.216.34", 443);
-        Assert.Equal("HTTPS · 93.184.216.34:443", result);
-    }
-
-    [Fact]
-    public void FormatSecondaryAppendsTheProcessIdWhenAHostIsKnown()
-    {
-        Assert.Equal("93.184.216.34 · PID 1234", NetworkEndpoint.FormatSecondary("93.184.216.34", 1234, hasHost: true));
-    }
-
-    [Fact]
-    public void FormatSecondaryOnlyShowsTheProcessIdWithoutAHost()
-    {
-        Assert.Equal("PID 1234", NetworkEndpoint.FormatSecondary("93.184.216.34", 1234, hasHost: false));
-    }
-
     [Theory]
     [InlineData("93.184.216.34:443", "93.184.216.34")]
     [InlineData("[2606:2800:220:1:248:1893:25c8:1946]:443", "2606:2800:220:1:248:1893:25c8:1946")]

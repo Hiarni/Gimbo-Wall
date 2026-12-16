@@ -211,6 +211,14 @@
                 <ScrollViewer Grid.Row="1" x:Name="CardsScrollViewer" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly" Focusable="False">
                     <StackPanel x:Name="CardsContainer"/>
                 </ScrollViewer>
+
+                <!-- Time left as a thin bar along the bottom edge; the clock in the head keeps the exact time. -->
+                <Border x:Name="CountdownBar" Grid.Row="1" VerticalAlignment="Bottom" Height="3" Margin="12,0,12,2" CornerRadius="1.5"
+                        Background="{DynamicResource AccentBrush}" Opacity="0.75" IsHitTestVisible="False" Visibility="Collapsed" RenderTransformOrigin="0,0.5">
+                    <Border.RenderTransform>
+                        <ScaleTransform x:Name="CountdownScale" ScaleX="1"/>
+                    </Border.RenderTransform>
+                </Border>
             </Grid>
         </Border>
     </Grid>

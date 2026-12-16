@@ -19,6 +19,21 @@ public static class PopupWindowHelper
     /// Returns an action that disables the buttons through <paramref name="setEnabled"/> and
     /// enables them again after <see cref="AllowClickDelay"/>. Calling it again restarts the wait.
     /// </summary>
+    /// <summary>A new card glides in (150 ms) instead of popping up; skipped when Windows has animations turned off.</summary>
+    internal static void FadeIn(FrameworkElement element)
+    {
+        if (!SystemParameters.ClientAreaAnimation) return;
+        var duration = TimeSpan.FromMilliseconds(150);
+        var ease = new System.Windows.Media.Animation.QuadraticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+        var move = new System.Windows.Media.TranslateTransform();
+        element.RenderTransform = move;
+        // FillBehavior.Stop: once done the element is back on its own values, nothing stays animated.
+        element.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, duration)
+            { EasingFunction = ease, FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop });
+        move.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(8, 0, duration)
+            { EasingFunction = ease, FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop });
+    }
+
     internal static Action CreateClickGuard(Action<bool> setEnabled)
     {
         var timer = new System.Windows.Threading.DispatcherTimer { Interval = AllowClickDelay };
