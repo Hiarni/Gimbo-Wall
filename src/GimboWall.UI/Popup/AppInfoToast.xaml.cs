@@ -49,6 +49,7 @@ public partial class AppInfoToast : Window
         public required TextBlock CardTitleLbl { get; init; }
         public required Grid IconHost { get; init; }
         public required Border HeadTint { get; init; }
+        public required StackPanel HeadExtras { get; init; }
         public required TextBlock DescLbl { get; init; }
         public required StackPanel ActionsPanel { get; init; }
         public required Border PathBox { get; init; }
@@ -146,19 +147,20 @@ public partial class AppInfoToast : Window
 
     private ToastCardEntry CreateCardEntry(string title, string message, string? appPath, ToastBadgeType badgeType, string? badgeText)
     {
+        // No chrome of its own: the window is the surface (see UpdateStackChrome).
         var cardRoot = new Border
         {
-            Style = (Style)FindResource("PopupCard"),
-            Padding = new Thickness(0),
+            BorderThickness = new Thickness(0),
             Cursor = System.Windows.Input.Cursors.Hand
         };
+        cardRoot.SetResourceReference(Border.BorderBrushProperty, "BorderLightBrush");
 
         var outerGrid = new Grid();
         outerGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         outerGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        // Card-level header (shown when stack has > 1 cards so each card has its badge, title & dismiss X)
-        var cardHeaderRow = new Grid { Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed };
+        // Card header: badge, title and dismiss; a lone notice also carries the settings button here.
+        var cardHeaderRow = new Grid { Margin = new Thickness(0, 0, 0, 10) };
         cardHeaderRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         cardHeaderRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         cardHeaderRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -173,7 +175,7 @@ public partial class AppInfoToast : Window
         };
         var cardBadgeLbl = new TextBlock
         {
-            FontSize = 9,
+            FontSize = 10,
             FontWeight = FontWeights.Bold,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -183,8 +185,8 @@ public partial class AppInfoToast : Window
 
         var cardTitleLbl = new TextBlock
         {
-            FontSize = 11.5,
-            FontWeight = FontWeights.Bold,
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
@@ -212,8 +214,12 @@ public partial class AppInfoToast : Window
         };
         dismissPath.SetResourceReference(Shape.StrokeProperty, "SubTextBrush");
         cardDismissBtn.Content = dismissPath;
-        Grid.SetColumn(cardDismissBtn, 2);
-        cardHeaderRow.Children.Add(cardDismissBtn);
+        var headExtras = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var cardTools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        cardTools.Children.Add(headExtras);
+        cardTools.Children.Add(cardDismissBtn);
+        Grid.SetColumn(cardTools, 2);
+        cardHeaderRow.Children.Add(cardTools);
 
         // Head band like the prompt card: tinted by the kind of notice, fading into the card.
         var head = new Grid();
@@ -314,6 +320,7 @@ public partial class AppInfoToast : Window
             CardTitleLbl = cardTitleLbl,
             IconHost = iconHost,
             HeadTint = headTint,
+            HeadExtras = headExtras,
             DescLbl = descLbl,
             ActionsPanel = actionsStack,
             PathBox = pathBox,
@@ -376,8 +383,6 @@ public partial class AppInfoToast : Window
 
         var hasPath = !string.IsNullOrWhiteSpace(entry.AppPath);
         entry.ActionsPanel.Visibility = entry.PathBox.Visibility = hasPath ? Visibility.Visible : Visibility.Collapsed;
-        // Without the path box the head is the whole card, so the tint follows all four corners.
-        entry.HeadTint.CornerRadius = hasPath ? new CornerRadius(11, 11, 0, 0) : new CornerRadius(11);
         entry.HeadTint.SetResourceReference(Border.BackgroundProperty, AccentFor(entry.BadgeType));
         if (hasPath)
         {
@@ -453,28 +458,28 @@ public partial class AppInfoToast : Window
         int count = _items.Count;
         if (count == 0) return;
 
-        for (int i = 0; i < count; i++)
+        var alone = count == 1;
+        foreach (var item in _items)
         {
-            _items[i].CardRoot.Margin = i < count - 1 ? new Thickness(0, 0, 0, 8) : new Thickness(0);
-            _items[i].CardHeaderRow.Visibility = count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            // Alone the notice is the whole window: its tint follows the rounded corners (all four without a path box).
+            // In a stack a line on top splits it from the notice above.
+            item.CardRoot.BorderThickness = alone ? new Thickness(0) : new Thickness(0, 1, 0, 0);
+            item.HeadTint.CornerRadius = !alone ? new CornerRadius(0)
+                : item.PathBox.Visibility == Visibility.Visible ? new CornerRadius(11, 11, 0, 0) : new CornerRadius(11);
+        }
+        TopBar.Visibility = alone ? Visibility.Collapsed : Visibility.Visible;
+
+        System.Windows.Controls.Panel home = alone ? _items[0].HeadExtras : TopTools;
+        if (SettingsBtn.Parent != home)
+        {
+            (SettingsBtn.Parent as System.Windows.Controls.Panel)?.Children.Remove(SettingsBtn);
+            home.Children.Insert(0, SettingsBtn);
         }
 
-        if (count == 1)
-        {
-            var single = _items[0];
-            TitleLbl.Text = single.Title;
-            BadgeBorder.Visibility = Visibility.Visible;
-            ApplyBadgeToElements(BadgeBorder, BadgeLbl, single.BadgeType, single.BadgeText);
-            CountBadge.Visibility = Visibility.Collapsed;
-        }
-        else
-        {
-            bool sameTitle = _items.All(x => string.Equals(x.Title, _items[0].Title, StringComparison.OrdinalIgnoreCase));
-            TitleLbl.Text = sameTitle ? _items[0].Title : Strings.T("AppInfoMonitor");
-            BadgeBorder.Visibility = Visibility.Collapsed;
-            CountBadge.Visibility = Visibility.Visible;
-            CountBadgeLbl.Text = count.ToString();
-        }
+        if (alone) return;
+        bool sameTitle = _items.All(x => string.Equals(x.Title, _items[0].Title, StringComparison.OrdinalIgnoreCase));
+        TitleLbl.Text = sameTitle ? _items[0].Title : Strings.T("AppInfoMonitor");
+        CountBadgeLbl.Text = count.ToString();
     }
 
     public void RecalculateLayoutAndPosition()

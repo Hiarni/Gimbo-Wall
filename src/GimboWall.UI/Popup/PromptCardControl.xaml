@@ -5,7 +5,7 @@
              TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" TextOptions.TextHintingMode="Fixed"
              UseLayoutRounding="True" SnapsToDevicePixels="True"
              FontFamily="Segoe UI Variable Text, Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, sans-serif"
-             Margin="0,0,0,8">
+             Margin="0">
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -14,7 +14,8 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <Border Style="{StaticResource PopupCard}" Padding="0">
+    <!-- No card chrome of its own: the window is the surface (see SetPlacement). -->
+    <Border x:Name="CardRoot" BorderBrush="{DynamicResource BorderLightBrush}" BorderThickness="0">
         <StackPanel>
             <!-- Head: tinted band with the program, what it wants, its direction and quiet tools -->
             <Grid x:Name="HeaderBar">
@@ -45,24 +46,8 @@
                     </Border>
 
                     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
-                        <Button x:Name="SearchBtn" Style="{StaticResource PopupGhostButton}" Click="Search_Click">
-                            <Path Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="11" Height="11">
-                                <Path.Data>
-                                    <GeometryGroup FillRule="EvenOdd">
-                                        <PathGeometry Figures="M6,1.2 C3.4,1.2 1.2,3.4 1.2,6 C1.2,8.6 3.4,10.8 6,10.8 C7.1,10.8 8.1,10.4 8.9,9.8 L11.1,12 L12,11.1 L9.8,8.9 C10.4,8.1 10.8,7.1 10.8,6 C10.8,3.4 8.6,1.2 6,1.2 Z"/>
-                                        <EllipseGeometry Center="6,6" RadiusX="3.4" RadiusY="3.4"/>
-                                    </GeometryGroup>
-                                </Path.Data>
-                            </Path>
-                        </Button>
-                        <Button x:Name="CopyPathBtn" Style="{StaticResource PopupGhostButton}" Click="CopyPath_Click">
-                            <Path Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="11" Height="11"
-                                  Data="M4.2,3.4 H9.6 V9.2 H4.2 Z M6.2,1.6 H11.6 V7.4 H10.2 V3 H6.2 Z"/>
-                        </Button>
-                        <Button x:Name="OpenFolderBtn" Style="{StaticResource PopupGhostButton}" Click="OpenFolder_Click">
-                            <Path Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="11" Height="11"
-                                  Data="M1,3 L1,10 L11,10 L11,5 L6.2,5 L5.2,3 Z"/>
-                        </Button>
+                        <!-- A lone card carries the window's settings and countdown here -->
+                        <StackPanel x:Name="HeadExtras" Orientation="Horizontal" VerticalAlignment="Center"/>
                         <Button x:Name="DismissBtn" Style="{StaticResource PopupGhostButton}" Click="Dismiss_Click" Margin="2,0,0,0">
                             <Path Width="9" Height="9" Stretch="Uniform" Data="M 1 1 L 9 9 M 9 1 L 1 9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                         </Button>
@@ -136,9 +121,29 @@
                         <TextBlock x:Name="TargetKnownLbl" Grid.Column="2" Style="{StaticResource PopupCheckText}"/>
                     </Grid>
                     <Grid Style="{StaticResource PopupRow}" Margin="0">
-                        <Grid.ColumnDefinitions><ColumnDefinition SharedSizeGroup="L"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition SharedSizeGroup="L"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource PopupRowLabel}" Tag="PromptRowPath"/>
                         <TextBlock x:Name="PathLbl" Grid.Column="1" Style="{StaticResource PopupCheckText}" FontSize="11.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,1,0,0"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,-4,-6,0">
+                            <Button x:Name="SearchBtn" Style="{StaticResource PopupGhostButton}" Click="Search_Click">
+                            <Path Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="11" Height="11">
+                                <Path.Data>
+                                    <GeometryGroup FillRule="EvenOdd">
+                                        <PathGeometry Figures="M6,1.2 C3.4,1.2 1.2,3.4 1.2,6 C1.2,8.6 3.4,10.8 6,10.8 C7.1,10.8 8.1,10.4 8.9,9.8 L11.1,12 L12,11.1 L9.8,8.9 C10.4,8.1 10.8,7.1 10.8,6 C10.8,3.4 8.6,1.2 6,1.2 Z"/>
+                                        <EllipseGeometry Center="6,6" RadiusX="3.4" RadiusY="3.4"/>
+                                    </GeometryGroup>
+                                </Path.Data>
+                            </Path>
+                        </Button>
+                            <Button x:Name="CopyPathBtn" Style="{StaticResource PopupGhostButton}" Click="CopyPath_Click">
+                            <Path Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="11" Height="11"
+                                  Data="M4.2,3.4 H9.6 V9.2 H4.2 Z M6.2,1.6 H11.6 V7.4 H10.2 V3 H6.2 Z"/>
+                        </Button>
+                            <Button x:Name="OpenFolderBtn" Style="{StaticResource PopupGhostButton}" Click="OpenFolder_Click">
+                            <Path Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="11" Height="11"
+                                  Data="M1,3 L1,10 L11,10 L11,5 L6.2,5 L5.2,3 Z"/>
+                        </Button>
+                        </StackPanel>
                     </Grid>
                 </StackPanel>
 

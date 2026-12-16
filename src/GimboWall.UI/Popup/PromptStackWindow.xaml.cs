@@ -47,11 +47,7 @@ public partial class PromptStackWindow : Window
         Loaded += OnLoaded;
         PreviewKeyDown += OnPreviewKeyDown;
         MouseLeave += (_, _) => _countdownPaused = false;
-        TopBar.MouseLeftButtonDown += (_, e) =>
-        {
-            if (e.ButtonState != MouseButtonState.Pressed) return;
-            try { DragMove(); } catch { }
-        };
+        TopBar.MouseLeftButtonDown += Drag_MouseLeftButtonDown;
 
         ApplyCopy();
 
@@ -76,6 +72,13 @@ public partial class PromptStackWindow : Window
             AutomationProperties.SetName(CountdownBadge, Strings.T(_autoBlockEnabled ? "CountdownAutoBlockTooltip" : "CountdownManualTooltip"));
             UpdateCountdownLabel();
         }
+    }
+
+    // The top bar or a card's head moves the window; buttons on them handle their own clicks first.
+    private void Drag_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ButtonState != MouseButtonState.Pressed) return;
+        try { DragMove(); } catch { }
     }
 
     private void ApplyCopy()
@@ -111,6 +114,7 @@ public partial class PromptStackWindow : Window
         var card = new PromptCardControl(ev, IsPreview);
         card.DecisionMade += OnCardDecisionMade;
         card.SizeChanged += OnCardSizeChanged;
+        card.HeaderBar.MouseLeftButtonDown += Drag_MouseLeftButtonDown;
         _cards.Add(card);
         CardsContainer.Children.Add(card);
 
@@ -147,6 +151,7 @@ public partial class PromptStackWindow : Window
     {
         card.DecisionMade -= OnCardDecisionMade;
         card.SizeChanged -= OnCardSizeChanged;
+        card.HeaderBar.MouseLeftButtonDown -= Drag_MouseLeftButtonDown;
         _cards.Remove(card);
         CardsContainer.Children.Remove(card);
 
@@ -170,9 +175,17 @@ public partial class PromptStackWindow : Window
     private void UpdateStackHeader()
     {
         var count = _cards.Count;
-        for (int i = 0; i < count; i++)
+        var alone = count == 1;
+        foreach (var card in _cards) card.SetPlacement(alone);
+        TopBar.Visibility = alone ? Visibility.Collapsed : Visibility.Visible;
+
+        // A lone card is the whole window and carries settings and countdown in its head; from two cards on they go back to the top bar.
+        System.Windows.Controls.Panel home = alone ? _cards[0].HeadExtras : TopTools;
+        if (count > 0 && SharedTools.Parent != home)
         {
-            _cards[i].Margin = i < count - 1 ? new Thickness(0, 0, 0, 8) : new Thickness(0);
+            (SharedTools.Parent as System.Windows.Controls.Panel)?.Children.Remove(SharedTools);
+            if (alone) home.Children.Add(SharedTools);
+            else TopTools.Children.Insert(1, SharedTools);
         }
 
         if (count > 1)

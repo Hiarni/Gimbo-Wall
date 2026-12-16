@@ -126,6 +126,13 @@ public partial class PromptCardControl : UserControl
     /// <summary>Also open inbound for an outbound request; only offered when the program listens.</summary>
     public bool AlsoInbound => AlsoInboundChk.IsChecked == true;
 
+    /// <summary>Alone the card is the whole window, with a rounded head; in a stack a line on top splits it from the card above.</summary>
+    public void SetPlacement(bool alone)
+    {
+        CardRoot.BorderThickness = alone ? new Thickness(0) : new Thickness(0, 1, 0, 0);
+        HeadTint.CornerRadius = alone ? new CornerRadius(11, 11, 0, 0) : new CornerRadius(0);
+    }
+
     private void ApplyCopy()
     {
         BlockBtn.Content = Strings.T("Block");

@@ -6,6 +6,12 @@
 
 # Änderungen
 
+## 2.1.12
+
+- Abfragen und Meldungen ohne doppelten Rahmen: eine einzelne Abfrage ist das ganze Fenster, Einstellungen und Restzeit sitzen in ihrem Kopf. Ab zwei Abfragen kommt die Leiste mit „Alle erlauben“ und „Alle blockieren“ dazu, und die Karten liegen randlos untereinander, getrennt durch eine Linie
+- Suchen, Pfad kopieren und Ordner öffnen stehen jetzt am Ende der Pfad-Zeile; dadurch hat der Kopf Platz und „möchte von außen erreichbar sein“ bricht nicht mehr um
+- Die Angaben mehrerer Abfragen stehen bündig untereinander, und das Fenster lässt sich auch an der Kopfzeile einer Abfrage verschieben
+
 ## 2.1.11
 
 - Neues Aussehen für Abfragen und Meldungen: großes Programmsymbol in einem farbigen Kopf (rot bei eingehenden Verbindungen), darunter alle Angaben als beschriftete Liste (Ziel, Dienst, Land, Signatur, Herausgeber, Eingehend, Bekannt, Pfad), größere Schrift und Meldungen in voller Breite

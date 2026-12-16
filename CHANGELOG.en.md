@@ -6,6 +6,12 @@
 
 # Changelog
 
+## 2.1.12
+
+- Requests and notices without a double frame: a single request is the whole window, with settings and the remaining time in its head. From two requests on, the bar with “Allow all” and “Block all” joins and the cards sit borderless one below the other, split by a line
+- Search, copy path and open folder now sit at the end of the path row, so the head has room and “wants to be reachable from outside” no longer wraps
+- The details of several requests line up the same way, and the window can also be moved by a request's head
+
 ## 2.1.11
 
 - New look for requests and notices: a large program icon in a coloured head (red for inbound connections), below it every detail as a labelled list (target, service, location, signature, publisher, inbound, known, path), larger text and notices at full width
