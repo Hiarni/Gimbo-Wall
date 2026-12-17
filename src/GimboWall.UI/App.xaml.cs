@@ -70,6 +70,26 @@ public partial class App : System.Windows.Application
     private static readonly object ErrorLogLock = new();
 
     /// <summary>
+    /// Windows keeps program icons (Start menu, pinned to the taskbar). An update that swaps the icon would
+    /// otherwise keep showing the old one: ask once per new version to reload them (like Gimbo Backup and Defragger).
+    /// </summary>
+    private static void RefreshShellIconsOnce()
+    {
+        var version = UpdateService.GetCurrentVersionLabel();
+        if (Settings is null || Settings.IconsRefreshedFor == version) return;
+        Settings.IconsRefreshedFor = version;
+        Settings.Save();
+        _ = Task.Run(() =>
+        {
+            try { SHChangeNotify(0x08000000 /* SHCNE_ASSOCCHANGED */, 0, IntPtr.Zero, IntPtr.Zero); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+        });
+    }
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll")]
+    private static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
+
+    /// <summary>
     /// Restores the firewall policy when the process is about to die. Set by the main window,
     /// which owns the engine; without it the host could stay in default-deny until the
     /// recovery task runs. Like a normal exit, it hands over to a running service instead.
@@ -156,6 +176,7 @@ public partial class App : System.Windows.Application
             return;
         }
         Settings = AppSettings.Load();
+        RefreshShellIconsOnce();
 
         // The installer delegates the startup task to the application so that it does
         // not have to spawn schtasks.exe, which heuristic engines read as suspicious.

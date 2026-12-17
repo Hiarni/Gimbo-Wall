@@ -6,6 +6,10 @@
 
 # Änderungen
 
+## 3.1.2
+
+- Neues Icon ohne das kleine G: in Taskleiste, Startmenü, Setup, Fenstern und README. Windows lädt die Programmsymbole nach dem Update einmal neu, damit nicht das alte stehen bleibt
+
 ## 3.1.1
 
 - Abfragen: „Erlauben“ und „Immer erlauben“ werden nicht mehr bei jedem Hinfahren mit der Maus kurz grau. Die Sperre greift nur noch, wenn ein fremdes Fenster unter der ruhenden Maus verschwindet oder sich die Knöpfe unter der Maus verschieben

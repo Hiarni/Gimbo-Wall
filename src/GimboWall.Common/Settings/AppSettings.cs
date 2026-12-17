@@ -44,6 +44,8 @@ public sealed class AppSettings
     /// <summary>Microsoft account sign-in and app notifications may reach the web while protection is on.</summary>
     public bool AllowMicrosoftAccount { get; set; } = true;
     public string? SkippedUpdateVersion { get; set; }
+    /// <summary>Version for which Windows was last asked to reload program icons.</summary>
+    public string? IconsRefreshedFor { get; set; }
     public bool RunAtStartup { get; set; } = true;
     public bool StartMinimized { get; set; } = true;
     public bool MinimizeToTrayOnClose { get; set; } = true;

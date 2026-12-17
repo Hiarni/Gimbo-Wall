@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 3.1.2
+
+- New icon without the small G: in the taskbar, Start menu, setup, windows and README. Windows reloads program icons once after the update so the old one does not linger
+
 ## 3.1.1
 
 - Prompts: "Allow" and "Always allow" no longer turn grey for a moment every time you move the mouse onto them. The guard now only applies when a foreign window vanishes under a resting pointer or the buttons shift under the pointer
