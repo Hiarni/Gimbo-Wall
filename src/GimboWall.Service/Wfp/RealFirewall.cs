@@ -601,8 +601,8 @@ public static class RealFirewall
         try { return read(); } catch { return null; }
     }
 
-    /// <summary>Disables (never deletes) a foreign outbound allow rule. Names are not unique, so the program must match too.</summary>
-    public static bool DisableForeignRule(string name, string? appPath)
+    /// <summary>Switches a foreign outbound allow rule off or on (never deletes it). Names are not unique, so the program must match too.</summary>
+    public static bool SetForeignRuleEnabled(string name, string? appPath, bool enabled)
     {
         if (!IsAdmin || name.StartsWith(RulePrefix, StringComparison.OrdinalIgnoreCase) || GetFwPolicy() is not { } policy) return false;
         var done = false;
@@ -615,7 +615,7 @@ public static class RealFirewall
                     string? ruleName = (string?)rule.Name, app = (string?)rule.ApplicationName;
                     if (ruleName != name || !string.Equals(string.IsNullOrEmpty(app) ? null : app, appPath, StringComparison.OrdinalIgnoreCase)) continue;
                     if (Convert.ToInt32(rule.Direction) != 2 || Convert.ToInt32(rule.Action) != ActionAllow) continue;
-                    rule.Enabled = false;
+                    rule.Enabled = enabled;
                     done = true;
                 }
                 catch { }

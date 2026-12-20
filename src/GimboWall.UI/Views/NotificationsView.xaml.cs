@@ -7,7 +7,7 @@ using GimboWall.Common.I18n;
 using GimboWall.Common.Models;
 using GimboWall.Common.Notifications;
 using GimboWall.Common.Settings;
-using GimboWall.Service.Wfp;
+using GimboWall.Service.Engine;
 using GimboWall.UI.Controls;
 using GimboWall.UI.Dialogs;
 using GimboWall.UI.Services;
@@ -200,17 +200,21 @@ public partial class NotificationsView : UserControl
                 await CheckInternetAsync(vm);
                 break;
             case AppNotificationKind.ForeignRule:
-                await DisableForeignRuleAsync(vm);
+                await SetForeignRuleAsync(vm, keepOff: true);
+                break;
+            case AppNotificationKind.ForeignRuleKeptOff:
+                await SetForeignRuleAsync(vm, keepOff: false);
                 break;
         }
     }
 
-    private async Task DisableForeignRuleAsync(NotificationItemVm vm)
+    private async Task SetForeignRuleAsync(NotificationItemVm vm, bool keepOff)
     {
         if (_store == null || vm.AppName is not { Length: > 0 } ruleName) return;
         // Without admin rights or once the rule is gone this fails; the button stays for another try.
-        await RunResolveAsync(vm, null, () => Task.Run(() => RealFirewall.DisableForeignRule(ruleName, vm.AppPath)),
-            Strings.T("NotifRuleDisabled"), vm.Description);
+        await RunResolveAsync(vm, null,
+            () => Task.Run(() => keepOff ? ForeignRuleWatch.Disable(ruleName, vm.AppPath) : ForeignRuleWatch.AllowAgain(ruleName, vm.AppPath)),
+            Strings.T(keepOff ? "NotifRuleDisabled" : "NotifRuleAllowedAgain"), vm.Description);
     }
 
     /// <summary>Busy, run the action, show the result for a moment and remove the entry; a failed action leaves it for another try.</summary>

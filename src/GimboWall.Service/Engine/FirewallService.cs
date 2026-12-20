@@ -364,8 +364,11 @@ public sealed class FirewallService : IDisposable
 
         // A Windows Update switch showing "on" while a cleanup tool deleted its rule would keep updates cut.
         RealFirewall.ApplyWindowsServiceRules(missingOnly: true);
-        foreach (var rule in ForeignRuleWatch.CheckForNew())
+        var (fresh, switchedOffAgain) = ForeignRuleWatch.CheckForNew();
+        foreach (var rule in fresh)
             OnSelfCheckNotice?.Invoke(new AppNotification { Kind = AppNotificationKind.ForeignRule, AppPath = rule.AppPath, AppName = rule.Name });
+        foreach (var rule in switchedOffAgain)
+            OnSelfCheckNotice?.Invoke(new AppNotification { Kind = AppNotificationKind.ForeignRuleKeptOff, AppPath = rule.AppPath, AppName = rule.Name });
     }
 
     /// <summary>Stops the heartbeat timer without disarming the recovery task.</summary>

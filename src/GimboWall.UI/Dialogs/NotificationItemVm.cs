@@ -25,7 +25,7 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
     public string? AppName { get; init; }
     public bool Highlight { get; init; }
     public string TimeLabel { get; init; } = "";
-    public bool HasAppIcon => (Kind is AppNotificationKind.AutoBlocked or AppNotificationKind.SilentBlock or AppNotificationKind.AppVersionChanged or AppNotificationKind.AppExecutableChanged or AppNotificationKind.PendingDecision or AppNotificationKind.ForeignRule) && !string.IsNullOrWhiteSpace(AppPath);
+    public bool HasAppIcon => (Kind is AppNotificationKind.AutoBlocked or AppNotificationKind.SilentBlock or AppNotificationKind.AppVersionChanged or AppNotificationKind.AppExecutableChanged or AppNotificationKind.PendingDecision or AppNotificationKind.ForeignRule or AppNotificationKind.ForeignRuleKeptOff) && !string.IsNullOrWhiteSpace(AppPath);
     public bool IsInternetLost => Kind == AppNotificationKind.InternetLost;
     public bool IsInternetRestored => Kind == AppNotificationKind.InternetRestored;
     public bool IsProtectionOff => Kind == AppNotificationKind.ProtectionOff;
@@ -181,7 +181,12 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
                 Strings.T("NotifForeignRuleTitle"),
                 Strings.T("NotifForeignRuleDesc",
                     string.IsNullOrWhiteSpace(n.AppPath) ? Strings.T("NotifAnyProgram") : System.IO.Path.GetFileName(n.AppPath),
-                    n.AppName ?? "")),
+                    RuleLabel(n.AppName))),
+            AppNotificationKind.ForeignRuleKeptOff => (
+                Strings.T("NotifForeignRuleKeptOffTitle"),
+                Strings.T("NotifForeignRuleKeptOffDesc",
+                    string.IsNullOrWhiteSpace(n.AppPath) ? Strings.T("NotifAnyProgram") : System.IO.Path.GetFileName(n.AppPath),
+                    RuleLabel(n.AppName))),
             AppNotificationKind.RulesNotSaved => (
                 Strings.T("NotifRulesNotSavedTitle"),
                 Strings.T("NotifRulesNotSavedDesc")),
@@ -208,7 +213,7 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
             TimeLabel = FormatRelative(n.Timestamp),
             Title = title,
             Description = desc,
-            ShowAction = showAllow || n.Kind == AppNotificationKind.ForeignRule || isProtectionOffActionActive || (n.Kind is AppNotificationKind.UpdateAvailable && isUpdateActive) || showInternetRecheck,
+            ShowAction = showAllow || n.Kind is AppNotificationKind.ForeignRule or AppNotificationKind.ForeignRuleKeptOff || isProtectionOffActionActive || (n.Kind is AppNotificationKind.UpdateAvailable && isUpdateActive) || showInternetRecheck,
             ShowBlockAction = showBlock,
             ActionLabel = n.Kind switch
             {
@@ -217,10 +222,20 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
                 AppNotificationKind.InternetLost => Strings.T("NotifInternetRecheck"),
                 AppNotificationKind.PendingDecision => Strings.T("Allow"),
                 AppNotificationKind.ForeignRule => Strings.T("NotifDisableRule"),
+                AppNotificationKind.ForeignRuleKeptOff => Strings.T("NotifAllowRuleAgain"),
                 _ => Strings.T("AutoBlockedUndo")
             },
             BlockLabel = Strings.T("Block")
         };
+    }
+
+    /// <summary>Store apps name their rules with a resource reference such as "@{Microsoft.WindowsTerminal_1.25…?ms-resource://…}": show the package name.</summary>
+    internal static string RuleLabel(string? name)
+    {
+        if (string.IsNullOrEmpty(name)) return "";
+        if (!name.StartsWith("@{", StringComparison.Ordinal)) return name;
+        var end = name.IndexOfAny(['_', '?', '}'], 2);
+        return end > 2 ? name[2..end] : name;
     }
 
     private static string FormatRelative(DateTime timestamp)

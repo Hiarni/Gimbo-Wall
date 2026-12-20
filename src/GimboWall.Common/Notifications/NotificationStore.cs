@@ -61,7 +61,7 @@ public sealed class NotificationStore
                 n.Kind == kind &&
                 string.Equals(n.AppPath ?? "", appPath ?? "", StringComparison.OrdinalIgnoreCase) &&
                 // A program can have several foreign rules; each keeps its own "disable" action.
-                (kind != AppNotificationKind.ForeignRule || n.AppName == appName) &&
+                (kind is not (AppNotificationKind.ForeignRule or AppNotificationKind.ForeignRuleKeptOff) || n.AppName == appName) &&
                 (kind == AppNotificationKind.PendingDecision || !n.Read));
             // Refreshing an entry that is still unread is not saved: in Block All every retry of a program lands here.
             var save = existing == null || existing.Read;

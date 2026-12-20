@@ -6,7 +6,6 @@
 #define AppName "Gimbo Wall"
 #define AppPublisher "Hiarni"
 #define AppURL "https://github.com/Hiarni/Gimbo-Wall"
-#define AppDescription "Firewall je Programm: entscheiden, welche Programme ins Internet dürfen."
 #define AppExeName "GimboWall.exe"
 
 [Setup]
@@ -19,7 +18,6 @@ AppPublisher={#AppPublisher}
 AppPublisherURL={#AppURL}
 AppSupportURL={#AppURL}/issues
 AppUpdatesURL={#AppURL}/releases
-AppComments={#AppDescription}
 AppCopyright=© 2026 Hiarni · CyberWall © CyberGems · GPL-3.0
 VersionInfoVersion={#AppVersion}
 DefaultDirName={autopf}\{#AppName}

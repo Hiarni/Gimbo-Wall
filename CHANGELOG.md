@@ -6,6 +6,12 @@
 
 # Änderungen
 
+## 3.1.3
+
+- Fremde Freigaben: Schaltest du eine mit „Regel deaktivieren“ ab, bleibt sie aus. Legt ein Update des Programms sie neu an, schaltet Gimbo Wall sie gleich wieder ab und meldet das kurz, mit „Wieder zulassen“ zum Rückgängigmachen
+- Fremde Freigaben von Store-Apps (etwa Claude oder Windows Terminal) werden nach einem Update des Programms nicht mehr als neu gemeldet. Statt des langen Ressourcen-Namens steht der Name der App in der Meldung
+- Unter „Apps“ bzw. „Programme deinstallieren“ steht bei Gimbo Wall kein Kommentar mehr
+
 ## 3.1.2
 
 - Neues Icon ohne das kleine G: in Taskleiste, Startmenü, Setup, Fenstern und README. Windows lädt die Programmsymbole nach dem Update einmal neu, damit nicht das alte stehen bleibt

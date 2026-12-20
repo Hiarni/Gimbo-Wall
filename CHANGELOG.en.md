@@ -6,6 +6,12 @@
 
 # Changelog
 
+## 3.1.3
+
+- Foreign allow rules: once you switch one off with "Disable rule", it stays off. When an update of the program creates it again, Gimbo Wall switches it off again right away and says so briefly, with "Allow again" to undo
+- Foreign allow rules of Store apps (such as Claude or Windows Terminal) are no longer reported as new after an update of the app. The notice shows the app's name instead of the long resource name
+- "Apps" and "Uninstall a program" no longer show a comment for Gimbo Wall
+
 ## 3.1.2
 
 - New icon without the small G: in the taskbar, Start menu, setup, windows and README. Windows reloads program icons once after the update so the old one does not linger

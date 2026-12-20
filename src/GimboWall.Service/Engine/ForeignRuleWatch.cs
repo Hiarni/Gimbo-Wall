@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using GimboWall.Common.IO;
 using GimboWall.Service.Wfp;
 
@@ -17,7 +18,15 @@ public static class ForeignRuleWatch
 {
     private static readonly string KnownPath = Path.Combine(DataFolderSecurity.DataDirectory, "foreign-rules-known.txt");
 
-    internal static string Key(FirewallRuleInfo r) => $"{r.Name}|{r.AppPath}|out";
+    private static readonly string DisabledPath = Path.Combine(DataFolderSecurity.DataDirectory, "foreign-rules-disabled.txt");
+
+    // Store apps carry their version in the package folder and in resource names, so an update would look like a new rule.
+    private static readonly Regex PackageVersion = new(@"(?<=[A-Za-z0-9.\-]_)\d+(\.\d+){3}(?=_(x86|x64|arm|arm64|neutral)_[^_\\?]*_[a-z0-9]{13})",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    internal static string Normalize(string? s) => string.IsNullOrEmpty(s) ? "" : PackageVersion.Replace(s, "*");
+
+    internal static string Key(FirewallRuleInfo r) => $"{Normalize(r.Name)}|{Normalize(r.AppPath)}|out";
 
     private static bool IsForeignOutboundAllow(FirewallRuleInfo r) =>
         r.Outbound && r.Allow && !r.Name.StartsWith(RealFirewall.RulePrefix, StringComparison.OrdinalIgnoreCase);
@@ -64,38 +73,69 @@ public static class ForeignRuleWatch
              .GroupBy(Key, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
              .ToList();
 
+    /// <summary>Enabled foreign rules the user switched off before, back again (usually recreated by an update).</summary>
+    internal static List<FirewallRuleInfo> KeptOff(IEnumerable<FirewallRuleInfo> rules, IReadOnlySet<string> disabled) =>
+        rules.Where(r => IsForeignOutboundAllow(r) && r.Enabled && disabled.Contains(Key(r)))
+             .GroupBy(r => $"{r.Name}|{r.AppPath}", StringComparer.OrdinalIgnoreCase).Select(g => g.First())
+             .ToList();
+
     /// <summary>
-    /// Reads the rules once and returns the new foreign ones. Each rule is reported once:
-    /// it joins the known list right away.
+    /// Reads the rules once. Returns the new foreign ones, each reported once (it joins the known list
+    /// right away), and the ones the user had switched off that came back and were switched off again.
     /// </summary>
-    public static List<FirewallRuleInfo> CheckForNew()
+    public static (List<FirewallRuleInfo> New, List<FirewallRuleInfo> SwitchedOffAgain) CheckForNew()
     {
         var rules = RealFirewall.ReadRules();
-        if (rules == null) return [];
+        if (rules == null) return ([], []);
+
+        var disabled = ReadKeys(DisabledPath) ?? [];
+        var again = KeptOff(rules, disabled).Where(r => RealFirewall.SetForeignRuleEnabled(r.Name, r.AppPath, false)).ToList();
 
         if (!File.Exists(KnownPath))
         {
             // Trusted from now on, so the risky ones are named once here.
-            Save(BaselineKeys(rules));
-            return RiskyAtBaseline(rules);
+            Save(KnownPath, BaselineKeys(rules));
+            return (RiskyAtBaseline(rules).Where(r => !disabled.Contains(Key(r))).ToList(), again);
         }
 
-        HashSet<string> known;
-        try { known = new HashSet<string>(File.ReadAllLines(KnownPath), StringComparer.OrdinalIgnoreCase); }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"ForeignRuleWatch: could not read the known rules: {ex.Message}");
-            return [];
-        }
-
-        var found = FindNew(rules, known);
-        if (found.Count > 0) Save(known.Concat(found.Select(Key)));
-        return found;
+        if (ReadKeys(KnownPath) is not { } known) return ([], again);
+        var found = FindNew(rules, known).Where(r => !disabled.Contains(Key(r))).ToList();
+        if (found.Count > 0) Save(KnownPath, known.Concat(found.Select(Key)));
+        return (found, again);
     }
 
-    private static void Save(IEnumerable<string> keys)
+    /// <summary>Switches the rule off and keeps it off: when an update brings it back, the self-check switches it off again.</summary>
+    public static bool Disable(string name, string? appPath) => SetKeptOff(name, appPath, true);
+
+    /// <summary>Switches the rule back on and stops keeping it off.</summary>
+    public static bool AllowAgain(string name, string? appPath) => SetKeptOff(name, appPath, false);
+
+    private static bool SetKeptOff(string name, string? appPath, bool off)
     {
-        try { AtomicFile.WriteAllText(KnownPath, string.Join("\n", keys)); }
-        catch (Exception ex) { Debug.WriteLine($"ForeignRuleWatch: could not save the known rules: {ex.Message}"); }
+        if (!RealFirewall.SetForeignRuleEnabled(name, appPath, !off)) return false;
+        var keys = ReadKeys(DisabledPath) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var key = Key(new FirewallRuleInfo(name, appPath, true, true, !off));
+        if (off ? keys.Add(key) : keys.Remove(key)) Save(DisabledPath, keys);
+        return true;
+    }
+
+    private static HashSet<string>? ReadKeys(string path)
+    {
+        if (!File.Exists(path)) return null;
+        // Older lists still hold version numbers; read them the way keys are made now.
+        try { return new HashSet<string>(File.ReadAllLines(path).Where(l => l.Length > 0).Select(NormalizeKey), StringComparer.OrdinalIgnoreCase); }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"ForeignRuleWatch: could not read {Path.GetFileName(path)}: {ex.Message}");
+            return null;
+        }
+    }
+
+    private static string NormalizeKey(string key) => string.Join('|', key.Split('|').Select(Normalize));
+
+    private static void Save(string path, IEnumerable<string> keys)
+    {
+        try { AtomicFile.WriteAllText(path, string.Join("\n", keys)); }
+        catch (Exception ex) { Debug.WriteLine($"ForeignRuleWatch: could not save {Path.GetFileName(path)}: {ex.Message}"); }
     }
 }
