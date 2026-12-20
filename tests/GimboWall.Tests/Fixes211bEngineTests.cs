@@ -5,7 +5,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace GimboWall.Tests;
 
-/// <summary>Further fixes of 2.1.1 in the service and the engine. No firewall rule, policy or service is touched.</summary>
+/// <summary>Service and engine. No firewall rule, policy or service is touched.</summary>
 public class Fixes211bEngineTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "GimboWallTests", Guid.NewGuid().ToString("N"));

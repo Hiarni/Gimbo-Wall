@@ -37,10 +37,7 @@ internal static class UiScale
             if (w.IsLoaded) ApplyTo(w, recenter: false);
     }
 
-    /// <summary>
-    /// Scales the window's content and sizes. Safe to call again: a size the window's own code
-    /// set in between is taken as its new unscaled value.
-    /// </summary>
+    /// <summary>Scales the window's content and sizes. Safe to call again: a size the window's own code set in between becomes its new unscaled value.</summary>
     public static void ApplyTo(Window window, bool recenter = false)
     {
         if (window.Content is not FrameworkElement root) return;
@@ -82,10 +79,7 @@ internal static class UiScale
         }
     }
 
-    /// <summary>
-    /// Large text can make a stack of cards taller than the screen: shrink its scroll area until the
-    /// window fits the work area. Call after the window's own layout pass.
-    /// </summary>
+    /// <summary>Large text can make a stack of cards taller than the screen: shrink its scroll area until the window fits. Call after the window's own layout pass.</summary>
     public static void FitToWorkArea(Window window, System.Windows.Controls.ScrollViewer scroller)
     {
         var excess = window.ActualHeight - WorkAreaMaximize.GetWorkAreaDip(window).Height;

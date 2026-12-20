@@ -76,10 +76,7 @@ public static class StartupHelper
         catch { return enable ? "StartupTaskFailed" : null; }
     }
 
-    /// <summary>
-    /// Removes a logon task that starts the app from an unsafe folder, as 1.0.0 created
-    /// them without checking. Returns true when it removed one.
-    /// </summary>
+    /// <summary>Removes a logon task that starts the app from an unsafe folder, as 1.0.0 created them without checking. True when it removed one.</summary>
     public static bool RemoveTaskAtUnsafeLocation()
     {
         var command = GetScheduledTaskCommand();
@@ -88,10 +85,7 @@ public static class StartupHelper
         return true;
     }
 
-    /// <summary>
-    /// Self-healing synchronization: if startup is enabled, ensures the scheduled task is configured
-    /// with the correct XML settings (Normal priority, no battery/timeout restrictions, and correct arguments).
-    /// </summary>
+    /// <summary>Self-heal: with startup enabled, makes sure the task has the right settings (Normal priority, no battery/timeout limits, correct arguments).</summary>
     public static void EnsureTaskConfigured(bool startMinimized)
     {
         try

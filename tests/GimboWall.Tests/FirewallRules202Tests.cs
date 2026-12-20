@@ -7,9 +7,8 @@ using static GimboWall.Tests.FirewallStateTests;
 namespace GimboWall.Tests;
 
 /// <summary>
-/// Fixes of 2.0.2 in the firewall rules: profile on/off restore, Git companions with a rule
-/// of their own, reused PIDs and one-time allows of another instance.
-/// The engine is never enabled here, so no firewall rule is touched.
+/// Profile on/off restore, Git companions with a rule of their own, reused PIDs and one-time allows of another
+/// instance. The engine is never enabled here, so no firewall rule is touched.
 /// </summary>
 [Collection("ConnectionLog")]
 public class FirewallRules202Tests : IDisposable

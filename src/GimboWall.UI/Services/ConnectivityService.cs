@@ -97,10 +97,7 @@ public sealed class ConnectivityService
         }
     }
 
-    /// <summary>
-    /// A loss counts only when a second probe a moment later fails too: one slow answer (DNS, a busy router)
-    /// would otherwise report the internet gone and back again within seconds.
-    /// </summary>
+    /// <summary>A loss counts only when a second probe a moment later fails too: one slow answer (DNS, a busy router) would report the internet gone and back within seconds.</summary>
     internal static async Task<bool> ConfirmedAsync(Func<Task<bool>> probe, bool wasOnline, TimeSpan retryAfter)
     {
         var online = await probe();
@@ -143,10 +140,7 @@ public sealed class ConnectivityService
         ("http://cp.cloudflare.com/generate_204", null),
     ];
 
-    /// <summary>
-    /// Only the endpoint's real answer counts: a captive portal (hotel Wi-Fi login) replies 200
-    /// with its own page, or redirects to it, while the internet is still out of reach.
-    /// </summary>
+    /// <summary>Only the endpoint's real answer counts: a captive portal (hotel Wi-Fi login) replies 200 with its own page, or redirects to it.</summary>
     internal static bool IsGenuineProbeAnswer(HttpStatusCode status, string body, string? expectedBody) =>
         expectedBody == null
             ? status == HttpStatusCode.NoContent

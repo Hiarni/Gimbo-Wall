@@ -4,11 +4,7 @@ using GimboWall.UI.Popup;
 
 namespace GimboWall.UI.Services;
 
-/// <summary>
-/// Coordinates pausing and resuming regular floating toast alerts across the tray menu,
-/// main window bell indicator, notifications dialog, and settings view without
-/// touching interactive firewall permission prompts or NotificationStore recording.
-/// </summary>
+/// <summary>Pauses and resumes floating toasts across tray menu, bell, notifications and settings, without touching permission prompts or NotificationStore recording.</summary>
 internal static class FloatingAlertsController
 {
     public static event Action? PauseStateChanged;

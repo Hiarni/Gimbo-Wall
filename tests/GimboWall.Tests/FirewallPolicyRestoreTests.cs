@@ -2,11 +2,7 @@ using GimboWall.Service.Wfp;
 
 namespace GimboWall.Tests;
 
-/// <summary>
-/// The firewall policy has to come back to a usable state when GimboWall stops.
-/// These tests pin the decision that is easy to get wrong: a machine that was left
-/// in the default-deny state by an unclean shutdown must not be restored to it.
-/// </summary>
+/// <summary>A machine left in default-deny by an unclean shutdown must not be restored to it.</summary>
 public class FirewallPolicyRestoreTests
 {
     [Fact]
@@ -19,8 +15,7 @@ public class FirewallPolicyRestoreTests
     [Fact]
     public void ABlockedOutboundStateIsNeverRestored()
     {
-        // 0 = Block (NET_FW_ACTION_BLOCK). This is the state GimboWall applies itself, so restoring it would
-        // leave the host without connectivity.
+        // 0 = Block (NET_FW_ACTION_BLOCK), the state GimboWall applies itself: restoring it would leave the host offline.
         var (outbound, _) = RealFirewall.ResolveRestoredActions(capturedOutbound: 0, capturedInbound: 0);
         Assert.NotEqual(0, outbound);
     }

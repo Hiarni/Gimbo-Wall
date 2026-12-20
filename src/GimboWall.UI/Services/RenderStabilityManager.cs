@@ -16,10 +16,7 @@ internal enum PowerBroadcastAction
     DisplayTransition
 }
 
-/// <summary>
-/// Tracks power/session/display transitions and software-render crash limits independently of WPF handles,
-/// keeping the state transitions deterministic and unit-testable.
-/// </summary>
+/// <summary>Tracks power, session and display transitions and software-render crash limits apart from WPF handles, so the transitions stay deterministic and unit-testable.</summary>
 internal sealed class RenderPauseState
 {
     public const int RenderThreadFailureHResult = unchecked((int)0x88980406);
@@ -240,10 +237,7 @@ internal sealed class RenderPauseState
     }
 }
 
-/// <summary>
-/// Coordinates graceful pause/resume of continuous WPF animations around sleep, lock, and display transitions,
-/// and recovers cleanly to software rendering if <c>UCEERR_RENDERTHREADFAILURE (0x88980406)</c> occurs.
-/// </summary>
+/// <summary>Pauses and resumes WPF animations around sleep, lock and display transitions, and falls back to software rendering on <c>UCEERR_RENDERTHREADFAILURE (0x88980406)</c>.</summary>
 internal sealed class RenderStabilityManager
 {
     private const uint DEVICE_NOTIFY_WINDOW_HANDLE = 0x00000000;
@@ -342,9 +336,7 @@ internal sealed class RenderStabilityManager
         _powerNotifyHandles.Clear();
     }
 
-    /// <summary>
-    /// Registers a top-level HWND so Windows delivers Modern Standby (<c>WM_POWERBROADCAST</c>) notifications directly.
-    /// </summary>
+    /// <summary>Registers a top-level HWND so Windows delivers Modern Standby (<c>WM_POWERBROADCAST</c>) notifications directly.</summary>
     public void RegisterWindow(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero || _powerNotifyHandles.ContainsKey(hwnd))

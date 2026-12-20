@@ -3,10 +3,8 @@ using GimboWall.Service.Wfp;
 namespace GimboWall.Tests;
 
 /// <summary>
-/// The default-deny policy has to start only after every allow rule is in place.
-/// Switching the policy first cuts the connectivity of all the programs whose allow
-/// rule has not been re-created yet, which reads as a temporary loss of the internet
-/// connection on every start of the protection.
+/// The default-deny policy starts only after every allow rule is in place; otherwise every start of the
+/// protection briefly cuts the internet for programs whose allow rule is not back yet.
 /// </summary>
 public class FirewallEnableOrderTests
 {
@@ -33,8 +31,7 @@ public class FirewallEnableOrderTests
             () => steps.Add("rules"),
             () => { steps.Add("policy"); return true; });
 
-        // The policy stays as it was, so the host cannot end up in default-deny
-        // without its allow rules.
+        // The policy stays as it was, so the host cannot end up in default-deny without its allow rules.
         Assert.False(enabled);
         Assert.Empty(steps);
     }

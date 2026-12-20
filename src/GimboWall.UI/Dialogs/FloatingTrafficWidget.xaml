@@ -145,7 +145,6 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Header: connectivity dot + brand + more/pin/close -->
             <Grid Grid.Row="0" Margin="0,0,0,8">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Ellipse x:Name="StatusDot" Width="9" Height="9" Fill="#4ADE80" VerticalAlignment="Center" Margin="0,0,7,0"/>
@@ -185,7 +184,6 @@
 
             <Border x:Name="HeaderDivider" Grid.Row="1" Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,10"/>
 
-            <!-- Download row -->
             <Grid x:Name="DownRow" Grid.Row="2"
                   ToolTipService.InitialShowDelay="300"
                   ToolTipService.BetweenShowDelay="0"
@@ -221,7 +219,6 @@
 
             <Border x:Name="RowDivider" Grid.Row="3" Height="1" Background="{DynamicResource BorderBrush}" Margin="0,10"/>
 
-            <!-- Upload row -->
             <Grid x:Name="UpRow" Grid.Row="4"
                   ToolTipService.InitialShowDelay="300"
                   ToolTipService.BetweenShowDelay="0"
@@ -255,7 +252,6 @@
                 </Border>
             </Grid>
 
-            <!-- Live 60s telemetry graph (same style as the Traffic Monitor chart) -->
             <Border x:Name="GraphSection" Grid.Row="5" Margin="0,10,0,0"
                     Background="{DynamicResource HeaderBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="1" CornerRadius="8" Padding="10,7,10,8">
@@ -297,7 +293,6 @@
 
             <Border x:Name="SessionDivider" Grid.Row="6" Height="1" Background="{DynamicResource BorderBrush}" Margin="0,10"/>
 
-            <!-- Footer: adapter + session totals -->
             <Grid x:Name="SessionSection" Grid.Row="7">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>

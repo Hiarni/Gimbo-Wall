@@ -51,14 +51,10 @@ public sealed class AppSettings
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public bool PlaySoundOnPrompt { get; set; } = true;
 
-    /// <summary>
-    /// System-wide shortcut that shows and hides the main window. Empty means disabled.
-    /// </summary>
+    /// <summary>System-wide hotkey for the main window; empty disables it.</summary>
     public string GlobalHotkey { get; set; } = "Alt+Shift+W";
 
-    /// <summary>
-    /// System-wide shortcut that shows and hides the floating traffic widget. Empty means disabled.
-    /// </summary>
+    /// <summary>System-wide hotkey for the traffic widget; empty disables it.</summary>
     public string WidgetHotkey { get; set; } = "Alt+Shift+F2";
     public string? CustomSoundPath { get; set; } = null;
     /// <summary>Built-in prompt tone; a set CustomSoundPath plays instead.</summary>
@@ -72,14 +68,9 @@ public sealed class AppSettings
     /// <summary>Restores keep 0 (no limit) and otherwise the range the prompt can count down.</summary>
     public static int NormalizePromptTimeout(int seconds) => seconds <= 0 ? 0 : Math.Clamp(seconds, 15, 3600);
 
-    /// <summary>
-    /// Existing installations used to auto-block unanswered prompts. This flag lets the
-    /// upgrade turn that off exactly once, without undoing a later user choice.
-    /// </summary>
+    /// <summary>Old installs auto-blocked unanswered prompts; lets the upgrade turn that off once without undoing a later choice.</summary>
     public bool ManualBlockDefaultApplied { get; set; } = false;
-    /// <summary>
-    /// Before 1.1.0 German Windows fell back to English automatically; switch those installs once.
-    /// </summary>
+    /// <summary>Before 1.1.0 German Windows fell back to English; switch those installs once.</summary>
     public bool GermanDefaultApplied { get; set; } = false;
     public bool ToastAppInfoEnabled { get; set; } = true;
     public bool ToastInternetEventsEnabled { get; set; } = true;
@@ -92,9 +83,7 @@ public sealed class AppSettings
 
     public bool ArePromptsPaused(DateTime? nowUtc = null) => PausePromptsToo && IsFloatingAlertsPaused(nowUtc);
 
-    /// <summary>
-    /// Normalizes the stored pause expiry timestamp to UTC.
-    /// </summary>
+    /// <summary>Normalizes the stored pause expiry to UTC.</summary>
     public DateTime? GetFloatingAlertsPauseExpiryUtc()
     {
         if (FloatingAlertsPausedUntilUtc is not DateTime until) return null;
@@ -106,11 +95,7 @@ public sealed class AppSettings
         };
     }
 
-    /// <summary>
-    /// True while regular floating toast alerts are silenced from the tray menu, either
-    /// permanently or until the stored UTC expiry timestamp. Interactive permission
-    /// prompts and the Notifications panel are never paused.
-    /// </summary>
+    /// <summary>Only regular toasts pause; permission prompts and the Notifications panel never do.</summary>
     public bool IsFloatingAlertsPaused(DateTime? nowUtc = null)
     {
         if (FloatingAlertsPausedPermanent) return true;
@@ -118,10 +103,7 @@ public sealed class AppSettings
         return expiry is DateTime untilUtc && untilUtc > (nowUtc ?? DateTime.UtcNow);
     }
 
-    /// <summary>
-    /// Applies a timed or permanent pause for regular floating alerts without altering
-    /// the user's granular per-category toast preferences.
-    /// </summary>
+    /// <summary>Leaves the per-category toast preferences untouched.</summary>
     public void SetFloatingAlertsPause(TimeSpan? duration, DateTime? nowUtc = null)
     {
         if (duration is { } span && span > TimeSpan.Zero)
@@ -136,9 +118,6 @@ public sealed class AppSettings
         }
     }
 
-    /// <summary>
-    /// Clears any active or stale pause for regular floating alerts.
-    /// </summary>
     public bool ClearFloatingAlertsPause()
     {
         if (!FloatingAlertsPausedPermanent && FloatingAlertsPausedUntilUtc == null)
@@ -149,10 +128,7 @@ public sealed class AppSettings
         return true;
     }
 
-    /// <summary>
-    /// Central gate used by regular floating toasts and tray balloons. Critical safety
-    /// alerts pass <paramref name="bypassPause"/> as true so they are never suppressed.
-    /// </summary>
+    /// <summary>Critical safety alerts pass <paramref name="bypassPause"/> so they are never suppressed.</summary>
     public static bool ShouldSuppressRegularFloatingAlert(AppSettings? settings, bool bypassPause = false, DateTime? nowUtc = null)
         => !bypassPause && settings?.IsFloatingAlertsPaused(nowUtc) == true;
     public bool AllowedRulesExpanded { get; set; } = true;
@@ -180,7 +156,6 @@ public sealed class AppSettings
     public bool MainWindowBoundsSaved { get; set; } = false;
     public string MainWindowMonitor { get; set; } = "";
 
-    // Floating traffic widget (desktop companion window).
     public bool TrafficWidgetVisible { get; set; } = false;
     public bool TrafficWidgetAlwaysOnTop { get; set; } = true;
     public bool TrafficWidgetCompactMode { get; set; } = false;
@@ -195,13 +170,9 @@ public sealed class AppSettings
     public double MainWindowHeight { get; set; }
     public bool MainWindowMaximized { get; set; }
 
-    /// <summary>
-    /// Set when the firewall policy could not be restored while closing. The next
-    /// start warns the user, because the host may be left without connectivity.
-    /// </summary>
+    /// <summary>The policy could not be restored on close; the next start warns, as the PC may be left offline.</summary>
     public bool PolicyRestoreFailed { get; set; }
 
-    // Automated & manual backups (retention strictly clamped between 1 and 7, default 3).
     public const int MinBackupRetention = 1;
     public const int MaxBackupRetention = 7;
     public const int DefaultBackupRetention = 3;
@@ -226,10 +197,7 @@ public sealed class AppSettings
     public DateTime? LastCleanupUtc { get; set; }
     public int LastCleanupRemoved { get; set; }
 
-    /// <summary>
-    /// Optional ID of the network adapter pinned for traffic speed & telemetry.
-    /// Empty means automatic primary-adapter detection.
-    /// </summary>
+    /// <summary>Adapter pinned for traffic speed; empty = automatic primary adapter.</summary>
     public string PreferredNetworkAdapterId { get; set; } = "";
     public string PreferredNetworkAdapterName { get; set; } = "";
     public NotificationSortBy NotificationsSortBy { get; set; } = NotificationSortBy.Date;
@@ -239,10 +207,6 @@ public sealed class AppSettings
     internal static string? PathOverride { get; set; }
     private static string Path => PathOverride ?? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GimboWall", "settings.json");
 
-    /// <summary>
-    /// Copies user preferences from a restored settings snapshot onto this live instance,
-    /// preserving transient runtime/session geometry and clamping backup retention bounds.
-    /// </summary>
     /// <summary>Default settings, keeping what a reset must not touch: language, mode, the Windows service switches, the backup folder and count.</summary>
     public static AppSettings DefaultsKeeping(AppSettings current) => new()
     {
@@ -276,8 +240,7 @@ public sealed class AppSettings
         PlaySoundOnPrompt = restored.PlaySoundOnPrompt;
         GlobalHotkey = restored.GlobalHotkey?.Trim() ?? "";
         WidgetHotkey = restored.WidgetHotkey?.Trim() ?? "";
-        // Only plain local paths are taken over from a backup file: merely touching a network or
-        // device path makes this elevated process connect to (and authenticate against) that host.
+        // Only plain local paths: merely touching a network or device path makes this elevated process authenticate against that host.
         if (!IsUntrustedPath(restored.CustomSoundPath)) CustomSoundPath = restored.CustomSoundPath;
         PopupAutoBlockEnabled = restored.PopupAutoBlockEnabled;
         PromptSound = restored.PromptSound ?? "marimba";
@@ -304,7 +267,6 @@ public sealed class AppSettings
         // Keep the current folder if the restored one is missing or other accounts could change it.
         if (IsUntrustedPath(restored.BackupDirectory))
         {
-            // Keep the current folder.
         }
         else if (!string.IsNullOrWhiteSpace(restored.BackupDirectory))
         {
@@ -320,10 +282,7 @@ public sealed class AppSettings
         Sanitize();
     }
 
-    /// <summary>
-    /// True for anything but an empty value or a path rooted at a drive letter: UNC paths,
-    /// device paths (\\?\, \??\UNC\…) and relative paths all count as untrusted.
-    /// </summary>
+    /// <summary>Anything but empty or drive-rooted: UNC, device (\\?\, \??\UNC\…) and relative paths.</summary>
     internal static bool IsUntrustedPath(string? path)
     {
         var p = path?.Trim().Replace('/', '\\');
@@ -382,10 +341,7 @@ public sealed class AppSettings
         return true;
     }
 
-    /// <summary>
-    /// One-time upgrade for settings written before unanswered prompts stopped blocking
-    /// by default. A file without the marker is treated as an old install.
-    /// </summary>
+    /// <summary>A file without the marker counts as an install from before unanswered prompts stopped blocking.</summary>
     internal static bool ApplyManualBlockDefault(AppSettings settings)
     {
         if (settings.ManualBlockDefaultApplied) return false;

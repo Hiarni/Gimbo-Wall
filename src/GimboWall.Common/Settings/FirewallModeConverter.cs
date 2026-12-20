@@ -4,18 +4,13 @@ using GimboWall.Common.Models;
 
 namespace GimboWall.Common.Settings;
 
-/// <summary>
-/// Stores the firewall mode by name so the meaning of the value never depends on the
-/// order of the enum. Files written by older versions used the numeric value, which is
-/// still read and converted.
-/// </summary>
+/// <summary>By name, so the meaning never depends on enum order; the numeric values of older files are still read.</summary>
 public sealed class FirewallModeConverter : JsonConverter<FirewallMode>
 {
     public override FirewallMode Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType == JsonTokenType.Number)
         {
-            // Legacy files stored the numeric value of the enum.
             var legacy = reader.GetInt32();
             return Enum.IsDefined(typeof(FirewallMode), legacy)
                 ? (FirewallMode)legacy

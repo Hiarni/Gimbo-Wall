@@ -5,17 +5,11 @@ using System.Text;
 
 namespace GimboWall.Common.IO;
 
-/// <summary>
-/// Writes state files without leaving them truncated. A crash or a concurrent write
-/// during a plain <see cref="File.WriteAllText(string, string)"/> can leave a half
-/// written JSON file behind, which silently discards every stored rule or setting.
-/// Failures are thrown so the caller knows the content was not stored.
-/// </summary>
+/// <summary>A crash during a plain write can leave half a JSON file, silently losing every rule or setting. Throws so the caller knows nothing was stored.</summary>
 public static class AtomicFile
 {
     /// <summary>
-    /// Reads a state file, waiting out short sharing violations. Callers treat any failure as an
-    /// unreadable file and start over, so a file locked for a moment must not count as one.
+    /// Waits out short sharing violations: callers treat any failure as a corrupt file and start over.
     /// shortcut: gives up after about 2 s, then the caller's corrupt-file path runs; make it a hard stop if that ever bites.
     /// </summary>
     public static string ReadAllTextRetrying(string path)
@@ -38,8 +32,7 @@ public static class AtomicFile
         var directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
 
-        // A unique name cannot be planted in advance by another account and keeps
-        // concurrent writers from sharing one temporary file.
+        // A unique name cannot be planted in advance and keeps concurrent writers apart.
         var temp = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
@@ -70,10 +63,7 @@ public static class AtomicFile
         }
     }
 
-    /// <summary>
-    /// Deletes the "&lt;file&gt;.&lt;guid&gt;.tmp" files a crash during <see cref="WriteAllBytes"/> left in
-    /// <paramref name="directory"/>. Fresh ones may belong to a write in progress in another process and stay.
-    /// </summary>
+    /// <summary>Deletes "&lt;file&gt;.&lt;guid&gt;.tmp" leftovers of a crash; fresh ones may belong to a write in progress and stay.</summary>
     public static void DeleteLeftovers(string directory)
     {
         try
@@ -93,17 +83,13 @@ public static class AtomicFile
         }
     }
 
-    /// <summary>
-    /// Keeps a copy of a state file that could not be read, before the defaults that
-    /// replace it are saved over it.
-    /// </summary>
+    /// <summary>Keeps a copy of an unreadable state file before defaults are saved over it.</summary>
     public static void PreserveUnreadable(string path)
     {
         try
         {
             if (!File.Exists(path)) return;
-            // Named after the file's own write time, so loading the same broken file
-            // again (the service does it every few seconds) keeps a single copy.
+            // Named by the file's write time, so reloading the same broken file (every few seconds) keeps a single copy.
             var stamp = File.GetLastWriteTimeUtc(path).ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
             var copy = $"{path}.corrupt-{stamp}";
             if (!File.Exists(copy)) File.Copy(path, copy);

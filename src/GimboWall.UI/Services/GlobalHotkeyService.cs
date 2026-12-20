@@ -6,10 +6,7 @@ using System.Windows.Interop;
 
 namespace GimboWall.UI.Services;
 
-/// <summary>
-/// Registers the application-wide shortcuts on the main window. Each shortcut is identified
-/// by an id so re-registering one from settings does not disturb the other or the window hook.
-/// </summary>
+/// <summary>Registers the app-wide shortcuts on the main window; each has an id, so re-registering one does not disturb the other or the window hook.</summary>
 public sealed class GlobalHotkeyService : IDisposable
 {
     /// <summary>Hotkey that shows and hides the main window.</summary>
@@ -34,11 +31,7 @@ public sealed class GlobalHotkeyService : IDisposable
     /// <summary>Raised with the id of the shortcut that was pressed.</summary>
     public event Action<int>? HotkeyPressed;
 
-    /// <summary>
-    /// Registers both shortcuts stored in settings, for example after startup or after a
-    /// backup restored different values. Settings are the source of truth here, so a
-    /// combination another application owns stays unregistered until the user changes it.
-    /// </summary>
+    /// <summary>Registers both shortcuts from settings (startup, restored backup); a combination another app owns stays unregistered until the user changes it.</summary>
     public void RegisterBoth(Window window, string mainHotkey, string widgetHotkey)
     {
         _registered.Clear();
@@ -46,12 +39,8 @@ public sealed class GlobalHotkeyService : IDisposable
         Register(window, WidgetHotkeyId, widgetHotkey);
     }
 
-    /// <summary>
-    /// Registers (or replaces) the shortcut identified by <paramref name="id"/>. An empty or
-    /// blank string clears that shortcut and is reported as success, which is how settings
-    /// represents "no shortcut". When the new combination is already owned by another
-    /// application, the previous one is restored and false is returned.
-    /// </summary>
+    /// <summary>Registers or replaces shortcut <paramref name="id"/>; a blank value clears it and counts as success ("no shortcut").
+    /// If another app owns the new combination, the previous one is restored and false is returned.</summary>
     /// <summary>The combination currently registered for <paramref name="id"/>, empty when none.</summary>
     public string RegisteredFor(int id) => _registered.TryGetValue(id, out var hotkey) ? hotkey : "";
 

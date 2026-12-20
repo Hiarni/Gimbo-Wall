@@ -80,7 +80,6 @@ public class TrayContextMenuPositioningTests
         int anchorTop = initTop;
         int anchorBottom = initTop + mainPhysH;
 
-        // On left taskbar, bottom must not exceed 1080
         Assert.True(initTop + mainPhysH <= 1080);
         Assert.Equal(80, initLeft);
 

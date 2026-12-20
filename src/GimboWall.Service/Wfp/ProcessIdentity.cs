@@ -41,9 +41,7 @@ public static class ProcessIdentity
         return PackagePath.TryGetFamilyName(path, out familyName);
     }
 
-    /// <summary>
-    /// Store firewall rules key off the AppContainer SID (S-1-15-2-...), not the family name.
-    /// </summary>
+    /// <summary>Store firewall rules key off the AppContainer SID (S-1-15-2-...), not the family name.</summary>
     public static bool TryGetPackageSid(string? packageFamilyName, out string sid)
         => TryGetPackageSid(packageFamilyName, out sid, out _);
 
@@ -58,8 +56,7 @@ public static class ProcessIdentity
             return true;
         }
 
-        // Derived, never read from the AppContainer Mappings: those live in the user's own, writable registry,
-        // so a program could map an allowed app's name to its own SID.
+        // Derived, never read from AppContainer Mappings: in the user's writable registry a program could map an allowed app's name to its SID.
         var hr = DeriveAppContainerSidFromAppContainerName(packageFamilyName, out var psid);
         if (hr != 0 || psid == 0) return false;
         try
@@ -191,10 +188,7 @@ public static class ProcessIdentity
     /// <summary>mDNS, LLMNR, SSDP, WSD and NetBIOS: browsers and many apps bind them without being a server.</summary>
     private static readonly int[] DiscoveryPorts = [137, 138, 1900, 3702, 5353, 5355];
 
-    /// <summary>
-    /// Ports on which the process waits for connections from other computers: listening
-    /// TCP and bound UDP, IPv4 and IPv6. Sorted, without duplicates.
-    /// </summary>
+    /// <summary>Listening TCP and bound UDP ports, IPv4 and IPv6, reachable from other computers; sorted, no duplicates.</summary>
     public static List<(string Protocol, int Port)> GetListeningPorts(int pid) =>
         ReadBoundEndpoints(pid)
             .Where(e => IsReachableFromOutside(e.Udp, e.Address, e.Port))
@@ -221,8 +215,7 @@ public static class ProcessIdentity
 
     private static void ReadBoundTable(bool udp, bool v6, int pid, List<(bool, IPAddress, int)> list)
     {
-        // Row size and byte offsets of address, port and owning PID in
-        // MIB_TCPROW_OWNER_PID, MIB_TCP6ROW_OWNER_PID, MIB_UDPROW_OWNER_PID, MIB_UDP6ROW_OWNER_PID.
+        // Row size and offsets of address, port and PID in MIB_TCPROW/TCP6ROW/UDPROW/UDP6ROW_OWNER_PID.
         var (rowSize, addrOff, portOff, pidOff) = (udp, v6) switch
         {
             (false, false) => (24, 4, 8, 20),

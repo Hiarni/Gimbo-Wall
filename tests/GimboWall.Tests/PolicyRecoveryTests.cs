@@ -4,9 +4,8 @@ using GimboWall.Service.Wfp;
 namespace GimboWall.Tests;
 
 /// <summary>
-/// The recovery watchdog restores the firewall policy when GimboWall dies. Its task
-/// definition and its script are validated here, because a broken definition would
-/// silently leave the machine in default-deny without any way to recover.
+/// The recovery watchdog restores the firewall policy when GimboWall dies; a broken task definition or script
+/// would silently leave the machine in default-deny without any way to recover.
 /// </summary>
 public class PolicyRecoveryTests
 {

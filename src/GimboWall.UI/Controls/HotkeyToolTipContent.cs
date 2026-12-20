@@ -4,9 +4,7 @@ using Orientation = System.Windows.Controls.Orientation;
 
 namespace GimboWall.UI.Controls;
 
-/// <summary>
-/// Builds themed tooltip content combining a localized label with a bordered keycap shortcut pill.
-/// </summary>
+/// <summary>Themed tooltip: a localized label and the shortcut as a keycap pill.</summary>
 internal static class HotkeyToolTipContent
 {
     internal static FrameworkElement WithShortcut(string label, string shortcut)

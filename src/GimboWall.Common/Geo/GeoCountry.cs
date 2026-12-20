@@ -17,10 +17,7 @@ public readonly record struct GeoResult(GeoKind Kind, string? Iso2)
     public bool HasCountry => Kind == GeoKind.Country && Iso2 is { Length: 2 };
 }
 
-/// <summary>
-/// Local IP-to-country lookup. Uses a CC0 whois/asn country database cached under
-/// ProgramData (sapics/ip-location-db). No destination IPs are sent to a geo API.
-/// </summary>
+/// <summary>Local lookup in a CC0 database (sapics/ip-location-db) cached under ProgramData; no IP is sent to a geo API.</summary>
 public static class GeoCountry
 {
     // shortcut: always the newest package over TLS, unpinned and unhashed (the data changes daily); a tampered CDN only
@@ -33,9 +30,7 @@ public static class GeoCountry
     private const int MaxCacheEntries = 50_000;
     private const long MaxDownloadBytes = 64 * 1024 * 1024;
 
-    // The real lists hold several hundred thousand (v4) and tens of thousands (v6) ranges.
-    // Anything far below that is an error page or a truncated download and must not
-    // replace a good cached table.
+    // Real lists hold several 100k (v4) and tens of thousands (v6) ranges; far fewer is an error page or a truncated download.
     private const int MinV4Rows = 100_000;
     private const int MinV6Rows = 10_000;
 
@@ -109,7 +104,7 @@ public static class GeoCountry
             found = new GeoResult(GeoKind.Country, anycastIso);
         }
 
-        // Only store in cache if the database is actually ready in memory to avoid poisoning with transient Unknowns
+        // Only once the database is loaded, so transient Unknowns are not cached.
         if (_ready && Volatile.Read(ref _v4).Length > 0)
         {
             lock (Gate)
@@ -239,10 +234,7 @@ public static class GeoCountry
         }
     }
 
-    /// <summary>
-    /// Which tables to download: both when the IPv4 table is missing or stale, else only a missing IPv6
-    /// table, so one failed IPv6 download is retried at the next start instead of after 60 days.
-    /// </summary>
+    /// <summary>Both when IPv4 is missing or stale, else only a missing IPv6, so a failed IPv6 download retries at the next start, not after 60 days.</summary>
     internal static (bool V4, bool V6) Downloads(bool v4Ok, bool v4Stale, bool v6Ok) =>
         (!v4Ok || v4Stale, !v4Ok || v4Stale || !v6Ok);
 

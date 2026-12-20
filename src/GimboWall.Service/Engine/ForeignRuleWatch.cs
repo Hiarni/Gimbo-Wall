@@ -10,10 +10,7 @@ namespace GimboWall.Service.Engine;
 /// <param name="Scoped">Bound to a Store app or a service instead of a program.</param>
 public sealed record FirewallRuleInfo(string Name, string? AppPath, bool Outbound, bool Allow, bool Enabled, bool BuiltIn = false, bool Scoped = false);
 
-/// <summary>
-/// Finds outbound allow rules that other programs added to the Windows Firewall. They let
-/// traffic past the default-deny and so bypass the user's decisions in Gimbo Wall.
-/// </summary>
+/// <summary>Outbound allow rules other programs added: they pass the default-deny and bypass the user's decisions.</summary>
 public static class ForeignRuleWatch
 {
     private static readonly string KnownPath = Path.Combine(DataFolderSecurity.DataDirectory, "foreign-rules-known.txt");
@@ -31,17 +28,11 @@ public static class ForeignRuleWatch
     private static bool IsForeignOutboundAllow(FirewallRuleInfo r) =>
         r.Outbound && r.Allow && !r.Name.StartsWith(RealFirewall.RulePrefix, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Known keys for the first run: every foreign outbound allow rule, disabled ones too, so
-    /// the many rules Windows ships with are never reported.
-    /// </summary>
+    /// <summary>First-run baseline: every foreign outbound allow rule, disabled ones too, so the rules Windows ships are never reported.</summary>
     internal static IEnumerable<string> BaselineKeys(IEnumerable<FirewallRuleInfo> rules) =>
         rules.Where(IsForeignOutboundAllow).Select(Key);
 
-    /// <summary>
-    /// The rules of the baseline that are reported anyway, once: open to any program, or for a program a user
-    /// can swap (a non-admin drops its own exe there and gets past the default-deny).
-    /// </summary>
+    /// <summary>Baseline rules reported once anyway: open to any program, or for a program a non-admin can swap for their own exe.</summary>
     internal static List<FirewallRuleInfo> RiskyAtBaseline(IEnumerable<FirewallRuleInfo> rules) =>
         rules.Where(r => IsForeignOutboundAllow(r) && r.Enabled && !r.BuiltIn
                          && (r.AppPath == null ? !r.Scoped : IsUserWritable(r.AppPath)))
@@ -79,10 +70,7 @@ public static class ForeignRuleWatch
              .GroupBy(r => $"{r.Name}|{r.AppPath}", StringComparer.OrdinalIgnoreCase).Select(g => g.First())
              .ToList();
 
-    /// <summary>
-    /// Reads the rules once. Returns the new foreign ones, each reported once (it joins the known list
-    /// right away), and the ones the user had switched off that came back and were switched off again.
-    /// </summary>
+    /// <summary>New foreign rules, each reported once (it joins the known list at once), and switched-off ones that came back and were switched off again.</summary>
     public static (List<FirewallRuleInfo> New, List<FirewallRuleInfo> SwitchedOffAgain) CheckForNew()
     {
         var rules = RealFirewall.ReadRules();

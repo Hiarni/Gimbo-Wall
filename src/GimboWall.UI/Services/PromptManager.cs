@@ -105,7 +105,6 @@ public class PromptManager
             }
             catch
             {
-                // Safety fallback
             }
         });
     }

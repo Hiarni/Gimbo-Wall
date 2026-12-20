@@ -18,7 +18,7 @@ These are all the connections Gimbo Wall makes by itself. None of them sends you
 
 | When | Where | What for | How to turn it off |
 |---|---|---|---|
-| About 3 seconds after launch | `api.github.com` | Check GitHub Releases of `Hiarni/Gimbo-Wall` for a newer version | Automatic update check in Settings |
+| About 3 seconds after launch, then once a day | `api.github.com` | Check GitHub Releases of `Hiarni/Gimbo-Wall` for a newer version | Automatic update check in Settings |
 | On launch, and when the log or statistics view opens | `cdn.jsdelivr.net`, with `unpkg.com` as fallback | Download the public IP-to-country table used to label connections. Lookups happen locally; destination IPs are not uploaded | No dedicated setting |
 | Every 15 seconds and on network changes | `www.msftconnecttest.com`, `www.google.com`, `cp.cloudflare.com` | Reachability probes for the online indicator | No dedicated setting |
 

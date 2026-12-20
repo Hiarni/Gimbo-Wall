@@ -16,12 +16,7 @@ using MouseEventArgs = System.Windows.Input.MouseEventArgs;
 
 namespace GimboWall.UI.Controls;
 
-/// <summary>
-/// High-performance animated network traffic graph control.
-/// Renders smooth GlassWire-style organic splines with glowing gradient fills,
-/// continuous hardware-accelerated sliding animation, grid lines, and interactive hover inspection.
-/// Supports 1-minute (60s) and 5-minute (300s) views, pause/freeze inspection, and crisp vector typography.
-/// </summary>
+/// <summary>Animated network traffic graph: sliding splines with gradient fills, grid lines, pause and hover inspection.</summary>
 public class TrafficGraphControl : AnimatedHistoryGraph
 {
     public static readonly DependencyProperty DownloadColorProperty = DependencyProperty.Register(
@@ -251,16 +246,11 @@ public class TrafficGraphControl : AnimatedHistoryGraph
         InvalidateVisual();
     }
 
-    /// <summary>
-    /// Clears cached telemetry series and smooth scale state immediately (e.g. when switching active adapters).
-    /// </summary>
+    /// <summary>Clears cached series and scale state at once (e.g. when switching adapters).</summary>
     public void Reset(NetworkSpeedSnapshot snapshot) =>
         SwitchTimeframe(MaxSamples, Array.Empty<TrafficHistoryPoint>(), snapshot);
 
-    /// <summary>
-    /// Switches the time window (e.g. 60s vs 300s) instantaneously, immediately recalculating the series,
-    /// scale ceiling, and baseline state so there is zero freeze or delay.
-    /// </summary>
+    /// <summary>Switches the time window (e.g. 60s vs 300s) and recalculates series, scale and baseline at once, so nothing freezes.</summary>
     public void SwitchTimeframe(int newMaxSamples, IReadOnlyList<TrafficHistoryPoint> history, NetworkSpeedSnapshot snapshot)
     {
         MaxSamples = newMaxSamples;
@@ -398,7 +388,6 @@ public class TrafficGraphControl : AnimatedHistoryGraph
         double plotHeight = Math.Max(10.0, h - timeAxisHeight);
         var plotRect = new Rect(0, 0, plotWidth, plotHeight);
 
-        // 1. Draw Plot Card Background and subtle border
         var bgBrush = PlotBackground ?? (CompactMode ? Brushes.Transparent : DefaultBackgroundBrush);
         var borderPen = ShowPlotBorder
             ? (PlotBorderBrush != null ? new Pen(PlotBorderBrush, 1.0) : DefaultBorderPen)
@@ -409,7 +398,6 @@ public class TrafficGraphControl : AnimatedHistoryGraph
             dc.DrawRoundedRectangle(bgBrush, borderPen, plotRect, CornerRadius, CornerRadius);
         }
 
-        // 2. Draw Subtle Grid Lines & Scale Markers
         double currentMax = _renderedMax > 0 ? _renderedMax : 32.0 * 1024.0;
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
@@ -421,7 +409,7 @@ public class TrafficGraphControl : AnimatedHistoryGraph
                 double gy = plotRect.Bottom - (step * 0.25 * plotHeight);
                 dc.DrawLine(GridPen, new Point(plotRect.Left + 1, gy), new Point(plotRect.Right - 1, gy));
 
-                // Scale value label on the 50% line if scale labels are enabled
+                // Scale label on the 50% line
                 if (ShowScaleLabels && !CompactMode && step == 2)
                 {
                     string scaleStr = NetworkSpeedService.FormatSpeed(currentMax * 0.5);
@@ -437,7 +425,6 @@ public class TrafficGraphControl : AnimatedHistoryGraph
                 }
             }
 
-            // Subtle vertical division lines
             if (!CompactMode)
             {
                 int vSteps = MaxSamples > 60 ? 5 : 4;
@@ -449,7 +436,6 @@ public class TrafficGraphControl : AnimatedHistoryGraph
             }
         }
 
-        // 3. Clip and Render Data Curves
         int capacity = Math.Max(2, MaxSamples);
         double clipRadius = Math.Max(0.0, CornerRadius - 1.0);
         var clipGeo = new RectangleGeometry(new Rect(plotRect.Left + 1, plotRect.Top + 1, Math.Max(0, plotRect.Width - 2), Math.Max(0, plotRect.Height - 2)), clipRadius, clipRadius);
@@ -458,13 +444,11 @@ public class TrafficGraphControl : AnimatedHistoryGraph
         SetHistoryWidth(plotWidth, capacity);
         dc.PushTransform(HistoryTransform);
 
-        // Draw Download Spline (Cyan Glow)
         if (ShowDownload && _downSeries != null && _downSeries.Length > 0)
         {
             _downDrawing.Draw(dc, _downSeries, plotRect, currentMax, capacity, PrimaryPrefix, _downFill, _downPen);
         }
 
-        // Draw Upload Spline (Emerald Green Glow)
         if (ShowUpload && _upSeries != null && _upSeries.Length > 0)
         {
             _upDrawing.Draw(dc, _upSeries, plotRect, currentMax, capacity, SecondaryPrefix, _upFill, _upPen);
@@ -473,7 +457,6 @@ public class TrafficGraphControl : AnimatedHistoryGraph
         dc.Pop(); // HistoryTransform
         dc.Pop(); // Clip
 
-        // 3b. Render Paused Badge inside plot area if paused
         if (_isPaused)
         {
             string pauseText = "⏸ " + Strings.T("ChartPausedBadge");
@@ -496,14 +479,12 @@ public class TrafficGraphControl : AnimatedHistoryGraph
             dc.DrawText(pauseFt, new Point(badgeRect.Left + 7, badgeRect.Top + 2.5));
         }
 
-        // 4. Render Time Axis Labels Below Graph
         if (ShowTimeLabels && !CompactMode)
         {
             double textY = plotRect.Bottom + 4;
 
             if (MaxSamples <= 60)
             {
-                // 1-minute scale
                 var ft60 = new FormattedText("-60s", CultureInfo.CurrentCulture, System.Windows.FlowDirection.LeftToRight, AxisTypeface, 9.5, AxisTextBrush, dpi);
                 dc.DrawText(ft60, new Point(plotRect.Left + 4, textY));
 
@@ -518,7 +499,7 @@ public class TrafficGraphControl : AnimatedHistoryGraph
             }
             else if (MaxSamples <= 300)
             {
-                // 5-minute scale (300s): ticks at -5m, -4m, -3m, -2m, -1m, Ahora
+                // 300 s: ticks at -5m, -4m, -3m, -2m, -1m, now
                 string[] labels = { "-5m", "-4m", "-3m", "-2m", "-1m" };
                 for (int i = 0; i < 5; i++)
                 {
@@ -530,7 +511,7 @@ public class TrafficGraphControl : AnimatedHistoryGraph
             }
             else
             {
-                // 10-minute scale (600s): ticks at -10m, -8m, -6m, -4m, -2m, Ahora
+                // 600 s: ticks at -10m, -8m, -6m, -4m, -2m, now
                 string[] labels = { "-10m", "-8m", "-6m", "-4m", "-2m" };
                 for (int i = 0; i < 5; i++)
                 {
@@ -541,7 +522,6 @@ public class TrafficGraphControl : AnimatedHistoryGraph
                 }
             }
 
-            // Ahora / Now
             string nowLabel = Strings.T("TimeNow");
             // Drawn below the plot on the card background, so it follows the theme text colour.
             var nowBrush = TryFindResource("TextBrush") as Brush ?? AxisTextBrush;
@@ -549,7 +529,6 @@ public class TrafficGraphControl : AnimatedHistoryGraph
             dc.DrawText(ftNow, new Point(plotRect.Right - ftNow.Width - 4, textY));
         }
 
-        // 5. Interactive Hover Guide & Floating Tooltip Pill
         if (_hoverPos.HasValue && ShowHoverInspection && _downSeries != null && _downSeries.Length > 0)
         {
             double mx = _hoverPos.Value.X;
@@ -566,7 +545,6 @@ public class TrafficGraphControl : AnimatedHistoryGraph
                     float downVal = _downSeries[hoverIdx];
                     float upVal = _upSeries != null && hoverIdx < _upSeries.Length ? _upSeries[hoverIdx] : 0f;
 
-                    // Draw vertical guide line
                     var guidePen = new Pen(new SolidColorBrush(Color.FromArgb(140, 255, 255, 255)), 1.0)
                     {
                         DashStyle = DashStyles.Dot
@@ -574,7 +552,6 @@ public class TrafficGraphControl : AnimatedHistoryGraph
                     guidePen.Freeze();
                     dc.DrawLine(guidePen, new Point(ptX, plotRect.Top + 2), new Point(ptX, plotRect.Bottom - 2));
 
-                    // Highlight dots on the visible curves
                     double usableH = Math.Max(1.0, plotHeight - 6.0);
                     double normDown = Math.Clamp(downVal / currentMax, 0.0, 1.0);
                     double normUp = Math.Clamp(upVal / currentMax, 0.0, 1.0);
@@ -605,7 +582,6 @@ public class TrafficGraphControl : AnimatedHistoryGraph
                         dc.DrawEllipse(WhiteBrush, null, new Point(ptX, ptYUp), 1.2, 1.2);
                     }
 
-                    // Formatted Tooltip text
                     int secondsAgo = count - 1 - hoverIdx;
                     string timeText = FormatRelativeTime(secondsAgo);
 
@@ -642,7 +618,6 @@ public class TrafficGraphControl : AnimatedHistoryGraph
 
                         dc.DrawRoundedRectangle(TooltipBgBrush, TooltipBorderPen, tipRect, 5, 5);
 
-                        // Vector clock icon
                         double clockRadius = 3.5;
                         double clockCx = tipRect.Left + 8.5;
                         double clockCy = tipRect.Top + 3.0 + (ftTime.Height / 2.0);
@@ -679,7 +654,6 @@ public class TrafficGraphControl : AnimatedHistoryGraph
 
                         dc.DrawRoundedRectangle(TooltipBgBrush, TooltipBorderPen, tipRect, 6, 6);
 
-                        // Draw crisp vector clock icon
                         double clockRadius = 4.0;
                         double clockLeft = tipX + 8.0;
                         double clockCenterY = tipY + 4.0 + (ftTime.Height / 2.0);

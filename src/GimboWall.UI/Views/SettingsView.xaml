@@ -7,7 +7,6 @@
              FontFamily="Segoe UI Variable Text, Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, sans-serif">
 
     <UserControl.Resources>
-        <!-- Secondary Button Style -->
         <Style x:Key="SecondaryButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource CardSecondaryBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -38,7 +37,6 @@
             </Setter>
         </Style>
 
-        <!-- Position Block Style for Grid Selector -->
         <Style x:Key="PositionBlockStyle" TargetType="Border">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
@@ -108,7 +106,6 @@
             </Setter>
         </Style>
 
-        <!-- CheckBox Switch Style -->
         <Style x:Key="ModernToggleSwitch" TargetType="CheckBox">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -222,7 +219,7 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- Slider in the family look: thin track, accent fill up to the thumb, round thumb. -->
+        <!-- Thin track, accent fill up to the thumb, round thumb. -->
         <Style x:Key="SliderTrackPart" TargetType="RepeatButton">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="IsTabStop" Value="False"/>
@@ -273,11 +270,10 @@
 
     <Grid Margin="0,4,0,0">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/> <!-- Header Info Hero Card -->
-            <RowDefinition Height="*"/>    <!-- Tabs -->
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Header Info Hero Card matching CyberManager / Gimbo Wall view standard -->
         <Border Grid.Row="0" MaxWidth="1000" HorizontalAlignment="Stretch" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="16,0,16,12">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -300,11 +296,9 @@
             <TabItem x:Name="TabGeneral">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Style="{StaticResource SettingsColumn}">
-                        <!-- SECTION 1: GENERAL & APPEARANCE -->
                         <TextBlock x:Name="SecGeneralLbl" Text="General &amp; Appearance" Style="{StaticResource GroupTitle}"/>
                         <Border CornerRadius="12" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="18,14" Margin="0,0,0,16">
                             <StackPanel>
-                                <!-- Language -->
                                 <Grid Margin="0,2,0,14">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -322,7 +316,6 @@
 
                                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,14"/>
 
-                                <!-- Text size -->
                                 <Grid Margin="0,2,0,14">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -347,7 +340,6 @@
 
                                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,14"/>
 
-                                <!-- Theme Selection -->
                                 <StackPanel Margin="0,0,0,4">
                                     <TextBlock x:Name="ThemeLbl" Text="Application Theme" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"/>
                                     <TextBlock x:Name="ThemeSubLbl" Text="Choose the signature visual appearance of Gimbo Wall." FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,3,0,12"/>
@@ -371,11 +363,9 @@
             <TabItem x:Name="TabPrompts">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Style="{StaticResource SettingsColumn}">
-                        <!-- SECTION 2: WHERE NOTIFICATIONS APPEAR -->
                         <TextBlock x:Name="SecLocationLbl" Text="Position der Benachrichtigungen" Style="{StaticResource GroupTitle}"/>
                         <Border CornerRadius="12" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="18,14" Margin="0,0,0,16">
                             <StackPanel>
-                                <!-- Row 1: Notification Position Grid Picker -->
                                 <Grid Margin="0,4,0,14">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -390,7 +380,6 @@
                                         <TextBlock x:Name="PosDescLbl" Text="Choose where permission prompts and floating alerts appear." FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
                                     </StackPanel>
 
-                                    <!-- 16:9 Monitor Frame with 3x3 Position Grid -->
                                     <Border Grid.Column="2" Width="150" Height="90" CornerRadius="8" Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="4" VerticalAlignment="Center">
                                         <Grid>
                                             <Grid.RowDefinitions>
@@ -404,7 +393,6 @@
                                                 <ColumnDefinition Width="*"/>
                                             </Grid.ColumnDefinitions>
 
-                                            <!-- Top Row -->
                                             <Border x:Name="PosBlock_TopLeft" Grid.Row="0" Grid.Column="0" Margin="2" Style="{StaticResource PositionBlockStyle}" Tag="TopLeft" MouseLeftButtonDown="PositionBlock_Click">
                                                 <Border x:Name="PosDot_TopLeft" Width="8" Height="8" CornerRadius="2" Background="#40808080" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="3"/>
                                             </Border>
@@ -415,7 +403,6 @@
                                                 <Border x:Name="PosDot_TopRight" Width="8" Height="8" CornerRadius="2" Background="#40808080" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="3"/>
                                             </Border>
 
-                                            <!-- Middle Row -->
                                             <Border x:Name="PosBlock_Left" Grid.Row="1" Grid.Column="0" Margin="2" Style="{StaticResource PositionBlockStyle}" Tag="Left" MouseLeftButtonDown="PositionBlock_Click">
                                                 <Border x:Name="PosDot_Left" Width="8" Height="8" CornerRadius="2" Background="#40808080" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3"/>
                                             </Border>
@@ -426,7 +413,6 @@
                                                 <Border x:Name="PosDot_Right" Width="8" Height="8" CornerRadius="2" Background="#40808080" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="3"/>
                                             </Border>
 
-                                            <!-- Bottom Row -->
                                             <Border x:Name="PosBlock_BottomLeft" Grid.Row="2" Grid.Column="0" Margin="2" Style="{StaticResource PositionBlockStyle}" Tag="BottomLeft" MouseLeftButtonDown="PositionBlock_Click">
                                                 <Border x:Name="PosDot_BottomLeft" Width="8" Height="8" CornerRadius="2" Background="#40808080" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="3"/>
                                             </Border>
@@ -442,7 +428,6 @@
 
                                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,4,0,12"/>
 
-                                <!-- Row 2: Notification Monitor Selector -->
                                 <Grid Margin="0,4,0,12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -462,7 +447,6 @@
 
                                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,4,0,12"/>
 
-                                <!-- Row 3: Test Preview Prompt (Tests Shared Screen Location) -->
                                 <Grid Margin="0,4,0,12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -483,13 +467,11 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- SECTION 3: CONNECTION PROMPTS -->
                         <TextBlock x:Name="PermPromptsHdrLbl" Text="Verbindungsanfragen" Style="{StaticResource GroupTitle}"/>
                         <Border CornerRadius="12" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="18,14" Margin="0,0,0,16">
                             <StackPanel>
                                 <TextBlock x:Name="PermPromptsNoteLbl" Text="Interactive firewall prompts always appear on screen and are never paused." FontSize="12" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
 
-                                <!-- Sound Alert Toggle -->
                                 <Grid Margin="0,4,0,6">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -577,13 +559,11 @@
             <TabItem x:Name="TabAlerts">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Style="{StaticResource SettingsColumn}">
-                        <!-- SECTION 4: ON-SCREEN ALERTS -->
                         <TextBlock x:Name="ToastHdrLbl" Text="Hinweise am Bildschirm" Style="{StaticResource GroupTitle}"/>
                         <Border CornerRadius="12" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="18,14" Margin="0,0,0,16">
                             <StackPanel>
                                 <TextBlock x:Name="ToastNoteLbl" Text="Controlled independently from permission prompts. Even when paused or turned off, events are still recorded in the Notifications panel." FontSize="12" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
 
-                                <!-- Active Tray Pause Banner -->
                                 <Border x:Name="ToastPausedBanner" Visibility="Collapsed" CornerRadius="10"
                                         Background="{DynamicResource BadgeWarnBgBrush}" BorderBrush="{DynamicResource BadgeWarnFgBrush}"
                                         BorderThickness="1" Padding="14,10" Margin="0,0,0,12">
@@ -606,7 +586,6 @@
 
                                 <StackPanel x:Name="ToastTogglesPanel">
 
-                                <!-- Toast 1: App Info -->
                                 <Grid Margin="0,4,0,10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -621,7 +600,6 @@
                                     <CheckBox x:Name="ToastAppInfoToggle" Grid.Column="2" Style="{StaticResource ModernToggleSwitch}" VerticalAlignment="Center" Click="ToastToggle_Click"/>
                                 </Grid>
 
-                                <!-- Toast 2: Internet -->
                                 <Grid Margin="0,4,0,10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -636,7 +614,6 @@
                                     <CheckBox x:Name="ToastInternetToggle" Grid.Column="2" Style="{StaticResource ModernToggleSwitch}" VerticalAlignment="Center" Click="ToastToggle_Click"/>
                                 </Grid>
 
-                                <!-- Toast 3: Protection -->
                                 <Grid Margin="0,4,0,10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -651,7 +628,6 @@
                                     <CheckBox x:Name="ToastProtectionToggle" Grid.Column="2" Style="{StaticResource ModernToggleSwitch}" VerticalAlignment="Center" Click="ToastToggle_Click"/>
                                 </Grid>
 
-                                <!-- Toast 4: AutoBlock -->
                                 <Grid x:Name="ToastAutoBlockRow" Margin="0,4,0,12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -676,7 +652,6 @@
             <TabItem x:Name="TabSystem">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Style="{StaticResource SettingsColumn}">
-                        <!-- PROGRAM UPDATE: status, release notes of every version, update notifications -->
                         <TextBlock x:Name="SecUpdateLbl" Style="{StaticResource GroupTitle}"/>
                         <Border CornerRadius="12" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="18,14" Margin="0,0,0,16">
                             <StackPanel>
@@ -730,11 +705,9 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- SECTION 5: SYSTEM -->
                         <TextBlock x:Name="SecSystemLbl" Text="System" Style="{StaticResource GroupTitle}"/>
                         <Border CornerRadius="12" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="18,14" Margin="0,0,0,16">
                             <StackPanel>
-                                <!-- Startup Item -->
                                 <Grid MinHeight="44">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -752,7 +725,6 @@
                                     <CheckBox x:Name="StartupToggle" Grid.Column="2" Style="{StaticResource ModernToggleSwitch}" VerticalAlignment="Center" Click="StartupToggle_Click"/>
                                 </Grid>
 
-                                <!-- Conditional Start Minimized Sub-item -->
                                 <Grid x:Name="StartMinimizedRow" MinHeight="38" Margin="34,8,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -767,7 +739,6 @@
 
                                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,14"/>
 
-                                <!-- Minimize to Tray on Close -->
                                 <Grid MinHeight="44">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -806,7 +777,6 @@
 
                                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,14"/>
 
-                                <!-- Global shortcut -->
                                 <Grid MinHeight="44">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -844,7 +814,6 @@
 
                                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,14"/>
 
-                                <!-- Floating widget shortcut -->
                                 <Grid MinHeight="44">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -882,7 +851,7 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- SECTION: WINDOWS SERVICES (svchost never prompts, so these are switched here) -->
+                        <!-- Windows services: svchost never prompts, so they are switched here -->
                         <TextBlock x:Name="SecWinServicesLbl" Text="Windows services" Style="{StaticResource GroupTitle}"/>
                         <Border CornerRadius="12" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="18,14" Margin="0,0,0,16">
                             <StackPanel>
@@ -929,11 +898,9 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- SECTION: CLEAN UP -->
                         <TextBlock x:Name="SecCleanupLbl" Text="Clean up" Style="{StaticResource GroupTitle}"/>
                         <Border CornerRadius="12" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="18,14" Margin="0,0,0,16">
                             <StackPanel>
-                                <!-- Rules of removed programs -->
                                 <Grid MinHeight="44">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -952,7 +919,6 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <!-- Daily automatic cleanup -->
                                 <Grid MinHeight="38" Margin="34,8,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -968,7 +934,6 @@
 
                                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,14"/>
 
-                                <!-- Notifications of removed programs -->
                                 <Grid MinHeight="44">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -985,7 +950,6 @@
 
                                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,14"/>
 
-                                <!-- Connection log -->
                                 <Grid MinHeight="44">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -1002,8 +966,6 @@
 
                                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,14"/>
 
-                                <!-- Clear all rules -->
-                                <!-- Clear all rules -->
                                 <Grid MinHeight="44">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -1023,7 +985,6 @@
 
                                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,14"/>
 
-                                <!-- Reset settings -->
                                 <Grid MinHeight="44">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -1048,11 +1009,9 @@
             <TabItem x:Name="TabBackups">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Style="{StaticResource SettingsColumn}">
-                        <!-- SECTION 6: BACKUPS -->
                         <TextBlock x:Name="SecBackupsLbl" Text="Backups" Style="{StaticResource GroupTitle}"/>
                         <Border CornerRadius="12" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="18,14" Margin="0,0,0,16">
                             <StackPanel>
-                                <!-- Auto Backup Toggle -->
                                 <Grid MinHeight="44">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -1070,7 +1029,7 @@
                                     <CheckBox x:Name="AutoBackupToggle" Grid.Column="2" Style="{StaticResource ModernToggleSwitch}" VerticalAlignment="Center" Click="AutoBackupToggle_Click"/>
                                 </Grid>
 
-                                <!-- Sub-options: Frequency & Retention (1..7, default 3) -->
+                                <!-- Frequency and retention (1..7, default 3) -->
                                 <StackPanel x:Name="AutoBackupOptionsPanel" Margin="34,12,0,0">
                                     <Grid MinHeight="38" Margin="0,0,0,10">
                                         <Grid.ColumnDefinitions>
@@ -1099,7 +1058,6 @@
 
                                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,14"/>
 
-                                <!-- Backup Destination Folder -->
                                 <StackPanel>
                                     <TextBlock x:Name="BackupFolderTitleLbl" Text="Backup folder" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"/>
                                     <TextBlock x:Name="BackupFolderDescLbl" Text="Folder where automatic and manual .gwbackup files are stored" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,3,0,10" TextWrapping="Wrap"/>
@@ -1133,7 +1091,6 @@
 
                                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,14"/>
 
-                                <!-- Backup Actions & Status -->
                                 <Grid MinHeight="40">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>

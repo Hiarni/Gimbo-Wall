@@ -44,7 +44,7 @@ public sealed class TrayService : IDisposable
             Visible = true,
             Text = Common.TrayTooltipText.Format(Strings.T("TrayTooltipActive")),
             Icon = AppIconHelper.CreateShieldIcon(32),
-            ContextMenuStrip = null // Using custom premium WPF menu
+            ContextMenuStrip = null // a WPF menu is shown instead
         };
 
         _icon.MouseDown += (_, e) =>

@@ -161,7 +161,6 @@ public sealed class ProcessTrafficTracker : IDisposable
     {
         if (string.IsNullOrWhiteSpace(appPath)) return GeoResult.Unknown;
 
-        // 1. Direct active state endpoint
         if (_activities.TryGetValue(appPath, out var state))
         {
             string? ep;
@@ -177,7 +176,6 @@ public sealed class ProcessTrafficTracker : IDisposable
             }
         }
 
-        // 2. Normalized path active state endpoint
         try
         {
             var norm = AppRule.Normalize(appPath);
@@ -200,7 +198,6 @@ public sealed class ProcessTrafficTracker : IDisposable
         }
         catch { }
 
-        // 3. Cached geo by path or normalized path
         if (_appGeoCache.TryGetValue(appPath, out var cached) && (cached.HasCountry || cached.Kind == GeoKind.Local))
         {
             return cached;
@@ -440,7 +437,6 @@ public sealed class ProcessTrafficTracker : IDisposable
 
         try
         {
-            // Clean PID cache every 30s
             if ((DateTime.UtcNow - _lastCacheCleanup).TotalSeconds > 30)
             {
                 _pidPathCache.Clear();
@@ -479,7 +475,6 @@ public sealed class ProcessTrafficTracker : IDisposable
 
             var now = DateTime.UtcNow;
 
-            // Update tracked activities
             foreach (var kvp in activeByPath)
             {
                 var state = _activities.GetOrAdd(kvp.Key, _ => new ProcessActivityState());
@@ -491,7 +486,6 @@ public sealed class ProcessTrafficTracker : IDisposable
                 }
             }
 
-            // Zero out sockets for processes no longer in active table
             foreach (var kvp in _activities)
             {
                 if (!activeByPath.ContainsKey(kvp.Key))

@@ -22,7 +22,6 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- Header -->
                 <Grid Grid.Row="0" Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -44,9 +43,8 @@
 
                 <Border Grid.Row="1" Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,10"/>
 
-                <!-- Content Area with MinHeight so footer never jumps -->
+                <!-- MinHeight so the footer never jumps -->
                 <Grid Grid.Row="2" MinHeight="220">
-                    <!-- Active Items List -->
                     <ItemsControl x:Name="ConsumersList" VerticalAlignment="Top">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -58,10 +56,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
 
-                                        <!-- App Icon -->
                                         <Image Grid.Column="0" Source="{Binding AppPath, Converter={StaticResource PathToIconConverter}}" Width="22" Height="22" VerticalAlignment="Center" Margin="0,0,6,0"/>
 
-                                        <!-- App Info & Speeds -->
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="2,0,8,0">
                                             <Grid>
                                                 <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" MaxWidth="190"/>
@@ -77,7 +73,6 @@
                                                          BorderThickness="0"/>
                                         </StackPanel>
 
-                                        <!-- Quick Block Button -->
                                         <Button Grid.Column="2" Content="{Binding QuickBlockText}" Tag="{Binding AppPath}"
                                                 Click="QuickBlock_Click"
                                                 Background="#2D1518" BorderBrush="#E81123" Foreground="#FF6B6B"
@@ -103,7 +98,6 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <!-- Empty State (No Active Bandwidth) -->
                     <Border x:Name="EmptyStateBorder" Visibility="Collapsed" Padding="0,16" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock Text="💤" FontSize="20" HorizontalAlignment="Center" Margin="0,0,0,6"/>
@@ -112,7 +106,6 @@
                     </Border>
                 </Grid>
 
-                <!-- Footer -->
                 <Grid Grid.Row="3" Margin="0,10,0,0">
                     <TextBlock x:Name="FooterText" Text="Windows Kernel ETW • Real-time" FontSize="11" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
                     <Button x:Name="HistoryBtn" Content="60s History →" HorizontalAlignment="Right"

@@ -74,7 +74,6 @@ public partial class MainWindow : Window
         AboutTabContent.Visibility = tab == MainTab.About ? Visibility.Visible : Visibility.Collapsed;
         NotificationsTabContent.Visibility = tab == MainTab.Notifications ? Visibility.Visible : Visibility.Collapsed;
 
-        // Update Tab Icon highlights
         var accentBrush = (System.Windows.Media.Brush)FindResource("AccentBrush");
         var subTextBrush = (System.Windows.Media.Brush)FindResource("SubTextBrush");
 
@@ -92,7 +91,6 @@ public partial class MainWindow : Window
         if (tab != MainTab.Settings && tab != MainTab.About && tab != MainTab.Notifications)
             _previousTab = tab;
 
-        // Lifecycle hooks
         if (tab == MainTab.Firewall)
         {
             UpdateFirewallTelemetry();
@@ -734,7 +732,6 @@ public partial class MainWindow : Window
     {
         if (doc == null) return false;
 
-        // Always snapshot the live state before applying any backup.
         if (!TryCreateSafetyBackup(BackupReason.PreRestore)) return false;
 
         if (restoreRules && doc.Payload.Rules is { } rules
@@ -1803,12 +1800,6 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Retries to take over the engine while the Windows service still owns it.
-    /// The service steps aside as soon as it detects this window, so the takeover
-    /// normally succeeds within a few seconds. No attempt limit: giving up would leave
-    /// the window saying "protected by the service" while nobody enforces anything.
-    /// </summary>
-    /// <summary>
     /// The saved allow rules are re-created before the default-deny starts, which takes
     /// a few seconds with a large rule set: the enable runs in the background while the
     /// UI shows the enabling state, then <paramref name="onDone"/> runs on the UI thread.
@@ -1836,6 +1827,10 @@ public partial class MainWindow : Window
         });
     }
 
+    /// <summary>
+    /// Retries the takeover while the Windows service owns the engine; the service steps aside once it sees this window.
+    /// No attempt limit: giving up would leave the window saying "protected by the service" while nobody enforces anything.
+    /// </summary>
     private void StartOwnershipRetry()
     {
         _ = Task.Run(async () =>
@@ -2844,7 +2839,6 @@ public partial class MainWindow : Window
     private void WidgetBtn_Click(object sender, RoutedEventArgs e) =>
         SetTrafficWidgetVisible(_trafficWidget?.IsVisible != true);
 
-    /// <summary>True while the floating traffic widget window is visible on screen.</summary>
     public bool IsTrafficWidgetVisible => _trafficWidget?.IsVisible == true;
 
     /// <summary>

@@ -247,8 +247,7 @@ public sealed class AppInfoMonitorService
             svc.Store.UpdateMetadata(updatedRule);
             _sessionCache[key] = (cleanCurrent, currentSize, currentWriteTime);
 
-            // The executable changed on disk, so the cached publisher and signature
-            // of the program are stale and have to be resolved again.
+            // The executable changed: its cached publisher and signature are stale and must be resolved again.
             AppIdentity.Invalidate(appPath);
         }
     }

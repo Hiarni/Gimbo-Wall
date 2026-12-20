@@ -14,7 +14,6 @@
         <local:AppBlockedVisibilityConverter x:Key="ShowWhenBlocked"/>
         <local:AppBlockedVisibilityConverter x:Key="HideWhenBlocked" Invert="True"/>
 
-        <!-- ContextMenu -->
         <!-- Same layout as the rule list menu: decide · edit · connections | path, folder, search -->
         <ContextMenu x:Key="TrafficItemContextMenu" Style="{DynamicResource ModernContextMenu}"
                      Opened="ContextMenu_Opened" Closed="ContextMenu_Closed">
@@ -93,15 +92,12 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <!-- 0: KPI Stats Cards -->
             <RowDefinition Height="Auto"/>
-            <!-- 1: Live 60s Telemetry Chart (takes at least 50% to 55% of the tab height) -->
+            <!-- Live chart: at least 50% to 55% of the tab height -->
             <RowDefinition Height="1.2*" MinHeight="280"/>
-            <!-- 2: Top Active Bandwidth Consumers -->
             <RowDefinition Height="*" MinHeight="190"/>
         </Grid.RowDefinitions>
 
-        <!-- Row 0: KPI Cards -->
         <Grid Grid.Row="0" Margin="0,0,0,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
@@ -113,7 +109,6 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Download KPI Card -->
             <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="14,10">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -136,7 +131,6 @@
                 </Grid>
             </Border>
 
-            <!-- Upload KPI Card -->
             <Border Grid.Column="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="14,10">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -159,7 +153,6 @@
                 </Grid>
             </Border>
 
-            <!-- Active Adapter Card -->
             <Border Grid.Column="4" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="14,10">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -218,7 +211,6 @@
                 </Grid>
             </Border>
 
-            <!-- Session Data Card -->
             <Border Grid.Column="6" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="14,10">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -247,7 +239,6 @@
             </Border>
         </Grid>
 
-        <!-- Row 1: Live 60s Telemetry Chart -->
         <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,10">
             <Grid>
                 <Grid.RowDefinitions>
@@ -255,7 +246,6 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- Chart Header: Title + Time Selector + Pause + Scale Pill + Legend -->
                 <Grid Grid.Row="0" Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -265,9 +255,7 @@
 
                     <TextBlock x:Name="ChartTitleText" Text="Live Network Traffic (60s)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
 
-                    <!-- Controls & Legend -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- 1m / 5m / 10m Time Window Segmented Toggle -->
                         <Border Background="{DynamicResource HeaderBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="2" Margin="0,0,8,0" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton x:Name="Time1mBtn" Content="1 min" Style="{DynamicResource ChartSegmentRadioStyle}" IsChecked="True" Click="TimeWindow_Click" Tag="60" ToolTipService.InitialShowDelay="200"/>
@@ -276,27 +264,22 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Pause / Resume Button -->
                         <Button x:Name="PauseChartBtn" Style="{DynamicResource ChartPauseButtonStyle}" Click="PauseChartBtn_Click" Margin="0,0,10,0" ToolTipService.InitialShowDelay="200">
                             <Path x:Name="PauseBtnIcon" Data="M 6 4 H 8 V 16 H 6 Z M 12 4 H 14 V 16 H 12 Z" Fill="{DynamicResource SubTextBrush}" Stretch="Uniform" Width="9" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Button>
 
-                        <!-- Scale Ceiling Pill with explicit label and explanatory tooltip -->
                         <Border x:Name="ChartPeakPill" Background="{DynamicResource CardSecondaryBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="0,0,14,0" ToolTipService.InitialShowDelay="200">
                             <TextBlock x:Name="ChartPeakRateText" Text="▲ Scale: 0 B/s" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
                         </Border>
 
-                        <!-- Legend Download -->
                         <Ellipse Width="8" Height="8" Fill="#00E5FF" Margin="0,0,5,0" VerticalAlignment="Center"/>
                         <TextBlock x:Name="LegendDownText" Text="Download" FontSize="11" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,14,0" VerticalAlignment="Center"/>
 
-                        <!-- Legend Upload -->
                         <Ellipse Width="8" Height="8" Fill="#22C55E" Margin="0,0,5,0" VerticalAlignment="Center"/>
                         <TextBlock x:Name="LegendUpText" Text="Upload" FontSize="11" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Grid>
 
-                <!-- Reusable Animated Spline Telemetry Graph Control -->
                 <ctrl:TrafficGraphControl x:Name="LiveTrafficGraph" Grid.Row="1"
                                          DownloadColor="#00E5FF"
                                          UploadColor="#22C55E"
@@ -308,7 +291,6 @@
             </Grid>
         </Border>
 
-        <!-- Row 2: Ranked Active Bandwidth Consumers -->
         <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12">
             <Grid>
                 <Grid.RowDefinitions>
@@ -316,7 +298,6 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- Consumers Section Header -->
                 <Grid Grid.Row="0" Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -336,7 +317,6 @@
                     </Border>
                 </Grid>
 
-                <!-- Consumers List / Empty State -->
                 <Grid Grid.Row="1">
                     <ScrollViewer VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
                         <ItemsControl x:Name="ConsumersList">
@@ -354,16 +334,13 @@
                                                 <ColumnDefinition Width="90"/>
                                             </Grid.ColumnDefinitions>
 
-                                            <!-- App Icon -->
                                             <Image Grid.Column="0" Source="{Binding AppPath, Converter={StaticResource PathToIconConverter}}" Width="24" Height="24" VerticalAlignment="Center" HorizontalAlignment="Left"/>
 
-                                            <!-- App Info -->
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                                                 <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Text="{Binding AppPath}" FontSize="11" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding AppPath}"/>
                                             </StackPanel>
 
-                                            <!-- Country Flag / Globe Placeholder -->
                                             <ctrl:CountryFlagMark Grid.Column="2"
                                                                   CountryCode="{Binding CountryCode}"
                                                                   HasCountry="{Binding HasCountry}"
@@ -372,14 +349,12 @@
                                                                   HorizontalAlignment="Center"
                                                                   VerticalAlignment="Center"/>
 
-                                            <!-- Usage Progress Bar -->
                                             <Grid Grid.Column="3" VerticalAlignment="Center" Margin="0,0,16,0">
                                                 <ProgressBar Height="5" Value="{Binding UsagePercent}" Maximum="100"
                                                              Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource HeaderBgBrush}"
                                                              BorderThickness="0"/>
                                             </Grid>
 
-                                            <!-- Speeds -->
                                             <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,14,0">
                                                 <Path Data="M 3.5 0 H 6.5 V 5.5 H 9.5 L 5 10 L 0.5 5.5 H 3.5 Z" Fill="#00E5FF" Width="8" Height="9" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,4,0"/>
                                                 <TextBlock Text="{Binding FormattedDownload}" Foreground="{DynamicResource TextBrush}" FontSize="11" FontWeight="SemiBold" Width="68" VerticalAlignment="Center"/>
@@ -393,7 +368,6 @@
                                                        Foreground="{DynamicResource SubTextBrush}" FontSize="11" FontWeight="SemiBold"
                                                        VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0"/>
 
-                                            <!-- Quick Block Button -->
                                             <Button Grid.Column="5" Content="{Binding QuickBlockText}" Tag="{Binding AppPath}"
                                                     Visibility="{Binding AppPath, Converter={StaticResource HideWhenBlocked}}"
                                                     Click="QuickBlock_Click"
@@ -421,7 +395,6 @@
                         </ItemsControl>
                     </ScrollViewer>
 
-                    <!-- Minimalist Empty State -->
                     <Border x:Name="EmptyStateBorder" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Path Data="M 21 12.79 A 9 9 0 1 1 11.21 3 A 7 7 0 0 0 21 12.79 Z"

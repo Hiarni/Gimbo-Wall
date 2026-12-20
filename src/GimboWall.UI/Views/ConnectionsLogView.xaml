@@ -12,7 +12,6 @@
         <conv:PathToIconConverter x:Key="PathToIconConverter"/>
         <conv:VerdictDisplayConverter x:Key="VerdictDisplayConverter"/>
 
-        <!-- Action Button Style -->
         <Style x:Key="LogToolbarButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource CardSecondaryBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -43,7 +42,6 @@
             </Setter>
         </Style>
 
-        <!-- Filter Pill Style -->
         <Style x:Key="LogFilterRadioStyle" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
             <Setter Property="FontSize" Value="11.5"/>
@@ -161,7 +159,6 @@
             </MenuItem>
         </ContextMenu>
 
-        <!-- Detail panel lines -->
         <Style x:Key="DetailLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="10.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -176,23 +173,16 @@
         </Style>
     </UserControl.Resources>
 
-    <!-- Main Container Card -->
     <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="16,14">
         <Grid>
             <Grid.RowDefinitions>
-                <!-- 0: Search and actions -->
                 <RowDefinition Height="Auto"/>
-                <!-- 1: Filters -->
                 <RowDefinition Height="Auto"/>
-                <!-- 2: DataGrid -->
                 <RowDefinition Height="*"/>
-                <!-- 3: Details of the selected row -->
                 <RowDefinition Height="Auto"/>
-                <!-- 4: Footer info -->
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Row 0: Search & Action Toolbar -->
             <Grid Grid.Row="0" Margin="0,0,0,10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="6*" MinWidth="175" MaxWidth="320"/>
@@ -200,7 +190,6 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- Search Filter Box -->
                 <Border Grid.Column="0" Height="34" CornerRadius="8" Background="{DynamicResource SearchBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" VerticalAlignment="Center">
                     <Grid Margin="10,0">
                         <Grid.ColumnDefinitions>
@@ -236,7 +225,6 @@
                     </Grid>
                 </Border>
 
-                <!-- Action Buttons -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="RefreshBtn" Style="{StaticResource LogToolbarButtonStyle}" Margin="0,0,8,0" Click="Refresh_Click">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -265,7 +253,6 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Row 1: Filters (wrap in a narrow window) -->
             <WrapPanel Grid.Row="1" Margin="0,0,0,12" Orientation="Horizontal">
                 <Border Background="{DynamicResource HeaderBgBrush}" CornerRadius="8" Padding="3,2" Margin="0,0,10,4" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal">
@@ -315,7 +302,6 @@
                 </Border>
             </WrapPanel>
 
-            <!-- Row 2: Connection Events Table, grouped by day -->
             <Border Grid.Row="2" Background="{DynamicResource HeaderBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
                 <Grid>
                     <DataGrid x:Name="LogGrid" AutoGenerateColumns="False" IsReadOnly="True"
@@ -342,7 +328,7 @@
                             </GroupStyle>
                         </DataGrid.GroupStyle>
                         <DataGrid.Columns>
-                            <!-- Time (the day is the group) -->
+                            <!-- Time only: the day is the group -->
                             <DataGridTextColumn x:Name="ColTime" Header="Uhrzeit" Binding="{Binding TimeText}" Width="80" CanUserSort="True" SortMemberPath="Time">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock">
@@ -355,7 +341,6 @@
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
 
-                            <!-- Action Badge -->
                             <DataGridTemplateColumn x:Name="ColAction" Header="Action" Width="95" CanUserSort="True" SortMemberPath="Verdict">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
@@ -387,7 +372,6 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
-                            <!-- Direction and protocol -->
                             <DataGridTemplateColumn x:Name="ColDir" Header="Richtung" Width="104" CanUserSort="True" SortMemberPath="DirText">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
@@ -398,7 +382,6 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
-                            <!-- Program -->
                             <DataGridTemplateColumn x:Name="ColProg" Header="Program" Width="1.4*" CanUserSort="True" SortMemberPath="DisplayName">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
@@ -410,7 +393,6 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
-                            <!-- Country Flag -->
                             <DataGridTemplateColumn x:Name="ColCountry" Header="Country" Width="64" CanUserSort="True" SortMemberPath="CountryLabel">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
@@ -430,7 +412,6 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
-                            <!-- PID -->
                             <DataGridTextColumn x:Name="ColPid" Header="PID" Binding="{Binding PidText}" Width="58" CanUserSort="True" SortMemberPath="Pid">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock">
@@ -445,7 +426,6 @@
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <!-- Empty State -->
                     <Border x:Name="EmptyState" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Border Width="58" Height="58" CornerRadius="29"
@@ -466,7 +446,6 @@
                 </Grid>
             </Border>
 
-            <!-- Row 3: Details of the clicked connection -->
             <Border x:Name="DetailPanel" Grid.Row="3" Visibility="Collapsed" Margin="0,10,0,0" Background="{DynamicResource HeaderBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,10,10,6">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -530,7 +509,6 @@
                 </Grid>
             </Border>
 
-            <!-- Row 4: Footer Path Info -->
             <TextBlock x:Name="PathInfoText" Grid.Row="4" Margin="0,8,0,0" Foreground="{DynamicResource SubTextBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
         </Grid>
     </Border>

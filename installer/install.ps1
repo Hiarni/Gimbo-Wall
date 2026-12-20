@@ -19,8 +19,7 @@ if ($Uninstall) {
   exit 0
 }
 
-# The service runs as SYSTEM: from a user-writable folder (e.g. an unzipped portable copy in Downloads)
-# any user process could swap its files and run code as SYSTEM. Only Program Files is admin-only.
+# Runs as SYSTEM: from a user-writable folder any user process could swap its files. Only Program Files is admin-only.
 $programFiles = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
 $root = [IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\') + '\'
 if (-not $root.StartsWith($programFiles.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) {

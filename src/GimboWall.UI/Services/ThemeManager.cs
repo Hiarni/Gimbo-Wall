@@ -32,7 +32,6 @@ public static class ThemeManager
 
     private static readonly Dictionary<AppTheme, Palette> Palettes = new()
     {
-        // GimboWall Theme: Refined Slate Navy & Gimbo Indigo
         [AppTheme.GimboWall] = new(
             Bg: "#0B0E14",
             Card: "#141822",
@@ -58,7 +57,6 @@ public static class ThemeManager
             SwitchActive: "#807CFC",
             SwitchTrack: "#242F41"),
 
-        // Gray Theme: Refined Neutral Charcoal, Slate & Electric Indigo
         [AppTheme.Gray] = new(
             Bg: "#121214",
             Card: "#1A1A1E",

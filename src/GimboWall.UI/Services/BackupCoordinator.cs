@@ -4,9 +4,7 @@ using GimboWall.Service.Engine;
 
 namespace GimboWall.UI.Services;
 
-/// <summary>
-/// Coordinates automatic scheduled/on-change backups, manual snapshots, and safety backups.
-/// </summary>
+/// <summary>Scheduled and on-change backups, manual snapshots and safety backups.</summary>
 public sealed class BackupCoordinator : IDisposable
 {
     private static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(8);

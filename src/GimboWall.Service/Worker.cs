@@ -10,14 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace GimboWall.Service;
 
-/// <summary>
-/// Background host of the firewall engine.
-///
-/// The engine runs in one place only. When the desktop application is open it owns
-/// the engine and the service steps aside, so both never rewrite the same Windows
-/// Firewall rules. When the application is closed the service takes over using the
-/// mode and the state persisted in the settings file.
-/// </summary>
+/// <summary>Runs the engine only while the desktop app is closed, so both never rewrite the same rules; mode and state come from the settings file.</summary>
 public sealed class Worker : BackgroundService
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
@@ -27,7 +20,6 @@ public sealed class Worker : BackgroundService
     private DateTime _nextSignerCheck;
     private volatile bool _stopping;
 
-    // The service only runs the engine while the app is closed; the app reads the file on its next start.
     public Worker()
     {
         // Notices written here are read by the app later, so they follow the user's language.
@@ -71,8 +63,7 @@ public sealed class Worker : BackgroundService
 
         if (uiRunning)
         {
-            // The interactive session owns the engine while it is open. It takes over the
-            // machine still closed; a full Disable would open it until the app's enable is done.
+            // The app takes over with the machine still closed; a full Disable would open it until the app's enable is done.
             if (_fw.IsEnabled)
             {
                 if (AppSettings.Load().FirewallEnabled) _fw.HandOver();
@@ -110,7 +101,7 @@ public sealed class Worker : BackgroundService
         var notifications = new NotificationStore();
         foreach (var rule in _fw.Store.All)
         {
-            // Network paths are skipped like in the app: an offline share would stall the loop.
+            // Network paths are skipped: an offline share would stall the loop.
             if (string.IsNullOrWhiteSpace(rule.AppPath) || rule.AppPath.StartsWith(@"\\") || EngineOwnership.IsOwnExe(rule.AppPath)) continue;
             // The first pass after boot hashes every program; the app logging on or a stop must not wait for it.
             if (_stopping || EngineOwnership.IsUiRunning()) break;

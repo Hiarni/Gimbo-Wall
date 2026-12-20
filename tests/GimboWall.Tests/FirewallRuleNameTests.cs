@@ -2,11 +2,7 @@ using GimboWall.Service.Wfp;
 
 namespace GimboWall.Tests;
 
-/// <summary>
-/// Windows Firewall rule names must be unique per executable. Before the rule names
-/// carried a path hash, two programs with the same file name (chrome.exe, setup.exe...)
-/// replaced each other's rule.
-/// </summary>
+/// <summary>Rule names carry a path hash, else two programs with the same file name (chrome.exe, setup.exe...) replace each other's rule.</summary>
 public class FirewallRuleNameTests
 {
     [Fact]

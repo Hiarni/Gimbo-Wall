@@ -12,17 +12,17 @@ on:
       - 'GimboWall.slnx'
       - 'Directory.Build.props'
       - '.github/workflows/build.yml'
-  # Dependabot proposals are built before they are merged; no version, so no release.
+  # Dependabot PRs are built, never released.
   pull_request:
     branches: [main]
   workflow_dispatch:
     inputs:
       version:
-        description: 'Versionsnummer fuer ein Release, z.B. v1.0.0 (leer = nur bauen)'
+        description: 'Version fuer ein Release (vX.Y.Z), leer = nur bauen'
         required: false
         default: ''
 
-# Ein neuer Push bricht den alten Lauf desselben Zweigs ab; Tag-Builds und Releases von Hand laufen immer zu Ende.
+# Ein neuer Push bricht den alten Lauf ab; Tags und Releases laufen zu Ende.
 concurrency:
   group: build-${{ github.ref }}-${{ inputs.version || 'ci' }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') && !inputs.version }}
@@ -99,7 +99,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "ISCC scheiterte (Exit-Code $LASTEXITCODE)" }
           Get-Item "Gimbo-Wall-Setup-v$ver.exe", "Gimbo-Wall-v$ver-Portable-win-x64.zip" | Format-Table Name, Length
 
-      # Fuer ein Release muessen Setup und ZIP ankommen (der Release-Job holt sie hier ab).
+      # Der Release-Job holt Setup und ZIP hier ab.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         continue-on-error: ${{ steps.version.outputs.version == '' }}
         with:
@@ -115,7 +115,7 @@ jobs:
     if: needs.windows.outputs.version != ''
     runs-on: windows-latest
     timeout-minutes: 15
-    # Nur hier Schreibrecht: Release anlegen bzw. die Dateien ersetzen.
+    # Nur hier Schreibrecht.
     permissions:
       contents: write
     steps:
@@ -131,7 +131,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.windows.outputs.version }}
         run: |
-          # Notizen aus CHANGELOG.md (Deutsch) und CHANGELOG.en.md (Englisch), Abschnitt "## X.Y.Z"
+          # Notizen aus dem Abschnitt "## X.Y.Z" beider Changelogs
           $ver = $env:VERSION -replace '^v', ''
           function Get-Section($file) {
             $on = $false; $d = $false
@@ -171,12 +171,12 @@ jobs:
             $de
             ''
             Get-Fixes $defix
-            "**Setup** (empfohlen): ``$setup`` ausführen, installiert unter Programme mit Startmenü-Eintrag und Deinstallation. **Portabel**: ``$zip`` in einen geschützten Ordner wie ``C:\Program Files\Gimbo Wall`` entpacken und ``GimboWall.exe`` starten (aus Downloads oder vom Desktop startet es nicht). Beide brauchen Administratorrechte.", ''
+            "**Setup** empfohlen. **Portabel**: ZIP in einen geschützten Ordner wie ``C:\Program Files\Gimbo Wall`` entpacken. Beide brauchen Adminrechte.", ''
             '### <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> English', ''
             $en
             ''
             Get-Fixes $enfix
-            "**Setup** (recommended): run ``$setup``, installs to Program Files with a Start menu entry and uninstaller. **Portable**: unzip ``$zip`` into a protected folder such as ``C:\Program Files\Gimbo Wall`` and run ``GimboWall.exe`` (it won't start from Downloads or the desktop). Both need administrator rights.", ''
+            "**Setup** recommended. **Portable**: unzip the ZIP into a protected folder such as ``C:\Program Files\Gimbo Wall``. Both need admin rights.", ''
             '---', ''
             '| Datei / File | SHA-256 |', '|---|---|'
             "| ``$setup`` | ``$hs`` |"
@@ -185,14 +185,14 @@ jobs:
           ) -join "`n"
           [IO.File]::WriteAllText((Join-Path $PWD 'notes.md'), $notes, [Text.UTF8Encoding]::new($false))
           $PSNativeCommandUseErrorActionPreference = $false
-          # Veröffentlicht wird nur, was auf main liegt; ein Tag von einem Nebenzweig landete sonst im Update-Kanal.
+          # Nur was auf main liegt, kommt in den Update-Kanal.
           git fetch --quiet --depth=200 origin main 2>&1 | Out-Null
           git merge-base --is-ancestor $env:GITHUB_SHA FETCH_HEAD
           if ($LASTEXITCODE -ne 0) {
             Write-Output "::error::$env:GITHUB_SHA liegt nicht auf main."
             exit 1
           }
-          # Gibt es den Tag schon, muss er auf genau diesen Commit zeigen, sonst hingen Dateien eines anderen Stands am Release.
+          # Ein vorhandener Tag muss auf genau diesen Commit zeigen.
           git fetch --quiet --depth=1 origin "+refs/tags/$($env:VERSION):refs/tags/$($env:VERSION)" 2>&1 | Out-Null
           if ($LASTEXITCODE -eq 0) {
             $tagSha = git rev-parse "$($env:VERSION)^{commit}"
@@ -201,9 +201,8 @@ jobs:
               exit 1
             }
           }
-          # Das Release entsteht als Entwurf: veröffentlicht wird es erst, wenn die Prüfsummen am PC des Maintainers
-          # signiert sind (GitHub-Tools\release-signing). Ohne Signatur nimmt die App das Update nicht an.
-          # Gibt es das Release schon (z. B. erneuter Lauf), Dateien ersetzen, Notizen erneuern und zurück auf Entwurf; der Tag bleibt.
+          # Nur als Entwurf: veröffentlicht wird nach dem Signieren der Prüfsummen, ohne Signatur nimmt die App kein Update an.
+          # Ein erneuter Lauf ersetzt Dateien und Notizen und setzt das Release zurück auf Entwurf.
           gh release view "$env:VERSION" --json tagName 2>&1 | Out-Null
           if ($LASTEXITCODE -eq 0) {
             gh release upload "$env:VERSION" $setup $zip --clobber

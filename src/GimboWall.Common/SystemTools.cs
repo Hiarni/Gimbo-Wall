@@ -2,11 +2,7 @@ using System.IO;
 
 namespace GimboWall.Common;
 
-/// <summary>
-/// Full paths of the Windows tools started with administrator rights. A bare name is
-/// resolved through the current directory and PATH, where another program could
-/// place its own netsh.exe or powershell.exe.
-/// </summary>
+/// <summary>Full paths of tools started elevated: a bare name resolves via the current directory and PATH, where a program could plant its own netsh.exe.</summary>
 public static class SystemTools
 {
     public static readonly string Netsh = Path.Combine(Environment.SystemDirectory, "netsh.exe");

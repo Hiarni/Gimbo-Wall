@@ -62,7 +62,6 @@ public sealed class ProcessBandwidthService : IDisposable
 
         NetworkSpeedService.Instance.Start();
 
-        // Start 1000ms periodic aggregation timer
         _aggregationTimer.Change(1000, 1000);
     }
 
@@ -138,10 +137,8 @@ public sealed class ProcessBandwidthService : IDisposable
             var deltaDownByPath = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             var deltaUpByPath = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
 
-            // Sample process I/O counters on processes with active established remote sockets
             SampleProcessIoCounters(elapsedSeconds, deltaDownByPath, deltaUpByPath);
 
-            // Reconcile with ground truth physical network card bandwidth
             var netSnap = NetworkSpeedService.Instance.CurrentSnapshot;
             double globalDown = Math.Max(0, netSnap.DownloadBps);
             double globalUp = Math.Max(0, netSnap.UploadBps);
@@ -189,7 +186,6 @@ public sealed class ProcessBandwidthService : IDisposable
                 }
             }
 
-            // Update app bandwidth states with smooth decay
             var allKnownPaths = _appBandwidths.Keys.Concat(deltaDownByPath.Keys).Concat(deltaUpByPath.Keys).Distinct().ToList();
             foreach (var path in allKnownPaths)
             {

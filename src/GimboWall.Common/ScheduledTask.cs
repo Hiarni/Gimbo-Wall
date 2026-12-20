@@ -5,10 +5,7 @@ using GimboWall.Common.IO;
 
 namespace GimboWall.Common;
 
-/// <summary>
-/// Tasks in the root folder of the Task Scheduler: the COM API first, schtasks.exe as fallback.
-/// Never throws.
-/// </summary>
+/// <summary>Root-folder tasks via the COM API, schtasks.exe as fallback. Never throws.</summary>
 public static class ScheduledTask
 {
     private const int SchtasksTimeoutMs = 8000;

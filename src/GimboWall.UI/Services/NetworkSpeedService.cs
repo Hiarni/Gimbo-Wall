@@ -493,7 +493,7 @@ public sealed class NetworkSpeedService
     {
         try
         {
-            // 1. Direct OS routing table probe via UDP connect (instantaneous, non-blocking, kernel local route resolution)
+            // 1. The OS routing table, via a UDP connect (instant, non-blocking).
             using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, 0);
             socket.Connect("8.8.8.8", 65530);
             if (socket.LocalEndPoint is IPEndPoint ep && !ep.Address.Equals(IPAddress.Any))
@@ -516,7 +516,7 @@ public sealed class NetworkSpeedService
             // Fallback to heuristic scoring below
         }
 
-        // 2. Intelligent scoring heuristic fallback (gateway, physical type, non-virtual, traffic volume)
+        // 2. Fallback: score gateway, physical type, non-virtual and traffic volume.
         NetworkInterface? bestNic = null;
         int bestScore = int.MinValue;
 

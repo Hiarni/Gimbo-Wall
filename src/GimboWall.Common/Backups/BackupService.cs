@@ -63,11 +63,7 @@ public static partial class BackupService
         return DefaultBackupDirectory;
     }
 
-    /// <summary>
-    /// The elevated UI writes, moves and deletes files in the backup folder: in one that other accounts can
-    /// change, a planted junction would turn that into deleting or replacing any file. A missing folder counts
-    /// by its nearest existing parent, where it would be created.
-    /// </summary>
+    /// <summary>The elevated UI writes and deletes here: where others can change the folder, a planted junction would redirect that to any file. A missing folder counts by its nearest existing parent.</summary>
     internal static bool IsProtectedFolder(string path)
     {
         try
@@ -87,7 +83,7 @@ public static partial class BackupService
         }
     }
 
-    /// <summary>A folder treated as protected. Only used by the tests, which run without admin rights.</summary>
+    /// <summary>Only for the tests, which run without admin rights.</summary>
     internal static string? TrustedFolderOverride { get; set; }
 
     public static bool ValidateWritableDirectory(string path, out string? errorMessage)
@@ -102,8 +98,7 @@ public static partial class BackupService
         try
         {
             var full = Path.GetFullPath(path.Trim());
-            // The default folder is locked down with the data folder and always allowed back. Others are checked
-            // before and after creating them: a new folder may get an owner other than the administrators.
+            // The default folder is always allowed back; others are checked before and after creating, as a new folder may get a foreign owner.
             var isDefault = IsDefaultDirectory(full);
             if (!isDefault && !IsProtectedFolder(full))
             {
@@ -135,8 +130,7 @@ public static partial class BackupService
         var now = nowUtc ?? DateTime.UtcNow;
         var dir = overrideDirectory ?? GetEffectiveDirectory(settings);
 
-        // If the destination folder currently has no auto backup file, create one right away
-        // as long as the interval / change rules apply or no prior backup exists there.
+        // A destination without one of our auto backups gets one right away.
         bool hasAnyAutoFileInDir = false;
         try
         {
@@ -355,10 +349,7 @@ public static partial class BackupService
         }
     }
 
-    /// <summary>
-    /// Loads a listed backup again and fails when its payload is no longer the one that was listed:
-    /// in a folder users can write to, the file may have been swapped while the list was open.
-    /// </summary>
+    /// <summary>Fails when the payload is no longer the listed one: in a user-writable folder it may have been swapped meanwhile.</summary>
     public static BackupLoadResult LoadIfUnchanged(string filePath, string expectedSha256)
     {
         var load = LoadAndVerify(filePath);
@@ -373,8 +364,7 @@ public static partial class BackupService
         var list = new List<BackupEntryInfo>();
         if (!Directory.Exists(dir)) return list;
 
-        // Users may write to a folder of their own choice: a planted backup with a recomputed checksum must not
-        // pass as one of ours. Backups of older versions or another PC are listed too, but marked foreign.
+        // In a user-writable folder a planted backup with a recomputed checksum must not pass as ours; older or other-PC backups are listed as foreign.
         var written = IsDefaultDirectory(dir) ? null : ReadWrittenHashes();
 
         foreach (var path in Directory.EnumerateFiles(dir, $"*{FileExtension}", SearchOption.TopDirectoryOnly))
@@ -426,7 +416,7 @@ public static partial class BackupService
     /// <summary>Checksums of the backups Gimbo Wall wrote, in the data folder that only administrators can change.</summary>
     private static string WrittenHashesPath => WrittenHashesPathOverride ?? Path.Combine(DataFolderSecurity.DataDirectory, "backup-hashes.txt");
 
-    /// <summary>Overrides the checksum list location. Only used by the tests.</summary>
+    /// <summary>Only for the tests.</summary>
     internal static string? WrittenHashesPathOverride { get; set; }
 
     // Far above what retention keeps (7 auto, 3 safety, plus manual exports).
@@ -508,8 +498,7 @@ public static partial class BackupService
         if (!Directory.Exists(directory)) return;
         int keep = Math.Clamp(keepCount, 1, AppSettings.MaxBackupRetention);
 
-        // File names carry local time, which jumps back at the end of daylight saving time,
-        // so the age comes from the file system instead.
+        // File names carry local time, which jumps back at the end of DST, so the age comes from the file system.
         var matching = Directory.EnumerateFiles(directory, $"*{FileExtension}", SearchOption.TopDirectoryOnly)
             .Where(p => pattern.IsMatch(Path.GetFileName(p)))
             .OrderByDescending(File.GetLastWriteTimeUtc)

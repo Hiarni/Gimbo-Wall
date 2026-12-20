@@ -2,10 +2,7 @@ using System.IO;
 
 namespace GimboWall.Common;
 
-/// <summary>
-/// Resolves Microsoft Store / MSIX package identity from a filesystem path.
-/// WindowsApps folders are versioned; the package family name is stable across updates.
-/// </summary>
+/// <summary>WindowsApps folders are versioned; the package family name is stable across updates.</summary>
 public static class PackagePath
 {
     public static bool TryGetFamilyName(string? path, out string familyName)
@@ -35,11 +32,7 @@ public static class PackagePath
     private static bool TryGetPackageFullName(string? path, out string fullName)
         => TryGetWindowsAppsRootAndFullName(path, out _, out fullName);
 
-    /// <summary>
-    /// Package roots only administrators can write to. A "WindowsApps" folder anywhere
-    /// else (for example in %TEMP%) could be created by any program to borrow the
-    /// identity, and so the firewall rule, of an allowed Store app.
-    /// </summary>
+    /// <summary>Admin-only roots: a "WindowsApps" folder elsewhere (e.g. %TEMP%) could borrow an allowed Store app's identity and rule.</summary>
     private static readonly string[] PackageRoots =
     {
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps") + "\\",

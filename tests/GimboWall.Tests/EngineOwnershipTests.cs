@@ -3,9 +3,8 @@ using GimboWall.Service.Engine;
 namespace GimboWall.Tests;
 
 /// <summary>
-/// Ownership is taken and given back on thread-pool threads. It must stay taken when the
-/// acquiring thread ends and must really be given back from another thread, otherwise the
-/// app and the service both believe they own the firewall.
+/// Ownership is taken and given back on thread-pool threads: it must outlive the acquiring thread and be
+/// released from another, otherwise the app and the service both believe they own the firewall.
 /// </summary>
 public class EngineOwnershipTests : IDisposable
 {

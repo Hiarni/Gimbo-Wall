@@ -6,10 +6,7 @@ using Pen = System.Windows.Media.Pen;
 
 namespace GimboWall.UI.Controls;
 
-/// <summary>
-/// Caches frozen spline geometries (curved area fill and stroked line) until samples,
-/// scale or drawing bounds change. Generates organic GlassWire-style Bézier curves with baseline protection.
-/// </summary>
+/// <summary>Caches frozen spline geometries (area fill and line) until samples, scale or bounds change.</summary>
 internal sealed class TrafficSeriesDrawing
 {
     private float[]? _data;
@@ -86,12 +83,11 @@ internal sealed class TrafficSeriesDrawing
             points[i] = new Point(x, y);
         }
 
-        // Calculate smooth cubic Bezier control points with Catmull-Rom tension
-        // and baseline protection to prevent dipping below zero.
+        // Cubic Bézier control points with Catmull-Rom tension, protected so the curve never dips below zero.
         var c1 = new Point[count - 1];
         var c2 = new Point[count - 1];
 
-        // Smooth tension (0.42 provides soft organic curves like GlassWire)
+        // Tension 0.42 gives soft, organic curves.
         const double tension = 0.42;
         var dxThird = step / 3.0;
 
@@ -128,8 +124,7 @@ internal sealed class TrafficSeriesDrawing
             var ctrl2X = p2.X - dxThird;
             var ctrl2Y = p2.Y - (t2Y / 3.0);
 
-            // Baseline clamping: network speeds cannot be negative.
-            // When points are at the baseline, control points must stay at the baseline.
+            // Speeds cannot be negative: at the baseline the control points must stay on it.
             if (Math.Abs(p1.Y - baselineY) < 1.0 && Math.Abs(p2.Y - baselineY) < 1.0)
             {
                 ctrl1Y = baselineY;
@@ -154,11 +149,9 @@ internal sealed class TrafficSeriesDrawing
         using (var fctx = _fill.Open())
         using (var lctx = _line.Open())
         {
-            // Build Area Fill figure
             fctx.BeginFigure(new Point(startX, baselineY), isFilled: true, isClosed: true);
             fctx.LineTo(points[0], isStroked: false, isSmoothJoin: true);
 
-            // Build Stroke Line figure
             lctx.BeginFigure(points[0], isFilled: false, isClosed: false);
 
             for (var i = 0; i < count - 1; i++)

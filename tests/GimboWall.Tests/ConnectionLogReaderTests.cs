@@ -4,11 +4,7 @@ using GimboWall.Service.Engine;
 
 namespace GimboWall.Tests;
 
-/// <summary>
-/// The connection log is read once for the whole application and only the lines that
-/// were appended since the last read are parsed. These tests cover the incremental
-/// behaviour and the recovery when the log is trimmed or cleared.
-/// </summary>
+/// <summary>Only lines appended since the last read are parsed; also covers a trimmed or cleared log.</summary>
 [Collection("ConnectionLog")]
 public class ConnectionLogReaderTests : IDisposable
 {

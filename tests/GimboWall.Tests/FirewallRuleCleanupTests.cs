@@ -3,10 +3,8 @@ using GimboWall.Service.Wfp;
 namespace GimboWall.Tests;
 
 /// <summary>
-/// Turning the protection off must clean up the rules GimboWall created, but it must
-/// not remove the core service rules: they are the ones that keep the local traffic
-/// (DNS, DHCP, NTP and 127.0.0.1) working for the applications that rely on it.
-/// The recovery script keeps them for the same reason.
+/// Turning the protection off removes GimboWall's rules but keeps the core service rules that keep local traffic
+/// (DNS, DHCP, NTP and 127.0.0.1) working; the recovery script keeps them for the same reason.
 /// </summary>
 public class FirewallRuleCleanupTests
 {

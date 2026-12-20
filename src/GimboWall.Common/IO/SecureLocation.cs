@@ -22,11 +22,7 @@ public static class SecureLocation
     // Creating entries there is harmless, as long as nobody can move the existing folder away.
     private const int MoveAwayRights = 0x40 | 0x10000 | 0x40000 | 0x80000 | 0x10000000;
 
-    /// <summary>
-    /// A task with highest rights runs whatever file sits at its path. The file and its folder
-    /// (which covers the DLLs next to it) must only be changeable by administrators, and no
-    /// parent folder up to the drive may let anyone else rename or delete the way to it.
-    /// </summary>
+    /// <summary>An elevated task runs whatever sits at its path: file and folder (covering adjacent DLLs) must be admin-only, and no parent may let others move the way to it.</summary>
     public static bool IsSecure(string exePath)
     {
         try
@@ -45,19 +41,11 @@ public static class SecureLocation
         }
     }
 
-    /// <summary>
-    /// False when the owner is not a trusted writer (an owner may always rewrite the
-    /// permissions) or an allow entry lets anyone but administrators, SYSTEM, TrustedInstaller or
-    /// CREATOR OWNER change, replace or re-permission the entry. Inherit-only entries count
-    /// too: on a folder they reach the files inside it.
-    /// </summary>
+    /// <summary>False for an untrusted owner (it may always rewrite permissions) or an allow entry for anyone but admins, SYSTEM, TrustedInstaller or CREATOR OWNER. Inherit-only entries count: they reach the files inside.</summary>
     public static bool IsProtectedFromNonAdmins(FileSystemSecurity security) =>
         IsProtected(security, ReplaceRights, includeInheritOnly: true);
 
-    /// <summary>
-    /// A parent folder only has to keep others from moving its child away. Its inherit-only
-    /// entries are left out: they reach the folders below, whose own entries are checked.
-    /// </summary>
+    /// <summary>A parent only has to keep others from moving its child away; inherit-only entries are left out, the folders below are checked themselves.</summary>
     public static bool IsSafeParent(FileSystemSecurity security) =>
         IsProtected(security, MoveAwayRights, includeInheritOnly: false);
 

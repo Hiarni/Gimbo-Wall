@@ -16,12 +16,8 @@ using TextBox = System.Windows.Controls.TextBox;
 
 namespace GimboWall.UI.Controls;
 
-/// <summary>
-/// Gives a text box the app's own themed edit menu (Undo, Redo, Cut, Copy, Paste, Select all, Delete)
-/// instead of the generic Windows one. Usage: ctrl:TextFieldContextMenu.Enabled="True".
-/// The menu reuses the ModernContextMenu / ModernMenuItem / ModernMenuSeparator styles, so it follows
-/// every theme through the shared DynamicResource brushes, and its labels follow the active language.
-/// </summary>
+/// <summary>Gives a text box the app's themed edit menu instead of the Windows one; look and labels follow theme and language.
+/// Usage: ctrl:TextFieldContextMenu.Enabled="True".</summary>
 public static class TextFieldContextMenu
 {
     private const string MenuTag = "TextFieldContextMenu";
@@ -40,10 +36,8 @@ public static class TextFieldContextMenu
     /// <summary>Clears a whole field; the owner handles it with a CommandBinding (hotkey fields).</summary>
     public static readonly RoutedCommand ClearFieldCommand = new("ClearField", typeof(TextFieldContextMenu));
 
-    /// <summary>
-    /// For capture fields that take no typed text (hotkeys): the menu only offers "Delete", which
-    /// raises <see cref="ClearFieldCommand"/>. Usage: ctrl:TextFieldContextMenu.ClearOnly="True" instead of Enabled.
-    /// </summary>
+    /// <summary>For capture fields without typed text (hotkeys): the menu only offers "Delete", which raises <see cref="ClearFieldCommand"/>.
+    /// Usage: ctrl:TextFieldContextMenu.ClearOnly="True" instead of Enabled.</summary>
     public static readonly DependencyProperty ClearOnlyProperty = DependencyProperty.RegisterAttached(
         "ClearOnly", typeof(bool), typeof(TextFieldContextMenu),
         new PropertyMetadata(false, OnEnabledChanged));
@@ -137,8 +131,7 @@ public static class TextFieldContextMenu
             foreach (var (item, key) in labels) item.Header = Strings.T(key);
         }
 
-        // Labels and enabled states are resolved when the menu opens, so language and theme
-        // changes made while the app is running are picked up without rebuilding the menu.
+        // Labels and states are resolved on opening, so language and theme changes apply without rebuilding the menu.
         menu.Opened += (_, _) => Refresh();
 
         // Styles live in the window resources, which may not be reachable until the box is loaded.

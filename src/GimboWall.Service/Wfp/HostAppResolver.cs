@@ -19,8 +19,7 @@ public static class HostAppResolver
     public static bool IsSharedRuntime(string? path)
     {
         if (string.IsNullOrEmpty(path)) return false;
-        // Only the WebView2 helper: the parent PID can be faked, so the full Edge browser started "under" an allowed
-        // app would be allowed for good and carry any data out headless.
+        // Only the WebView2 helper: the parent PID can be faked, so full Edge started "under" an allowed app could carry data out headless.
         if (!Path.GetFileName(path).Equals("msedgewebview2.exe", StringComparison.OrdinalIgnoreCase)) return false;
 
         // Any program can be named like the runtime: only Microsoft's folders under Program Files hold the real one.
@@ -34,9 +33,7 @@ public static class HostAppResolver
             .Any(dir => dir.Length > 0 && full.StartsWith(Path.Combine(dir, "Microsoft") + "\\", StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>
-    /// Maps a WebView2/Edge helper PID back to the host app that launched it.
-    /// </summary>
+    /// <summary>Maps a WebView2/Edge helper PID back to the host app that launched it.</summary>
     public static bool TryResolveHost(int pid, string? path, out string hostPath, out int hostPid)
     {
         hostPath = path ?? "";
@@ -100,8 +97,7 @@ public static class HostAppResolver
     }
 
     /// <summary>
-    /// The processes above <paramref name="pid"/>: a WebView2 network process runs under the runtime's
-    /// browser process, which the host app started.
+    /// A WebView2 network process runs under the runtime's browser process, which the host app started.
     /// shortcut: a parent that already exited may have its PID reused; compare start times if that is ever abused.
     /// </summary>
     internal static HashSet<int> Ancestors(int pid)

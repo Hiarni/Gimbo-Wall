@@ -19,7 +19,6 @@
         <conv:DirectionTextConverter x:Key="DirectionTextConverter"/>
         <conv:TranslationKeyConverter x:Key="T"/>
 
-        <!-- DataGrid Native Column Header Style -->
         <Style TargetType="DataGridColumnHeader">
             <Setter Property="Background" Value="{DynamicResource HeaderBgBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -47,7 +46,6 @@
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
         </Style>
 
-        <!-- GlassWire Navigation Tab Button Style -->
         <Style x:Key="GlassWireTabStyle" TargetType="RadioButton">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
@@ -101,7 +99,6 @@
             </Setter>
         </Style>
 
-        <!-- Title Bar Window Control Button Styles -->
         <Style x:Key="TitleWindowButton" TargetType="Button">
             <Setter Property="Width" Value="34"/>
             <Setter Property="Height" Value="34"/>
@@ -176,7 +173,6 @@
             </Setter>
         </Style>
 
-        <!-- Row Quick Action Buttons (Search, Copy, Folder) -->
         <Style x:Key="RowQuickButton" TargetType="Button">
             <Setter Property="Width" Value="22"/>
             <Setter Property="Height" Value="22"/>
@@ -209,7 +205,6 @@
             </Setter>
         </Style>
 
-        <!-- Row Delete Quick Button Style -->
         <Style x:Key="RowDeleteButton" TargetType="Button">
             <Setter Property="Width" Value="22"/>
             <Setter Property="Height" Value="22"/>
@@ -242,7 +237,6 @@
             </Setter>
         </Style>
 
-        <!-- Custom Dark Themed ComboBox Style -->
         <ControlTemplate x:Key="ComboBoxToggleButton" TargetType="ToggleButton">
             <Border x:Name="TemplateRoot" Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
                 <Grid>
@@ -300,7 +294,7 @@
             </Setter>
         </Style>
 
-        <!-- Compact Mode ComboBox: compact closed trigger with full-width dropdown popup -->
+        <!-- Compact closed trigger with a full-width dropdown -->
         <Style x:Key="ModeComboBoxStyle" TargetType="ComboBox" BasedOn="{StaticResource ModernComboBox}">
             <Setter Property="Width" Value="130"/>
             <Setter Property="Template">
@@ -336,7 +330,6 @@
             </Setter>
         </Style>
 
-        <!-- Modern Action Button -->
         <Style x:Key="ModernButton" TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -372,7 +365,6 @@
             </Setter>
         </Style>
 
-        <!-- Title Bar Standalone Icon Button Style (NotifBtn, MoreBtn) -->
         <Style x:Key="TitleBarIconButton" TargetType="Button">
             <Setter Property="Width" Value="36"/>
             <Setter Property="Height" Value="36"/>
@@ -429,7 +421,6 @@
             </Setter>
         </Style>
 
-        <!-- Update Available Action Button Style -->
         <Style x:Key="UpdateActionButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -450,7 +441,6 @@
             </Setter>
         </Style>
 
-        <!-- Master Hero Toggle Switch -->
         <Style x:Key="MasterToggleSwitch" TargetType="CheckBox">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -485,7 +475,6 @@
             </Setter>
         </Style>
 
-        <!-- Mini Toggle Switch for DataGrid Rows -->
         <Style x:Key="MidToggle" TargetType="CheckBox">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -776,7 +765,6 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
-        <!-- High-Performance DataGridRow Template with Fast High-Contrast Row Hover & Selection Highlight -->
         <Style TargetType="DataGridRow">
             <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -851,7 +839,6 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Flat expander headers with modern section bar -->
         <Style x:Key="ModernExpander" TargetType="Expander">
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="Template">
@@ -967,7 +954,6 @@
         </Style>
     </Window.Resources>
 
-    <!-- Custom Window Frame Container -->
     <Border x:Name="OuterBorder" CornerRadius="12" ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource BgBrush}" SnapsToDevicePixels="True">
             <Grid Margin="14,12,14,12">
                 <Grid.RowDefinitions>
@@ -976,7 +962,6 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- Custom Title Bar -->
                 <Grid Grid.Row="0" Margin="0,0,0,10" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -984,7 +969,7 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <!-- Left: Interactive Brand Title (click -> About, drag -> Move window) -->
+                    <!-- Brand title: click opens About, drag moves the window -->
                     <Border x:Name="BrandingPanel" Grid.Column="0" CornerRadius="10"
                             Padding="6,4" Margin="-6,-4,0,-4" VerticalAlignment="Center"
                             Cursor="Hand" ToolTip="About Gimbo Wall"
@@ -1013,7 +998,6 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Center: GlassWire-Style Navigation Tab Bar -->
                     <Border Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
                             Background="{DynamicResource HeaderBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
                             BorderThickness="1" CornerRadius="10" Padding="3">
@@ -1084,7 +1068,6 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Right: Window Controls, Notifications, Settings, About -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button x:Name="UpdateAvailableBtn" Style="{StaticResource UpdateActionButtonStyle}" Visibility="Collapsed" Margin="0,0,8,0" Click="UpdateAvailableBtn_Click" MouseEnter="UpdateAvailableBtn_MouseEnter" MouseLeave="UpdateAvailableBtn_MouseLeave">
                             <Border x:Name="UpdateBtnBorder" Height="32" CornerRadius="16" Background="{DynamicResource CardSecondaryBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" SnapsToDevicePixels="True">
@@ -1223,10 +1206,8 @@
                             </Grid>
                         </Button>
 
-                        <!-- Separator before window controls (Suite standard) -->
                         <Rectangle Width="1" Height="18" Fill="{DynamicResource BorderBrush}" Margin="2,0,8,0" VerticalAlignment="Center"/>
 
-                        <!-- Minimize, Maximize, Close Buttons -->
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Button x:Name="MinimizeBtn" Style="{StaticResource TitleWindowButton}" ToolTip="Minimize" Click="Minimize_Click" Margin="0,0,2,0">
                                 <Path Data="M 0 0 H 12" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="12" Height="2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -1239,16 +1220,13 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- Active Content Container (Switches between Main Tabs) -->
                 <Grid Grid.Row="1" Margin="0,8,0,0">
-                    <!-- Tab 1: Firewall Rules & Master Status -->
                     <Grid x:Name="FirewallTabContent" Visibility="Visible" SizeChanged="FirewallTabContent_SizeChanged">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <!-- Row 0: Unified Hero Dashboard Card (Protection + Live Wave Graph + Telemetry) -->
                         <Grid Grid.Row="0">
                             <!-- Keep DropShadowEffect off the animated graph container so frame ticks don't re-run card-wide D3D9 shaders -->
                             <Border x:Name="HeroShadowBackdrop" CornerRadius="14" Background="{DynamicResource CardBrush}" IsHitTestVisible="False">
@@ -1259,11 +1237,9 @@
                             <Border CornerRadius="14" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="14,8">
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <!-- Left Block: Master Toggle & Mode Dropdown -->
                                     <ColumnDefinition Width="Auto"/>
-                                    <!-- Center Block: Live Network Wave Graph (Flexible) -->
                                     <ColumnDefinition Width="*"/>
-                                    <!-- Right Block: Live Speeds & Controls (Fixed 196px to lock graph width) -->
+                                    <!-- Fixed 196px keeps the graph width steady -->
                                     <ColumnDefinition Width="196"/>
                                 </Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions>
@@ -1271,7 +1247,6 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
-                                <!-- LEFT BLOCK: protection state (shield, title, key figures), master switch and mode -->
                                 <Grid Grid.Column="0" VerticalAlignment="Center" Margin="2,2,18,2">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -1338,13 +1313,11 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <!-- CENTER BLOCK: Live Organic Wave Graph -->
                                 <Border Grid.Column="1" Background="{DynamicResource CardSecondaryBrush}"
                                         BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                                         CornerRadius="10" Margin="4,0,14,0" SnapsToDevicePixels="True" VerticalAlignment="Center"
                                         Padding="6,4" MinWidth="260">
                                     <Grid>
-                                        <!-- Subtle High-Tech Depth Gradient Overlay -->
                                         <Border CornerRadius="8" IsHitTestVisible="False">
                                             <Border.Background>
                                                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -1355,7 +1328,6 @@
                                             </Border.Background>
                                         </Border>
 
-                                        <!-- Title indicator in the upper-left corner of the graph -->
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="4,2,0,0" Panel.ZIndex="2" IsHitTestVisible="False">
                                             <Path Data="M 7 1 L 2 8 L 6 8 L 5 14 L 11 6 L 7 6 Z"
                                                   Fill="{DynamicResource AccentBrush}"
@@ -1366,7 +1338,6 @@
                                                        Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
                                         </StackPanel>
 
-                                        <!-- Scale Ceiling indicator in the upper-right corner of the graph -->
                                         <Border x:Name="FirewallPeakPill" VerticalAlignment="Top" HorizontalAlignment="Right"
                                                 Margin="0,2,4,0" Padding="6,1" CornerRadius="4"
                                                 Background="{DynamicResource HeaderBgBrush}"
@@ -1374,7 +1345,6 @@
                                             <TextBlock x:Name="FirewallPeakRateText" Text="▲ 0 B/s" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
                                         </Border>
 
-                                        <!-- Smooth Organic Spline Traffic Graph (Responsive Height) -->
                                         <ctrl:TrafficGraphControl x:Name="FirewallTrafficGraph"
                                                                   Height="54"
                                                                   PlotBackground="Transparent"
@@ -1392,14 +1362,13 @@
                                     </Grid>
                                 </Border>
 
-                                <!-- RIGHT BLOCK: Live Throughput Speed Pills & Time Window Controls -->
                                 <Grid Grid.Column="2" VerticalAlignment="Center">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
 
-                                    <!-- Top Row: Real-time Speeds Pill (Matches fixed column width to avoid jitter) -->
+                                    <!-- Fixed column width avoids jitter -->
                                     <Border x:Name="FirewallThroughputPill" Grid.Row="0"
                                             Background="{DynamicResource CardSecondaryBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                             BorderThickness="1" CornerRadius="6" Padding="6,4" Margin="0,0,0,6"
@@ -1419,14 +1388,12 @@
                                         </Grid>
                                     </Border>
 
-                                    <!-- Bottom Row: 1m / 5m / 10m Time Segmented Toggle + Pause Button -->
                                     <Grid Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Stretch">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
 
-                                        <!-- 1m / 5m / 10m Segmented Toggle -->
                                         <Border Grid.Column="0" Background="{DynamicResource HeaderBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                                 BorderThickness="1" CornerRadius="6" Padding="2" VerticalAlignment="Center" Margin="0,0,6,0"
                                                 HorizontalAlignment="Stretch">
@@ -1440,7 +1407,6 @@
                                             </UniformGrid>
                                         </Border>
 
-                                        <!-- Pause / Resume Button -->
                                         <Button x:Name="FirewallPauseChartBtn" Grid.Column="1" Style="{StaticResource ChartPauseButtonStyle}"
                                                 Click="FirewallPauseChartBtn_Click" ToolTipService.InitialShowDelay="200">
                                             <Path x:Name="FirewallPauseBtnIcon" Data="M 6 4 H 8 V 16 H 6 Z M 12 4 H 14 V 16 H 12 Z"
@@ -1466,7 +1432,6 @@
                             </Border>
                         </Grid>
 
-                        <!-- Rules & Table Section Card -->
                         <Border Grid.Row="1" CornerRadius="14" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="12,10" Margin="0,6,0,0">
                             <Grid>
                                 <Grid.RowDefinitions>
@@ -1492,7 +1457,6 @@
                                             <ColumnDefinition x:Name="RulesActivityColumn" Width="150"/>
                                         </Grid.ColumnDefinitions>
 
-                                        <!-- Col 0: Centered search trigger icon in the first column header -->
                                         <Border x:Name="StateHeaderBorder" Grid.Column="0" Margin="0" CornerRadius="7,0,0,7" Cursor="Hand"
                                                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                                                 MouseLeftButtonUp="StateHeaderBorder_Click" MouseRightButtonUp="StateHeaderBorder_RightClick" ToolTip="Search rules... (Ctrl+F)">
@@ -1511,7 +1475,6 @@
                                                   Data="M6,1.2 C3.4,1.2 1.2,3.4 1.2,6 C1.2,8.6 3.4,10.8 6,10.8 C7.1,10.8 8.1,10.4 8.9,9.8 L11.1,12 L12,11.1 L9.8,8.9 C10.4,8.1 10.8,7.1 10.8,6 C10.8,3.4 8.6,1.2 6,1.2 Z M6,2.4 C7.99,2.4 9.6,4.01 9.6,6 C9.6,7.99 7.99,9.6 6,9.6 C4.01,9.6 2.4,7.99 2.4,6 C2.4,4.01 4.01,2.4 6,2.4 Z"/>
                                         </Border>
 
-                                        <!-- Col 1: Programa (Apps) -->
                                         <Border Grid.Column="1" Margin="0" CornerRadius="0" Cursor="Hand" Tag="DisplayName" MouseLeftButtonUp="RulesColumnHeader_Click"
                                                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                                             <Border.Style>
@@ -1541,7 +1504,6 @@
                                         </Border>
 
 
-                                        <!-- Col 2: Country -->
                                         <Border Grid.Column="2" Margin="0" CornerRadius="0" Cursor="Hand" Tag="Country" MouseLeftButtonUp="RulesColumnHeader_Click"
                                                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                                             <Border.Style>
@@ -1558,7 +1520,6 @@
                                                        FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Border>
 
-                                        <!-- Col 3: Direction -->
                                         <Border Grid.Column="3" Margin="0" CornerRadius="0" Cursor="Hand" Tag="Direction" MouseLeftButtonUp="RulesColumnHeader_Click"
                                                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                                             <Border.Style>
@@ -1575,7 +1536,6 @@
                                                        FontWeight="Bold" FontSize="11" Margin="8,0" VerticalAlignment="Center"/>
                                         </Border>
 
-                                        <!-- Col 4: Last active -->
                                         <Border x:Name="ActivityHeaderBorder" Grid.Column="4" Margin="0" CornerRadius="0,7,7,0" Cursor="Hand" Tag="LastActive" MouseLeftButtonUp="RulesColumnHeader_Click"
                                                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                                             <Border.Style>
@@ -1593,7 +1553,6 @@
                                         </Border>
                                     </Grid>
 
-                                    <!-- Inline Expandable Search Bar Overlay -->
                                     <Border x:Name="HeaderSearchBar" Visibility="Collapsed"
                                             HorizontalAlignment="Left" VerticalAlignment="Stretch"
                                             Width="330"
@@ -1641,7 +1600,6 @@
                                                          TextChanged="SearchBox_TextChanged" PreviewKeyDown="SearchBox_PreviewKeyDown"
                                                          LostFocus="SearchBox_LostFocus"/>
                                             </Grid>
-                                            <!-- Quick Country Filter Chip (Dismissable) -->
                                             <Button x:Name="CountryFilterChip" Grid.Column="2" Visibility="Collapsed"
                                                     Margin="4,0,2,0" VerticalAlignment="Center" Background="{DynamicResource CardSecondaryBrush}"
                                                     BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
@@ -1663,7 +1621,6 @@
                                                     <Path Data="M 1 1 L 6 6 M 6 1 L 1 6" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="6" Height="6" Stretch="Uniform" Margin="4,0,0,0" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </Button>
-                                            <!-- Match Count Badge -->
                                             <Border x:Name="SearchMatchBadge" Grid.Column="3" Visibility="Collapsed"
                                                     Margin="4,0,2,0" VerticalAlignment="Center"
                                                     Background="{DynamicResource CardSecondaryBrush}" CornerRadius="4" Padding="5,1.5">
@@ -1694,21 +1651,18 @@
                                 </Grid>
                             </Border>
 
-                        <!-- Subtle Indeterminate Rules Loading Line -->
                         <ProgressBar x:Name="RulesLoadingBar" Height="2" VerticalAlignment="Bottom"
                                      IsIndeterminate="True" Visibility="Visible"
                                      Foreground="{DynamicResource AccentBrush}" Background="Transparent"
                                      BorderThickness="0"/>
                     </Grid>
 
-                    <!-- Rules List with Full Virtualization & Native 100% Aligned Column Headers -->
                     <Grid Grid.Row="2">
                         <Grid.RowDefinitions>
                             <RowDefinition x:Name="AllowedRowDef" Height="*"/>
                             <RowDefinition x:Name="BlockedRowDef" Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <!-- Allowed Section -->
                         <Border x:Name="AllowedSectionBorder" Grid.Row="0" Background="Transparent" BorderThickness="0" Margin="0,0,0,4" Visibility="Collapsed">
                             <Expander x:Name="AllowedExpander" Style="{StaticResource ModernExpander}" Header="Allowed (0)" Foreground="{DynamicResource TextBrush}" FontWeight="Bold" FontSize="13" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Expanded="Expander_StateChanged" Collapsed="Expander_StateChanged">
                                 <DataGrid x:Name="AllowedGrid" Tag="{Binding Text, ElementName=SearchBox}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="None" Background="Transparent" Foreground="{DynamicResource TextBrush}" BorderThickness="0" GridLinesVisibility="None" CanUserAddRows="False" CanUserSortColumns="True" AlternationCount="2" Margin="0" HorizontalAlignment="Stretch" FocusVisualStyle="{x:Null}" SelectionMode="Single" SelectionUnit="FullRow"
@@ -1718,7 +1672,6 @@
                                           ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
                                           PreviewMouseWheel="DataGrid_PreviewMouseWheel" PreviewKeyDown="DataGrid_PreviewKeyDown" SelectionChanged="RulesGrid_SelectionChanged">
                                             <DataGrid.Columns>
-                                                <!-- Switch Column -->
                                                 <DataGridTemplateColumn x:Name="AllowColState" Header="State" Width="56" CanUserSort="False" HeaderStyle="{StaticResource StateColumnHeader}">
                                                     <DataGridTemplateColumn.CellTemplate>
                                                         <DataTemplate>
@@ -1727,7 +1680,6 @@
                                                     </DataGridTemplateColumn.CellTemplate>
                                                 </DataGridTemplateColumn>
 
-                                                <!-- Program: name, publisher and path, hover buttons -->
                                                 <DataGridTemplateColumn x:Name="AllowColProg" Header="Programm" Width="*" SortMemberPath="DisplayName" CanUserSort="True" CellTemplate="{StaticResource RuleProgramCell}"/>
 
 
@@ -1741,7 +1693,6 @@
                                                 </DataGridTemplateColumn.CellTemplate>
                                             </DataGridTemplateColumn>
 
-                                            <!-- Sleek Compact Direction Tag (Clickable to Edit) -->
                                             <DataGridTemplateColumn x:Name="AllowColDir" Header="Direction" Width="135" CanUserSort="True" SortMemberPath="Direction">
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate>
@@ -1774,14 +1725,12 @@
                                                 </DataGridTemplateColumn.CellTemplate>
                                             </DataGridTemplateColumn>
 
-                                            <!-- Last active: live dot, "now", live speed or how long ago -->
                                             <DataGridTemplateColumn x:Name="AllowColActivity" Header="Zuletzt aktiv" Width="150" CanUserSort="True" SortMemberPath="LastActiveText" CellTemplate="{StaticResource RuleLastActiveCell}"/>
                                         </DataGrid.Columns>
                                     </DataGrid>
                                 </Expander>
                             </Border>
 
-                        <!-- Blocked Section -->
                         <Border x:Name="BlockedSectionBorder" Grid.Row="1" Background="Transparent" BorderThickness="0" Margin="0,4,0,0" Visibility="Collapsed">
                             <Expander x:Name="BlockedExpander" Style="{StaticResource ModernExpander}" Header="Blocked (0)" Foreground="{DynamicResource TextBrush}" FontWeight="Bold" FontSize="13" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Expanded="Expander_StateChanged" Collapsed="Expander_StateChanged">
                                 <DataGrid x:Name="BlockedGrid" Tag="{Binding Text, ElementName=SearchBox}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="None" Background="Transparent" Foreground="{DynamicResource TextBrush}" BorderThickness="0" GridLinesVisibility="None" CanUserAddRows="False" CanUserSortColumns="True" AlternationCount="2" Margin="0" HorizontalAlignment="Stretch" FocusVisualStyle="{x:Null}" SelectionMode="Single" SelectionUnit="FullRow"
@@ -1791,7 +1740,6 @@
                                           ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
                                           PreviewMouseWheel="DataGrid_PreviewMouseWheel" PreviewKeyDown="DataGrid_PreviewKeyDown" SelectionChanged="RulesGrid_SelectionChanged">
                                         <DataGrid.Columns>
-                                            <!-- Switch Column -->
                                             <DataGridTemplateColumn x:Name="BlockColState" Header="State" Width="56" CanUserSort="False" HeaderStyle="{StaticResource StateColumnHeader}">
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate>
@@ -1800,7 +1748,6 @@
                                                 </DataGridTemplateColumn.CellTemplate>
                                             </DataGridTemplateColumn>
 
-                                            <!-- Program: name, publisher and path, hover buttons -->
                                             <DataGridTemplateColumn x:Name="BlockColProg" Header="Programm" Width="*" SortMemberPath="DisplayName" CanUserSort="True" CellTemplate="{StaticResource RuleProgramCell}"/>
 
 
@@ -1814,7 +1761,6 @@
                                                 </DataGridTemplateColumn.CellTemplate>
                                             </DataGridTemplateColumn>
 
-                                            <!-- Sleek Compact Direction Tag (Clickable to Edit) -->
                                             <DataGridTemplateColumn x:Name="BlockColDir" Header="Direction" Width="135" CanUserSort="True" SortMemberPath="Direction">
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate>
@@ -1847,14 +1793,13 @@
                                                 </DataGridTemplateColumn.CellTemplate>
                                             </DataGridTemplateColumn>
 
-                                            <!-- Last active: live dot, "now", live speed or how long ago -->
                                             <DataGridTemplateColumn x:Name="BlockColActivity" Header="Zuletzt aktiv" Width="150" CanUserSort="True" SortMemberPath="LastActiveText" CellTemplate="{StaticResource RuleLastActiveCell}"/>
                                         </DataGrid.Columns>
                                     </DataGrid>
                                 </Expander>
                             </Border>
 
-                    <!-- Clean Minimalist Initial Loader (visible while rules are loaded in background) -->
+                    <!-- Shown while rules load in the background -->
                     <Border x:Name="RulesLoadingOverlay" Grid.Row="0" Grid.RowSpan="2" Background="Transparent" Visibility="Visible" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Border Width="88" Height="88" CornerRadius="44" Background="{DynamicResource CardSecondaryBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.5" HorizontalAlignment="Center" Margin="0,0,0,16">
@@ -1883,26 +1828,19 @@
             </Border>
             </Grid>
 
-            <!-- Tab 2: Traffic Monitor (Real-Time 60s Chart + Bandwidth Consumers) -->
             <views:TrafficMonitorView x:Name="TrafficMonitorTabContent" Visibility="Collapsed"/>
 
-            <!-- Tab 3: Connections Log (Live WFP Network Event Log) -->
             <views:ConnectionsLogView x:Name="ConnectionsLogTabContent" Visibility="Collapsed"/>
 
-            <!-- Tab 4: Statistics (Security & Traffic Analytics Dashboard) -->
             <views:StatisticsView x:Name="StatisticsTabContent" Visibility="Collapsed"/>
 
-            <!-- Tab 5: Settings (Preferences, Alerts & System Configuration) -->
             <views:SettingsView x:Name="SettingsTabContent" Visibility="Collapsed"/>
 
-            <!-- Tab 6: About (App Info, Updates & Gimbo apps) -->
             <views:AboutView x:Name="AboutTabContent" Visibility="Collapsed"/>
 
-            <!-- Tab 7: Notifications (Alerts, Pending Decisions & Updates) -->
             <views:NotificationsView x:Name="NotificationsTabContent" Visibility="Collapsed"/>
         </Grid>
 
-        <!-- Footer / Status Bar -->
         <Border Grid.Row="2" Margin="0,10,0,0">
             <StackPanel Orientation="Horizontal">
                 <Ellipse x:Name="FooterStatusDot" Width="7" Height="7" Margin="1,0,7,0" VerticalAlignment="Center" Fill="{DynamicResource BadgeAllowFgBrush}"/>
@@ -1910,7 +1848,6 @@
             </StackPanel>
         </Border>
 
-        <!-- Micro Copy Confirmation Pill Notification -->
         <Border x:Name="CopyFeedbackPill" Grid.RowSpan="3"
                 HorizontalAlignment="Center" VerticalAlignment="Bottom"
                 Margin="0,0,0,36"

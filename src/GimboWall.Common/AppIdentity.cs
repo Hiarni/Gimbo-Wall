@@ -18,16 +18,12 @@ public static class AppIdentity
 {
     private static readonly ConcurrentDictionary<string, (string FileName, string ProductName)> Names = new(StringComparer.OrdinalIgnoreCase);
 
-    // Keyed on the NTFS USN: NTFS stamps it on every change and no user can set it, unlike size and times (SetFileTime);
-    // ChangeTime is no better, SetFileInformationByHandle sets it.
+    // Keyed on the NTFS USN: no user can set it, unlike size, times (SetFileTime) or ChangeTime (SetFileInformationByHandle).
     // shortcut: without a USN (FAT/exFAT, network share, journal off) only size + write time remain, which a user who
     // can write the file forges; upgrade to a content hash there if that ever matters.
     private static readonly ConcurrentDictionary<string, ((long Usn, long Length, DateTime WriteTime) Key, bool Signed, string? Publisher)> Signatures = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Full identity including the verified signature. Checking the signature hashes the
-    /// whole file, so lists use <see cref="ResolveName"/> instead.
-    /// </summary>
+    /// <summary>Includes the verified signature, which hashes the whole file; lists use <see cref="ResolveName"/>.</summary>
     public static AppIdentityInfo Resolve(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -63,10 +59,7 @@ public static class AppIdentity
     /// <summary>The file name for display, cleaned like the metadata names: NTFS allows line separators and direction overrides in it.</summary>
     public static string DisplayFileName(string? path) => Clean(Path.GetFileName(path)) ?? "unknown";
 
-    /// <summary>
-    /// Drops the cached identity of a program. Needed after an in-place update, where
-    /// the publisher, signature and product name of the executable change.
-    /// </summary>
+    /// <summary>Needed after an in-place update, which changes publisher, signature and product name.</summary>
     public static void Invalidate(string? path)
     {
         if (string.IsNullOrWhiteSpace(path)) return;
@@ -94,20 +87,13 @@ public static class AppIdentity
         return (fileName, PickHero(fileName, description, product));
     }
 
-    /// <summary>
-    /// Verified signature of a file, or null when it could not be checked (locked by an
-    /// installer, unreadable). Unlike <see cref="Resolve"/> a failed check never reads as unsigned.
-    /// </summary>
+    /// <summary>Null when the check failed (locked, unreadable); unlike <see cref="Resolve"/> a failure never reads as unsigned.</summary>
     public static (bool Signed, string? Publisher)? TryGetSignature(string path)
     {
         try { return File.Exists(path) ? GetSignature(path) : null; }
         catch { return null; }
     }
 
-    /// <summary>
-    /// What changes whenever the file does (USN 0 where the volume has none), or null when it cannot be opened.
-    /// Opened for attributes only, so no share mode of another program stands in the way.
-    /// </summary>
     private static readonly ConcurrentDictionary<string, ((long Usn, long Length, DateTime WriteTime) Key, string Hash)> Hashes = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>SHA-256 of the file in hex, or null when it cannot be read. Hashed again only after the file changed.</summary>
@@ -126,6 +112,7 @@ public static class AppIdentity
         catch { return null; }
     }
 
+    /// <summary>Changes whenever the file does (USN 0 without a journal); opened for attributes only, so no share mode blocks it.</summary>
     public static (long Usn, long Length, DateTime WriteTime)? TryGetChangeKey(string path)
     {
         try
@@ -176,10 +163,7 @@ public static class AppIdentity
         return (signed, publisher);
     }
 
-    /// <summary>
-    /// WinVerifyTrust on the embedded Authenticode signature, offline (no revocation or URL
-    /// fetch). Catalog-signed Windows files report false here; <see cref="FindTrustedCatalog"/> covers them.
-    /// </summary>
+    /// <summary>Offline (no revocation or URL fetch); catalog-signed files report false, <see cref="FindTrustedCatalog"/> covers them.</summary>
     internal static bool HasTrustedEmbeddedSignature(string path, SafeFileHandle handle)
     {
         var pathPtr = Marshal.StringToHGlobalUni(path);
@@ -227,10 +211,7 @@ public static class AppIdentity
         return WinVerifyTrust(IntPtr.Zero, ref action, ref data) == 0;
     }
 
-    /// <summary>
-    /// Path of a system catalog that lists the file's hash and whose signature WinVerifyTrust
-    /// accepts, or null. Tries SHA256 catalogs first, then the older SHA1 ones.
-    /// </summary>
+    /// <summary>A trusted system catalog listing the file's hash, or null; SHA256 catalogs first, then SHA1.</summary>
     internal static string? FindTrustedCatalog(string path, SafeFileHandle handle)
     {
         // A catalog service that is not ready yet (early at boot) is no proof of "unsigned"; such a result must not be cached.
@@ -405,10 +386,7 @@ public static class AppIdentity
 
     private const int MaxNameLength = 100;
 
-    /// <summary>
-    /// Names come from the program's own file metadata: line breaks, direction overrides and other invisible
-    /// characters would let it forge extra lines or reverse text on the prompt card, and a huge name push the buttons away.
-    /// </summary>
+    /// <summary>Names come from the program's own metadata: invisible characters could forge lines or reverse text on the prompt card, a huge name push the buttons away.</summary>
     internal static string? Clean(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
@@ -441,10 +419,7 @@ public static class AppIdentity
 
     private static readonly ConcurrentDictionary<string, string> DiskCase = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Windows often reports program paths in lower case; show them as written on disk. Local fixed drives only
-    /// (a network path could stall the UI); any doubt, such as two names differing only in case, keeps the path as given.
-    /// </summary>
+    /// <summary>Windows often reports paths in lower case. Fixed drives only (a network path could stall the UI); any doubt keeps the path as given.</summary>
     internal static string OnDiskCase(string path)
     {
         if (path.Length < 4 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\' || path.IndexOfAny(['*', '?']) >= 0) return path;

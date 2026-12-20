@@ -130,8 +130,7 @@ public partial class PromptStackWindow : Window
         card.SizeChanged += OnCardSizeChanged;
         card.HeaderBar.MouseLeftButtonDown += Drag_MouseLeftButtonDown;
         _cards.Add(card);
-        // Anchored at the bottom the stack grows upward: a new card on top leaves the older ones, and the
-        // Block button under the pointer, where they were.
+        // Anchored at the bottom the stack grows upward, leaving the older cards and the Block button under the pointer where they were.
         if (App.Settings?.NotificationPosition is null or PopupPosition.BottomLeft or PopupPosition.BottomCenter or PopupPosition.BottomRight)
             CardsContainer.Children.Insert(0, card);
         else CardsContainer.Children.Add(card);
@@ -153,10 +152,8 @@ public partial class PromptStackWindow : Window
         RemoveCard(card, decision, timedOut: false);
     }
 
-    /// <summary>
-    /// A card grows after it appeared (host name, listening ports, signature, copy feedback):
-    /// reposition the stack and hold the allow buttons off again. Deferred, as it fires inside a layout pass.
-    /// </summary>
+    /// <summary>A card grew after it appeared (host name, ports, signature, copy feedback): reposition the stack and hold the allow buttons off again.
+    /// Deferred, as it fires inside a layout pass.</summary>
     private void OnCardSizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (!e.HeightChanged || sender is not PromptCardControl card) return;
@@ -321,10 +318,8 @@ public partial class PromptStackWindow : Window
         }
     }
 
-    /// <summary>
-    /// True (and the user told why) when a window of another program lies over the stack: it could paint a false name or
-    /// signature over a card while clicks pass through to the real button. Blocking stays possible.
-    /// </summary>
+    /// <summary>True (and the user told why) when another program's window lies over the stack: it could paint a false name or signature over a card
+    /// while clicks pass through to the real button. Blocking stays possible.</summary>
     internal bool RefuseCoveredAllow() => !IsPreview && PopupWindowHelper.RefuseWhenCovered(this);
 
     private void AllowAll_Click(object sender, RoutedEventArgs e)

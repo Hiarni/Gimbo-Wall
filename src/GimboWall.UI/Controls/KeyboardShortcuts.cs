@@ -20,10 +20,7 @@ public enum TitleBarShortcutAction
     CloseWindow
 }
 
-/// <summary>
-/// Centralized keyboard shortcut constants and key routing for main-window title bar controls,
-/// following the CyberManager suite convention.
-/// </summary>
+/// <summary>Keyboard shortcut constants and key routing for the main window's title bar controls.</summary>
 internal static class KeyboardShortcuts
 {
     internal const string About = "F1";
@@ -36,9 +33,8 @@ internal static class KeyboardShortcuts
     internal const string Notifications = "Alt+N";
     internal const string Widget = "Alt+W";
     internal const string More = "Alt+M";
-    // The Windows gestures, repeated by the app only when the shell does not
-    // take them (a frameless window can be left out of Aero Snap). Win+Down
-    // restores a maximized window and minimizes a normal one.
+    // Windows gestures, repeated only when the shell does not take them (a frameless window can miss Aero Snap).
+    // Win+Down restores a maximized window and minimizes a normal one.
     internal const string Minimize = "Win+↓";
     internal const string Restore = "Win+↓";
     internal const string Maximize = "Win+↑";
@@ -53,9 +49,7 @@ internal static class KeyboardShortcuts
             (ModifierKeys.Alt, Key.F4) => TitleBarShortcutAction.CloseWindow,
             (ModifierKeys.Alt, Key.U) => TitleBarShortcutAction.CheckOrApplyUpdate,
             (ModifierKeys.Alt, Key.W) => TitleBarShortcutAction.ToggleWidget,
-            // Win+Up and Win+Down are handled by Windows: the key only arrives
-            // here when the shell did not consume it, so this is the fallback.
-            // Win+Down restores a maximized window instead of minimizing it.
+            // Fallback: the key only arrives here when the shell did not consume it.
             (ModifierKeys.Windows, Key.Up) => TitleBarShortcutAction.MaximizeWindow,
             (ModifierKeys.Windows, Key.Down) => TitleBarShortcutAction.RestoreOrMinimizeWindow,
             (ModifierKeys.Control, Key.D1 or Key.NumPad1) => TitleBarShortcutAction.SelectFirewall,

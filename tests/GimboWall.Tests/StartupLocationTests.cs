@@ -23,8 +23,8 @@ public class StartupLocationTests
         Assert.True(IsProtected(ProgramFiles));
     }
 
-    // The SDDL above is hand-written; only the real folder proves the TrustedInstaller SID (1.1.0 had a wrong one
-    // and removed the autostart task of every installed copy).
+    // The SDDL above is hand-written; only the real folder proves the TrustedInstaller SID:
+    // a wrong one removes the autostart task of every installed copy.
     [Fact]
     public void TheRealProgramFilesFolderIsSafe()
     {

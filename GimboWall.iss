@@ -1,7 +1,4 @@
-; Gimbo Wall – Setup (Inno Setup 6)
-; Firewall je Programm auf Basis der Windows Filtering Platform und der Windows-Firewall.
-; Gimbo Wall ist ein Fork von CyberWall (CyberGems, GPL-3.0), weiterentwickelt von Hiarni.
-; Bau: ISCC /DAppVersion=1.0.0 GimboWall.iss  (erwartet die veröffentlichten Dateien in publish-win64\)
+; Gimbo Wall – Setup (Inno Setup 6). Bau: ISCC /DAppVersion=<Version> GimboWall.iss, erwartet publish-win64\
 
 #define AppName "Gimbo Wall"
 #define AppPublisher "Hiarni"
@@ -9,7 +6,7 @@
 #define AppExeName "GimboWall.exe"
 
 [Setup]
-; Eigene AppId (nicht die von CyberWall), damit sich beide Installationen nicht in die Quere kommen
+; Eigene AppId, damit sich Gimbo Wall und CyberWall nicht in die Quere kommen
 AppId={{5044DAB7-1127-4A6D-8FF9-42E1027A7276}
 AppName={#AppName}
 AppVersion={#AppVersion}
@@ -30,7 +27,7 @@ OutputBaseFilename=Gimbo-Wall-Setup-v{#AppVersion}
 SetupIconFile=.\src\GimboWall.UI\Assets\GimboWall.ico
 ; Without this, Inno leaves DisplayIcon empty and Windows shows a generic icon in Apps.
 UninstallDisplayIcon={app}\GimboWall.exe,0
-; Name without version in Apps, like the other Gimbo apps; the version shows in the details.
+; Name without version in Apps; the version shows in the details.
 UninstallDisplayName={#AppName}
 WizardSmallImageFile=.\installer\installerWizardSmall.bmp
 WizardImageFile=.\installer\installerWizard.bmp
@@ -84,12 +81,9 @@ Root: HKLM; Subkey: "Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags
 Root: HKCU; Subkey: "Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"; ValueType: none; ValueName: "{app}\{#AppExeName}"; Flags: deletevalue uninsdeletevalue
 
 [Run]
-; The startup task and the self-allow firewall rules are created by the application:
-; spawning schtasks.exe or netsh.exe from the installer is what makes heuristic
-; engines read the setup as a dropper.
+; The app creates its startup task and rules itself: schtasks.exe or netsh.exe from a setup looks like a dropper to scanners.
 Filename: "{app}\{#AppExeName}"; Parameters: "--register-startup"; Tasks: startup; Flags: runhidden; Check: not WasInstalled
-; An update from an older custom folder: the optional service must run the new files, not the old ones.
-; The dependency on the Windows Firewall service, like install.ps1 sets it, also reaches services installed before it.
+; The optional service must run the new files (older custom folder) and depend on the Windows Firewall service.
 Filename: "{sys}\sc.exe"; Parameters: "config GimboWall binPath= ""\""{app}\GimboWall.Service.exe\"""" depend= MpsSvc"; Flags: runhidden; Check: GimboWallServiceExists
 ; The optional service was stopped for the update (PrepareToInstall); bring it back.
 Filename: "{sys}\sc.exe"; Parameters: "start GimboWall"; Flags: runhidden; Check: ServiceWasRunning
@@ -302,10 +296,8 @@ begin
       Abort;
   end;
 
-  { After a crash the recovery task may not have run yet, and [UninstallRun] removes it: its script gives back the
-    firewall profiles and Windows' own notice now. Everything is stopped, so the heartbeat only delays it. }
-  { The task is started, not the script: before the app hardened the folder any user could have put a script there,
-    and one more task of that name runs only with its creator's rights. Waits at most a minute for it to finish. }
+  { After a crash the recovery task may not have run yet, and [UninstallRun] removes it: run it now, at most a minute.
+    The task, not the script: before the app hardened the folder any user could have put a script there. }
   RecoveryScript := ExpandConstant('{commonappdata}\GimboWall\recovery.ps1');
   if FileExists(RecoveryScript) then
   begin
@@ -336,8 +328,7 @@ begin
     InstallSucceeded := True;
 end;
 
-{ The app closed itself to be updated: when the update is cancelled or fails, start the old version again,
-  or the PC stays without Gimbo Wall until the next logon. Only for an update the app started (/GWUPDATE=1). }
+{ An update the app started (/GWUPDATE=1) closed it: if the update fails, start the old version, or the PC stays unprotected. }
 procedure DeinitializeSetup;
 var
   Location: String;

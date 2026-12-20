@@ -3,7 +3,7 @@ using GimboWall.Service.Wfp;
 
 namespace GimboWall.Tests;
 
-/// <summary>Fixes of 2.1.1 in the rule names, the saved profile state and the data folder. No firewall rule is touched.</summary>
+/// <summary>Rule names, the saved profile state and the data folder. No firewall rule is touched.</summary>
 public class Fixes211RulesTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "GimboWallTests", Guid.NewGuid().ToString("N"));

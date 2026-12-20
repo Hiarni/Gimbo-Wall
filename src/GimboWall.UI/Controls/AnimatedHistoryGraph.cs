@@ -7,10 +7,7 @@ using GimboWall.UI.Services;
 
 namespace GimboWall.UI.Controls;
 
-/// <summary>
-/// Moves retained graph drawings smoothly between real metric samples using hardware TranslateTransform,
-/// with prefix retention to avoid border gaps, and zero per-frame allocations.
-/// </summary>
+/// <summary>Slides retained graph drawings between samples via TranslateTransform, keeping a prefix against border gaps; no per-frame allocations.</summary>
 public abstract class AnimatedHistoryGraph : FrameworkElement
 {
     public static readonly DependencyProperty IsAnimationEnabledProperty = DependencyProperty.Register(

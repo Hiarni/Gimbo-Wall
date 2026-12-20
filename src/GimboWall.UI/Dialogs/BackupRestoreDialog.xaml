@@ -198,7 +198,6 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Header -->
             <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="18,14" MouseLeftButtonDown="Header_MouseLeftButtonDown">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -220,7 +219,6 @@
                 </Grid>
             </Border>
 
-            <!-- Body -->
             <Grid Grid.Row="1" Margin="18,14,18,10">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -229,7 +227,6 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- List toolbar -->
                 <Grid Grid.Row="0" Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -242,7 +239,6 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- Backups list card -->
                 <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="10">
                     <Grid>
                         <ListBox x:Name="BackupListBox"
@@ -287,7 +283,6 @@
                     </Grid>
                 </Border>
 
-                <!-- Restore options card -->
                 <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,12,0,0">
                     <StackPanel>
                         <TextBlock x:Name="WhatToRestoreLbl" Text="What to restore" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8"/>
@@ -299,13 +294,11 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Killswitch / BlockAll warning -->
                 <Border x:Name="KillswitchWarnBanner" Grid.Row="3" Background="{DynamicResource BadgeWarnBgBrush}" BorderBrush="{DynamicResource BadgeWarnFgBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,10,0,0" Visibility="Collapsed">
                     <TextBlock x:Name="KillswitchWarnLbl" Text="This backup uses Block All mode. Traffic may be blocked until you switch modes." FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource BadgeWarnFgBrush}" TextWrapping="Wrap"/>
                 </Border>
             </Grid>
 
-            <!-- Footer -->
             <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="18,12">
                 <Grid>
                     <Grid.ColumnDefinitions>

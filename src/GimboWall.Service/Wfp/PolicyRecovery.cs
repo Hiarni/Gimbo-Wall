@@ -8,15 +8,8 @@ using GimboWall.Common.IO;
 namespace GimboWall.Service.Wfp;
 
 /// <summary>
-/// Crash recovery for the default-deny firewall policy.
-///
-/// GimboWall switches the machine-wide profile policy to "block inbound, block outbound".
-/// If the process dies (crash, forced kill, power loss) the policy stays applied and the
-/// host loses outbound connectivity with no visible cause. To avoid that, a scheduled task
-/// runs periodically and restores the policy, but only when no engine is alive.
-///
-/// Liveness is detected with a heartbeat file written by the running engine. A stale
-/// heartbeat means the owner is gone, so the recovery script restores the policy.
+/// If Gimbo Wall dies (crash, kill, power loss) its default-deny policy stays and the PC is offline for no visible reason:
+/// a scheduled task restores the policy once no engine is alive (stale heartbeat file).
 /// </summary>
 public static class PolicyRecovery
 {
@@ -37,10 +30,7 @@ public static class PolicyRecovery
     /// <summary>Marker written when GimboWall enables a system audit subcategory on its own.</summary>
     public static string AuditMarkerPath => Path.Combine(DataDirectory, AuditMarkerFileName);
 
-    /// <summary>
-    /// Records that a system-wide setting was changed by GimboWall and must be put back
-    /// if the process dies. The recovery script uses it to undo the change.
-    /// </summary>
+    /// <summary>A system-wide change the recovery script undoes if the process dies.</summary>
     public static void MarkSystemChange(string marker)
     {
         try
@@ -81,10 +71,7 @@ public static class PolicyRecovery
         catch { }
     }
 
-    /// <summary>
-    /// Arms the recovery task. It is intentionally left armed while protection is on and
-    /// removed once protection is cleanly turned off.
-    /// </summary>
+    /// <summary>Stays armed while protection is on; removed once it is cleanly turned off.</summary>
     public static bool Arm()
     {
         try
@@ -135,8 +122,7 @@ public static class PolicyRecovery
             "    & \"$env:SystemRoot\\System32\\auditpol.exe\" /set /subcategory:\"{0CCE9226-69AE-11D9-BED3-505054503030}\" /failure:disable | Out-Null",
             "    Remove-Item $auditMarker -Force",
             "}",
-            // Gimbo Wall switched the profiles on and Windows' own "blocked some features" notice off: the user's state comes back.
-            // Without that, the next enable would capture Gimbo Wall's own settings as the user's.
+            // Bring back the user's profile state and Windows' "blocked some features" notice, or the next enable captures ours as the user's.
             $"$profiles = '{RealFirewall.OriginalProfilesPath}'",
             "function Flag($on) { if ($on) { 'True' } else { 'False' } }",
             "if (Test-Path $profiles) {",

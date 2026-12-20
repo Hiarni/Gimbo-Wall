@@ -7,10 +7,7 @@ using System.Windows.Media;
 
 namespace GimboWall.UI.Services;
 
-/// <summary>
-/// Attached property for TextBlock that suppresses tooltips unless the text is actually
-/// trimmed/truncated with an ellipsis, preventing redundant tooltips for fully visible text.
-/// </summary>
+/// <summary>Attached property for TextBlock: shows its tooltip only when the text is actually trimmed.</summary>
 public static class TrimmedToolTip
 {
     public static readonly DependencyProperty EnableProperty =

@@ -36,10 +36,7 @@ public sealed class NotificationStore
         get { lock (_lock) return _items.Count(n => !n.Read); }
     }
 
-    /// <summary>
-    /// Cuts the newest-first list down to the cap. Read entries and routine ones go first: a program that is blocked under
-    /// many names must not push an unread warning about itself out of the list.
-    /// </summary>
+    /// <summary>Read and routine entries go first: a program blocked under many names must not push an unread warning about itself out.</summary>
     internal static void Trim(List<AppNotification> items)
     {
         while (items.Count > MaxItems)

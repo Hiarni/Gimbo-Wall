@@ -12,7 +12,6 @@
     <Window.Resources>
         <conv:PathToIconConverter x:Key="PathToIconConverter"/>
 
-        <!-- Custom Dark Themed ComboBox Style -->
         <ControlTemplate x:Key="ComboBoxToggleButton" TargetType="ToggleButton">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -70,7 +69,6 @@
             </Setter>
         </Style>
 
-        <!-- Preset Chip Button Style -->
         <Style x:Key="PresetChipButton" TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource CardSecondaryBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
@@ -106,7 +104,6 @@
             </Setter>
         </Style>
 
-        <!-- Title Bar Close Button -->
         <Style x:Key="TitleCloseButton" TargetType="Button">
             <Setter Property="Width" Value="34"/>
             <Setter Property="Height" Value="28"/>
@@ -159,7 +156,6 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- Top Header Bar (Draggable) -->
                 <Border Grid.Row="0" Background="{DynamicResource HeaderBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" CornerRadius="11,11,0,0" Padding="18,12" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -181,10 +177,9 @@
                     </Grid>
                 </Border>
 
-                <!-- Main Content Area; scrolls only when large text makes it taller than the screen -->
+                <!-- Scrolls only when large text makes it taller than the screen -->
                 <ScrollViewer x:Name="ContentScroller" Grid.Row="1" VerticalScrollBarVisibility="Disabled" Focusable="False">
                 <StackPanel Margin="20,16,20,16">
-                    <!-- App Info Card -->
                     <Border Background="{DynamicResource CardSecondaryBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="9" Padding="14,10" Margin="0,0,0,16">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -202,7 +197,6 @@
                                 <TextBlock x:Name="AppPathLbl" Text="C:\Path\To\Program.exe" FontSize="10.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
 
-                            <!-- Country Flag / Location Badge -->
                             <Border Grid.Column="2" x:Name="CountryBadge" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="6,3" VerticalAlignment="Center" HorizontalAlignment="Right">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <ctrl:CountryFlagMark x:Name="CountryFlag" Margin="0,0,5,0" VerticalAlignment="Center"/>
@@ -212,10 +206,8 @@
                         </Grid>
                     </Border>
 
-                    <!-- Direction Controls Card -->
                     <Border Background="{DynamicResource CardSecondaryBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="9" Padding="16,14">
                         <StackPanel>
-                            <!-- Row 1: Incoming Traffic -->
                             <Grid Margin="0,0,0,14">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -235,7 +227,6 @@
 
                             <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,14"/>
 
-                            <!-- Row 2: Outgoing Traffic -->
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -255,7 +246,6 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Quick Presets -->
                     <!-- Wraps instead of clipping: a scrollbar or a longer language takes the room a fixed row needs. -->
                     <WrapPanel HorizontalAlignment="Left" Margin="2,12,0,-8">
                         <Button x:Name="PresetClientBtn" Content="Standard Client (Outgoing only)" Style="{StaticResource PresetChipButton}" Click="PresetClient_Click" Margin="0,0,8,8"/>
@@ -293,7 +283,6 @@
                 </StackPanel>
                 </ScrollViewer>
 
-                <!-- Bottom Button Bar -->
                 <Border Grid.Row="2" Background="{DynamicResource HeaderBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,11,11" Padding="18,12">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button x:Name="SaveBtn" Content="Save" Width="105" Height="34" Style="{StaticResource PrimaryButtonStyle}" Click="Save_Click" IsDefault="True"/>

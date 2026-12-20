@@ -40,15 +40,12 @@ public sealed class FirewallService : IDisposable
     private DateTime _lastBeatUtc;
     private bool _ownsEngine;
 
-    /// <summary>
-    /// True when another host (the Windows service) owns the engine, so this instance
-    /// must not touch the firewall.
-    /// </summary>
+    /// <summary>Another host (the service) owns the engine, so this instance must not touch the firewall.</summary>
     public bool OwnedByAnotherHost { get; private set; }
 
     public FirewallService() : this(new RuleStore()) { }
 
-    /// <summary>With a rule store of its own. Only used by the tests.</summary>
+    /// <summary>Only for the tests.</summary>
     internal FirewallService(RuleStore store)
     {
         Store = store;
@@ -60,12 +57,10 @@ public sealed class FirewallService : IDisposable
 
     public bool Enable(FirewallMode mode = FirewallMode.Ask)
     {
-        // Enable runs on a background task while Disable can come from the UI thread:
-        // interleaved, the default-deny could be applied after the policy was restored.
+        // Enable runs on a background task, Disable may come from the UI thread: interleaved, the default-deny could follow the restore.
         lock (_stateLock)
         {
-            // Already running here (an ownership retry meeting a manual enable): a second start would clear the
-            // sessions and leave a second log watcher behind.
+            // Already running (an ownership retry meeting a manual enable): a second start would clear sessions and leave a second log watcher.
             if (_ownsEngine && IsEnabled)
             {
                 if (mode != FirewallMode.Disabled && mode != Mode) SetMode(mode);
@@ -100,14 +95,11 @@ public sealed class FirewallService : IDisposable
             }
             BlockedLog.TryDeleteTempFiles();
 
-            // The watchdog is armed before the policy switch: a crash at any point of the
-            // enable sequence must never leave the host in default-deny without recovery.
+            // Armed before the policy switch: a crash anywhere in the enable must never leave default-deny without recovery.
             StartHeartbeat();
 
-            // Preload all saved allow rules into memory synchronously in microseconds (< 0.1ms)
-            // so running applications are immediately recognized as allowed by ConnectionMonitor.
-            // Block rules are re-created as well: Disable removed them, and without them a
-            // blocked program could get through a foreign allow rule.
+            // Loaded first so running apps count as allowed at once. Block rules too: Disable removed them,
+            // and without them a blocked program could get through a foreign allow rule.
             var allowRules = new List<AppRule>();
             var blockRules = new List<AppRule>();
             lock (_sessionLock)
@@ -127,13 +119,10 @@ public sealed class FirewallService : IDisposable
                 }
             }
 
-            // The saved rules are re-created while outbound traffic is still allowed
-            // and the default-deny only starts once every rule is in place, so no program
-            // loses connectivity during the enable.
+            // Saved rules go in while outbound is still open; the default-deny starts only once all are in place.
             var ok = Wfp.TryEnable(() =>
             {
-                // After a crash the rules of one-time allows are still in place. Saved rules
-                // for the same programs are applied again right below.
+                // After a crash one-time allow rules are still in place; saved rules for the same programs follow right below.
                 foreach (var path in TakeLeftoverOnceAllows().Where(p => !RealFirewall.HasCoreAllow(p)))
                 {
                     try { Wfp.RemoveApp(path); }
@@ -160,10 +149,8 @@ public sealed class FirewallService : IDisposable
     }
 
     /// <summary>
-    /// Steps aside for another host (the desktop app) without opening the machine: the
-    /// default-deny, the rules and the armed recovery task stay, so the next owner takes over
-    /// a closed machine. The stale heartbeat and the free ownership let the recovery task
-    /// restore the policy if nobody takes over.
+    /// Steps aside without opening the machine: default-deny, rules and recovery task stay for the next owner;
+    /// if nobody takes over, the stale heartbeat lets the recovery task restore the policy.
     /// </summary>
     public void HandOver()
     {
@@ -178,16 +165,12 @@ public sealed class FirewallService : IDisposable
         }
     }
 
-    /// <summary>
-    /// Turns the engine off. Returns false when the firewall policy could not be
-    /// restored, which leaves the host without outbound connectivity.
-    /// </summary>
+    /// <summary>False when the policy could not be restored, which leaves the PC without outbound connectivity.</summary>
     public bool Disable()
     {
         lock (_stateLock)
         {
-            // Only the owner of the engine may restore the firewall policy. Another host
-            // (the Windows service) is in charge of it in that case.
+            // Only the engine owner may restore the policy; otherwise the service is in charge.
             if (!_ownsEngine) return true;
             _ownsEngine = false;
 
@@ -200,14 +183,12 @@ public sealed class FirewallService : IDisposable
 
             if (restored)
             {
-                // The machine is back to a usable state, the watchdog is not needed anymore.
+                // Usable again: the watchdog is no longer needed.
                 StopHeartbeat();
             }
             else
             {
-                // The policy could not be restored. The watchdog stays armed so it can
-                // restore it a few minutes later, and the heartbeat stops so the task
-                // does not consider the engine alive.
+                // Not restored: the watchdog stays armed to retry within minutes, and the heartbeat stops so the engine reads as dead.
                 StopHeartbeatTimer();
                 Debug.WriteLine("FirewallService: the firewall policy was not restored, the recovery task stays armed.");
             }
@@ -218,10 +199,7 @@ public sealed class FirewallService : IDisposable
     }
     public bool IsMasterOn => IsEnabled;
 
-    /// <summary>
-    /// Reconciles the current in-memory rule store against Windows Firewall, removing any
-    /// filters for deleted apps and applying updated Allow/Block verdicts in place.
-    /// </summary>
+    /// <summary>Removes the Windows rules of deleted apps and applies changed verdicts in place.</summary>
     public void SyncStoreToWfp()
     {
         var current = Store.All.ToList();
@@ -274,16 +252,10 @@ public sealed class FirewallService : IDisposable
         }
     }
 
-    /// <summary>
-    /// Reapplies the stored rules to Windows Firewall. Used by the Windows
-    /// service to pick up the decisions taken in the desktop application.
-    /// </summary>
+    /// <summary>Lets the service pick up decisions taken in the desktop app.</summary>
     public void ReapplyAllowRules() => SyncStoreToWfp();
 
-    /// <summary>
-    /// Keeps the recovery watchdog informed that an engine is alive, and keeps the
-    /// scheduled task armed so a crash cannot leave the host without connectivity.
-    /// </summary>
+    /// <summary>Tells the recovery watchdog an engine is alive and keeps its task armed.</summary>
     private void StartHeartbeat()
     {
         StopHeartbeat();
@@ -314,11 +286,7 @@ public sealed class FirewallService : IDisposable
         catch { }
     }
 
-    /// <summary>
-    /// Self-check on the heartbeat: the policy on every beat (cheap), the retry of a failed default-deny and
-    /// the foreign rules on the first beat after the enable, every 10th beat (5 minutes; reading all rules
-    /// over COM is expensive) and after a sleep (a long gap).
-    /// </summary>
+    /// <summary>Policy on every beat (cheap); default-deny retry and foreign rules (expensive COM read) on the first beat, every 10th (5 minutes) and after a sleep.</summary>
     private void SelfCheckTick()
     {
         var now = DateTime.UtcNow;
@@ -392,9 +360,7 @@ public sealed class FirewallService : IDisposable
             if (mode == FirewallMode.Disabled) { Disable(); return; }
             if (!IsEnabled)
             {
-                // Turning the engine on through the mode selector takes the same
-                // ownership and provisioning path as the master switch, so the saved
-                // allow rules are in place before the default-deny starts.
+                // Same ownership and provisioning path as the master switch, so the allow rules are in before the default-deny.
                 Enable(mode);
                 return;
             }
@@ -429,10 +395,7 @@ public sealed class FirewallService : IDisposable
         OnAllowedActivity?.Invoke(ev);
     }
 
-    /// <summary>
-    /// What made the engine let a connection through or stop it without asking, for the log.
-    /// A block nothing else explains came from the mode: the default-deny holds undecided apps.
-    /// </summary>
+    /// <summary>For the log: a block nothing else explains came from the mode, as the default-deny holds undecided apps.</summary>
     internal LogDecision DecisionFor(ConnectionEvent ev, Verdict verdict)
     {
         if (verdict == Verdict.Block && Mode == FirewallMode.Killswitch) return LogDecision.Killswitch;
@@ -596,11 +559,7 @@ public sealed class FirewallService : IDisposable
     // so the details stay right and a later swap of the program is still caught.
     private AppRule Rewrite(string appPath) => Store.TryGet(appPath, out var old) ? old : new AppRule { AppPath = appPath };
 
-    /// <summary>
-    /// Allows only the direction of the request. The other direction keeps the value of a
-    /// saved rule and is blocked otherwise; <paramref name="alsoInbound"/> opens inbound
-    /// for an outbound request. A one-time allow lasts until the process ends.
-    /// </summary>
+    /// <summary>Allows only the requested direction; the other keeps a saved rule's value or is blocked, unless <paramref name="alsoInbound"/>. A one-time allow lasts until the process ends.</summary>
     public void AllowRequest(ConnectionEvent ev, bool alsoInbound, bool permanent)
     {
         var pid = PidIfSameProgram(ev.AppPath, ev.ProcessId);
@@ -733,11 +692,7 @@ public sealed class FirewallService : IDisposable
         }
     }
 
-    /// <summary>
-    /// Allows the app in the given direction until <paramref name="expiresUtc"/>. Afterwards a
-    /// saved rule gets its previous verdicts back; without one the rule is removed, so the
-    /// app asks again at its next connection.
-    /// </summary>
+    /// <summary>Afterwards a saved rule gets its previous verdicts back; without one the rule goes, so the app asks again.</summary>
     public void AllowUntil(string appPath, Direction direction, DateTime expiresUtc)
     {
         Store.TryGet(appPath, out var before);
@@ -754,7 +709,6 @@ public sealed class FirewallService : IDisposable
         Store.Upsert(temporary with { PreviousInboundVerdict = previousIn, PreviousOutboundVerdict = previousOut });
     }
 
-    /// <summary>Ends the time-limited rules that have run out.</summary>
     public void RemoveExpiredRules()
     {
         var now = DateTime.UtcNow;
@@ -771,10 +725,7 @@ public sealed class FirewallService : IDisposable
         }
     }
 
-    /// <summary>
-    /// "Block" on a prompt blocks that direction. A direction the user allowed before stays allowed;
-    /// without one the whole program is blocked as before.
-    /// </summary>
+    /// <summary>Blocks the requested direction; one the user allowed before stays allowed, without one the whole program is blocked.</summary>
     /// <param name="timedOut">The prompt ran out and blocked on its own.</param>
     public void BlockRequest(ConnectionEvent ev, bool timedOut = false)
     {
@@ -870,10 +821,7 @@ public sealed class FirewallService : IDisposable
         SyncStoreToWfp();
     }
 
-    /// <summary>
-    /// An allow for svchost never becomes a Windows rule (it would open every service it hosts); one kept from an
-    /// older version or a backup would only show as "allowed" in the list while everything stays blocked.
-    /// </summary>
+    /// <summary>An svchost allow never becomes a Windows rule (it would open every hosted service); one from an older version or backup would only look allowed.</summary>
     private void DropIneffectiveAllows()
     {
         var all = Store.All.ToList();
@@ -906,10 +854,7 @@ public sealed class FirewallService : IDisposable
         SyncStoreToWfp();
     }
 
-    /// <summary>
-    /// The PID while it still runs <paramref name="appPath"/>, else 0. A decision can come minutes after
-    /// the event, and a PID Windows reused would hand the allow and its package to another app.
-    /// </summary>
+    /// <summary>The PID while it still runs <paramref name="appPath"/>, else 0: a decision can come minutes later, and a reused PID would hand the allow to another app.</summary>
     internal static int PidIfSameProgram(string appPath, int pid)
         => pid > 0 && ProcessIdentity.GetImagePath(pid) is { } image && SafeKey(image) == SafeKey(appPath) ? pid : 0;
 

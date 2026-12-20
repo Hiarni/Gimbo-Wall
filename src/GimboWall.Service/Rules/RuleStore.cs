@@ -69,8 +69,7 @@ public sealed class RuleStore
         lock (_lock)
         {
             var key = AppRule.Normalize(rule.AppPath);
-            // A fresh allow trusts the file the user was just shown: a hash or signer kept from an earlier allow would
-            // revoke it at once when the program updated while it was blocked.
+            // A fresh allow trusts the file just shown: an old hash or signer would revoke it at once if the program updated while blocked.
             if (Allows(rule) && (!_rules.TryGetValue(key, out var old) || !Allows(old)))
                 rule = rule with { LastKnownHash = null, LastKnownSigner = null };
             _rules[key] = rule;
@@ -80,11 +79,7 @@ public sealed class RuleStore
 
     private static bool Allows(AppRule r) => r.EffectiveOutboundVerdict == Verdict.Allow || r.EffectiveInboundVerdict == Verdict.Allow;
 
-    /// <summary>
-    /// Copies only the file metadata (version, size, write time, icon hash, signer) of
-    /// <paramref name="metadata"/> onto the stored rule. The verdicts stay as they are
-    /// now, and a rule removed in the meantime is not brought back.
-    /// </summary>
+    /// <summary>Copies only file metadata (version, size, time, icon hash, signer); verdicts stay and a rule removed meanwhile is not brought back.</summary>
     public void UpdateMetadata(AppRule metadata)
     {
         lock (_lock)
@@ -140,17 +135,13 @@ public sealed class RuleStore
         }
         catch (Exception ex)
         {
-            // The store starts empty and the next save replaces the file, so the
-            // unreadable rules are kept aside first.
+            // The next save replaces the file, so the unreadable rules are kept aside first.
             Debug.WriteLine($"RuleStore: could not load rules: {ex.Message}");
             AtomicFile.PreserveUnreadable(_path);
         }
     }
 
-    /// <summary>
-    /// Reloads the store when the file changed on disk. The Windows service uses it to
-    /// pick up the rules the desktop application stores while both are running.
-    /// </summary>
+    /// <summary>Lets the service pick up the rules the desktop app stores while both run.</summary>
     public bool ReloadIfChanged()
     {
         try
@@ -184,8 +175,7 @@ public sealed class RuleStore
     {
         try
         {
-            // The snapshot is taken inside the write lock, so the file written last always
-            // holds the newest state and an older snapshot can never overwrite it.
+            // Snapshot inside the write lock, so an older snapshot can never overwrite a newer file.
             lock (_saveLock)
             {
                 List<AppRule> snap;

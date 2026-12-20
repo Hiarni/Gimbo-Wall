@@ -35,7 +35,6 @@ public static class ModalAttentionHelper
 
         try
         {
-            // 1. Subtle scale pulse (1.0 -> 1.014 -> 1.0)
             var scaleAnim = new DoubleAnimationUsingKeyFrames
             {
                 Duration = TimeSpan.FromMilliseconds(300),
@@ -47,7 +46,6 @@ public static class ModalAttentionHelper
             windowScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleAnim);
             windowScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleAnim);
 
-            // 2. Soft Accent Glow Flash
             var accentBrush = window.TryFindResource("AccentBrush") as SolidColorBrush;
             if (accentBrush != null)
             {
@@ -63,7 +61,6 @@ public static class ModalAttentionHelper
             glowAnim.KeyFrames.Add(new SplineDoubleKeyFrame(0.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(380)), new KeySpline(0.4, 0.0, 0.2, 1.0)));
             windowGlow.BeginAnimation(DropShadowEffect.OpacityProperty, glowAnim);
 
-            // 3. Border accent flash
             if (accentBrush != null)
             {
                 var originalBrush = window.TryFindResource("BorderBrush") as SolidColorBrush ?? new SolidColorBrush(WpfColor.FromArgb(40, 255, 255, 255));

@@ -467,8 +467,6 @@ public partial class ConnectionsLogView : UserControl
         }
     }
 
-    // ---- Details of the clicked row ----
-
     private void LogGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => SyncDetails();
 
     internal void SyncDetails()
@@ -602,8 +600,6 @@ public partial class ConnectionsLogView : UserControl
         // After the main window has applied the change.
         Dispatcher.BeginInvoke(() => { if (_detail != null) ShowDetails(_detail); }, System.Windows.Threading.DispatcherPriority.Background);
     }
-
-    // ---- Row menu ----
 
     private void LogRow_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {

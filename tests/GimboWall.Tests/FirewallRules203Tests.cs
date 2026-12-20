@@ -5,9 +5,8 @@ using static GimboWall.Tests.FirewallStateTests;
 namespace GimboWall.Tests;
 
 /// <summary>
-/// Fixes of 2.0.3 in the firewall rules: shared hosts never allowed, Git companions only from
-/// Program Files, profile restore under Group Policy, derived Store SIDs and the risky baseline rules.
-/// No firewall rule is touched here.
+/// Shared hosts never allowed, Git companions only from Program Files, profile restore under Group Policy,
+/// derived Store SIDs and the risky baseline rules. No firewall rule is touched here.
 /// </summary>
 public class FirewallRules203Tests
 {

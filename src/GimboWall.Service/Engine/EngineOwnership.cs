@@ -9,24 +9,13 @@ using GimboWall.Service.Wfp;
 
 namespace GimboWall.Service.Engine;
 
-/// <summary>
-/// Single owner guard for the firewall engine.
-///
-/// GimboWall can run the engine from the desktop application or from the Windows
-/// service. Both would otherwise create, remove and rewrite the same Windows Firewall
-/// rules, fighting over the machine-wide profile policy. Only the owner of the engine
-/// is allowed to touch the firewall.
-/// </summary>
+/// <summary>The desktop app and the service can both run the engine; only the owner may touch the firewall, or they fight over the same rules and policy.</summary>
 public static class EngineOwnership
 {
-    /// <summary>
-    /// A semaphore, not a mutex: ownership is taken and given back on arbitrary pool threads,
-    /// and a mutex is tied to its thread (abandoned when that thread ends). The recovery
-    /// script checks the same name to tell whether an engine is alive.
-    /// </summary>
+    /// <summary>A semaphore, not a mutex: ownership moves across pool threads and a mutex is abandoned with its thread. The recovery script checks this name.</summary>
     internal const string DefaultName = @"Global\GimboWall_Engine_Ownership";
 
-    /// <summary>Overrides the name. Only used by the tests.</summary>
+    /// <summary>Only for the tests.</summary>
     internal static string Name { get; set; } = DefaultName;
 
     /// <summary>Mutex the desktop application holds while it is running.</summary>
@@ -37,22 +26,14 @@ public static class EngineOwnership
     private static readonly SecurityIdentifier Administrators = new(WellKnownSidType.BuiltinAdministratorsSid, null);
     private static readonly SecurityIdentifier LocalSystem = new(WellKnownSidType.LocalSystemSid, null);
 
-    /// <summary>
-    /// The owner an unelevated test run gives its objects. Elevated, the semaphore is given to Administrators explicitly:
-    /// under the policy "default owner = object creator" this would be the user, whom the recovery script does not trust.
-    /// </summary>
+    /// <summary>For unelevated test runs; elevated, Administrators own it explicitly, as "default owner = creator" would make it the user, whom the recovery script distrusts.</summary>
     private static readonly SecurityIdentifier? Self = WindowsIdentity.GetCurrent().Owner;
 
-    /// <summary>
-    /// Any user can create a Global\ semaphore; only one owned by Administrators or SYSTEM comes from a real host.
-    /// </summary>
+    /// <summary>Any user can create a Global\ semaphore; only one owned by Administrators or SYSTEM comes from a real host.</summary>
     internal static bool IsTrustedOwner(IdentityReference? owner) =>
         owner is SecurityIdentifier sid && (sid == Administrators || sid == LocalSystem || (!Environment.IsPrivilegedProcess && sid == Self));
 
-    /// <summary>
-    /// Tries to become the owner of the engine. Returns false when another host
-    /// (the Windows service, for instance) already owns it.
-    /// </summary>
+    /// <summary>False when another host (e.g. the service) already owns the engine.</summary>
     public static bool TryAcquire(TimeSpan? timeout = null)
     {
         lock (typeof(EngineOwnership))
@@ -97,10 +78,7 @@ public static class EngineOwnership
         }
     }
 
-    /// <summary>
-    /// Another program holds the name. Going ahead is safe: both real hosts run elevated and the service
-    /// still steps aside while the app runs (IsUiRunning), so only the guard against a start-up race is lost.
-    /// </summary>
+    /// <summary>Safe to go ahead: both real hosts run elevated and the service still steps aside for the app (IsUiRunning); only the start-up race guard is lost.</summary>
     private static bool TakeOverSquattedName()
     {
         // A test name is no event of the real app and must not end up in its log.
@@ -133,10 +111,7 @@ public static class EngineOwnership
 
     public static bool IsOwned => _owner != null;
 
-    /// <summary>
-    /// Reports whether the desktop application is running. The service uses it to
-    /// step aside and let the interactive session own the engine.
-    /// </summary>
+    /// <summary>The service steps aside while the desktop app runs.</summary>
     public static bool IsUiRunning()
     {
         // Only opened, never created or waited on: owning it for a moment would make a starting UI see itself as a second instance and quit.
@@ -164,8 +139,7 @@ public static class EngineOwnership
         var processes = Process.GetProcessesByName("GimboWall");
         try
         {
-            // A GimboWall.exe copied anywhere else is not the app: only the one next to this program counts.
-            // The real exe started without admin rights (RunAsInvoker) cannot run the engine and must not make the service step aside.
+            // Only an elevated GimboWall.exe next to this program counts: a copy elsewhere is not the app, one without admin rights cannot run the engine.
             return processes.Any(p => IsExeIn(AppContext.BaseDirectory, ProcessIdentity.GetImagePath(p.Id), "GimboWall.exe") && ProcessElevation.IsElevated(p.Id));
         }
         finally
@@ -174,10 +148,7 @@ public static class EngineOwnership
         }
     }
 
-    /// <summary>
-    /// Our own two programs, which ship in one folder. Another path that merely contains
-    /// "GimboWall" is an ordinary app and gets asked about like any other.
-    /// </summary>
+    /// <summary>Our two programs, shipped in one folder; another path merely containing "GimboWall" is asked about like any app.</summary>
     public static bool IsOwnExe(string? path) =>
         IsExeIn(AppContext.BaseDirectory, path, "GimboWall.exe", "GimboWall.Service.exe");
 

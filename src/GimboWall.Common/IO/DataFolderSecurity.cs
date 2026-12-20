@@ -7,11 +7,8 @@ using System.Security.Principal;
 namespace GimboWall.Common.IO;
 
 /// <summary>
-/// Locks down %ProgramData%\GimboWall. The folder inherits the ProgramData defaults, where
-/// every user may create files and whoever creates the folder first owns it. It holds the
-/// recovery script that runs as SYSTEM and all rules and settings, so only SYSTEM and
-/// administrators may open it: with read access a program could open a file exclusively and
-/// lock Gimbo Wall out of its own rules and settings.
+/// SYSTEM and administrators only: in ProgramData any user may create the folder first and own it, and it holds the SYSTEM
+/// recovery script. Even read access would let a program open a file exclusively and lock Gimbo Wall out of its rules.
 /// </summary>
 public static class DataFolderSecurity
 {
@@ -21,21 +18,13 @@ public static class DataFolderSecurity
     private static readonly SecurityIdentifier Administrators = new(WellKnownSidType.BuiltinAdministratorsSid, null);
     private static readonly SecurityIdentifier LocalSystem = new(WellKnownSidType.LocalSystemSid, null);
 
-    /// <summary>
-    /// Changes nothing without administrator rights. Never throws. False when the folder is a link
-    /// (junction): everything written there, the recovery script run as SYSTEM included, would land in its target.
-    /// Also false when another account created it and still holds it open.
-    /// </summary>
+    /// <summary>Never throws, changes nothing without admin rights. False for a link (the SYSTEM recovery script would land in its target) or a folder another account created and still holds open.</summary>
     public static bool Harden() => Harden(DataDirectory);
 
     /// <summary>True once this process has fully locked the folder down; only then may SYSTEM run scripts from it.</summary>
     public static bool IsHardened { get; private set; }
 
-    /// <summary>
-    /// %ProgramData%\GimboWall-Copies, where only administrators write and every user reads, or null when it cannot be
-    /// secured. Copies for programs with the user's rights (editor, Explorer) go here: in a user folder a link could bend
-    /// the name onto any file, and this elevated app would overwrite or delete that file.
-    /// </summary>
+    /// <summary>Admin-written, user-readable folder for copies opened with user rights (editor, Explorer), or null: in a user folder a link could bend the name onto any file this elevated app then overwrites.</summary>
     public static string? CopiesDirectory()
     {
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GimboWall-Copies");
@@ -52,8 +41,7 @@ public static class DataFolderSecurity
                 if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) return !usersMayRead && !File.Exists(root) && !IsReparsePoint(new DirectoryInfo(root));
             }
 
-            // A folder planted by another account may deny administrators every right but
-            // the one to take ownership, which needs this privilege.
+            // A planted folder may deny administrators every right but take-ownership, which needs this privilege.
             EnablePrivilege("SeTakeOwnershipPrivilege");
 
             var dacl = new DirectorySecurity();
@@ -67,8 +55,7 @@ public static class DataFolderSecurity
             var info = new DirectoryInfo(root);
             // A planted junction would redirect the changes below to its target.
             if (IsReparsePoint(info)) info.Delete();
-            // A folder another account created first may still be open with write-permission handles that
-            // survive any ACL change; it is moved aside (kept, never deleted) and replaced by a fresh one.
+            // Another account's folder may hold write handles that survive any ACL change: move it aside (never delete) and start fresh.
             if (info.Exists && !HasTrustedOwner(info))
             {
                 // Held open, it is not used at all: reset in place it would look trusted to the next start while the planter's handle can still write.
@@ -95,8 +82,7 @@ public static class DataFolderSecurity
             owner.SetOwner(Administrators);
             info.SetAccessControl(owner);
 
-            // Writing the DACL also pushes it down to existing entries; a planted entry
-            // that denies administrators makes that fail until it has been reset too.
+            // Setting the DACL also pushes it down; a planted entry denying administrators makes that fail until reset too.
             bool daclSet;
             try
             {
@@ -117,7 +103,7 @@ public static class DataFolderSecurity
         catch (Exception ex)
         {
             Debug.WriteLine($"DataFolderSecurity: could not secure '{root}': {ex.Message}");
-            // As before, a real folder whose permissions could not be fixed is still used; a link is not. The copies folder is not.
+            // A real folder whose permissions could not be fixed is still used; a link or the copies folder is not.
             try { return !usersMayRead && Directory.Exists(root) && !IsReparsePoint(new DirectoryInfo(root)); } catch { return false; }
         }
     }
@@ -159,10 +145,7 @@ public static class DataFolderSecurity
         return info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint);
     }
 
-    /// <summary>
-    /// Gives every existing entry to the administrators and drops its explicit entries,
-    /// so only the folder's inherited permissions apply.
-    /// </summary>
+    /// <summary>Gives every entry to the administrators and drops explicit entries, so only inherited permissions apply.</summary>
     private static void ResetChildren(DirectoryInfo dir)
     {
         foreach (var entry in dir.EnumerateFileSystemInfos())

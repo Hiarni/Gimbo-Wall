@@ -363,10 +363,7 @@ public partial class SettingsView : UserControl
             box.Text = GlobalHotkeyService.FormatDisplay(hotkey);
     }
 
-    /// <summary>
-    /// Sends the captured combination to the main window, which registers it and persists it.
-    /// A rejected combination keeps the previous one and shows the error next to the field.
-    /// </summary>
+    /// <summary>Sends the captured combination to the main window, which registers and persists it; a rejected one keeps the previous and shows the error.</summary>
     private bool TryApplyHotkey(TextBox box, string hotkey)
     {
         var id = HotkeyIdFor(box);
@@ -852,7 +849,7 @@ public partial class SettingsView : UserControl
     {
         ChangelogPanel.Children.Clear();
         var entries = ChangelogNotes.Load(Strings.Current);
-        const int shownEarlier = 5; // a long list: older versions only on request, as in Gimbo Air
+        const int shownEarlier = 5; // a long list: older versions only on request
         var earlier = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(20, 0, 0, 0) };
         var older = new StackPanel { Visibility = Visibility.Collapsed };
 

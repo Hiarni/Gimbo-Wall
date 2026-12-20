@@ -27,32 +27,19 @@ public static class RealFirewall
     /// <summary>Marker that separates the stable path hash from the executable name in rule names.</summary>
     private const char RuleTagSeparator = '~';
 
-    /// <summary>
-    /// Prefix of the rules that keep the core services working (DNS, DHCP and NTP of
-    /// the Windows services, and loopback).
-    /// </summary>
+    /// <summary>Rules that keep the core services working (DNS, DHCP, NTP, loopback).</summary>
     private const string CoreRulePrefix = RulePrefix + "Allow-Core-";
 
     /// <summary>
-    /// Inbound action and on/off state per profile captured before GimboWall switched the
-    /// machine to default-deny, so the original configuration can be restored. Also kept in
-    /// original-profiles.json, so the next owner after a handover restores it too. The outbound
-    /// action is not captured on purpose: "block everything" is the state GimboWall applies
-    /// itself, so it can never be treated as the user's own configuration.
+    /// The user's inbound action and on/off state per profile before the default-deny, also in original-profiles.json for the next owner.
+    /// Outbound is not captured on purpose: "block everything" is our own state, never the user's.
     /// </summary>
     private static readonly Dictionary<int, (int Inbound, bool Enabled, bool Quiet)> _originalInboundActions = new();
 
-    /// <summary>
-    /// Serializes the per-application rule changes. Each one removes and re-adds
-    /// rules, and two of them interleaved from different threads could leave an
-    /// allow and a block rule for the same program behind.
-    /// </summary>
+    /// <summary>Each rule change removes and re-adds rules: two interleaved could leave both an allow and a block for one program.</summary>
     private static readonly object _ruleLock = new();
 
-    /// <summary>
-    /// Set while an engine in this process owns the firewall. Checked under <see cref="_ruleLock"/>,
-    /// so a rule change still in flight cannot re-add a rule after Disable removed them all.
-    /// </summary>
+    /// <summary>Checked under <see cref="_ruleLock"/>, so a rule change in flight cannot re-add a rule after Disable removed them all.</summary>
     private static bool _active;
 
     /// <summary>Stops all later per-application rule writes of this process.</summary>
@@ -70,11 +57,7 @@ public static class RealFirewall
         return new System.Security.Principal.WindowsPrincipal(identity).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
     }
 
-    /// <summary>
-    /// Stable per-path tag. Rule names must be unique per executable, otherwise two
-    /// different programs with the same file name (chrome.exe, setup.exe, host.exe...)
-    /// overwrite each other's Windows Firewall rule.
-    /// </summary>
+    /// <summary>Rule names must be unique per executable, or programs sharing a file name (setup.exe, host.exe) overwrite each other's rule.</summary>
     internal static string RuleTag(string appPath)
     {
         try
@@ -108,15 +91,7 @@ public static class RealFirewall
         return inbound ? name + "-in" : name;
     }
 
-    /// <summary>
-    /// Switches the machine-wide firewall policy to default-deny in the order that
-    /// keeps the host connected: first the core rules and the application allow rules
-    /// are provisioned while outbound traffic is still allowed, and only then the
-    /// policy is switched. Applying the block first would cut the connectivity of
-    /// every program whose allow rule has not been re-created yet, which reads as a
-    /// temporary loss of the internet connection on every start of the protection.
-    /// </summary>
-    /// <param name="provisionRules">Re-creates the application allow rules that must be in place before the default-deny starts.</param>
+    /// <summary>Core and app allow rules go in while outbound is still open, then the policy switches; blocking first would cut every program whose rule is not back yet.</summary>
     public static bool TryEnableBlockAll(Action? provisionRules = null)
     {
         lock (_ruleLock) _active = true;
@@ -124,8 +99,7 @@ public static class RealFirewall
         finally { SetKnownRuleNames(null); }
     }
 
-    // The rule names in the firewall while the enable provisions its rules. Each remove costs about 20 ms, also for a
-    // missing rule, and after a stop none of the app rules exist: skipping those removes makes the enable ~3x faster.
+    // Rule names present during the enable: each remove costs ~20 ms even for a missing rule, so skipping absent ones makes the enable ~3x faster.
     // shortcut: a rule another process adds during the enable is not in the snapshot; only the engine owner writes them.
     private static HashSet<string>? _knownRuleNames;
 
@@ -160,12 +134,7 @@ public static class RealFirewall
         catch (Exception ex) { Debug.WriteLine(ex); }
     }
 
-    /// <summary>
-    /// Enable sequence with injectable steps so the ordering is covered by tests.
-    /// The preparation and the rule provisioning run while outbound traffic is still
-    /// allowed, and a failed preparation never switches the policy, so the machine
-    /// cannot end up in the default-deny state without its allow rules.
-    /// </summary>
+    /// <summary>Injectable steps so the order is tested; a failed preparation never switches the policy, so default-deny never comes without its allow rules.</summary>
     internal static bool EnableDefaultDeny(Func<bool> prepareRules, Action provisionRules, Func<bool> applyDefaultDeny)
     {
         if (!prepareRules()) return false;
@@ -173,12 +142,7 @@ public static class RealFirewall
         return applyDefaultDeny();
     }
 
-    /// <summary>
-    /// Prepares the switch to default-deny: captures the policy the user had, removes
-    /// the legacy rule names and provisions GimboWall itself and the core services
-    /// (DNS, DHCP, NTP, loopback and Defender). The firewall
-    /// policy is not touched here, so nothing is cut yet.
-    /// </summary>
+    /// <summary>Captures the user's policy, drops legacy rule names and adds our own and the core rules (DNS, DHCP, NTP, loopback, Defender); the policy is untouched.</summary>
     internal static bool PrepareDefaultDenyRules()
     {
         if (!IsAdmin) return false;
@@ -189,8 +153,7 @@ public static class RealFirewall
             CaptureOriginalActions(policy);
         }
 
-        // Legacy per-application rules are dropped first so they cannot keep blocking
-        // programs after the naming scheme changed.
+        // Legacy per-application rules go first so they cannot keep blocking programs under the old naming.
         RemoveLegacyRules();
         EnsureSelfAllowed();
         EnsureCoreServicesAllowed();
@@ -198,10 +161,7 @@ public static class RealFirewall
         return true;
     }
 
-    /// <summary>
-    /// Switches every profile on and to "block inbound, block outbound". Returns false when
-    /// that does not really filter, e.g. Group Policy keeps the firewall off.
-    /// </summary>
+    /// <summary>Every profile on and blocking both ways; false when that does not really filter (e.g. Group Policy keeps the firewall off).</summary>
     internal static bool ApplyDefaultDenyPolicy()
     {
         if (!IsAdmin) return false;
@@ -213,8 +173,7 @@ public static class RealFirewall
         }
 
         var ok = RunNetsh("advfirewall set allprofiles firewallpolicy blockinbound,blockoutbound");
-        // The firewall API writes above swallow their errors, so a failed netsh only
-        // counts as success when the policy reads back as blocking on every profile.
+        // The API writes above swallow errors, so a failed netsh only counts when every profile reads back as blocking.
         if (!ok && !IsOutboundBlocked(policy))
         {
             Debug.WriteLine("RealFirewall: unable to switch the firewall policy to default-deny.");
@@ -231,10 +190,7 @@ public static class RealFirewall
     /// <summary>NET_FW_MODIFY_STATE_GP_OVERRIDE: local rules and settings have no effect in the current profile.</summary>
     private const int ModifyStateGpOverride = 1;
 
-    /// <summary>
-    /// The firewall is on in every profile and the local settings count. An unreadable policy
-    /// counts as effective, like in <see cref="RestoreIfTampered(bool, out bool)"/>.
-    /// </summary>
+    /// <summary>On in every profile with local settings counting; unreadable counts as effective, like in <see cref="RestoreIfTampered(bool, out bool)"/>.</summary>
     internal static bool IsFilterEffective(dynamic policy)
     {
         try
@@ -308,14 +264,7 @@ public static class RealFirewall
         }
     }
 
-    /// <summary>
-    /// Actions to restore for a firewall profile.
-    ///
-    /// The outbound action is always "allow". The captured value cannot be trusted:
-    /// when GimboWall did not shut down cleanly the machine was still in the
-    /// default-deny state it had applied itself, and restoring that would leave the
-    /// host without connectivity as soon as the application rules are removed.
-    /// </summary>
+    /// <summary>Outbound is always "allow": after an unclean shutdown the captured value is our own default-deny, which would cut the PC off once the app rules go.</summary>
     internal static (int Outbound, int Inbound) ResolveRestoredActions(int? capturedOutbound, int? capturedInbound)
         => (ActionAllow, capturedInbound ?? ActionBlock);
 
@@ -332,11 +281,7 @@ public static class RealFirewall
         }
     }
 
-    /// <summary>
-    /// Restores the firewall policy captured on enable and verifies the result.
-    /// Returns false when the machine could not be restored, which leaves the host
-    /// without outbound connectivity and must be surfaced to the user.
-    /// </summary>
+    /// <summary>False when the policy could not be restored, which leaves the PC offline and must be shown to the user.</summary>
     public static bool Disable()
     {
         Deactivate();
@@ -377,8 +322,7 @@ public static class RealFirewall
         }
         finally
         {
-            // The capture is dropped only when the restore is over, so a retry
-            // inside the restore can still use the original configuration.
+            // Dropped only after the restore, so a retry inside it can still use the original configuration.
             lock (_originalInboundActions) { _originalInboundActions.Clear(); }
         }
 
@@ -389,28 +333,16 @@ public static class RealFirewall
         }
         else
         {
-            // The policy could not be restored, so the allow rules are kept: without
-            // them the machine would be left with no outbound connectivity at all.
+            // Not restored: the allow rules stay, or the PC would have no outbound connectivity at all.
             Debug.WriteLine("RealFirewall: policy not restored, keeping the application rules.");
         }
         return restored;
     }
 
     /// <summary>
-    /// Restores the machine-wide firewall policy.
-    ///
-    /// The order of the steps matters:
-    ///
-    /// 1. The netsh reset goes first because it is the only step that resets every
-    ///    profile at once. A profile whose firewall API write fails afterwards can
-    ///    never stay in the default-deny state it had while the protection was on.
-    /// 2. The firewall API writes go on top of it. They restore the inbound action
-    ///    the user had configured and act as the outbound fallback when netsh is
-    ///    not available.
-    /// 3. The effective policy is read back instead of trusting the commands. When
-    ///    a profile still blocks outbound traffic the reset is applied once more.
-    ///
-    /// The delegates are injected so the order can be covered by tests.
+    /// Order matters: 1. the netsh reset first, the only step resetting every profile at once, so a failed API write cannot leave one in default-deny.
+    /// 2. API writes on top restore the user's inbound action and are the outbound fallback without netsh.
+    /// 3. The policy is read back, and reset once more while a profile still blocks outbound. Delegates injected for the tests.
     /// </summary>
     internal static bool RestoreProfilePolicy(
         Func<bool> resetAllProfiles,
@@ -422,27 +354,14 @@ public static class RealFirewall
 
         if (isOutboundAllowed()) return true;
 
-        // A profile whose firewall API write failed may still be in the
-        // default-deny state, so the reset and the captured actions are applied
-        // once more before giving up.
+        // A profile whose API write failed may still be in default-deny: reset and apply once more before giving up.
         resetAllProfiles();
         applyCapturedActions();
 
         return isOutboundAllowed();
     }
 
-    /// <summary>
-    /// Applies the actions the machine had before GimboWall switched it to
-    /// default-deny.
-    ///
-    /// The outbound action is always "allow". The captured value cannot be trusted:
-    /// when GimboWall did not shut down cleanly the machine was still in the
-    /// default-deny state it had applied itself, and restoring that would leave the
-    /// host without connectivity as soon as the application rules are removed.
-    ///
-    /// The inbound action and the on/off state are the ones the user had configured, so
-    /// the machine goes back to the configuration it had before GimboWall touched it.
-    /// </summary>
+    /// <summary>Outbound always "allow" (see <see cref="ResolveRestoredActions"/>); inbound action and on/off state go back to what the user had.</summary>
     private static void ApplyRestoredActions(dynamic? policy, bool useSaved)
     {
         if (policy == null) return;
@@ -473,11 +392,7 @@ public static class RealFirewall
         }
     }
 
-    /// <summary>
-    /// Verifies that the outbound action is really "allow". The check reads the policy
-    /// through the firewall API instead of parsing the netsh output, which is localized
-    /// on non-English Windows installations.
-    /// </summary>
+    /// <summary>Read through the firewall API, not netsh, whose output is localized.</summary>
     private static bool IsOutboundAllowed(dynamic? policy)
     {
         if (policy != null)
@@ -517,11 +432,7 @@ public static class RealFirewall
         catch { return false; }
     }
 
-    /// <summary>
-    /// Self-check: puts the default-deny (and the killswitch) back when something outside
-    /// Gimbo Wall changed it. Returns true when it had to; <paramref name="blocking"/> is false
-    /// when the restore did not take (Group Policy keeps the firewall off).
-    /// </summary>
+    /// <summary>Puts default-deny (and killswitch) back when something else changed it; true when it had to, <paramref name="blocking"/> false when that did not take (Group Policy).</summary>
     internal static bool RestoreIfTampered(bool killswitch, out bool blocking)
     {
         blocking = true;
@@ -534,10 +445,7 @@ public static class RealFirewall
         return true;
     }
 
-    /// <summary>
-    /// True when the default-deny is already live and filtering, e.g. persisted by a shutdown handover while the
-    /// enable at boot could not reach the firewall; then puts the core rules in place and captures the user's state.
-    /// </summary>
+    /// <summary>True when default-deny is already live (e.g. kept by a shutdown handover while the boot enable failed); then adds the core rules and captures the user's state.</summary>
     internal static bool ClaimLiveDefaultDeny()
     {
         if (!IsAdmin || GetFwPolicy() is not { } policy) return false;
@@ -548,10 +456,7 @@ public static class RealFirewall
         return true;
     }
 
-    /// <summary>
-    /// A profile switched off or allowing outbound, or a killswitch rule gone. A policy that
-    /// cannot be read counts as unchanged, so a COM hiccup never raises a false alarm.
-    /// </summary>
+    /// <summary>A profile off or allowing outbound, or a killswitch rule gone; unreadable counts as unchanged, so a COM hiccup never raises a false alarm.</summary>
     internal static bool IsTampered(dynamic policy, bool killswitch)
     {
         try
@@ -662,9 +567,7 @@ public static class RealFirewall
         if (!IsAdmin) return;
         try
         {
-            // Bound to the Windows services, so other programs cannot use DNS or NTP to
-            // get data past the firewall. The names stay, so an update replaces the
-            // earlier rules that were open to every program.
+            // Bound to the services, so no program can tunnel data via DNS or NTP; the names stay so an update replaces the old open rules.
             AddFwServicePortRule("GimboWall-Allow-Core-DNS-UDP", "53", isUdp: true, "Dnscache");
             AddFwServicePortRule("GimboWall-Allow-Core-DNS-TCP", "53", isUdp: false, "Dnscache");
             AddFwServicePortRule("GimboWall-Allow-Core-DHCP-Out", "67", isUdp: true, "Dhcp");
@@ -672,20 +575,18 @@ public static class RealFirewall
             AddFwServicePortRule("GimboWall-Allow-Core-NTP-Out", "123", isUdp: true, "W32Time");
             ApplyWindowsServiceRules();
 
-            // Clean up legacy rule names if any exist
+            // Legacy rule names.
             RemoveRule("GimboWall-Allow-Core-Loopback-Out");
             RemoveRule("GimboWall-Allow-Core-Loopback-In");
             RemoveRule("GimboWall-Allow-Core-DHCP-Client-Out");
 
-            // IPv4 Loopback (127.0.0.0/8 covers all local IPC communication)
             AddFwIpRule("GimboWall-Allow-Core-Loopback4-Out", "127.0.0.0/8", outbound: true);
             AddFwIpRule("GimboWall-Allow-Core-Loopback4-In", "127.0.0.0/8", outbound: false);
 
-            // IPv6 Loopback (::1)
             AddFwIpRule("GimboWall-Allow-Core-Loopback6-Out", "::1", outbound: true);
             AddFwIpRule("GimboWall-Allow-Core-Loopback6-In", "::1", outbound: false);
 
-            // Ensure Windows security, Defender antimalware and SmartScreen are allowed
+            // Defender and SmartScreen.
             EnsureDefenderServicesAllowed();
         }
         catch { }
@@ -848,11 +749,7 @@ public static class RealFirewall
         catch (Exception ex) { Debug.WriteLine(ex); }
     }
 
-    /// <summary>
-    /// Hosts of many Windows services. A block rule on the bare path beats the narrow
-    /// service-bound core rules (DNS, DHCP, NTP) and inbound RDP, so they are never
-    /// blocked or held: without an allow rule the default-deny blocks them anyway.
-    /// </summary>
+    /// <summary>A block on the bare path would beat the service-bound core rules (DNS, DHCP, NTP) and inbound RDP: never blocked or held, default-deny covers them.</summary>
     public static bool IsSharedServiceHost(string? appPath)
     {
         if (string.IsNullOrEmpty(appPath)) return false;
@@ -905,8 +802,7 @@ public static class RealFirewall
         var block = PackageRuleName("Block", pfn);
         if (!ProcessIdentity.TryGetPackageSid(pfn, out var sid, out var userSid) || string.IsNullOrEmpty(sid))
         {
-            // AppContainer rules only apply to apps with an AppContainer SID (S-1-15-2-...).
-            // Centennial Win32 packages (like WhatsApp Desktop) run full-trust and are governed by Win32 application path rules.
+            // AppContainer rules need an AppContainer SID (S-1-15-2-...); full-trust Centennial packages (e.g. WhatsApp Desktop) go by path rules.
             return;
         }
 
@@ -933,12 +829,7 @@ public static class RealFirewall
         }
     }
 
-    /// <summary>
-    /// Pending block while the user is asked. Store apps keep leaking on
-    /// already-established sockets, so those still get their TCP torn down.
-    /// Win32 apps must not — aborting their sockets (including localhost)
-    /// crashes tools that are waiting on the permission popup.
-    /// </summary>
+    /// <summary>Pending block while the user is asked: Store apps leak on open sockets and get their TCP torn down; Win32 apps not, it crashes tools waiting on the prompt.</summary>
     public static void HoldApp(string appPath, int pid = 0)
     {
         if (!IsAdmin || IsSharedServiceHost(appPath)) return;
@@ -952,9 +843,7 @@ public static class RealFirewall
         }
     }
 
-    /// <summary>
-    /// Terminate helper processes (e.g. WebView2/Edge helpers) for blocked apps.
-    /// </summary>
+    /// <summary>Terminates helper processes (e.g. WebView2/Edge) of blocked apps.</summary>
     private static void StopLiveTraffic(string appPath, int pid, string? pfn)
     {
         if (string.IsNullOrEmpty(pfn)) return;
@@ -983,13 +872,8 @@ public static class RealFirewall
     }
 
     /// <summary>
-    /// Removes every Windows Firewall rule owned by GimboWall. Used when protection is
-    /// turned off and on uninstall, so blocked programs are never left behind.
-    ///
-    /// The core service rules are left in place: they restore the local traffic
-    /// (127.0.0.1) the applications rely on, and removing them breaks applications
-    /// that talk to localhost even though the machine is back to its normal
-    /// configuration. The recovery script keeps them for the same reason.
+    /// On turning protection off and on uninstall, so no blocked program is left behind. Core rules stay (the recovery script
+    /// keeps them too): removing them breaks apps that talk to localhost even with the normal configuration back.
     /// </summary>
     public static int RemoveOwnedRules()
     {
@@ -1029,14 +913,7 @@ public static class RealFirewall
         }
     }
 
-    /// <summary>
-    /// Tells whether a Windows Firewall rule created by GimboWall can be removed
-    /// when the protection is turned off.
-    ///
-    /// The core service rules are preserved. They were added to fix the network
-    /// interruption of the applications that talk to localhost, and Windows
-    /// Firewall needs an explicit allow rule for that traffic on Windows 11.
-    /// </summary>
+    /// <summary>Core rules stay: Windows 11 needs an explicit allow for localhost traffic, or apps talking to localhost lose it.</summary>
     internal static bool IsRemovableOwnedRule(string? name)
     {
         if (string.IsNullOrEmpty(name)) return false;
@@ -1057,11 +934,7 @@ public static class RealFirewall
         return int.TryParse(output?.Trim(), out var count) ? count : 0;
     }
 
-    /// <summary>
-    /// Removes the per-application rules created by previous versions, which used the bare
-    /// executable name and therefore collided between programs sharing the same file name,
-    /// or the short tag (see <see cref="IsShortTagRule"/>), and the WebView2 allow rules (see <see cref="IsWebView2AllowRule"/>).
-    /// </summary>
+    /// <summary>Rules of older versions: bare executable names (collided between programs), short tags (<see cref="IsShortTagRule"/>) and WebView2 allows (<see cref="IsWebView2AllowRule"/>).</summary>
     private static void RemoveLegacyRules()
     {
         try
@@ -1094,12 +967,7 @@ public static class RealFirewall
         catch (Exception ex) { Debug.WriteLine(ex); }
     }
 
-    /// <summary>
-    /// Allow rules of the shared WebView2 runtime. Earlier versions allowed it for every
-    /// program; now it is dropped on every start, the saved rules are re-applied right
-    /// after, and the self-healing in ConnectionMonitor allows it again as soon as an
-    /// allowed host app uses it.
-    /// </summary>
+    /// <summary>Older versions allowed the shared WebView2 runtime for every program; now dropped on start, ConnectionMonitor allows it again for allowed host apps.</summary>
     internal static bool IsWebView2AllowRule(string? name)
         => name != null && name.StartsWith($"{RulePrefix}Allow-msedgewebview2{RuleTagSeparator}", StringComparison.OrdinalIgnoreCase);
 
@@ -1143,10 +1011,7 @@ public static class RealFirewall
         catch { }
     }
 
-    /// <summary>
-    /// Replaces the rule <paramref name="name"/> over COM. <paramref name="configure"/> sets what is special
-    /// to the rule; false when the firewall API is not available or refused it.
-    /// </summary>
+    /// <summary><paramref name="configure"/> sets what is special to the rule; false when the firewall API is unavailable or refused it.</summary>
     private static bool TryAddComRule(string name, bool outbound, bool allow, Action<dynamic> configure)
     {
         try
@@ -1202,9 +1067,8 @@ public static class RealFirewall
     // Windows services in svchost that never prompt (one svchost rule would open them all), so each gets its own web rule.
     internal static readonly string[] AlwaysWebServices = { "CryptSvc", "NlaSvc", "netprofm" }; // certificate checks, "internet available"
     internal static readonly string[] AccountServices = { "wlidsvc", "TokenBroker", "WpnService" };
-    // Windows Update and BITS connect with the signed-in user's token (impersonation), so a rule bound to their
-    // service never matches (seen live in 2.1.3). The switch therefore opens web ports for every service in svchost;
-    // BITS already takes downloads from any program, so this adds little. These 2.1.3 rules are only removed.
+    // Windows Update and BITS connect with the user's token, so a rule bound to their service never matches: the switch opens
+    // web ports for all of svchost (BITS already carries any program's data). These service-bound rules from 2.1.3 are only removed.
     private static readonly string[] LegacyUpdateServices = { "wuauserv", "UsoSvc", "DoSvc", "BITS", "InstallService" };
     internal static readonly string WindowsUpdateRuleName = CoreRulePrefix + "Web-svchost";
 
@@ -1212,10 +1076,7 @@ public static class RealFirewall
 
     private static readonly object WindowsServiceRuleLock = new();
 
-    /// <summary>
-    /// Web access (TCP 80/443) for Windows services from the saved switches: bound to one service each, and for all of
-    /// svchost with the Windows Update switch. <paramref name="missingOnly"/>: the self-check only puts back deleted rules.
-    /// </summary>
+    /// <summary>Web access (TCP 80/443) per service, all of svchost with the Windows Update switch; <paramref name="missingOnly"/>: the self-check only restores deleted rules.</summary>
     public static void ApplyWindowsServiceRules(bool missingOnly = false)
     {
         if (!IsAdmin) return;
@@ -1277,7 +1138,6 @@ public static class RealFirewall
             if (appPath.Contains(@"\Git\", StringComparison.OrdinalIgnoreCase) ||
                 appPath.Contains(@"/Git/", StringComparison.OrdinalIgnoreCase))
             {
-                // Find Git root directory
                 var dir = Path.GetDirectoryName(appPath);
                 var cur = dir != null ? new DirectoryInfo(dir) : null;
                 DirectoryInfo? gitRoot = null;
@@ -1318,8 +1178,7 @@ public static class RealFirewall
                     }
                 }
             }
-            // The shared WebView2 runtime is no companion: a block or a removal here would
-            // hit every host app. ConnectionMonitor allows it for allowed host apps.
+            // The shared WebView2 runtime is no companion: a block or removal would hit every host app.
         }
         catch { }
 
@@ -1361,13 +1220,10 @@ public static class RealFirewall
             .Any(dir => dir.Length > 0 && full.StartsWith(dir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>Tells whether a program has a saved rule of its own. Set by the engine that owns the rule store.</summary>
+    /// <summary>Whether a program has a saved rule of its own; set by the engine that owns the rule store.</summary>
     internal static Func<string, bool>? HasOwnRule { get; set; }
 
-    /// <summary>
-    /// Drops the companions the user decided on by their own rule: allowing or removing git.exe
-    /// must not undo a block of Git's curl.exe or an allow of its ssh.exe.
-    /// </summary>
+    /// <summary>Allowing or removing git.exe must not undo the user's own block of Git's curl.exe or allow of its ssh.exe.</summary>
     internal static List<string> WithoutOwnRules(string appPath, IEnumerable<string> paths, Func<string, bool>? hasOwnRule)
         => paths.Where(p => hasOwnRule == null || p.Equals(appPath, StringComparison.OrdinalIgnoreCase) || !hasOwnRule(p)).ToList();
 
@@ -1413,10 +1269,7 @@ public static class RealFirewall
 
     private static string EscapePs(string value) => value.Replace("'", "''");
 
-    /// <summary>
-    /// The elevated PowerShell would otherwise load modules from the user's Documents folder first
-    /// (a planted NetSecurity module runs as admin) and honour a .NET Framework profiler set by that user.
-    /// </summary>
+    /// <summary>Elevated PowerShell would load modules from the user's Documents first (a planted NetSecurity runs as admin) and honour the user's .NET profiler.</summary>
     private static void UseSystemModulesOnly(ProcessStartInfo psi)
     {
         psi.Environment["PSModulePath"] = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\Modules");

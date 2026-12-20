@@ -9,7 +9,6 @@ using GimboWall.Common.Models;
 
 namespace GimboWall.Service.Engine;
 
-/// <summary>One parsed entry of the connection log.</summary>
 public sealed class ConnectionLogEntry
 {
     public DateTime Timestamp { get; set; }
@@ -26,11 +25,7 @@ public sealed class ConnectionLogEntry
     public int LocalPort { get; set; }
     public LogDecision Decision { get; set; }
 
-    /// <summary>
-    /// The line as written. Rebuilt from the fields on every read instead of being kept,
-    /// which roughly halves the memory of a 30 day log; read it only when needed (copying).
-    /// Old six-field lines come back unchanged.
-    /// </summary>
+    /// <summary>Rebuilt on every read, which roughly halves the memory of a 30-day log; old six-field lines come back unchanged.</summary>
     public string RawLine => Protocol.Length == 0 && LocalPort == 0 && Decision == LogDecision.Unknown
         ? $"{TimestampText} | {Verdict} | {Direction} | {AppPath} | {RemoteEndpoint} | {ProcessId}"
         : $"{TimestampText} | {Verdict} | {Direction} | {AppPath} | {RemoteEndpoint} | {ProcessId} | {Protocol} | L{LocalPort} | {Decision}";
@@ -38,17 +33,10 @@ public sealed class ConnectionLogEntry
     /// <summary>Country of the destination, resolved by the user interface layer.</summary>
     public GeoResult Geo { get; set; } = GeoResult.Unknown;
 
-    /// <summary>Whether the country was already looked up for this entry.</summary>
     public bool GeoResolved { get; set; }
 }
 
-/// <summary>
-/// Reads and parses the connection log once for the whole application.
-///
-/// The log is append only between trims, so every refresh only parses the bytes that
-/// were added since the previous one. All the views share the result, which removes
-/// the repeated full reads and re-parses of a file that can be a couple of megabytes.
-/// </summary>
+/// <summary>Parsed once for the whole app: the log only grows between trims, so a refresh parses just the appended bytes.</summary>
 public static class ConnectionLogReader
 {
     private static readonly object Lock = new();
@@ -66,7 +54,7 @@ public static class ConnectionLogReader
     private static readonly HashSet<string> SharedText = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, string> DisplayNames = new(StringComparer.Ordinal);
 
-    /// <summary>Overrides the log location. Only used by the tests.</summary>
+    /// <summary>Only for the tests.</summary>
     internal static string? PathOverride { get; set; }
 
     private static string LogPath => PathOverride ?? BlockedLog.LogPath;
@@ -76,10 +64,7 @@ public static class ConnectionLogReader
         get { lock (Lock) return Entries.Count; }
     }
 
-    /// <summary>
-    /// Returns the parsed entries. Only the lines appended since the last call are
-    /// read and parsed. The result is a stable snapshot, safe to iterate.
-    /// </summary>
+    /// <summary>Parses only the lines appended since the last call; the result is a stable snapshot.</summary>
     public static IReadOnlyList<ConnectionLogEntry> Refresh()
     {
         lock (Lock)
@@ -97,7 +82,6 @@ public static class ConnectionLogReader
                 // A trim can leave the file longer than the old offset: a new first line gives it away.
                 if (!_loaded || length < _offset || ReadFirstLine(path) != _firstLine)
                 {
-                    // The file was cleared or trimmed: it has to be read again.
                     Reload(path);
                 }
                 else if (length > _offset)
@@ -155,8 +139,7 @@ public static class ConnectionLogReader
 
         if (parsed.Count > 0 && !LooksLikeLogLine(parsed[0]))
         {
-            // The offset did not land on a line boundary, so the whole file is read
-            // again instead of returning corrupted entries.
+            // The offset missed a line boundary: read everything again rather than return corrupted entries.
             Reload(path);
             return;
         }
@@ -167,10 +150,7 @@ public static class ConnectionLogReader
         RebuildSnapshot();
     }
 
-    /// <summary>
-    /// Reads the lines from a byte offset and parses them. Only complete lines are
-    /// consumed, so a partially written line is picked up on the next refresh.
-    /// </summary>
+    /// <summary>Only complete lines are consumed, so a partially written line is picked up on the next refresh.</summary>
     private static void LoadRange(string path, long startOffset, List<ConnectionLogEntry> target, out long newOffset, out string firstLine)
     {
         newOffset = startOffset;
@@ -185,8 +165,7 @@ public static class ConnectionLogReader
 
         long consumed = startOffset;
 
-        // The last line is held back, because it is only complete when the file ends
-        // with a line break.
+        // The last line is held back: it is only complete when the file ends with a line break.
         string? pending = null;
         while (sr.ReadLine() is { } line)
         {
@@ -224,7 +203,6 @@ public static class ConnectionLogReader
         return Encoding.UTF8.GetByteCount(line) + newlineBytes;
     }
 
-    /// <summary>Checks whether the file ends with a line break.</summary>
     private static bool EndsWithNewline(FileStream fs)
     {
         try
@@ -239,7 +217,6 @@ public static class ConnectionLogReader
         catch { return true; }
     }
 
-    /// <summary>Detects whether the file uses CRLF or LF line endings.</summary>
     private static int DetectNewlineBytes(FileStream fs)
     {
         try

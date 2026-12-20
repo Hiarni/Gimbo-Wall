@@ -17,7 +17,6 @@
     <!-- No card chrome of its own: the window is the surface (see SetPlacement). -->
     <Border x:Name="CardRoot" BorderBrush="{DynamicResource BorderLightBrush}" BorderThickness="0">
         <StackPanel>
-            <!-- Head: tinted band with the program, what it wants, its direction and quiet tools -->
             <Grid x:Name="HeaderBar">
                 <Border x:Name="HeadTint" Style="{StaticResource PopupHeadTint}" Background="{DynamicResource AccentBrush}"/>
                 <Grid Margin="16,14,10,14">
@@ -147,7 +146,6 @@
                     </Grid>
                 </StackPanel>
 
-                <!-- Recommendation from the findings above -->
                 <Border Style="{StaticResource PopupCheckPanel}" Margin="0,14,0,0">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -163,7 +161,6 @@
                     </Grid>
                 </Border>
 
-                <!-- Actions: block left, allow right -->
                 <Grid Margin="0,14,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>

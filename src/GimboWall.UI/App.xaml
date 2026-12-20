@@ -8,7 +8,6 @@
         <!-- Text size (Settings > General); UiScale replaces it. Menus and tooltips are separate popups and need it in their styles. -->
         <ScaleTransform x:Key="UiScaleTransform" ScaleX="1" ScaleY="1"/>
 
-        <!-- Global Text Rendering & Typography Enhancement for Windows 10/11 -->
         <Style TargetType="Window">
             <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, sans-serif"/>
             <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
@@ -29,7 +28,6 @@
             <Setter Property="SnapsToDevicePixels" Value="True"/>
         </Style>
 
-        <!-- Global Premium Themed ToolTip Style -->
         <Style TargetType="ToolTip">
             <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -53,7 +51,7 @@
             </Setter>
         </Style>
 
-        <!-- Global Themed Modern ScrollBar Styles (eliminates harsh bright hover highlight on track repeat buttons) -->
+        <!-- ScrollBar styles without the bright hover highlight on the track repeat buttons. -->
         <Style x:Key="ScrollBarPageButtonStyle" TargetType="{x:Type RepeatButton}">
             <Setter Property="OverridesDefaultStyle" Value="True"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -89,11 +87,8 @@
             </Style.Triggers>
         </Style>
 
-        <!-- ScrollBar line buttons: chevron up/down at the ends of the vertical bar.
-             RepeatButton so holding the button keeps scrolling. The chevron Path lives inside
-             each template because a shared Path instance cannot be the child of two scrollbars
-             at once. SmallChange is explicit (28 ~ one row) because the default 0.1 is a
-             meaningless fraction for any standalone consumer of the ScrollBar. -->
+        <!-- Line buttons: RepeatButton so holding keeps scrolling. The chevron Path lives in each template: one Path cannot be the child of two scrollbars.
+             SmallChange 28 ~ one row; the default 0.1 is a meaningless fraction. -->
         <Style x:Key="ScrollBarLineButtonBase" TargetType="{x:Type RepeatButton}">
             <Setter Property="OverridesDefaultStyle" Value="True"/>
             <Setter Property="Focusable" Value="False"/>
@@ -218,7 +213,6 @@
 
         <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource CustomScrollBarStyle}"/>
 
-        <!-- Dialog Primary Button Style -->
         <Style x:Key="PrimaryButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource AccentFgBrush}"/>
@@ -251,7 +245,6 @@
             </Setter>
         </Style>
 
-        <!-- Dialog Secondary Button Style -->
         <Style x:Key="SecondaryButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -286,7 +279,6 @@
             </Setter>
         </Style>
 
-        <!-- Segmented Toggle Style for 1m / 5m -->
         <Style x:Key="ChartSegmentRadioStyle" TargetType="RadioButton">
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -319,7 +311,6 @@
             </Setter>
         </Style>
 
-        <!-- Pause / Resume Button Style -->
         <Style x:Key="ChartPauseButtonStyle" TargetType="Button">
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -349,7 +340,6 @@
             </Setter>
         </Style>
 
-        <!-- Modern Gimbo Wall ContextMenu Styles (Dark/Light Seamless Theme) -->
         <Style x:Key="ModernContextMenu" TargetType="ContextMenu">
             <Setter Property="LayoutTransform" Value="{DynamicResource UiScaleTransform}"/>
             <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
@@ -465,7 +455,6 @@
             </Setter>
         </Style>
 
-        <!-- Unified Calm Modern ComboBoxItem Style -->
         <Style TargetType="ComboBoxItem">
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="Background" Value="Transparent"/>

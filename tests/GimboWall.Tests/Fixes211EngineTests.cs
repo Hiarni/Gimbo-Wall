@@ -2,7 +2,7 @@ using GimboWall.Service.Engine;
 
 namespace GimboWall.Tests;
 
-/// <summary>Fixes of 2.1.1 in the engine. The engine is never enabled here, so no firewall rule is touched.</summary>
+/// <summary>The engine is never enabled here, so no firewall rule is touched.</summary>
 public class Fixes211EngineTests
 {
     [Fact]
@@ -13,7 +13,7 @@ public class Fixes211EngineTests
 
         Assert.True(FirewallService.ReapplyDue(applied, "app", t0));
         Assert.False(FirewallService.ReapplyDue(applied, "APP", t0.AddSeconds(29)));
-        // Once per session before: an allow a racing hold had overwritten never came back.
+        // Not just once per session: an allow a racing hold overwrote must come back.
         Assert.True(FirewallService.ReapplyDue(applied, "app", t0.AddSeconds(30)));
         // A clock set back must not stop the healing until it catches up.
         Assert.True(FirewallService.ReapplyDue(applied, "app", t0.AddHours(-1)));

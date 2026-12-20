@@ -5,9 +5,8 @@ using GimboWall.Common.I18n;
 namespace GimboWall.Tests;
 
 /// <summary>
-/// Guards the translation catalog. A key used in the code but missing from the map
-/// renders the raw key in the user interface, which is easy to introduce and hard to
-/// notice, so the whole source tree is checked here.
+/// A key used in the code but missing from the catalog shows as the raw key in the UI and is easy to miss,
+/// so the whole source tree is checked.
 /// </summary>
 public class StringsTests
 {

@@ -69,10 +69,7 @@ public partial class App : System.Windows.Application
     private const long ErrorLogMaxBytes = 1024 * 1024;
     private static readonly object ErrorLogLock = new();
 
-    /// <summary>
-    /// Windows keeps program icons (Start menu, pinned to the taskbar). An update that swaps the icon would
-    /// otherwise keep showing the old one: ask once per new version to reload them (like Gimbo Backup and Defragger).
-    /// </summary>
+    /// <summary>Windows caches program icons (Start menu, taskbar pins): after an update that swaps the icon, ask once per new version to reload them.</summary>
     private static void RefreshShellIconsOnce()
     {
         var version = UpdateService.GetCurrentVersionLabel();
@@ -89,11 +86,8 @@ public partial class App : System.Windows.Application
     [System.Runtime.InteropServices.DllImport("shell32.dll")]
     private static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
 
-    /// <summary>
-    /// Restores the firewall policy when the process is about to die. Set by the main window,
-    /// which owns the engine; without it the host could stay in default-deny until the
-    /// recovery task runs. Like a normal exit, it hands over to a running service instead.
-    /// </summary>
+    /// <summary>Restores the firewall policy when the process is about to die; without it the host could stay in default-deny until the recovery task runs.
+    /// Set by the main window, which owns the engine. Like a normal exit, it hands over to a running service instead.</summary>
     internal static Func<bool>? RestorePolicyOnCrash;
 
     /// <summary>Appends an error to %ProgramData%\GimboWall\error.log, kept below about 1 MB.</summary>
@@ -178,8 +172,7 @@ public partial class App : System.Windows.Application
         Settings = AppSettings.Load();
         RefreshShellIconsOnce();
 
-        // The installer delegates the startup task to the application so that it does
-        // not have to spawn schtasks.exe, which heuristic engines read as suspicious.
+        // The installer leaves the startup task to the app: spawning schtasks.exe looks suspicious to heuristic engines.
         if (e.Args.Any(a => a.Equals("--register-startup", StringComparison.OrdinalIgnoreCase)))
         {
             try
@@ -201,8 +194,7 @@ public partial class App : System.Windows.Application
             a.Equals("-minimized", StringComparison.OrdinalIgnoreCase) ||
             a.Equals("/minimized", StringComparison.OrdinalIgnoreCase));
 
-        // Safety fallback: If launched by Windows Task Scheduler at boot/logon without args,
-        // respect the user's StartMinimized preference so the window does not pop up unexpectedly.
+        // Started by the Task Scheduler without args: honour StartMinimized so the window does not pop up unexpectedly.
         if (!isStartingMinimized && Settings.StartMinimized && IsLaunchedByTaskScheduler())
         {
             isStartingMinimized = true;
@@ -248,8 +240,7 @@ public partial class App : System.Windows.Application
             mainWindow.Dispatcher.BeginInvoke(mainWindow.WarnAboutFailedPolicyRestore);
             if (Settings.TrafficWidgetVisible)
             {
-                // Loaded does not run while MainWindow stays hidden in the tray, so restore
-                // the floating widget explicitly when it was left open in the last session.
+                // Loaded does not run while MainWindow stays in the tray: restore the floating widget left open last session.
                 mainWindow.SetTrafficWidgetVisible(true);
             }
         }
@@ -258,14 +249,12 @@ public partial class App : System.Windows.Application
             mainWindow.Show();
         }
 
-        // Asynchronously self-heal / synchronize the scheduled task to ensure
-        // Normal priority (no delayed start) and the correct --minimized arguments.
+        // Self-heal the scheduled task: Normal priority (no delayed start) and the --minimized argument.
         Task.Run(() =>
         {
             try
             {
-                // The installer no longer creates the allow rules: make sure the
-                // application and the service can always reach the network.
+                // The installer creates no allow rules: make sure the app and the service can always reach the network.
                 GimboWall.Service.Wfp.RealFirewall.EnsureSelfAllowed();
             }
             catch { }

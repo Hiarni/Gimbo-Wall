@@ -618,7 +618,6 @@ public static class Strings
         ["BackupErrReadFailed"] = ("Failed to read backup file.", "Sicherungsdatei konnte nicht gelesen werden."),
         ["BackupBrowseTitle"] = ("Select Gimbo Wall backup file", "Sicherungsdatei von Gimbo Wall wählen"),
         ["BackupBrowseFolderTitle"] = ("Select backup destination folder", "Zielordner für Sicherungen wählen"),
-        // Prompt card while the signature and the listening ports are still being checked.
         ["PromptCheckingSignature"] = ("Checking signature…", "Signatur wird geprüft …"),
         ["PromptStillChecking"] = ("Still checking…", "Wird noch geprüft …"),
         ["PromptSamePublisherAllowed"] = ("Same publisher already allowed: {0}", "Vom selben Herausgeber schon erlaubt: {0}"),
@@ -629,7 +628,6 @@ public static class Strings
         ["AdapterOffline"] = ("Offline", "Nicht verbunden"),
         ["TrafficActiveAppsCount"] = ("{0} apps", "{0} Programme"),
         ["UnknownApp"] = ("Unknown", "Unbekannt"),
-        // Tray menu, text size and traffic list menu.
         ["TrayGuide"] = ("Guide", "Anleitung"),
         ["UiScaleTitle"] = ("Text size", "Textgröße"),
         ["UiScaleDesc"] = ("Makes text and controls larger in every window, menu and prompt.", "Vergrößert Schrift und Bedienelemente in allen Fenstern, Menüs und Anfragen."),
@@ -644,7 +642,6 @@ public static class Strings
         ["TrayTodayCounts"] = ("Today {0} connections · {1} blocked", "Heute {0} Verbindungen · {1} blockiert"),
         ["TrayTodayNone"] = ("No connections today yet", "Heute noch keine Verbindungen"),
         ["TrayNotifNew"] = ("{0} new", "{0} neu"),
-        // Rule list, its context menu, footer and the rule details (main window).
         ["EditMenu"] = ("Edit…", "Bearbeiten …"),
         ["ShowConnections"] = ("Show connections", "Verbindungen zeigen"),
         ["RuleDetails"] = ("Details", "Details"),
@@ -673,7 +670,6 @@ public static class Strings
         ["RuleActivityNone"] = ("No connections in the last 7 days", "In den letzten 7 Tagen keine Verbindungen"),
         ["RulesEmpty"] = ("No rules yet. As soon as a program wants to go online, Gimbo Wall asks you.", "Noch keine Regeln. Sobald ein Programm ins Netz will, fragt Gimbo Wall nach."),
         ["RulesNoMatch"] = ("No rule matches “{0}”.", "Keine Regel passt zu „{0}“."),
-        // Connections list and statistics (details, menu, timeline, top lists).
         ["LogTime"] = ("Time", "Uhrzeit"),
         ["LogToday"] = ("Today", "Heute"),
         ["LogYesterday"] = ("Yesterday", "Gestern"),

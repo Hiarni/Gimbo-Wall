@@ -14,10 +14,7 @@ internal static class DpiAwarenessHelper
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetProcessDpiAwarenessContext(IntPtr dpiContext);
 
-    /// <summary>
-    /// Enforces Per-Monitor V2 DPI awareness and cleans up legacy AppCompat registry flags
-    /// (such as HIGHDPIAWARE or DPIUNAWARE) that force Windows to lock GimboWall to 96 DPI System mode.
-    /// </summary>
+    /// <summary>Enforces Per-Monitor V2 DPI awareness and removes AppCompat flags that lock the app to 96 DPI.</summary>
     public static void Initialize()
     {
         try
@@ -32,10 +29,7 @@ internal static class DpiAwarenessHelper
         CleanupLegacyAppCompatFlags();
     }
 
-    /// <summary>
-    /// Removes legacy HIGHDPIAWARE or DPIUNAWARE entries from HKLM/HKCU AppCompatFlags Layers
-    /// that were left by older installer versions and prevent PerMonitorV2 scaling on high-DPI monitors.
-    /// </summary>
+    /// <summary>Removes HIGHDPIAWARE/DPIUNAWARE entries in HKLM/HKCU AppCompatFlags Layers left by older installers; they prevent PerMonitorV2 scaling.</summary>
     public static void CleanupLegacyAppCompatFlags()
     {
         try

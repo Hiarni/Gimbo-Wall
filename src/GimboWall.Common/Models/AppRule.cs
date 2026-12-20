@@ -44,10 +44,7 @@ public sealed record AppRule
         _ => Verdict.Block
     });
 
-    /// <summary>
-    /// True when the app is allowed one way but nobody ever decided the other way: an attempt in
-    /// that direction asks instead of being blocked silently. Explicit and legacy rules never ask.
-    /// </summary>
+    /// <summary>Allowed one way, never decided the other: that direction asks instead of blocking silently. Explicit and legacy rules never ask.</summary>
     public bool AsksFor(Direction dir) => dir == Direction.Inbound
         ? InboundVerdict == null && EffectiveInboundVerdict == Verdict.Block && EffectiveOutboundVerdict == Verdict.Allow
         : OutboundVerdict == null && EffectiveOutboundVerdict == Verdict.Block && EffectiveInboundVerdict == Verdict.Allow;

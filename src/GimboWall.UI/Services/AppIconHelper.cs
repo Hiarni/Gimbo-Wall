@@ -21,10 +21,7 @@ public static class AppIconHelper
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool DestroyIcon(IntPtr hIcon);
 
-    /// <summary>
-    /// Tray icon. The muted variant is used while the protection is off, so the state
-    /// of the firewall is visible at a glance in the notification area.
-    /// </summary>
+    /// <summary>Tray icon; the muted variant while protection is off, so the firewall state shows at a glance.</summary>
     public static System.Drawing.Icon CreateShieldIcon(int size = 32, bool muted = false)
     {
         if (muted)
@@ -130,7 +127,6 @@ public static class AppIconHelper
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.Clear(Color.Transparent);
 
-        // Draw rounded badge container
         float r = size * 0.22f;
         using var badgePath = GetRoundedRectPath(new RectangleF(0.5f, 0.5f, size - 1f, size - 1f), r);
         using var bgBrush = muted
@@ -142,7 +138,6 @@ public static class AppIconHelper
         g.FillPath(bgBrush, badgePath);
         g.DrawPath(borderPen, badgePath);
 
-        // Draw shield
         using var shieldPath = new GraphicsPath();
         float cx = size / 2f;
         float cy = size / 2f;
@@ -163,7 +158,6 @@ public static class AppIconHelper
         shieldPath.AddLine(pRightMid, pRight);
         shieldPath.CloseFigure();
 
-        // Fill shield with vibrant cyan gradient (#00F0FF -> #00B4D8)
         using var shieldBrush = muted
             ? new LinearGradientBrush(
                 new PointF(cx, cy - sh / 2f),

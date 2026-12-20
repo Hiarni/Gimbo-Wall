@@ -21,7 +21,7 @@ public sealed class ServiceSecurity202Tests : IDisposable
     {
         Assert.True(HostAppResolver.IsSharedRuntime(Path.Combine(ProgramFilesX86, @"Microsoft\EdgeWebView\Application\131.0.0.0\msedgewebview2.exe")));
         Assert.True(HostAppResolver.IsSharedRuntime(Path.Combine(ProgramFilesX86, @"Microsoft\EdgeWebView\Application\131.0.0.0\MSEDGEWEBVIEW2.EXE")));
-        // The full browser is no helper (2.0.3): a faked parent would get it a permanent allow.
+        // The full browser is no helper: a faked parent would get it a permanent allow.
         Assert.False(HostAppResolver.IsSharedRuntime(Path.Combine(ProgramFiles, @"Microsoft\Edge\Application\msedge.exe")));
 
         Assert.False(HostAppResolver.IsSharedRuntime(Path.Combine(Path.GetTempPath(), @"x\msedgewebview2.exe")));
@@ -46,7 +46,7 @@ public sealed class ServiceSecurity202Tests : IDisposable
     public void APlantedObjectWithTheEngineNameDoesNotStopTheEngine()
     {
         EngineOwnership.Name = @"Local\GimboWallTest_" + Guid.NewGuid().ToString("N");
-        // Not a semaphore at all: before, the host read this as "another host owns the engine" forever.
+        // Not a semaphore at all: must not read as "another host owns the engine" forever.
         using var planted = new Mutex(true, EngineOwnership.Name);
 
         Assert.True(EngineOwnership.TryAcquire());

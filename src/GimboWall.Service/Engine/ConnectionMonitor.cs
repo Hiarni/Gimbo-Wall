@@ -35,7 +35,7 @@ public sealed class ConnectionMonitor : IDisposable
         lock (_seenLock) _seen.Clear();
         _timer?.Dispose();
         _blockWatcher.Start();
-        // 1000ms polling for active/established connections from running processes
+        // Polls the connection table every second.
         _timer = new Timer(_ => Poll(), null, 500, 1000);
     }
 
@@ -50,7 +50,6 @@ public sealed class ConnectionMonitor : IDisposable
     {
         if (_svc == null || !_svc.IsMasterOn) return;
 
-        // Skip own processes
         if (_ownPids.Contains(ev.ProcessId)) return;
         if (EngineOwnership.IsOwnExe(ev.AppPath)) return;
 
@@ -62,14 +61,12 @@ public sealed class ConnectionMonitor : IDisposable
             ev = ev with { AppPath = hostPath, ProcessId = hostPid };
         }
 
-        // Always record blocked activity for blocked apps
         _svc.RecordBlockedActivity(ev);
 
         if (ShouldSkipPrompt(ev.AppPath, ev.ProcessId, ev.Direction))
         {
-            // Self-healing: If an allowed app or its helper (e.g. WebView2) triggered a block in Windows Firewall,
-            // immediately ensure the allow rule is applied for both the helper executable and host.
-            // This is the only place WebView2 gets allowed: a helper of a host app that is not allowed stays blocked.
+            // Self-healing: a block of an allowed app or its helper (e.g. WebView2) re-applies the allow for both.
+            // The only place WebView2 gets allowed: a helper of a host app that is not allowed stays blocked.
             // shortcut: Windows Firewall rules work per EXE and the WebView2 runtime is shared, so once one host app
             // is allowed the runtime gets through for every host app until the next start; upgrade with per-process WFP filters.
             // A helper the user blocked by its own rule (e.g. msedgewebview2.exe) stays blocked whatever host it names.
@@ -93,8 +90,7 @@ public sealed class ConnectionMonitor : IDisposable
             return;
         }
 
-        // Shared service hosts are neither held nor asked about: one rule on svchost.exe hits
-        // every Windows service, and the default-deny already blocks what the core rules do not allow.
+        // Shared service hosts are never held or asked about: one rule on svchost.exe hits every service, and default-deny covers the rest.
         if (RealFirewall.IsSharedServiceHost(ev.AppPath)) return;
 
         if (!(_svc.Store.TryGet(ev.AppPath, out var asking) && asking.AsksFor(ev.Direction)))
@@ -168,8 +164,7 @@ public sealed class ConnectionMonitor : IDisposable
                 // Established, so some rule let it through; holding a shared service host would cut DNS (see above).
                 if (RealFirewall.IsSharedServiceHost(path) || RealFirewall.HasCoreAllow(path)) continue;
 
-                // Another copy got through on the path rule of an allow-once: it is asked about, but not held,
-                // since a hold would cut off the allowed copy too.
+                // Another copy got through on an allow-once path rule: ask, but do not hold, or the allowed copy is cut too.
                 // shortcut: Windows rules are per path, so the copy keeps getting through until the user answers; upgrade with per-process WFP filters.
                 if (_svc.HasAllowOnceFor(path))
                 {
@@ -192,11 +187,7 @@ public sealed class ConnectionMonitor : IDisposable
         finally { Interlocked.Exchange(ref _polling, 0); }
     }
 
-    /// <summary>
-    /// Reports whether a connection was not seen recently. Entries expire on their own,
-    /// so a long running session does not grow the table without bound and a cleared
-    /// table never causes a burst of duplicate prompts.
-    /// </summary>
+    /// <summary>Entries expire on their own, so the table stays bounded and clearing it never bursts duplicate prompts.</summary>
     private bool IsNewConnection(string key)
     {
         lock (_seenLock)

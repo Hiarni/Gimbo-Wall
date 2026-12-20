@@ -12,10 +12,7 @@ using GimboWall.Service.Wfp;
 
 namespace GimboWall.Service.Engine;
 
-/// <summary>
-/// Real-time watcher for Windows Filtering Platform (WFP) dropped connection events (Event ID 5157).
-/// This provides instantaneous event-driven detection for CLI tools (git, curl, dotnet) and transient processes.
-/// </summary>
+/// <summary>Watches WFP drop events (5157) live, which also catches short-lived processes like git or curl.</summary>
 public sealed class WfpBlockWatcher : IDisposable
 {
     public event Action<ConnectionEvent>? OnBlockedConnection;
@@ -47,7 +44,6 @@ public sealed class WfpBlockWatcher : IDisposable
             EnableAuditPolicy();
             RefreshDeviceMap();
 
-            // Query Security log for Event ID 5157 (WFP Connection Blocked)
             var query = new EventLogQuery("Security", PathType.LogName, "*[System[(EventID=5157)]]");
             _watcher = new EventLogWatcher(query);
             _watcher.EventRecordWritten += OnEventRecordWritten;
@@ -78,11 +74,7 @@ public sealed class WfpBlockWatcher : IDisposable
         RestoreAuditPolicy();
     }
 
-    /// <summary>
-    /// Enables the "Filtering Platform Connection" failure audit needed to receive
-    /// event 5157. The previous state is remembered so it can be restored on stop,
-    /// otherwise the Security log keeps filling with drop events forever.
-    /// </summary>
+    /// <summary>Event 5157 needs the "Filtering Platform Connection" failure audit; the old state is restored on stop, or the Security log fills forever.</summary>
     private static void EnableAuditPolicy()
     {
         try
@@ -94,8 +86,7 @@ public sealed class WfpBlockWatcher : IDisposable
 
             RunAuditPol($"/set /subcategory:\"{WfpConnectionSubcategoryGuid}\" /failure:enable");
 
-            // The subcategory was turned on by GimboWall, so it has to be turned off again
-            // if the process dies before Stop() runs.
+            // Turned on by GimboWall: it has to be turned off again if the process dies before Stop().
             if (_auditWasEnabled == false)
             {
                 PolicyRecovery.MarkSystemChange("restore-audit");
@@ -126,10 +117,7 @@ public sealed class WfpBlockWatcher : IDisposable
         }
     }
 
-    /// <summary>
-    /// Whether failure auditing of the subcategory is on, or null when it cannot be read. Read through the
-    /// API, not auditpol: its text is localized ("Failure", "Fehler") and has no fixed layout.
-    /// </summary>
+    /// <summary>Null when unreadable. Via the API, not auditpol: its text is localized ("Failure", "Fehler") without a fixed layout.</summary>
     private static bool? QueryFailureAuditing()
     {
         try
@@ -190,10 +178,9 @@ public sealed class WfpBlockWatcher : IDisposable
             var resolvedPath = ResolveNtDevicePath(parsed.AppPath, parsed.ProcessId);
             if (string.IsNullOrWhiteSpace(resolvedPath)) return;
 
-            // Exclude GimboWall binaries
             if (EngineOwnership.IsOwnExe(resolvedPath)) return;
 
-            // Debounce rapid repeat attempts (within 5 seconds per executable)
+            // One event per executable within 5 seconds.
             var now = DateTime.UtcNow;
             if (_recentEvents.TryGetValue(resolvedPath, out var lastTime) && (now - lastTime).TotalSeconds < 5)
             {
@@ -201,7 +188,6 @@ public sealed class WfpBlockWatcher : IDisposable
             }
             _recentEvents[resolvedPath] = now;
 
-            // Cleanup old items from debounce cache
             if (_recentEvents.Count > 100)
             {
                 foreach (var kvp in _recentEvents.ToArray())
@@ -345,7 +331,7 @@ public sealed class WfpBlockWatcher : IDisposable
     private string? ResolveNtDevicePath(string path, int pid)
     {
         if (string.IsNullOrWhiteSpace(path)) return path;
-        if (path.Length >= 2 && path[1] == ':') return path; // Already a drive letter path
+        if (path.Length >= 2 && path[1] == ':') return path;
         if (!path.StartsWith(@"\Device\", StringComparison.OrdinalIgnoreCase)) return null; // "System", "-"
 
         RefreshDeviceMap();
@@ -359,20 +345,14 @@ public sealed class WfpBlockWatcher : IDisposable
         return resolved ?? MatchImagePath(path, ProcessIdentity.GetImagePath(pid));
     }
 
-    /// <summary>
-    /// The path of the reporting process when it ends in the same folders and name as the device path, else null:
-    /// a PID that was reused in the meantime belongs to another program and is not taken.
-    /// </summary>
+    /// <summary>The reporting process's path if it ends in the device path's folders and name, else null: a reused PID belongs to another program.</summary>
     internal static string? MatchImagePath(string devicePath, string? imagePath)
     {
         var rest = devicePath.IndexOf('\\', @"\Device\".Length);
         return imagePath != null && rest > 0 && imagePath.EndsWith(devicePath[rest..], StringComparison.OrdinalIgnoreCase) ? imagePath : null;
     }
 
-    /// <summary>
-    /// Maps \Device\HarddiskVolumeN\... to its drive. The prefix must end at a backslash:
-    /// HarddiskVolume1 must not match HarddiskVolume10.
-    /// </summary>
+    /// <summary>The prefix must end at a backslash: HarddiskVolume1 must not match HarddiskVolume10.</summary>
     internal static string? MapDevicePath(string path, IReadOnlyDictionary<string, string> deviceMap)
     {
         // A program started from a network share: no drive letter maps to the redirector.

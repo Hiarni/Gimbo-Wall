@@ -4,8 +4,7 @@ using GimboWall.Common.I18n;
 
 namespace GimboWall.UI.Services;
 
-/// <summary>Reads the changelog built into the app, so every version stays readable offline
-/// (GitHub keeps only the newest release).</summary>
+/// <summary>Reads the changelog built into the app, so every version stays readable offline (GitHub keeps only the newest release).</summary>
 internal static class ChangelogNotes
 {
     internal sealed record Entry(string Version, string[] Points, string[] Fixes);

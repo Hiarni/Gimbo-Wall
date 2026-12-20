@@ -27,7 +27,6 @@ public static class ServiceNames
         [5355] = "LLMNR",
     };
 
-    /// <summary>The service name, or null for a port without one.</summary>
     public static string? Get(int port) => Map.GetValueOrDefault(port);
 
     /// <summary>The service name, else the port number; empty for an unknown port (0).</summary>

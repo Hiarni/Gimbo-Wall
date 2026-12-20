@@ -18,7 +18,7 @@ Das sind alle Verbindungen, die Gimbo Wall von sich aus aufbaut. Keine davon sch
 
 | Wann | Wohin | Wozu | Abschalten |
 |---|---|---|---|
-| Etwa 3 Sekunden nach dem Start | `api.github.com` | Neue Version unter den Releases von `Hiarni/Gimbo-Wall` suchen | Automatische Update-Suche in den Einstellungen |
+| Etwa 3 Sekunden nach dem Start, danach einmal am Tag | `api.github.com` | Neue Version unter den Releases von `Hiarni/Gimbo-Wall` suchen | Automatische Update-Suche in den Einstellungen |
 | Beim Start und beim Öffnen von Protokoll oder Statistik | `cdn.jsdelivr.net`, ersatzweise `unpkg.com` | Öffentliche Tabelle „IP-Adresse → Land“ laden, um Verbindungen mit Ländern zu beschriften. Nachgeschlagen wird auf dem PC, Ziel-Adressen werden nicht hochgeladen | keine eigene Einstellung |
 | Alle 15 Sekunden und bei Netzwerkwechsel | `www.msftconnecttest.com`, `www.google.com`, `cp.cloudflare.com` | Prüfen, ob das Internet erreichbar ist (Anzeige „online“) | keine eigene Einstellung |
 

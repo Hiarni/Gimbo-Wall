@@ -11,12 +11,7 @@ using WF = System.Windows.Forms;
 
 namespace GimboWall.UI.Controls;
 
-/// <summary>
-/// Coordinates click-to-toggle behavior between a trigger button and its ContextMenu so that
-/// a second click on the trigger button closes an open menu instead of letting WPF's outside-click
-/// auto-dismiss close it on mouse-down and Button.Click immediately reopen it on mouse-up,
-/// regardless of how long the mouse button is held down.
-/// </summary>
+/// <summary>A second click on the trigger closes its open ContextMenu; otherwise WPF closes it on mouse-down and Button.Click reopens it on mouse-up.</summary>
 public static class MenuToggleHelper
 {
     private static readonly ConditionalWeakTable<ButtonBase, ToggleController> Controllers = new();

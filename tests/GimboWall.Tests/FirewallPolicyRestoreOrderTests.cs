@@ -3,11 +3,8 @@ using GimboWall.Service.Wfp;
 namespace GimboWall.Tests;
 
 /// <summary>
-/// The firewall policy has to come back to a usable state when GimboWall stops.
-///
-/// The order of the restore is what keeps the host connected: the reset that
-/// covers every profile at once has to run before the per profile writes, and
-/// the effective policy has to be read back before the rules are removed.
+/// The restore order keeps the host connected: the all-profile reset runs before the per-profile writes,
+/// and the effective policy is read back before the rules are removed.
 /// </summary>
 public class FirewallPolicyRestoreOrderTests
 {
@@ -62,16 +59,14 @@ public class FirewallPolicyRestoreOrderTests
             () => { },
             () => false);
 
-        // The caller keeps the application rules when the restore fails, so the
-        // host is not left without any outbound connectivity.
+        // On a failed restore the caller keeps the application rules, so the host keeps outbound connectivity.
         Assert.False(restored);
     }
 
     [Fact]
     public void TheApiWritesAreAppliedEvenWhenTheResetFails()
     {
-        // The firewall API is the fallback for the outbound action when netsh is
-        // not available, so it has to run regardless of the reset result.
+        // The firewall API is the fallback for the outbound action without netsh, so it runs regardless of the reset.
         var apiApplied = false;
 
         RealFirewall.RestoreProfilePolicy(

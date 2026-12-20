@@ -6,10 +6,7 @@ using System.Windows.Media;
 
 namespace GimboWall.UI.Services;
 
-/// <summary>
-/// Borderless / transparent windows ignore the taskbar when maximized.
-/// Fill the monitor working area instead of using WindowState.Maximized.
-/// </summary>
+/// <summary>Borderless/transparent windows ignore the taskbar when maximized: fill the monitor's work area instead of WindowState.Maximized.</summary>
 public static class WorkAreaMaximize
 {
     private static readonly DependencyProperty IsFilledProperty =

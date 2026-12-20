@@ -8,10 +8,7 @@ using MenuItem = System.Windows.Controls.MenuItem;
 
 namespace GimboWall.UI.Controls;
 
-/// <summary>
-/// Shared builder for the network adapter selection ContextMenu used by both the
-/// Traffic Monitor tab and the Floating Traffic Widget.
-/// </summary>
+/// <summary>Network adapter ContextMenu shared by the Traffic Monitor tab and the floating widget.</summary>
 internal static class NetworkAdapterMenuHelper
 {
     public static void Populate(

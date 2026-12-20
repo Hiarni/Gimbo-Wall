@@ -16,13 +16,8 @@ using WPoint = System.Windows.Point;
 
 namespace GimboWall.UI.Dialogs;
 
-/// <summary>
-/// Small always-on-top companion window that mirrors the live network telemetry of the
-/// Traffic Monitor tab (download/upload speeds, sparklines and the 60s graph) so the
-/// traffic stays visible while the main window sits in the tray.
-/// It is a passive view: <see cref="NetworkSpeedService"/> keeps sampling and the widget
-/// pulls the shared history on a one second UI timer, so sampling stays single-source.
-/// </summary>
+/// <summary>Always-on-top window mirroring the Traffic Monitor's live telemetry while the main window sits in the tray.
+/// A passive view: it pulls the shared <see cref="NetworkSpeedService"/> history once a second, so sampling stays single-source.</summary>
 public partial class FloatingTrafficWidget : Window
 {
     private const int WM_DISPLAYCHANGE = 0x007E;
@@ -56,7 +51,6 @@ public partial class FloatingTrafficWidget : Window
     private NetworkSpeedSnapshot _snapshot = new(0, 0, 0, 0, string.Empty, false);
     private int _historySampleCount;
 
-    /// <summary>Raised when the user asks to close the widget.</summary>
     public event Action? CloseRequested;
 
     /// <summary>Raised when the user toggles always-on-top, from the pin or the context menu.</summary>
@@ -65,10 +59,8 @@ public partial class FloatingTrafficWidget : Window
     /// <summary>Raised when the widget is moved, with its new screen position.</summary>
     public event Action<double, double>? PositionChanged;
 
-    /// <summary>Raised when the user asks to open the Traffic Monitor view.</summary>
     public event Action? OpenTrafficMonitorRequested;
 
-    /// <summary>Raised when the user asks to show the main window.</summary>
     public event Action? ShowMainWindowRequested;
 
     /// <summary>True once the widget has been placed at a valid on-screen position.</summary>
@@ -107,7 +99,6 @@ public partial class FloatingTrafficWidget : Window
         };
     }
 
-    /// <summary>Applies the current language to every visible string and tooltip.</summary>
     public void RefreshLanguage()
     {
         HeaderText.Text = "Gimbo Wall";
@@ -144,10 +135,7 @@ public partial class FloatingTrafficWidget : Window
         UpdatePinToolTip();
     }
 
-    /// <summary>
-    /// Pushes the current firewall state so the widget can mute readings during a killswitch
-    /// lockdown and report whether traffic is being filtered, mirroring the main window indicator.
-    /// </summary>
+    /// <summary>Pushes the firewall state so the widget can mute readings during a killswitch lockdown and show whether traffic is filtered.</summary>
     public void SetFirewallState(bool active, FirewallMode mode)
     {
         if (!Dispatcher.CheckAccess())
@@ -322,10 +310,7 @@ public partial class FloatingTrafficWidget : Window
 
     #region Placement
 
-    /// <summary>
-    /// Places the widget for the first time, once its measured size is known. A window using
-    /// <c>SizeToContent</c> reports NaN as its height before the first layout pass.
-    /// </summary>
+    /// <summary>First placement, once the size is known: with <c>SizeToContent</c> the height is NaN before the first layout pass.</summary>
     private void ApplyInitialPosition()
     {
         if (_positionApplied) return;
@@ -345,11 +330,7 @@ public partial class FloatingTrafficWidget : Window
     internal static double Extent(double actual, double requested) =>
         actual > 0 ? actual : double.IsNaN(requested) ? 0 : requested;
 
-    /// <summary>
-    /// Moves the widget to the requested position, clamped so the whole window stays inside the
-    /// work area of the nearest monitor. A position saved on a monitor that is now gone therefore
-    /// lands on the closest existing display instead of off screen.
-    /// </summary>
+    /// <summary>Moves the widget, clamped into the work area of the nearest monitor, so a position saved on a removed monitor lands on screen.</summary>
     private void MoveOnScreen(double left, double top)
     {
         var area = WorkAreaMaximize.GetWorkAreaDip(this);
@@ -433,8 +414,7 @@ public partial class FloatingTrafficWidget : Window
 
     private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        // SizeToContent means taller content (a longer translation, a different DPI) could push
-        // the widget past the bottom edge, so re-clamp once the new size is known.
+        // With SizeToContent, taller content (longer translation, other DPI) could push the widget past the bottom edge: re-clamp.
         if (_positionApplied && e.HeightChanged) MoveOnScreen(Left, Top);
     }
 

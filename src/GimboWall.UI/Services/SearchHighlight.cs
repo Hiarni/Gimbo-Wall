@@ -8,10 +8,7 @@ using WpfBrushes = System.Windows.Media.Brushes;
 
 namespace GimboWall.UI.Services;
 
-/// <summary>
-/// Provides attached properties on TextBlock to highlight matching search substrings
-/// with the application accent color and bold weight in real time.
-/// </summary>
+/// <summary>Attached properties that highlight search matches in a TextBlock (accent color, bold).</summary>
 public static class SearchHighlight
 {
     public static readonly DependencyProperty TextProperty =

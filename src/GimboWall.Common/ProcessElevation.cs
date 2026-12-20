@@ -3,10 +3,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace GimboWall.Common;
 
-/// <summary>
-/// Gimbo Wall always runs elevated. A copy started without admin rights (RunAsInvoker, for instance)
-/// is not the app and must not count as one.
-/// </summary>
+/// <summary>Gimbo Wall always runs elevated; a copy started without admin rights (e.g. RunAsInvoker) must not count as the app.</summary>
 public static class ProcessElevation
 {
     /// <summary>False when the process is gone or its token cannot be read.</summary>

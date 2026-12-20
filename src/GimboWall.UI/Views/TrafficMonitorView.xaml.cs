@@ -184,7 +184,6 @@ public partial class TrafficMonitorView : UserControl
         var snapshot = NetworkSpeedService.Instance.CurrentSnapshot;
         var history = NetworkSpeedService.Instance.GetHistory(_timeWindowSeconds);
 
-        // Speeds and totals
         DownCurrentSpeedVal.Text = NetworkSpeedService.FormatSpeed(snapshot.DownloadBps);
         UpCurrentSpeedVal.Text = NetworkSpeedService.FormatSpeed(snapshot.UploadBps);
         DownTotalVal.Text = NetworkSpeedService.FormatBytes(snapshot.TotalBytesReceived);
@@ -199,7 +198,6 @@ public partial class TrafficMonitorView : UserControl
 
         AdapterIconPath.Data = isWifi ? WifiGeometry : EthernetGeometry;
 
-        // Calculate peak & avg over history
         double peakDown = 0;
         double peakUp = 0;
         double sumDown = 0;
@@ -225,10 +223,8 @@ public partial class TrafficMonitorView : UserControl
             DownAvgVal.Text = NetworkSpeedService.FormatSpeed(snapshot.DownloadBps);
         }
 
-        // Active consumers list
         var top = ProcessBandwidthService.Instance.GetTopConsumers(12);
 
-        // If context menu is open, handle target item lifecycle
         if (_activeContextMenu != null && _activeContextMenu.IsOpen && !string.IsNullOrEmpty(_activeMenuAppPath))
         {
             bool itemStillPresent = top.Any(x => string.Equals(x.AppPath, _activeMenuAppPath, StringComparison.OrdinalIgnoreCase));
@@ -265,7 +261,6 @@ public partial class TrafficMonitorView : UserControl
         AppsActiveCountVal.Text = Strings.T("TrafficActiveAppsCount", top.Count);
         TotalThroughputText.Text = $"↓ {NetworkSpeedService.FormatSpeed(snapshot.DownloadBps)}  ↑ {NetworkSpeedService.FormatSpeed(snapshot.UploadBps)}";
 
-        // Update live graph
         if (!_isChartPaused)
         {
             LiveTrafficGraph?.UpdateData(history, snapshot);
@@ -421,7 +416,6 @@ public partial class TrafficMonitorView : UserControl
                     _activeMenuAppPath = item.AppPath;
                 }
 
-                // Highlight source row with vibrant accent border and elevated card background
                 border.BorderBrush = (System.Windows.Media.Brush)FindResource("AccentBrush");
                 border.Background = (System.Windows.Media.Brush)FindResource("CardBrush");
             }

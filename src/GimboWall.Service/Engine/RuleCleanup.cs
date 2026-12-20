@@ -10,11 +10,7 @@ public enum ProgramState { Present, Missing, Unverifiable }
 /// <param name="Unavailable">Rules on a drive or share that is away right now; they stay.</param>
 public sealed record CleanupScan(IReadOnlyList<AppRule> Missing, int Unavailable);
 
-/// <summary>
-/// Finds rules of uninstalled programs. Only a ready local fixed disk can prove a program gone:
-/// a USB stick, a share or a locked drive that is away must never cost the user a rule.
-/// One file lookup per program, no network access.
-/// </summary>
+/// <summary>Only a ready local fixed disk proves a program gone: a USB stick, share or locked drive that is away must never cost a rule. No network access.</summary>
 public static class RuleCleanup
 {
     public static ProgramState Classify(string? appPath, string? packageFamilyName = null, Dictionary<string, bool>? drives = null)
@@ -100,10 +96,7 @@ public static class RuleCleanup
         catch { return false; }
     }
 
-    /// <summary>
-    /// True when a missing file may only be out of reach: its first-level folder is gone too (likely another disk
-    /// on the same letter), or a folder on the way is a junction, link or mount point (its target may be unplugged).
-    /// </summary>
+    /// <summary>Maybe only out of reach: its first-level folder is gone too (another disk on the letter) or a folder on the way is a link or mount point.</summary>
     private static bool MayLieElsewhere(string appPath, string root)
     {
         for (var dir = Path.GetDirectoryName(Path.GetFullPath(appPath)); dir != null && dir.Length > root.Length; dir = Path.GetDirectoryName(dir))

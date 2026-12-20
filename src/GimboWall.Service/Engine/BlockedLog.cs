@@ -13,7 +13,7 @@ public static class BlockedLog
     private static readonly object Lock = new();
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
-    /// <summary>Overrides the log location. Only used by the tests.</summary>
+    /// <summary>Only for the tests.</summary>
     internal static string? PathOverride { get; set; }
 
     private static string Path => PathOverride ?? DefaultPath;
@@ -57,10 +57,7 @@ public static class BlockedLog
         }
     }
 
-    /// <summary>
-    /// One log line. The three last fields came later and stay at the end, so older readers and
-    /// older lines still line up. IPv6 addresses are bracketed so the port split is unambiguous.
-    /// </summary>
+    /// <summary>The last three fields came later and stay at the end so older lines line up; IPv6 is bracketed for an unambiguous port split.</summary>
     internal static string FormatLine(DateTime now, ConnectionEvent ev, Verdict verdict, LogDecision decision)
     {
         var remote = ev.RemoteAddress.Contains(':') ? $"[{ev.RemoteAddress}]" : ev.RemoteAddress;
@@ -83,9 +80,7 @@ public static class BlockedLog
             if (start == 0) return;
             var kept = bytes[start..];
 
-            // The atomic replace is preferred, but the file may be open in the user
-            // interface. The in place rewrite is the fallback so the log is always
-            // brought back to its size limit.
+            // The UI may hold the file open: then an in-place rewrite still brings the log back to its limit.
             try
             {
                 AtomicFile.WriteAllBytes(Path, kept);
@@ -108,7 +103,6 @@ public static class BlockedLog
         }
     }
 
-    /// <summary>The stamp of the first line, or null when it cannot be read.</summary>
     private static DateTime? FirstStamp()
     {
         using var fs = new FileStream(Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
@@ -118,9 +112,7 @@ public static class BlockedLog
     }
 
     /// <summary>
-    /// The byte offset of the first line to keep: the first line that is newer than
-    /// <paramref name="cutoff"/> and lets the rest fit into <paramref name="maxBytes"/>.
-    /// Lines without a readable stamp at the start count as old.
+    /// Offset of the first line newer than <paramref name="cutoff"/> that lets the rest fit into <paramref name="maxBytes"/>; unreadable stamps count as old.
     /// shortcut: assumes the lines are in time order (a clock set back keeps older lines a bit longer), fine for a rolling log.
     /// </summary>
     internal static int TrimStart(ReadOnlySpan<byte> data, DateTime cutoff, long maxBytes)
