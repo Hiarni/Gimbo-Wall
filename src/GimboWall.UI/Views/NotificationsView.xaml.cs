@@ -211,6 +211,9 @@ public partial class NotificationsView : UserControl
     private async Task SetForeignRuleAsync(NotificationItemVm vm, bool keepOff)
     {
         if (_store == null || vm.AppName is not { Length: > 0 } ruleName) return;
+        // Like every one-click allow: the card shows only names, which the rule's creator chose.
+        if (!keepOff && (Window.GetWindow(this) is not MainWindow main || !main.ConfirmAllowProgram(NotificationItemVm.RuleLabel(ruleName),
+                string.IsNullOrWhiteSpace(vm.AppPath) ? Strings.T("NotifAnyProgram") : vm.AppPath))) return;
         // Without admin rights or once the rule is gone this fails; the button stays for another try.
         await RunResolveAsync(vm, null,
             () => Task.Run(() => keepOff ? ForeignRuleWatch.Disable(ruleName, vm.AppPath) : ForeignRuleWatch.AllowAgain(ruleName, vm.AppPath)),
@@ -373,14 +376,19 @@ public partial class NotificationsView : UserControl
     {
         AppNotificationKind.PendingDecision => 0,
         AppNotificationKind.ProtectionOff => 1,
-        AppNotificationKind.UpdateAvailable => 2,
-        AppNotificationKind.InternetLost => 3,
-        AppNotificationKind.AutoBlocked => 4,
-        AppNotificationKind.SilentBlock => 5,
-        AppNotificationKind.AppExecutableChanged => 6,
-        AppNotificationKind.AppVersionChanged => 7,
-        AppNotificationKind.InternetRestored => 8,
-        _ => 9
+        AppNotificationKind.RulesNotSaved => 2,
+        AppNotificationKind.FirewallRestored => 3,
+        AppNotificationKind.ForeignRule => 4,
+        AppNotificationKind.StartupTaskRemoved => 5,
+        AppNotificationKind.UpdateAvailable => 6,
+        AppNotificationKind.InternetLost => 7,
+        AppNotificationKind.AutoBlocked => 8,
+        AppNotificationKind.SilentBlock => 9,
+        AppNotificationKind.AppExecutableChanged => 10,
+        AppNotificationKind.AppVersionChanged => 11,
+        AppNotificationKind.ForeignRuleKeptOff => 12,
+        AppNotificationKind.InternetRestored => 13,
+        _ => 14
     };
 
     private static string ResolveAppSortName(AppNotification n)

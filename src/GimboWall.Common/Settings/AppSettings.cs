@@ -243,7 +243,7 @@ public sealed class AppSettings
     /// Copies user preferences from a restored settings snapshot onto this live instance,
     /// preserving transient runtime/session geometry and clamping backup retention bounds.
     /// </summary>
-    /// <summary>Default settings, keeping what a reset must not touch: language, mode, the Windows service switches and the backup folder.</summary>
+    /// <summary>Default settings, keeping what a reset must not touch: language, mode, the Windows service switches, the backup folder and count.</summary>
     public static AppSettings DefaultsKeeping(AppSettings current) => new()
     {
         Language = current.Language,
@@ -251,6 +251,8 @@ public sealed class AppSettings
         AllowWindowsUpdate = current.AllowWindowsUpdate,
         AllowMicrosoftAccount = current.AllowMicrosoftAccount,
         BackupDirectory = current.BackupDirectory,
+        // Fewer copies would let the next automatic backup delete older ones.
+        BackupRetentionCount = current.BackupRetentionCount,
     };
 
     public void ApplyRestoredPreferences(AppSettings restored)

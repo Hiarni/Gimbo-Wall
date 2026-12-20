@@ -105,6 +105,10 @@ Filename: "{sys}\schtasks.exe"; Parameters: "delete /tn ""GimboWall"" /f"; Flags
 Filename: "{sys}\schtasks.exe"; Parameters: "delete /tn ""GimboWall Recovery"" /f"; Flags: runhidden; RunOnceId: "RemoveRecoveryTask"
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -Command ""$env:PSModulePath=$env:SystemRoot+'\System32\WindowsPowerShell\v1.0\Modules'; Get-NetFirewallRule -DisplayName 'GimboWall-*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue"""; Flags: runhidden; RunOnceId: "RemoveFirewallRules"
 
+[UninstallDelete]
+; Copies for the editor or Explorer (log, update package) are readable by all users; the data folder itself stays.
+Type: filesandordirs; Name: "{commonappdata}\GimboWall-Copies"
+
 [Code]
 const
   SC_MANAGER_CONNECT = 1;
@@ -127,6 +131,7 @@ type
 var
   PreviousInstall: Boolean;
   ServiceStoppedForUpdate: Boolean;
+  InstallSucceeded: Boolean;
 
 function OpenSCManager(MachineName, DatabaseName: LongWord; DesiredAccess: Cardinal): THandle;
   external 'OpenSCManagerW@advapi32.dll stdcall';
@@ -299,14 +304,20 @@ begin
 
   { After a crash the recovery task may not have run yet, and [UninstallRun] removes it: its script gives back the
     firewall profiles and Windows' own notice now. Everything is stopped, so the heartbeat only delays it. }
+  { The task is started, not the script: before the app hardened the folder any user could have put a script there,
+    and one more task of that name runs only with its creator's rights. Waits at most a minute for it to finish. }
   RecoveryScript := ExpandConstant('{commonappdata}\GimboWall\recovery.ps1');
   if FileExists(RecoveryScript) then
   begin
     DeleteFile(ExpandConstant('{commonappdata}\GimboWall\engine-heartbeat.txt'));
     if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-       '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + RecoveryScript + '"',
-       '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
-      Log('Could not run the recovery script.');
+       '-NoProfile -NonInteractive -WindowStyle Hidden -Command "$env:PSModulePath=$env:SystemRoot+''\System32\WindowsPowerShell\v1.0\Modules''; ' +
+       '$t = Get-ScheduledTask -TaskPath ''\'' -TaskName ''GimboWall Recovery'' -ErrorAction Stop; Start-ScheduledTask -InputObject $t; ' +
+       '$start = Get-Date; do { Start-Sleep -Milliseconds 250 } ' +
+       'while (((Get-ScheduledTask -TaskPath ''\'' -TaskName ''GimboWall Recovery'').State -eq ''Running'' -or (Get-Date) -lt $start.AddSeconds(2)) ' +
+       '-and (Get-Date) -lt $start.AddSeconds(60))"',
+       '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+      Log('Could not run the recovery task. Result ' + IntToStr(ResultCode));
   end;
 
   { After a crash the audit setting for dropped packets stays on; only the recovery task, removed below, would undo it. }
@@ -317,4 +328,28 @@ begin
       DeleteFile(AuditMarker)
     else
       Log('Could not restore the audit policy. Result ' + IntToStr(ResultCode));
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    InstallSucceeded := True;
+end;
+
+{ The app closed itself to be updated: when the update is cancelled or fails, start the old version again,
+  or the PC stays without Gimbo Wall until the next logon. Only for an update the app started (/GWUPDATE=1). }
+procedure DeinitializeSetup;
+var
+  Location: String;
+  ResultCode: Integer;
+begin
+  if InstallSucceeded or not PreviousInstall or (ExpandConstant('{param:GWUPDATE|0}') <> '1') then
+    Exit;
+  if not (RegQueryStringValue(HKLM64, UninstallKey, 'InstallLocation', Location) or
+          RegQueryStringValue(HKLM32, UninstallKey, 'InstallLocation', Location)) then
+    Exit;
+  Location := AddBackslash(Location) + '{#AppExeName}';
+  // A second start only brings a running instance to the front (single instance); the app folder constant may be unset here.
+  if FileExists(Location) then
+    Exec(Location, '--minimized', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
 end;

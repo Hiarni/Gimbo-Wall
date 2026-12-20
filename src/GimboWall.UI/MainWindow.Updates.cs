@@ -15,6 +15,7 @@ public partial class MainWindow
     private readonly CancellationTokenSource _updateLifetime = new();
     private Task<UpdateCheckResult>? _updateCheck;
     private bool _hasCheckedUpdates;
+    private System.Windows.Threading.DispatcherTimer? _dailyUpdateCheck;
     private bool _manualUpdateRequested;
     private bool _updatesClosed;
     private UpdateCheckResult? _activeUpdateResult;
@@ -35,6 +36,10 @@ public partial class MainWindow
         if (_svc.IsMasterOn)
             _notifications.PurgeObsoleteProtectionOffNotifications();
 
+        // Weeks in the tray would otherwise never see a fix released after the start.
+        _dailyUpdateCheck ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromHours(24),
+            System.Windows.Threading.DispatcherPriority.Background, async (_, _) => await CheckDailyAsync(), Dispatcher);
+
         if (_hasCheckedUpdates || !App.Settings.AutoCheckForUpdates) return;
         _hasCheckedUpdates = true;
         try
@@ -50,6 +55,20 @@ public partial class MainWindow
                 ShowUpdateNotice(activate: false);
         }
         catch (OperationCanceledException) when (_updatesClosed) { }
+    }
+
+    private async Task CheckDailyAsync()
+    {
+        if (_updatesClosed || !App.Settings.AutoCheckForUpdates || _updatePhase != UpdatePhase.Available) return;
+        var known = _activeUpdateResult?.LatestVersion;
+        var result = await GetUpdateResultAsync();
+        if (_updatesClosed || !App.Settings.AutoCheckForUpdates) return;
+
+        RecordUpdateResult(result, manual: false);
+        SettingsTabContent.ApplyUpdateResult(result);
+        // Only for a newer release than the one offered already: a closed notice does not come back every day.
+        if (_activeUpdateResult?.LatestVersion is { } latest && latest != known && !AppSettings.ShouldSuppressRegularFloatingAlert(App.Settings))
+            ShowUpdateNotice(activate: false);
     }
 
     private async Task<UpdateCheckResult> GetUpdateResultAsync()
@@ -315,6 +334,7 @@ public partial class MainWindow
     private void CloseUpdateFlow()
     {
         _updatesClosed = true;
+        _dailyUpdateCheck?.Stop();
         _updateLifetime.Cancel();
         _updateLifetime.Dispose();
         _updateNotice?.Close();

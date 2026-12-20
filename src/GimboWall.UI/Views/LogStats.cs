@@ -79,7 +79,8 @@ public static class LogStats
         _ => true
     };
 
-    public static string AppKey(ConnectionLogEntry e) => string.IsNullOrWhiteSpace(e.AppPath) ? e.DisplayName : e.AppPath;
+    // Per program, not per Store app version: an update must not split it or make it "new".
+    public static string AppKey(ConnectionLogEntry e) => string.IsNullOrWhiteSpace(e.AppPath) ? e.DisplayName : ProgramKey(e.AppPath);
 
     /// <summary>The port that names the service: the local one for inbound, where the service runs here.</summary>
     public static int ServicePort(ConnectionLogEntry e) => e.Direction == Direction.Inbound && e.LocalPort > 0 ? e.LocalPort : e.RemotePort;

@@ -39,8 +39,7 @@ public enum MainTab
     Statistics,
     Settings,
     About,
-    Notifications,
-    Dashboard
+    Notifications
 }
 
 public partial class MainWindow : Window
@@ -209,12 +208,12 @@ public partial class MainWindow : Window
             _notifications,
             async path =>
             {
-                await Task.Run(() => _svc.SetVerdict(path, Verdict.Allow, true));
+                await Task.Run(() => _svc.SetVerdict(path, Verdict.Allow));
                 RefreshRules(SearchBox.Text);
             },
             async path =>
             {
-                await Task.Run(() => _svc.SetVerdict(path, Verdict.Block, true));
+                await Task.Run(() => _svc.SetVerdict(path, Verdict.Block));
                 RefreshRules(SearchBox.Text);
             },
             () =>
@@ -566,13 +565,7 @@ public partial class MainWindow : Window
         ModeLbl.Text = Strings.T("Mode");
         UpdateWinUpdateToggle();
         SearchPlaceholder.Text = Strings.T("SearchPlaceholder");
-        var rangeLabel = _firewallTimeWindowSeconds switch
-        {
-            <= 60 => "60s",
-            <= 300 => "5 min",
-            _ => "10 min"
-        };
-        FirewallChartTitleText.Text = $"{Strings.T("TrafficTelemetryTitle")} ({rangeLabel})";
+        FirewallChartTitleText.Text = $"{Strings.T("TrafficTelemetryTitle")} ({TrafficMonitorView.RangeLabel(_firewallTimeWindowSeconds)})";
         FirewallTime1mBtn.Content = Strings.T("ChartTime1m");
         FirewallTime1mBtn.ToolTip = Strings.T("ChartTime1mTooltip");
         FirewallTime5mBtn.Content = Strings.T("ChartTime5m");
@@ -770,9 +763,13 @@ public partial class MainWindow : Window
             }
             NetworkSpeedService.Instance.SetPreferredAdapter(App.Settings.PreferredNetworkAdapterId, App.Settings.PreferredNetworkAdapterName);
 
-            // The restored shortcuts differ from the registered ones; swap them in place
-            // instead of asking the user to restart.
-            _hotkeys.RegisterBoth(this, App.Settings.GlobalHotkey, App.Settings.WidgetHotkey);
+            // The restored shortcuts differ from the registered ones; swap them in place instead of asking the user
+            // to restart. One another program owns keeps the working one, and settings show that one.
+            if (!_hotkeys.Register(this, GlobalHotkeyService.MainHotkeyId, App.Settings.GlobalHotkey))
+                App.Settings.GlobalHotkey = _hotkeys.RegisteredFor(GlobalHotkeyService.MainHotkeyId);
+            if (!_hotkeys.Register(this, GlobalHotkeyService.WidgetHotkeyId, App.Settings.WidgetHotkey))
+                App.Settings.WidgetHotkey = _hotkeys.RegisteredFor(GlobalHotkeyService.WidgetHotkeyId);
+            App.Settings.TrySave();
 
             Strings.Current = App.Settings.Language;
             ThemeManager.Apply(App.Settings.Theme);
@@ -782,7 +779,8 @@ public partial class MainWindow : Window
             BlockedExpander.IsExpanded = App.Settings.BlockedRulesExpanded;
             UpdateExpanderRowHeights();
 
-            if (!_svc.OwnedByAnotherHost)
+            // While protection is starting, FirewallEnabled is not set yet: reconciling now would switch it off again.
+            if (!_svc.OwnedByAnotherHost && !_isEnabling)
             {
                 if (App.Settings.FirewallEnabled)
                 {
@@ -1363,16 +1361,8 @@ public partial class MainWindow : Window
                     "Direction" => r => (int)r.EffectiveInboundVerdict * 2 + (int)r.EffectiveOutboundVerdict,
                     "Country" => r =>
                     {
-                        string? ip = null;
-                        try
-                        {
-                            last.TryGetValue(AppRule.Normalize(r.AppPath), out ip);
-                            ip ??= last.GetValueOrDefault(r.AppPath);
-                        }
-                        catch
-                        {
-                            last.TryGetValue(r.AppPath, out ip);
-                        }
+                        // Keyed like the list above: a Store app by its package, whatever version the rule names.
+                        last.TryGetValue(LogStats.ProgramKey(r.AppPath), out var ip);
                         var geo = GeoCountry.Lookup(ip);
                         if (!geo.HasCountry)
                         {
@@ -2011,15 +2001,24 @@ public partial class MainWindow : Window
     /// Settings back to their defaults through the restore path (safety backup first, then applied live). Rules,
     /// language, mode, the Windows service switches and the backup folder stay: a reset never changes protection.
     /// </summary>
-    public Task<bool> ResetSettingsAsync() => RestoreFromBackupAsync(new BackupDocument
+    public async Task<bool> ResetSettingsAsync()
     {
-        Payload = new BackupPayload { Rules = null, Settings = AppSettings.DefaultsKeeping(App.Settings) }
-    }, restoreRules: false, restoreSettings: true);
+        if (!await RestoreFromBackupAsync(new BackupDocument
+            {
+                Payload = new BackupPayload { Rules = null, Settings = AppSettings.DefaultsKeeping(App.Settings) }
+            }, restoreRules: false, restoreSettings: true)) return false;
+        // A pause and the quiet mode are not in a backup, but a reset promises prompts and notices as by default.
+        App.Settings.PausePromptsToo = false;
+        App.Settings.Save();
+        FloatingAlertsController.Resume();
+        return true;
+    }
 
     /// <summary>Colors the state shield with the theme's badge pair: Allow, Warn or Block.</summary>
     private void SetShieldTone(string tone)
     {
         _shieldTone = tone;
+        _trafficWidget?.SetShieldTone(tone);
         StatusShield.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, $"Badge{tone}FgBrush");
         StatusShieldTile.SetResourceReference(Border.BackgroundProperty, $"Badge{tone}BgBrush");
     }
@@ -2111,13 +2110,7 @@ public partial class MainWindow : Window
         if (sender is RadioButton btn && int.TryParse(btn.Tag?.ToString(), out int seconds))
         {
             _firewallTimeWindowSeconds = seconds;
-            var rangeLabel = _firewallTimeWindowSeconds switch
-            {
-                <= 60 => "60s",
-                <= 300 => "5 min",
-                _ => "10 min"
-            };
-            FirewallChartTitleText.Text = $"{Strings.T("TrafficTelemetryTitle")} ({rangeLabel})";
+            FirewallChartTitleText.Text = $"{Strings.T("TrafficTelemetryTitle")} ({TrafficMonitorView.RangeLabel(seconds)})";
             var snapshot = NetworkSpeedService.Instance.CurrentSnapshot;
             var history = NetworkSpeedService.Instance.GetHistory(_firewallTimeWindowSeconds);
             FirewallTrafficGraph?.SwitchTimeframe(seconds, history, snapshot);
@@ -2623,7 +2616,7 @@ public partial class MainWindow : Window
             var r = cb.DataContext as AppRule ?? (cb.DataContext as AppRuleRow)?.Rule;
             if (r == null) return;
             var allow = cb.IsChecked == true;
-            _svc.SetVerdict(r.AppPath, allow ? Verdict.Allow : Verdict.Block, true, null);
+            _svc.SetVerdict(r.AppPath, allow ? Verdict.Allow : Verdict.Block);
             RefreshRules(SearchBox.Text);
         }
     }
@@ -2656,7 +2649,7 @@ public partial class MainWindow : Window
     /// </summary>
     public void SetVerdictFor(string appPath, bool allow)
     {
-        _svc.SetVerdict(appPath, allow ? Verdict.Allow : Verdict.Block, true);
+        _svc.SetVerdict(appPath, allow ? Verdict.Allow : Verdict.Block);
         RefreshRules(SearchBox.Text);
     }
 
@@ -2937,6 +2930,7 @@ public partial class MainWindow : Window
                 App.Settings.FirewallMode,
                 _svc.Mode);
             _trafficWidget.SetFirewallState(widgetActive, widgetMode);
+            _trafficWidget.SetShieldTone(_shieldTone);
             _trafficWidget.Show();
         }
         else
@@ -3395,7 +3389,7 @@ public partial class MainWindow : Window
         bool isAllowed = (grid == AllowedGrid);
         var newVerdict = r.Verdict == Verdict.Allow ? Verdict.Block : Verdict.Allow;
 
-        _svc.SetVerdict(r.AppPath, newVerdict, true, null);
+        _svc.SetVerdict(r.AppPath, newVerdict);
 
         _refreshRulesDebounceTimer?.Stop();
         await ExecuteRefreshRulesAsync(SearchBox?.Text);

@@ -82,6 +82,21 @@ public class PromptStackWindowTests
     };
 
     [Fact]
+    public void AtTheBottomANewCardGoesOnTopSoTheOlderOneStaysUnderThePointer()
+    {
+        RunInSta(() =>
+        {
+            var win = new PromptStackWindow { Topmost = false, Opacity = 0 };
+            win.AddCard(MakeEvent(@"C:\Tests\Older.exe"));
+            win.AddCard(MakeEvent(@"C:\Tests\Newer.exe"));
+
+            var paths = win.CardsContainer.Children.OfType<PromptCardControl>().Select(c => c.Event.AppPath).ToList();
+            Assert.Equal([@"C:\Tests\Newer.exe", @"C:\Tests\Older.exe"], paths);
+            win.Close();
+        });
+    }
+
+    [Fact]
     public void NewCardHoldsAllowButtonsButNotBlock()
     {
         RunInSta(() =>

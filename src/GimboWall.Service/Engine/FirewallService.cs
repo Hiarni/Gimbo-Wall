@@ -64,6 +64,13 @@ public sealed class FirewallService : IDisposable
         // interleaved, the default-deny could be applied after the policy was restored.
         lock (_stateLock)
         {
+            // Already running here (an ownership retry meeting a manual enable): a second start would clear the
+            // sessions and leave a second log watcher behind.
+            if (_ownsEngine && IsEnabled)
+            {
+                if (mode != FirewallMode.Disabled && mode != Mode) SetMode(mode);
+                return true;
+            }
             if (!EngineOwnership.TryAcquire())
             {
                 OwnedByAnotherHost = true;
@@ -127,7 +134,7 @@ public sealed class FirewallService : IDisposable
             {
                 // After a crash the rules of one-time allows are still in place. Saved rules
                 // for the same programs are applied again right below.
-                foreach (var path in TakeLeftoverOnceAllows())
+                foreach (var path in TakeLeftoverOnceAllows().Where(p => !RealFirewall.HasCoreAllow(p)))
                 {
                     try { Wfp.RemoveApp(path); }
                     catch { }
@@ -439,7 +446,8 @@ public sealed class FirewallService : IDisposable
 
     public void HoldPending(ConnectionEvent ev)
     {
-        if (!IsEnabled) return;
+        // A hold would take the core allow of Defender or SmartScreen away (they get no block rule to replace it).
+        if (!IsEnabled || RealFirewall.HasCoreAllow(ev.AppPath)) return;
         var key = SafeKey(ev.AppPath);
         bool first;
         int held;
@@ -535,9 +543,9 @@ public sealed class FirewallService : IDisposable
     }
 
     /// <param name="decision">Who decided, logged with <paramref name="ev"/>.</param>
-    public void SetVerdict(string appPath, Verdict verdict, bool permanent, ConnectionEvent? ev = null, LogDecision decision = LogDecision.Unknown)
+    public void SetVerdict(string appPath, Verdict verdict, ConnectionEvent? ev = null, LogDecision decision = LogDecision.Unknown)
     {
-        if (verdict == Verdict.Allow && permanent)
+        if (verdict == Verdict.Allow)
         {
             // Allowing from the rule list or a notification opens outbound only; an inbound allow set before stays.
             if (ev != null) BlockedLog.Append(ev, verdict, decision);
@@ -559,15 +567,6 @@ public sealed class FirewallService : IDisposable
             if (verdict == Verdict.Allow)
             {
                 lock (_sessionLock) _reappliedAllows[key] = DateTime.UtcNow;
-            }
-            if (!permanent)
-            {
-                lock (_sessionLock)
-                {
-                    _sessions[key] = (verdict, pid, DateTime.UtcNow.Add(SessionTtl));
-                    _onceAllowPids.Remove(key);
-                }
-                return;
             }
             lock (_sessionLock)
             {
@@ -788,7 +787,7 @@ public sealed class FirewallService : IDisposable
             UpdateRule(ev.AppPath, inbound ? Verdict.Block : Verdict.Allow, inbound ? Verdict.Allow : Verdict.Block, ev.ProcessId);
             return;
         }
-        SetVerdict(ev.AppPath, Verdict.Block, true, ev, decision);
+        SetVerdict(ev.AppPath, Verdict.Block, ev, decision);
     }
 
     /// <returns>False when the rule could not be saved: it works until the next start and is lost then.</returns>

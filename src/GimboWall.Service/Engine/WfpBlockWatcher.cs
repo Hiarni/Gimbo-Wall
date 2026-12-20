@@ -32,9 +32,7 @@ public sealed class WfpBlockWatcher : IDisposable
     /// <summary>Null when the audit state was never read, otherwise the previous "failure" state.</summary>
     private static bool? _auditWasEnabled;
 
-    public static bool IsAdmin =>
-        new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent())
-            .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+    public static bool IsAdmin => RealFirewall.IsAdmin;
 
     public void Start()
     {

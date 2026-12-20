@@ -166,7 +166,7 @@ public sealed class ConnectionMonitor : IDisposable
                 }
 
                 // Established, so some rule let it through; holding a shared service host would cut DNS (see above).
-                if (RealFirewall.IsSharedServiceHost(path)) continue;
+                if (RealFirewall.IsSharedServiceHost(path) || RealFirewall.HasCoreAllow(path)) continue;
 
                 // Another copy got through on the path rule of an allow-once: it is asked about, but not held,
                 // since a hold would cut off the allowed copy too.

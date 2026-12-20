@@ -73,8 +73,11 @@ jobs:
       - name: Programm und Dienst veroeffentlichen (ohne .NET-Installation lauffaehig)
         shell: pwsh
         run: |
+          # pwsh only checks the last exit code of a step: a failed publish would otherwise build a setup without the app.
           dotnet publish src/GimboWall.UI/GimboWall.UI.csproj -c Release -r win-x64 --self-contained true -p:DebugType=none -o publish-win64
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish (UI) failed: $LASTEXITCODE" }
           dotnet publish src/GimboWall.Service/GimboWall.Service.csproj -c Release -r win-x64 --self-contained true -p:DebugType=none -o publish-win64
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish (Service) failed: $LASTEXITCODE" }
           Copy-Item installer/install.ps1 publish-win64/
           New-Item -ItemType Directory -Force publish-win64/Assets | Out-Null
           Copy-Item src/GimboWall.UI/Assets/GimboWall.ico publish-win64/Assets/

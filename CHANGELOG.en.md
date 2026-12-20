@@ -6,6 +6,37 @@
 
 # Changelog
 
+## 3.2.1
+
+- Windows Defender and SmartScreen are never held anymore: their cloud protection stays in "Block without asking" mode and after a crash
+- If an update is cancelled or fails, Gimbo Wall starts again by itself in the notification area. It also checks for updates once a day, not only at start
+- With prompts at the bottom of the screen, a new one goes on top of the stack: the card already open stays where it is, and a click does not hit the new one by mistake
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-15.svg" alt="15 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | When two starts of the protection meet, the second no longer clears one-time allows or adds a second log reader |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | The full lockdown no longer cuts connections on the PC itself (127.0.0.1), such as to a local database |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Resetting settings or restoring a backup while protection is still starting no longer switches it off |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | "Reset settings" also ends a pause of notices and keeps the number of backups, so no older ones are deleted |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | If a shortcut is taken by another program after a reset, the previous one stays active and settings show the right one |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | "Allow again" on a foreign rule asks first, like every other allow |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | Newer notices such as "Rules not saved" are sorted by importance instead of last |
+| <picture><img src="https://img.shields.io/badge/Traffic-F59E0B?style=flat-square" alt="Traffic"></picture> | The floating widget shows the same color as the shield and taskbar: orange while starting or simulated, red when protection is off |
+| <picture><img src="https://img.shields.io/badge/Statistics-F97316?style=flat-square" alt="Statistics"></picture> | Store apps are not counted twice after an update and do not show up again under "New programs" |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Sorting by country places Store apps correctly |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | A download that stalls midway stops after 30 seconds with a message |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | Notices the service refreshes are no longer lost |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Uninstall runs the recovery through Gimbo Wall's task instead of running a script from the data folder as admin |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Uninstall deletes the copies made for opening in the editor (GimboWall-Copies) |
+| <picture><img src="https://img.shields.io/badge/Build-78716C?style=flat-square" alt="Build"></picture> | The build stops if the app itself failed to build, instead of making a setup without the app |
+
+</details>
+
 ## 3.2.0
 
 - Taskbar badge: while protection is off, a red dot sits on the Gimbo Wall icon, an orange one while starting or without admin rights. When everything is protected, the icon stays as it is
@@ -14,7 +45,7 @@
 ## 3.1.3
 
 - Foreign allow rules: once you switch one off with "Disable rule", it stays off. When an update of the program creates it again, Gimbo Wall switches it off again right away and says so briefly, with "Allow again" to undo
-- Foreign allow rules of Store apps (such as Claude or Windows Terminal) are no longer reported as new after an update of the app. The notice shows the app's name instead of the long resource name
+- Foreign allow rules of Store apps (such as Microsoft Teams or Windows Terminal) are no longer reported as new after an update of the app. The notice shows the app's name instead of the long resource name
 - "Apps" and "Uninstall a program" no longer show a comment for Gimbo Wall
 
 ## 3.1.2

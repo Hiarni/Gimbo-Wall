@@ -127,7 +127,8 @@ public static class ProcessIdentity
     {
         foreach (var c in ReadTcpConnections(v6: false))
         {
-            if (c.State is not (TcpStateSynSent or TcpStateEstablished) || !ofPid(c.Pid)) continue;
+            // The firewall never filters loopback, so resetting a local database or dev server only breaks it.
+            if (c.State is not (TcpStateSynSent or TcpStateEstablished) || !ofPid(c.Pid) || IPAddress.IsLoopback(c.Remote)) continue;
             var del = new MIB_TCPROW
             {
                 state = TcpStateDeleteTcb,

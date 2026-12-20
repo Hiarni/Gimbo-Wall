@@ -32,7 +32,13 @@ public sealed class Worker : BackgroundService
     {
         // Notices written here are read by the app later, so they follow the user's language.
         GimboWall.Common.I18n.Strings.Current = AppSettings.Load().Language;
-        _fw.OnSelfCheckNotice += n => new NotificationStore().Add(n.Kind, n.AppPath, n.AppName, n.Detail);
+        // A fresh store per notice: a refreshed unread one is only marked dirty, so it is flushed right away.
+        _fw.OnSelfCheckNotice += n =>
+        {
+            var store = new NotificationStore();
+            store.Add(n.Kind, n.AppPath, n.AppName, n.Detail);
+            store.Flush();
+        };
     }
 
     protected override async Task ExecuteAsync(CancellationToken ct)

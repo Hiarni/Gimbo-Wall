@@ -6,6 +6,37 @@
 
 # Änderungen
 
+## 3.2.1
+
+- Windows Defender und SmartScreen werden nie mehr festgehalten: ihr Cloud-Schutz bleibt auch im Modus „Ohne Nachfrage blockieren“ und nach einem Absturz erhalten
+- Bricht ein Update ab oder schlägt es fehl, startet Gimbo Wall von selbst wieder im Infobereich. Außerdem sucht es einmal am Tag nach Updates, nicht nur beim Start
+- Stehen die Abfragen unten am Bildschirm, kommt eine neue oben in den Stapel: Die schon offene Karte bleibt, wo sie ist, und ein Klick trifft nicht aus Versehen die neue
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-15.svg" alt="15 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Treffen zwei Starts des Schutzes zusammen, leert der zweite keine Einmal-Freigaben mehr und legt keinen zweiten Protokoll-Leser an |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Die Komplettsperre trennt keine Verbindungen auf dem eigenen PC (127.0.0.1) mehr, etwa zu einer lokalen Datenbank |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Einstellungen zurücksetzen oder eine Sicherung zurückspielen, während der Schutz noch startet, schaltet ihn nicht mehr ab |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | „Einstellungen zurücksetzen“ hebt auch eine Pause der Hinweise auf und behält die Anzahl der Sicherungen, damit keine älteren gelöscht werden |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Ist ein Tastenkürzel nach dem Zurücksetzen von einem anderen Programm belegt, bleibt das bisherige aktiv, und die Einstellungen zeigen das richtige |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | „Wieder zulassen“ bei einer fremden Freigabe fragt vorher nach, wie jedes andere Erlauben |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | Neuere Meldungen wie „Regeln nicht gespeichert“ werden nach Wichtigkeit sortiert statt ans Ende |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-F59E0B?style=flat-square" alt="Datenverkehr"></picture> | Die schwebende Anzeige hat dieselbe Farbe wie Schild und Taskleiste: orange beim Starten oder simuliert, rot wenn der Schutz aus ist |
+| <picture><img src="https://img.shields.io/badge/Statistik-F97316?style=flat-square" alt="Statistik"></picture> | Store-Apps zählen nach einem Update nicht doppelt und stehen nicht erneut unter „Neue Programme“ |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Sortieren nach Land ordnet Store-Apps richtig ein |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Ein Download, der mittendrin hängen bleibt, bricht nach 30 Sekunden mit einer Meldung ab |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Meldungen, die der Dienst auffrischt, gehen nicht mehr verloren |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Die Deinstallation startet die Wiederherstellung über die Aufgabe von Gimbo Wall, statt ein Skript aus dem Datenordner als Admin auszuführen |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Die Deinstallation löscht die Kopien zum Öffnen im Editor (GimboWall-Copies) |
+| <picture><img src="https://img.shields.io/badge/Bau-78716C?style=flat-square" alt="Bau"></picture> | Der Bau bricht ab, wenn das Programm selbst nicht gebaut werden konnte, statt ein Setup ohne Programm zu erzeugen |
+
+</details>
+
 ## 3.2.0
 
 - Abzeichen in der Taskleiste: Ist der Schutz aus, sitzt ein roter Punkt auf dem Symbol von Gimbo Wall, beim Starten oder ohne Adminrechte ein oranger. Ist alles geschützt, bleibt das Symbol unverändert
@@ -14,7 +45,7 @@
 ## 3.1.3
 
 - Fremde Freigaben: Schaltest du eine mit „Regel deaktivieren“ ab, bleibt sie aus. Legt ein Update des Programms sie neu an, schaltet Gimbo Wall sie gleich wieder ab und meldet das kurz, mit „Wieder zulassen“ zum Rückgängigmachen
-- Fremde Freigaben von Store-Apps (etwa Claude oder Windows Terminal) werden nach einem Update des Programms nicht mehr als neu gemeldet. Statt des langen Ressourcen-Namens steht der Name der App in der Meldung
+- Fremde Freigaben von Store-Apps (etwa Microsoft Teams oder Windows Terminal) werden nach einem Update des Programms nicht mehr als neu gemeldet. Statt des langen Ressourcen-Namens steht der Name der App in der Meldung
 - Unter „Apps“ bzw. „Programme deinstallieren“ steht bei Gimbo Wall kein Kommentar mehr
 
 ## 3.1.2

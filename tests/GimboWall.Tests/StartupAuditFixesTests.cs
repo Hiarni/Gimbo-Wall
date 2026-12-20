@@ -44,8 +44,9 @@ public class StartupAuditFixesTests
             // Topmost like the real stack: Allow is refused while another program's window lies above it.
             var win = new PromptStackWindow { Opacity = 0 };
             win.CardResolved += (card, decision, _) => resolved.Add((card.Event.AppPath, decision));
-            win.AddCard(new ConnectionEvent { AppPath = @"C:\Tests\Seen.exe", RemoteAddress = "93.184.216.34", RemotePort = 443, Protocol = "TCP" });
+            // At the default position (bottom) a new card goes on top: the later one is the first in the list.
             win.AddCard(new ConnectionEvent { AppPath = @"C:\Tests\Hidden.exe", RemoteAddress = "93.184.216.34", RemotePort = 443, Protocol = "TCP" });
+            win.AddCard(new ConnectionEvent { AppPath = @"C:\Tests\Seen.exe", RemoteAddress = "93.184.216.34", RemotePort = 443, Protocol = "TCP" });
             win.Show();
 
             // What a large text size on a small screen does: the viewport only fits the first card.

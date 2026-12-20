@@ -130,7 +130,11 @@ public partial class PromptStackWindow : Window
         card.SizeChanged += OnCardSizeChanged;
         card.HeaderBar.MouseLeftButtonDown += Drag_MouseLeftButtonDown;
         _cards.Add(card);
-        CardsContainer.Children.Add(card);
+        // Anchored at the bottom the stack grows upward: a new card on top leaves the older ones, and the
+        // Block button under the pointer, where they were.
+        if (App.Settings?.NotificationPosition is null or PopupPosition.BottomLeft or PopupPosition.BottomCenter or PopupPosition.BottomRight)
+            CardsContainer.Children.Insert(0, card);
+        else CardsContainer.Children.Add(card);
         if (!IsPreview) PopupWindowHelper.FadeIn(card);
 
         // The first card gets the full time; a later one at least a minute to be read, never a reset for all (at most 20 cards).

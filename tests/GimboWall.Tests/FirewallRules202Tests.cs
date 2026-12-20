@@ -115,21 +115,10 @@ public class FirewallRules202Tests : IDisposable
     }
 
     [Fact]
-    public void AReusedPidIsNotBoundToTheSession()
-    {
-        const string app = @"C:\Apps\Other.exe";
-
-        _svc.SetVerdict(app, Verdict.Allow, permanent: false, Event(app, Environment.ProcessId));
-
-        // Bound to no process, so every instance shares it until the time limit.
-        Assert.True(_svc.TryGetSession(app, 4242, out _));
-    }
-
-    [Fact]
     public void AnotherInstanceDoesNotEndTheOneTimeAllow()
     {
         var self = Environment.ProcessPath!;
-        _svc.SetVerdict(self, Verdict.Allow, permanent: false, Event(self, Environment.ProcessId));
+        _svc.AllowRequest(Event(self, Environment.ProcessId), alsoInbound: false, permanent: false);
 
         Assert.False(_svc.TryGetSession(self, Environment.ProcessId + 4, out _));
         Assert.True(_svc.TryGetSession(self, Environment.ProcessId, out var verdict));
@@ -141,7 +130,7 @@ public class FirewallRules202Tests : IDisposable
     {
         var self = Environment.ProcessPath!;
         Assert.False(_svc.HasAllowOnceFor(self));
-        _svc.SetVerdict(self, Verdict.Allow, permanent: false, Event(self, Environment.ProcessId));
+        _svc.AllowRequest(Event(self, Environment.ProcessId), alsoInbound: false, permanent: false);
         Assert.True(_svc.HasAllowOnceFor(self));
     }
 

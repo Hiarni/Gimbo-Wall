@@ -52,6 +52,9 @@ public sealed class GlobalHotkeyService : IDisposable
     /// represents "no shortcut". When the new combination is already owned by another
     /// application, the previous one is restored and false is returned.
     /// </summary>
+    /// <summary>The combination currently registered for <paramref name="id"/>, empty when none.</summary>
+    public string RegisteredFor(int id) => _registered.TryGetValue(id, out var hotkey) ? hotkey : "";
+
     public bool Register(Window window, int id, string hotkeyString)
     {
         if (!EnsureHook(window)) return false;

@@ -61,7 +61,14 @@ public static class RealFirewall
         lock (_ruleLock) _active = false;
     }
 
-    public static bool IsAdmin => new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+    // The token of a process never gains or loses elevation, so it is read once (and the identity disposed).
+    public static bool IsAdmin { get; } = ReadIsAdmin();
+
+    private static bool ReadIsAdmin()
+    {
+        using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        return new System.Security.Principal.WindowsPrincipal(identity).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+    }
 
     /// <summary>
     /// Stable per-path tag. Rule names must be unique per executable, otherwise two
@@ -860,6 +867,17 @@ public static class RealFirewall
             return full.Equals(SvchostPath, StringComparison.OrdinalIgnoreCase)
                 || full.Equals(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86), "svchost.exe"), StringComparison.OrdinalIgnoreCase);
         }
+        catch { return false; }
+    }
+
+    /// <summary>Allowed by the core rules (Defender, SmartScreen) without a saved rule: never held or prompted for.</summary>
+    public static bool HasCoreAllow(string? appPath) =>
+        IsDefenderProgram(appPath) ||
+        (!string.IsNullOrEmpty(appPath) && SamePath(appPath, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "smartscreen.exe")));
+
+    private static bool SamePath(string a, string b)
+    {
+        try { return Path.GetFullPath(Environment.ExpandEnvironmentVariables(a)).Equals(Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }
         catch { return false; }
     }
 

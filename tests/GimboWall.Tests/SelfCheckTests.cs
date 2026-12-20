@@ -47,13 +47,22 @@ public class SelfCheckTests
     }
 
     [Fact]
+    public void DefenderAndSmartScreenAreNeverHeld()
+    {
+        Assert.True(GimboWall.Service.Wfp.RealFirewall.HasCoreAllow(@"C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.25000.1-0\MsMpEng.exe"));
+        Assert.True(GimboWall.Service.Wfp.RealFirewall.HasCoreAllow(Path.Combine(Environment.SystemDirectory, "smartscreen.exe")));
+        Assert.False(GimboWall.Service.Wfp.RealFirewall.HasCoreAllow(@"C:\Users\Public\smartscreen.exe"));   // a copy elsewhere is a normal program
+        Assert.False(GimboWall.Service.Wfp.RealFirewall.HasCoreAllow(null));
+    }
+
+    [Fact]
     public void StoreAppRulesStayTheSameRuleAfterAnUpdate()
     {
-        var before = Rule("Claude", @"C:\Program Files\WindowsApps\Claude_19.39161.4.0_x64__pzs8sxrjxfjjc\app\Claude.exe");
-        var after = Rule("Claude", @"C:\Program Files\WindowsApps\Claude_19.40002.1.0_x64__pzs8sxrjxfjjc\app\Claude.exe");
+        var before = Rule("Chat App", @"C:\Program Files\WindowsApps\Contoso.Chat_19.39161.4.0_x64__pzs8sxrjxfjjc\app\Chat.exe");
+        var after = Rule("Chat App", @"C:\Program Files\WindowsApps\Contoso.Chat_19.40002.1.0_x64__pzs8sxrjxfjjc\app\Chat.exe");
         var terminal = Rule("@{Microsoft.WindowsTerminal_1.25.3521.0_x64__8wekyb3d8bbwe?ms-resource://Microsoft.WindowsTerminal/Resources/AppStoreName}", app: null);
         var terminalNew = terminal with { Name = terminal.Name.Replace("1.25.3521.0", "1.26.100.0") };
-        var otherPublisher = Rule("Claude", @"C:\Program Files\WindowsApps\Claude_19.40002.1.0_x64__aaaaaaaaaaaaa\app\Claude.exe");
+        var otherPublisher = Rule("Chat App", @"C:\Program Files\WindowsApps\Contoso.Chat_19.40002.1.0_x64__aaaaaaaaaaaaa\app\Chat.exe");
         var plainVersionFolder = Rule("Tool", @"C:\Tools\tool_1.2.3.4\tool.exe");
 
         var known = ForeignRuleWatch.BaselineKeys([before, terminal]).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -68,7 +77,7 @@ public class SelfCheckTests
     [Fact]
     public void RulesTheUserSwitchedOffAreSwitchedOffAgainWhenTheyComeBack()
     {
-        var rule = Rule("Claude", @"C:\Program Files\WindowsApps\Claude_19.39161.4.0_x64__pzs8sxrjxfjjc\app\Claude.exe");
+        var rule = Rule("Chat App", @"C:\Program Files\WindowsApps\Contoso.Chat_19.39161.4.0_x64__pzs8sxrjxfjjc\app\Chat.exe");
         var disabled = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ForeignRuleWatch.Key(rule) };
         var updated = rule with { AppPath = rule.AppPath!.Replace("19.39161.4.0", "19.40002.1.0") };
 
@@ -84,13 +93,13 @@ public class SelfCheckTests
         {
             Language = GimboWall.Common.I18n.Lang.De, FirewallMode = FirewallMode.Killswitch,
             AllowWindowsUpdate = false, AllowMicrosoftAccount = false, UiScale = 1.4, PlaySoundOnPrompt = false,
-            BackupDirectory = @"D:\Sicherungen", RunAtStartup = false,
+            BackupDirectory = @"D:\Sicherungen", RunAtStartup = false, BackupRetentionCount = 7,
         };
         var defaults = GimboWall.Common.Settings.AppSettings.DefaultsKeeping(current);
         var applied = new GimboWall.Common.Settings.AppSettings
         {
             Language = current.Language, FirewallMode = current.FirewallMode, AllowWindowsUpdate = false, AllowMicrosoftAccount = false,
-            UiScale = 1.4, PlaySoundOnPrompt = false, BackupDirectory = current.BackupDirectory, RunAtStartup = false,
+            UiScale = 1.4, PlaySoundOnPrompt = false, BackupDirectory = current.BackupDirectory, RunAtStartup = false, BackupRetentionCount = 7,
         };
         applied.ApplyRestoredPreferences(defaults);
 
@@ -99,6 +108,7 @@ public class SelfCheckTests
         Assert.False(applied.AllowWindowsUpdate);
         Assert.False(applied.AllowMicrosoftAccount);
         Assert.Equal(@"D:\Sicherungen", applied.BackupDirectory);
+        Assert.Equal(7, applied.BackupRetentionCount);       // fewer would delete backups
         Assert.Equal(1.0, applied.UiScale);          // back to default
         Assert.True(applied.PlaySoundOnPrompt);
         Assert.True(applied.RunAtStartup);           // the default is on
@@ -106,7 +116,7 @@ public class SelfCheckTests
 
     [Theory]
     [InlineData("@{Microsoft.WindowsTerminal_1.25.3521.0_x64__8wekyb3d8bbwe?ms-resource://Microsoft.WindowsTerminal/Resources/AppStoreName}", "Microsoft.WindowsTerminal")]
-    [InlineData("Claude", "Claude")]
+    [InlineData("Chat App", "Chat App")]
     [InlineData(null, "")]
     public void StoreRuleNamesAreShownAsPackageName(string? name, string expected)
         => Assert.Equal(expected, GimboWall.UI.Dialogs.NotificationItemVm.RuleLabel(name));

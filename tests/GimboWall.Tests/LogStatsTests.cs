@@ -94,6 +94,24 @@ public class LogStatsTests
     }
 
     [Fact]
+    public void AStoreAppUpdateStaysOneProgramAndIsNotNewAgain()
+    {
+        const string v1 = @"C:\Program Files\WindowsApps\Contoso.Chat_1.2.3.0_x64__8wekyb3d8bbwe\app\Chat.exe";
+        const string v2 = @"C:\Program Files\WindowsApps\Contoso.Chat_1.3.0.0_x64__8wekyb3d8bbwe\app\Chat.exe";
+        var entries = new[]
+        {
+            E(Now.AddDays(-3), v1, "1.1.1.1", 443),
+            E(Now.AddHours(-1), v2, "1.1.1.1", 443),
+            E(Now.AddMinutes(-5), v2, "1.1.1.1", 443),
+        };
+
+        var s = LogStats.Compute(entries, StatPeriod.Today, StatVerdictFilter.All, Now);
+
+        Assert.Equal(2, Assert.Single(s.Apps).Count);
+        Assert.Empty(s.NewApps);       // known for three days, the update does not make it new
+    }
+
+    [Fact]
     public void DayLabelsAndAgoAreReadable()
     {
         var previous = Strings.Current;

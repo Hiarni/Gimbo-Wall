@@ -44,6 +44,7 @@ public partial class FloatingTrafficWidget : Window
     private IntPtr _windowHandle;
     private bool _positionApplied;
     private bool _firewallActive = true;
+    private string _shieldTone = "Allow";
     private FirewallMode _firewallMode = FirewallMode.Ask;
     private bool _online = true;
     private bool _compactMode;
@@ -160,6 +161,19 @@ public partial class FloatingTrafficWidget : Window
         RefreshData();
     }
 
+    /// <summary>The main window's shield tone (Allow, Warn, Block), so starting or simulated is not shown as green.</summary>
+    public void SetShieldTone(string tone)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(() => SetShieldTone(tone));
+            return;
+        }
+
+        _shieldTone = tone;
+        RefreshData();
+    }
+
     private void ApplySectionVisibility()
     {
         HeaderDivider.Visibility = _compactMode ? Visibility.Collapsed : Visibility.Visible;
@@ -262,9 +276,10 @@ public partial class FloatingTrafficWidget : Window
         SessionUpVal.Text = NetworkSpeedService.FormatBytes(_snapshot.TotalBytesSent);
         AdapterVal.Text = string.IsNullOrWhiteSpace(_snapshot.AdapterName) ? "-" : _snapshot.AdapterName;
         AdapterVal.ToolTip = AdapterVal.Text;
-        // Red while readings are muted, amber while protection is off (traffic is real but
-        // unfiltered) and green while protection is active, mirroring the main indicator.
-        StatusDot.Fill = IsMuted ? OfflineDotBrush : !_firewallActive ? WarningDotBrush : OnlineDotBrush;
+        // Red while readings are muted, otherwise the main window's shield: amber while protection is off,
+        // starting or simulated, green only while it really filters.
+        StatusDot.Fill = IsMuted || _shieldTone == "Block" ? OfflineDotBrush
+            : !_firewallActive || _shieldTone == "Warn" ? WarningDotBrush : OnlineDotBrush;
     }
 
     private static SolidColorBrush FreezeDotBrush(MediaColor color)

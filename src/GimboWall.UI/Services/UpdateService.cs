@@ -323,8 +323,17 @@ public static class UpdateService
             {
                 var buffer = new byte[64 * 1024];
                 int count;
-                while ((count = await content.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                // The client timeout ends with the headers: a connection that stalls mid-download would hang forever.
+                using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                while (true)
                 {
+                    stall.CancelAfter(TimeSpan.FromSeconds(30));
+                    try { count = await content.ReadAsync(buffer, stall.Token).ConfigureAwait(false); }
+                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        throw new IOException("The update download stalled.");
+                    }
+                    if (count == 0) break;
                     await file.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
                     downloaded += count;
                     if (timer.ElapsedMilliseconds < 120) continue;
@@ -393,7 +402,8 @@ public static class UpdateService
         using var installer = Process.Start(new ProcessStartInfo
         {
             FileName = installerPath,
-            Arguments = "/SILENT /SP- /SUPPRESSMSGBOXES /NORESTART",
+            // /GWUPDATE=1: the setup starts this app again when the update is cancelled or fails.
+            Arguments = "/SILENT /SP- /SUPPRESSMSGBOXES /NORESTART /GWUPDATE=1",
             // Already elevated, so the setup starts directly; ShellExecute would look up a per-user handler for .exe.
             UseShellExecute = false
         }) ?? throw new InvalidOperationException("The update installer did not start.");
