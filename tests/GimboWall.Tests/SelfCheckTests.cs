@@ -77,6 +77,33 @@ public class SelfCheckTests
         Assert.Equal([updated.AppPath], again.Select(r => r.AppPath));
     }
 
+    [Fact]
+    public void ResetKeepsLanguageModeAndWindowsServicesAndChangesNothingElseOfProtection()
+    {
+        var current = new GimboWall.Common.Settings.AppSettings
+        {
+            Language = GimboWall.Common.I18n.Lang.De, FirewallMode = FirewallMode.Killswitch,
+            AllowWindowsUpdate = false, AllowMicrosoftAccount = false, UiScale = 1.4, PlaySoundOnPrompt = false,
+            BackupDirectory = @"D:\Sicherungen", RunAtStartup = false,
+        };
+        var defaults = GimboWall.Common.Settings.AppSettings.DefaultsKeeping(current);
+        var applied = new GimboWall.Common.Settings.AppSettings
+        {
+            Language = current.Language, FirewallMode = current.FirewallMode, AllowWindowsUpdate = false, AllowMicrosoftAccount = false,
+            UiScale = 1.4, PlaySoundOnPrompt = false, BackupDirectory = current.BackupDirectory, RunAtStartup = false,
+        };
+        applied.ApplyRestoredPreferences(defaults);
+
+        Assert.Equal(GimboWall.Common.I18n.Lang.De, applied.Language);
+        Assert.Equal(FirewallMode.Killswitch, applied.FirewallMode);
+        Assert.False(applied.AllowWindowsUpdate);
+        Assert.False(applied.AllowMicrosoftAccount);
+        Assert.Equal(@"D:\Sicherungen", applied.BackupDirectory);
+        Assert.Equal(1.0, applied.UiScale);          // back to default
+        Assert.True(applied.PlaySoundOnPrompt);
+        Assert.True(applied.RunAtStartup);           // the default is on
+    }
+
     [Theory]
     [InlineData("@{Microsoft.WindowsTerminal_1.25.3521.0_x64__8wekyb3d8bbwe?ms-resource://Microsoft.WindowsTerminal/Resources/AppStoreName}", "Microsoft.WindowsTerminal")]
     [InlineData("Claude", "Claude")]

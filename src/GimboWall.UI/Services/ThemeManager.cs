@@ -151,7 +151,11 @@ public static class ThemeManager
         Set("SwitchActiveBrush", p.SwitchActive);
         Set("SwitchTrackBrush", p.SwitchTrack);
         if (WApp.Current.MainWindow != null) WApp.Current.MainWindow.Background = (System.Windows.Media.Brush)res["BgBrush"];
+        Applied?.Invoke();
     }
+
+    /// <summary>After a theme change: for things drawn once with its colors, such as the taskbar badge.</summary>
+    public static event Action? Applied;
 
     public static Palette Get(AppTheme t) => Palettes[t];
 }

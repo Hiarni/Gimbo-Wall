@@ -6,6 +6,11 @@
 
 # Changelog
 
+## 3.2.0
+
+- Taskbar badge: while protection is off, a red dot sits on the Gimbo Wall icon, an orange one while starting or without admin rights. When everything is protected, the icon stays as it is
+- Reset settings (Settings → System → Clean up): everything back to default, with a confirmation and a backup first. Rules, language, mode, Windows services and the backup folder stay
+
 ## 3.1.3
 
 - Foreign allow rules: once you switch one off with "Disable rule", it stays off. When an update of the program creates it again, Gimbo Wall switches it off again right away and says so briefly, with "Allow again" to undo

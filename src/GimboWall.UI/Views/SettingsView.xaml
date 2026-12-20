@@ -1021,6 +1021,23 @@
                                     <Button x:Name="ClearAllBtn" Grid.Column="2" Content="Clear rules" Height="34" Padding="18,6" FontSize="12.5" Style="{StaticResource SecondaryButtonStyle}" Click="ClearAllRules_Click"/>
                                 </Grid>
 
+                                <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,14"/>
+
+                                <!-- Reset settings -->
+                                <Grid MinHeight="44">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Path Data="M 4 12 A 8 8 0 1 0 6.4 6.3 M 4 4 V 8.5 H 8.5" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="20" Height="20" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,14,0" Fill="Transparent"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                        <TextBlock x:Name="ResetSettingsTitleLbl" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="ResetSettingsDescLbl" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <Button x:Name="ResetSettingsBtn" Grid.Column="2" Height="34" Padding="18,6" FontSize="12.5" Style="{StaticResource SecondaryButtonStyle}" Click="ResetSettings_Click"/>
+                                </Grid>
+
                                 <TextBlock x:Name="CleanupLastLbl" FontSize="12" Foreground="{DynamicResource SubTextBrush}" Margin="0,14,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>

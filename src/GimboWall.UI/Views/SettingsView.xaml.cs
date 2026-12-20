@@ -491,6 +491,9 @@ public partial class SettingsView : UserControl
         ClearAllTitleLbl.Text = Strings.T("ClearAllRules");
         ClearAllDescLbl.Text = Strings.T("ClearAllRulesDesc");
         ClearAllBtn.Content = Strings.T("ClearAllRulesShort");
+        ResetSettingsTitleLbl.Text = Strings.T("ResetSettingsTitle");
+        ResetSettingsDescLbl.Text = Strings.T("ResetSettingsDesc");
+        ResetSettingsBtn.Content = Strings.T("ResetSettingsBtn");
         PreviewBtn.Content = Strings.T("PreviewPopup");
 
         SecBackupsLbl.Text = Strings.T("SecBackups");
@@ -720,6 +723,20 @@ public partial class SettingsView : UserControl
                 RefreshCleanupState();
             }
         }
+    }
+
+    private async void ResetSettings_Click(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is not MainWindow mw) return;
+        var dlg = new ConfirmDialog(Strings.T("ResetSettingsConfirmTitle"), Strings.T("ResetSettingsConfirm"), Strings.T("ResetSettingsBtn"), Strings.T("Cancel"), ConfirmIconType.Warning) { Owner = mw };
+        if (dlg.ShowDialog() != true) return;
+        ResetSettingsBtn.IsEnabled = false;
+        try
+        {
+            if (!await mw.ResetSettingsAsync()) return;
+        }
+        finally { ResetSettingsBtn.IsEnabled = true; }
+        LoadCurrentSettings();
     }
 
     private void StartupToggle_Click(object sender, RoutedEventArgs e)

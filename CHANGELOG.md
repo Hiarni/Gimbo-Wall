@@ -6,6 +6,11 @@
 
 # Änderungen
 
+## 3.2.0
+
+- Abzeichen in der Taskleiste: Ist der Schutz aus, sitzt ein roter Punkt auf dem Symbol von Gimbo Wall, beim Starten oder ohne Adminrechte ein oranger. Ist alles geschützt, bleibt das Symbol unverändert
+- Einstellungen zurücksetzen (Einstellungen → System → Aufräumen): alles auf Standard, mit Rückfrage und vorheriger Sicherung. Regeln, Sprache, Modus, Windows-Dienste und Sicherungsordner bleiben
+
 ## 3.1.3
 
 - Fremde Freigaben: Schaltest du eine mit „Regel deaktivieren“ ab, bleibt sie aus. Legt ein Update des Programms sie neu an, schaltet Gimbo Wall sie gleich wieder ab und meldet das kurz, mit „Wieder zulassen“ zum Rückgängigmachen

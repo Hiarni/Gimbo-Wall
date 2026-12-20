@@ -287,6 +287,7 @@ public partial class MainWindow : Window
         AppInfoMonitorService.Instance.Start(_notifications, _svc);
         PathToIconConverter.IconChanged += OnAppIconChanged;
         FloatingAlertsController.PauseStateChanged += OnFloatingAlertsPauseStateChanged;
+        ThemeManager.Applied += UpdateTaskbarBadge;
         UpdateAvailableButtonState();
         UpdateNotifPauseIndicator();
         MenuToggleHelper.Attach(MoreBtn, MoreOptionsMenu);
@@ -299,6 +300,7 @@ public partial class MainWindow : Window
             _backupCoordinator?.Dispose();
             _alertsPauseExpiryTimer?.Stop();
             FloatingAlertsController.PauseStateChanged -= OnFloatingAlertsPauseStateChanged;
+            ThemeManager.Applied -= UpdateTaskbarBadge;
             TopBandwidthFlyout.Close();
             CloseUpdateFlow();
             PathToIconConverter.IconChanged -= OnAppIconChanged;
@@ -1969,8 +1971,50 @@ public partial class MainWindow : Window
         {
             _updatingStatus = false;
             UpdateFooter();
+            UpdateTaskbarBadge();
         }
     }
+
+    /// <summary>
+    /// A dot on the taskbar button while protection is off (Block) or starting or only simulated (Warn), in the
+    /// shield's colors; nothing while protected. The thumbnail tooltip names the state.
+    /// </summary>
+    private void UpdateTaskbarBadge()
+    {
+        if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(UpdateTaskbarBadge); return; }
+        var show = _shieldTone is "Block" or "Warn";
+        if (!show && TaskbarItemInfo == null) return;
+        TaskbarItemInfo ??= new System.Windows.Shell.TaskbarItemInfo();
+        TaskbarItemInfo.Overlay = show && TryFindResource($"Badge{_shieldTone}FgBrush") is Brush fill ? TaskbarBadge(fill) : null;
+        TaskbarItemInfo.Description = show
+            ? string.Join(" · ", new[] { MasterLabel.Text, StatusText.Text }.Where(s => !string.IsNullOrWhiteSpace(s)))
+            : "";
+    }
+
+    /// <summary>A filled circle with a white "!", drawn at 32 px; Windows scales it to the badge size.</summary>
+    internal static ImageSource TaskbarBadge(Brush fill)
+    {
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawEllipse(fill, null, new System.Windows.Point(16, 16), 15.5, 15.5);
+            dc.DrawRoundedRectangle(System.Windows.Media.Brushes.White, null, new Rect(13.75, 6, 4.5, 13.5), 2.25, 2.25);
+            dc.DrawEllipse(System.Windows.Media.Brushes.White, null, new System.Windows.Point(16, 24.25), 2.6, 2.6);
+        }
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(32, 32, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    /// <summary>
+    /// Settings back to their defaults through the restore path (safety backup first, then applied live). Rules,
+    /// language, mode, the Windows service switches and the backup folder stay: a reset never changes protection.
+    /// </summary>
+    public Task<bool> ResetSettingsAsync() => RestoreFromBackupAsync(new BackupDocument
+    {
+        Payload = new BackupPayload { Rules = null, Settings = AppSettings.DefaultsKeeping(App.Settings) }
+    }, restoreRules: false, restoreSettings: true);
 
     /// <summary>Colors the state shield with the theme's badge pair: Allow, Warn or Block.</summary>
     private void SetShieldTone(string tone)
