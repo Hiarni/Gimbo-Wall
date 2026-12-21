@@ -328,6 +328,8 @@ public partial class PromptCardControl : UserControl
         AllowOnceBtn.IsEnabled = enabled;
     }
 
+    internal void SetBlockEnabled(bool enabled) => BlockBtn.IsEnabled = enabled;
+
     private bool _isHandlingDecision;
 
     public void TriggerDecision(PopupDecision decision)

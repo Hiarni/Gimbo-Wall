@@ -21,6 +21,9 @@ public partial class PromptStackWindow : Window
     private readonly List<PromptCardControl> _cards = new();
     private readonly DispatcherTimer _countdownTimer;
     private readonly Action _guardAllowButtons;
+    private readonly Action _guardBlockButtons;
+    /// <summary>Whether the pointer is over the stack; replaceable in tests.</summary>
+    internal Func<bool> IsPointerOver;
     private readonly bool _autoBlockEnabled;
     private readonly int _timeoutSeconds; // 0 = waits until the user decides
     private int _remaining = DefaultTimeoutSeconds;
@@ -57,6 +60,8 @@ public partial class PromptStackWindow : Window
         _countdownTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _countdownTimer.Tick += (_, _) => TickCountdown();
         _guardAllowButtons = PopupWindowHelper.CreateClickGuard(SetAllowButtonsEnabled);
+        _guardBlockButtons = PopupWindowHelper.CreateClickGuard(SetBlockButtonsEnabled);
+        IsPointerOver = () => IsMouseOver;
         // A window that covered the card and vanished under a still pointer must not turn the next click into "Allow".
         // Moving the pointer in yourself is no such case: the buttons stay usable instead of greying out on every visit.
         _pointerTimer.Tick += (_, _) => SamplePointer();
@@ -269,8 +274,15 @@ public partial class PromptStackWindow : Window
         PopupWindowHelper.PositionWindow(this, pos, mon, explicitStackIndex: 0);
 
         // Every add, removal or move shifts the cards under the pointer: hold the allow
-        // and bulk buttons off for a moment. Blocking a single card stays instant.
-        if (guard) _guardAllowButtons();
+        // and bulk buttons off for a moment. Block too, but only under the pointer, where another card's Block can slide in.
+        if (!guard) return;
+        _guardAllowButtons();
+        if (IsPointerOver()) _guardBlockButtons();
+    }
+
+    private void SetBlockButtonsEnabled(bool enabled)
+    {
+        foreach (var card in _cards) card.SetBlockEnabled(enabled);
     }
 
     private void SetAllowButtonsEnabled(bool enabled)

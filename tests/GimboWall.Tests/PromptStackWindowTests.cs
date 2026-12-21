@@ -125,6 +125,27 @@ public class PromptStackWindowTests
     }
 
     [Fact]
+    public void UnderThePointerBlockIsHeldAfterTheCardsMove()
+    {
+        RunInSta(() =>
+        {
+            var win = new PromptStackWindow { Topmost = false, Opacity = 0, IsPointerOver = () => true };
+            win.AddCard(MakeEvent(@"C:\Tests\MoveOne.exe"));
+            win.AddCard(MakeEvent(@"C:\Tests\MoveTwo.exe"));
+            win.Show();
+
+            var cards = win.CardsContainer.Children.OfType<PromptCardControl>().ToList();
+            Assert.All(cards, card => Assert.False(card.BlockBtn.IsEnabled));
+
+            // A double click on Block: the second click must not reach the card that slid in.
+            win.RemoveCard(cards[1], PopupDecision.BlockAlways);
+            Assert.False(cards[0].BlockBtn.IsEnabled);
+
+            win.Close();
+        });
+    }
+
+    [Fact]
     public void ExternalCloseResolvesAllPendingCardsAsDismissOnce()
     {
         RunInSta(() =>
