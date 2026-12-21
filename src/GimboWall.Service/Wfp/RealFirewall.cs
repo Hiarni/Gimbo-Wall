@@ -583,13 +583,17 @@ public static class RealFirewall
         "GimboWall-Allow-Core-Loopback6-Out", "GimboWall-Allow-Core-Loopback6-In",
     ];
 
-    internal static bool AnyCoreRuleMissing(Func<string, bool> exists) => CoreRuleNames.Any(name => !exists(name));
+    internal static bool AnyCoreRuleMissing(Func<string, bool> isOn) => CoreRuleNames.Any(name => !isOn(name));
 
-    /// <summary>For the self-check: a cleanup tool that deleted the DNS or DHCP rule would cut every connection.</summary>
+    /// <summary>The allow rule of this program: events of its own exe are ignored, so nothing else would ever bring it back.</summary>
+    internal static string? SelfRuleName(string? exePath) => string.IsNullOrEmpty(exePath) ? null : RuleName("Allow", exePath, inbound: false);
+
+    /// <summary>For the self-check: a cleanup tool that deleted or switched off the DNS or DHCP rule would cut every connection.</summary>
     public static void RestoreMissingCoreRules()
     {
         if (!IsAdmin) return;
-        if (AnyCoreRuleMissing(RuleExists)) EnsureCoreServicesAllowed();
+        if (SelfRuleName(Environment.ProcessPath) is { } self && !RuleIsOn(self)) EnsureSelfAllowed();
+        if (AnyCoreRuleMissing(RuleIsOn)) EnsureCoreServicesAllowed();
         else ApplyWindowsServiceRules(missingOnly: true);
     }
 
@@ -1123,7 +1127,7 @@ public static class RealFirewall
             foreach (var (name, service, on) in WindowsServiceRulePlan(settings.AllowWindowsUpdate, settings.AllowMicrosoftAccount))
             {
                 if (!on) RemoveRule(name);
-                else if (!missingOnly || !RuleExists(name)) AddFwServicePortRule(name, "80,443", isUdp: false, service);
+                else if (!missingOnly || !RuleIsOn(name)) AddFwServicePortRule(name, "80,443", isUdp: false, service);
             }
         }
     }
@@ -1137,12 +1141,14 @@ public static class RealFirewall
         yield return (WindowsUpdateRuleName, null, windowsUpdate);
     }
 
-    private static bool RuleExists(string name)
+    /// <summary>Present and switched on: a rule turned off in wf.msc cuts as much as a deleted one.</summary>
+    private static bool RuleIsOn(string name)
     {
         try
         {
-            dynamic? policy = GetFwPolicy();
-            return policy?.Rules.Item(name) != null;
+            if (GetFwPolicy() is not { } policy) return false;
+            object? rule = policy.Rules.Item(name);
+            return rule is not null && (bool)((dynamic)rule).Enabled;
         }
         catch { return false; } // Item throws for a missing rule
     }

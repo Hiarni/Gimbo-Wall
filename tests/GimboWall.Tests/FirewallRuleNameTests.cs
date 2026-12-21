@@ -60,4 +60,13 @@ public class FirewallRuleNameTests
             present.Add(name);
         }
     }
+
+    [Fact]
+    public void TheSelfCheckWatchesTheAllowRuleOfItsOwnProgram()
+    {
+        // Same name as the rule the enable lays for it, so a deleted one is noticed.
+        var exe = @"C:\Program Files\Gimbo Wall\GimboWall.exe";
+        Assert.Equal($"GimboWall-Allow-GimboWall~{RealFirewall.RuleTag(exe)}", RealFirewall.SelfRuleName(exe));
+        Assert.Null(RealFirewall.SelfRuleName(null));
+    }
 }
