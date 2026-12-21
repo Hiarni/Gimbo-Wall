@@ -334,6 +334,9 @@ var
   Location: String;
   ResultCode: Integer;
 begin
+  // A cancelled or rolled-back setup skips the [Run] restart: bring the stopped service back, or the PC stays unprotected.
+  if ServiceStoppedForUpdate and not InstallSucceeded then
+    Exec(ExpandConstant('{sys}\sc.exe'), 'start GimboWall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   if InstallSucceeded or not PreviousInstall or (ExpandConstant('{param:GWUPDATE|0}') <> '1') then
     Exit;
   if not (RegQueryStringValue(HKLM64, UninstallKey, 'InstallLocation', Location) or
