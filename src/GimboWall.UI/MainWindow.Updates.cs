@@ -50,7 +50,7 @@ public partial class MainWindow
             if (_updatesClosed || _manualUpdateRequested || !App.Settings.AutoCheckForUpdates) return;
 
             RecordUpdateResult(result, manual: false);
-            SettingsTabContent.ApplyUpdateResult(result);
+            ShowBackgroundCheckResult(result);
             if (_activeUpdateResult is not null && !AppSettings.ShouldSuppressRegularFloatingAlert(App.Settings))
                 ShowUpdateNotice(activate: false);
         }
@@ -66,10 +66,18 @@ public partial class MainWindow
         if (_updatesClosed || !App.Settings.AutoCheckForUpdates) return;
 
         RecordUpdateResult(result, manual: false);
-        SettingsTabContent.ApplyUpdateResult(result);
+        ShowBackgroundCheckResult(result);
         // Only for a newer release than the one offered already: a closed notice does not come back every day.
         if (_activeUpdateResult?.LatestVersion is { } latest && latest != known && !AppSettings.ShouldSuppressRegularFloatingAlert(App.Settings))
             ShowUpdateNotice(activate: false);
+    }
+
+    private void ShowBackgroundCheckResult(UpdateCheckResult result)
+    {
+        SettingsTabContent.ApplyUpdateResult(result);
+        AboutTabContent.RefreshCheckResult(result);
+        // A failed check (no network yet at logon) tries again within the hour instead of the next day.
+        if (_dailyUpdateCheck != null) _dailyUpdateCheck.Interval = TimeSpan.FromHours(result.IsCheckError ? 1 : 24);
     }
 
     private async Task<UpdateCheckResult> GetUpdateResultAsync()

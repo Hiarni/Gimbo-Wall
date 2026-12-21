@@ -149,6 +149,13 @@ public partial class AboutView : UserControl
         }
     }
 
+    /// <summary>A background check keeps a shown result current; it never opens the banner or shows its own failure.</summary>
+    internal void RefreshCheckResult(UpdateCheckResult result)
+    {
+        if (_inlineState is not (InlineUpdateState.None or InlineUpdateState.Checking) && !result.IsCheckError)
+            ApplyCheckResult(result);
+    }
+
     internal void ApplyCheckResult(UpdateCheckResult result)
     {
         _lastResult = result;
