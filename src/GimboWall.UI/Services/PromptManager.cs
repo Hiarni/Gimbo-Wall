@@ -80,6 +80,7 @@ public class PromptManager
                 }
 
                 AutoBlockToast.CloseAll();
+                AppInfoToast.CloseAll();
 
                 // IsLoaded turns true only after Show has been processed, so a second event in
                 // between would open a second window: the reference alone decides.

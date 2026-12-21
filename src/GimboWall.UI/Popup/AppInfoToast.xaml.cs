@@ -656,6 +656,8 @@ public partial class AppInfoToast : Window
         {
             if (Common.Settings.AppSettings.ShouldSuppressRegularFloatingAlert(App.Settings, bypassPause))
                 return;
+            // It would cover a prompt card's name while its allow buttons work (the cover check skips own windows); the entry stays in the list.
+            if (PopupWindowHelper.HasOpenPermissionPopup()) return;
             // IsLoaded is still false right after Show, so only the reference decides.
             if (_activeWindow == null)
             {
