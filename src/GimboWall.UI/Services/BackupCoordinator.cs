@@ -21,6 +21,7 @@ public sealed class BackupCoordinator : IDisposable
     private System.Threading.Timer? _debounceTimer;
     private bool _disposed;
     private bool _suppressSettingsEvent;
+    private bool _autoBackupFailing;
 
     public event Action<BackupCreateResult>? BackupCompleted;
 
@@ -132,6 +133,14 @@ public sealed class BackupCoordinator : IDisposable
         }
     }
 
+    /// <summary>A full disk or a locked folder fails every hour: logged once per run of failures.</summary>
+    private void ReportAutoBackupFailure(Exception error)
+    {
+        if (_autoBackupFailing) return;
+        _autoBackupFailing = true;
+        App.LogError("AutoBackup", error);
+    }
+
     private void TryRunAutoBackup()
     {
         // Runs on a timer thread, where an unhandled exception ends the whole process.
@@ -141,7 +150,7 @@ public sealed class BackupCoordinator : IDisposable
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"BackupCoordinator: automatic backup failed: {ex}");
+            ReportAutoBackupFailure(ex);
         }
     }
 
@@ -171,6 +180,11 @@ public sealed class BackupCoordinator : IDisposable
                 }
             }
         }
+
+        if (result is { Success: false })
+            ReportAutoBackupFailure(new IOException(result.ErrorMessage ?? "Automatic backup failed."));
+        else if (result != null)
+            _autoBackupFailing = false;
 
         if (result is { Success: true, SkippedUnchanged: false })
         {
