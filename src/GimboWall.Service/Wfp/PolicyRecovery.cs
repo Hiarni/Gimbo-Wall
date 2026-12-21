@@ -112,9 +112,12 @@ public static class PolicyRecovery
             "} } catch [System.UnauthorizedAccessException] { } catch { exit 0 }",
             // A squatted semaphore hides a live engine after a sleep: the running service or installed app is in charge then.
             // Only admins can register the service or write that folder; a copy a user starts there can only keep the machine closed, never open it.
-            "if ((Get-Service -Name 'GimboWall').Status -eq 'Running') { exit 0 }",
-            "$programDir = (Join-Path $env:ProgramFiles 'Gimbo Wall') + '\\'",
-            "if (Get-Process -Name 'GimboWall' | Where-Object { $_.Path -and $_.Path.StartsWith($programDir, [System.StringComparison]::OrdinalIgnoreCase) }) { exit 0 }",
+            // Without a heartbeat the owner gave up (its restore failed): then a running service or app is no reason to wait.
+            "if (Test-Path $heartbeat) {",
+            "    if ((Get-Service -Name 'GimboWall').Status -eq 'Running') { exit 0 }",
+            "    $programDir = (Join-Path $env:ProgramFiles 'Gimbo Wall') + '\\'",
+            "    if (Get-Process -Name 'GimboWall' | Where-Object { $_.Path -and $_.Path.StartsWith($programDir, [System.StringComparison]::OrdinalIgnoreCase) }) { exit 0 }",
+            "}",
             "& \"$env:SystemRoot\\System32\\netsh.exe\" advfirewall set allprofiles firewallpolicy blockinbound,allowoutbound | Out-Null",
             "Get-NetFirewallRule -DisplayName 'GimboWall-Block-*' | Remove-NetFirewallRule",
             "Get-NetFirewallRule -DisplayName 'GimboWall-Killswitch-*' | Remove-NetFirewallRule",

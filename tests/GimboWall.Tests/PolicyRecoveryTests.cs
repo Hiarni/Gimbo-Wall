@@ -114,6 +114,18 @@ public class PolicyRecoveryTests
     }
 
     [Fact]
+    public void AFailedRestoreIsRetriedAlthoughTheServiceRuns()
+    {
+        // The owner clears the heartbeat when its restore fails: only a present heartbeat lets a running service or app wait.
+        var script = PolicyRecovery.BuildRecoveryScript();
+        var service = script.IndexOf("if ((Get-Service -Name 'GimboWall').Status -eq 'Running') { exit 0 }", StringComparison.Ordinal);
+        var guard = script.LastIndexOf("if (Test-Path $heartbeat) {", service, StringComparison.Ordinal);
+        Assert.True(guard > script.IndexOf("$owner = $null", StringComparison.Ordinal));
+        var app = script.IndexOf("Get-Process -Name 'GimboWall'", StringComparison.Ordinal);
+        Assert.True(script.IndexOf("\n}", app, StringComparison.Ordinal) < script.IndexOf("netsh.exe\" advfirewall", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void TheRecoveryScriptGivesBackTheUsersProfilesAndWindowsNotice()
     {
         var script = PolicyRecovery.BuildRecoveryScript();

@@ -188,8 +188,10 @@ public sealed class FirewallService : IDisposable
             }
             else
             {
-                // Not restored: the watchdog stays armed to retry within minutes, and the heartbeat stops so the engine reads as dead.
+                // Not restored: the watchdog stays armed to retry within minutes. Without a heartbeat file it also retries
+                // while the service or the app runs (neither enables again while protection is off).
                 StopHeartbeatTimer();
+                try { PolicyRecovery.ClearHeartbeat(); } catch { }
                 Debug.WriteLine("FirewallService: the firewall policy was not restored, the recovery task stays armed.");
             }
 
