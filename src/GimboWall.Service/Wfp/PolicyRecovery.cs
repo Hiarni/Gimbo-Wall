@@ -99,8 +99,9 @@ public static class PolicyRecovery
             "$ErrorActionPreference = 'SilentlyContinue'",
             $"$heartbeat = '{HeartbeatPath}'",
             "if (Test-Path $heartbeat) {",
-            "    $age = (Get-Date) - (Get-Item $heartbeat).LastWriteTime",
-            $"    if ($age.TotalMinutes -lt {HeartbeatMaxAge.TotalMinutes:0.##}) {{ exit 0 }}",
+            // UTC: local times jump back an hour when summer time ends. A heartbeat from the future (clock set back) proves nothing.
+            "    $age = [DateTime]::UtcNow - (Get-Item $heartbeat).LastWriteTimeUtc",
+            $"    if ($age.TotalMinutes -ge 0 -and $age.TotalMinutes -lt {HeartbeatMaxAge.TotalMinutes:0.##}) {{ exit 0 }}",
             "}",
             // A stale heartbeat alone is no proof (sleep, clock jump): the owner holds this semaphore until it lets go or dies.
             // Any user can create the name: it only counts when owned by Administrators or SYSTEM (a real one never shuts SYSTEM out).

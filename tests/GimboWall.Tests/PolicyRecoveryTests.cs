@@ -82,6 +82,14 @@ public class PolicyRecoveryTests
     }
 
     [Fact]
+    public void TheHeartbeatAgeIgnoresTheEndOfSummerTime()
+    {
+        var script = PolicyRecovery.BuildRecoveryScript();
+        Assert.Contains("[DateTime]::UtcNow - (Get-Item $heartbeat).LastWriteTimeUtc", script);
+        Assert.Contains("$age.TotalMinutes -ge 0 -and", script);
+    }
+
+    [Fact]
     public void TheRecoveryScriptDoesNothingWhileAnEngineOwnsTheFirewall()
     {
         // After a sleep the heartbeat is stale although the engine is alive: the ownership decides.
