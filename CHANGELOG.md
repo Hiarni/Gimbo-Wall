@@ -6,7 +6,7 @@
 
 # Änderungen
 
-## 3.2.2
+## 3.2.3
 
 - Beim Beenden fragt Gimbo Wall nach, wenn ohne laufenden Dienst der Schutz wegfallen würde
 - Die portable ZIP enthält nur noch das Programm und die nötigen WPF-Dateien

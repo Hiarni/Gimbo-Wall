@@ -6,7 +6,7 @@
 
 # Changelog
 
-## 3.2.2
+## 3.2.3
 
 - Gimbo Wall asks before exiting when the PC would lose its protection without a running service
 - The portable ZIP now holds only the program and the WPF files it needs
