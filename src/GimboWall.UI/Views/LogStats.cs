@@ -109,7 +109,9 @@ public static class LogStats
         .ToList();
 
     /// <summary>Counts everything the statistics page shows in one pass over the log.</summary>
-    public static LogSummary Compute(IReadOnlyList<ConnectionLogEntry> entries, StatPeriod period, StatVerdictFilter filter, DateTime now, int top = 5)
+    /// <param name="rules">The log is trimmed after 30 days and at 20 MB: a rule's age keeps a long-known program from counting as new.</param>
+    public static LogSummary Compute(IReadOnlyList<ConnectionLogEntry> entries, StatPeriod period, StatVerdictFilter filter, DateTime now, int top = 5,
+        IEnumerable<AppRule>? rules = null)
     {
         var cutoff = Cutoff(period, now);
         int total = 0, blocked = 0, outbound = 0;
@@ -120,6 +122,12 @@ public static class LogStats
         var targets = new Dictionary<string, Tally>(StringComparer.OrdinalIgnoreCase);
         var blockedApps = new Dictionary<string, Tally>(StringComparer.OrdinalIgnoreCase);
         var firstSeen = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rule in rules ?? [])
+        {
+            var key = ProgramKey(rule.AppPath);
+            var created = rule.CreatedAt.ToLocalTime();
+            if (!firstSeen.TryGetValue(key, out var known) || created < known) firstSeen[key] = created;
+        }
         var inPeriod = new List<ConnectionLogEntry>();
 
         foreach (var e in entries)

@@ -112,6 +112,22 @@ public class LogStatsTests
     }
 
     [Fact]
+    public void AProgramWithAnOldRuleIsNotNewAfterTheLogWasTrimmed()
+    {
+        // A weekly backup tool: its older runs were trimmed from the log, its rule is 60 days old.
+        var entries = new[] { E(Now.AddDays(-20), @"C:\backup.exe", "1.1.1.1", 443), E(Now.AddDays(-2), @"C:\fresh.exe", "1.1.1.1", 443) };
+        var rules = new[]
+        {
+            new AppRule { AppPath = @"C:\BACKUP.exe", CreatedAt = Now.AddDays(-60).ToUniversalTime() },
+            new AppRule { AppPath = @"C:\fresh.exe", CreatedAt = Now.AddDays(-2).ToUniversalTime() },
+        };
+
+        var s = LogStats.Compute(entries, StatPeriod.Last30Days, StatVerdictFilter.All, Now, rules: rules);
+
+        Assert.Equal(new[] { @"C:\fresh.exe" }, s.NewApps.Select(r => r.AppPath));
+    }
+
+    [Fact]
     public void DayLabelsAndAgoAreReadable()
     {
         var previous = Strings.Current;

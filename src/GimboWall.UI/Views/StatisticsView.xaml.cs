@@ -205,6 +205,7 @@ public partial class StatisticsView : UserControl
         var entries = _entries;
         var period = SelectedPeriod;
         var filter = _verdictFilter;
+        var rules = Main?.RulesSnapshot;
         var version = ++_computeVersion;
         LogSummary summary;
         try
@@ -212,7 +213,7 @@ public partial class StatisticsView : UserControl
             summary = await Task.Run(() =>
             {
                 ConnectionLogGeo.Resolve(entries, forceGeo);
-                return LogStats.Compute(entries, period, filter, DateTime.Now);
+                return LogStats.Compute(entries, period, filter, DateTime.Now, rules: rules);
             });
         }
         catch (Exception ex)
