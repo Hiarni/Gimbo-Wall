@@ -6,6 +6,36 @@
 
 # Änderungen
 
+## 3.2.2
+
+- Beim Beenden fragt Gimbo Wall nach, wenn ohne laufenden Dienst der Schutz wegfallen würde
+- Die portable ZIP enthält nur noch das Programm und die nötigen WPF-Dateien
+- Das Protokoll filtert bei großen Datenmengen etwa doppelt so schnell
+- Programme auf Netzwerkfreigaben halten die Oberfläche nicht mehr an
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-13.svg" alt="13 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Windows Defender aus einem neuen Plattform-Ordner bekommt seine Freigabe statt einer Abfrage |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | „Blockieren“ trifft nach dem Verrutschen der Karten nicht mehr aus Versehen eine andere Karte |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Infomeldungen verdecken keine offene Abfragekarte mehr, dringende Warnungen erscheinen trotzdem |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Im scrollenden Stapel stimmt die Höhe auch bei verschieden hohen Karten |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Abfragekarte, Protokoll und Statistik nennen Ports gleich |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Nach einer Zeit-Freigabe fragt eine nie entschiedene Richtung wieder, statt fest gesperrt zu sein |
+| <picture><img src="https://img.shields.io/badge/Protokoll-F59E0B?style=flat-square" alt="Protokoll"></picture> | Erlauben und Blockieren werden für svchost und Defender nur noch angeboten, wo sie auch wirken |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Die Wiederherstellung nach einem Absturz greift auch in der Nacht der Zeitumstellung sofort |
+| <picture><img src="https://img.shields.io/badge/Dienst-14B8A6?style=flat-square" alt="Dienst"></picture> | Meldungen der Signaturprüfung gehen beim Neustart nicht mehr verloren |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Eine neuere Version ersetzt ein schon heruntergeladenes, noch nicht installiertes Update |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | „Über“ zeigt auch das Ergebnis der automatischen Suche, eine gescheiterte Suche wird nach einer Stunde wiederholt |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Fehlschläge der automatischen Sicherung stehen im Fehlerprotokoll |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Eine abgebrochene Installation startet den Dienst wieder, der PC bleibt geschützt |
+
+</details>
+
 ## 3.2.1
 
 - Windows Defender und SmartScreen werden nie mehr festgehalten, ihr Cloud-Schutz bleibt immer erhalten

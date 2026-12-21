@@ -6,6 +6,36 @@
 
 # Changelog
 
+## 3.2.2
+
+- Gimbo Wall asks before exiting when the PC would lose its protection without a running service
+- The portable ZIP now holds only the program and the WPF files it needs
+- The log filters large amounts of data about twice as fast
+- Programs on network shares no longer freeze the window
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-13.svg" alt="13 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Windows Defender from a new platform folder gets its allow instead of a prompt |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | “Block” no longer hits another card by accident after the cards move |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Info toasts no longer cover an open prompt card, urgent warnings still show |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | In the scrolling stack the height fits cards of different heights |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Prompt card, log and statistics name ports alike |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | After a timed allow, a direction never decided asks again instead of staying blocked |
+| <picture><img src="https://img.shields.io/badge/Log-F59E0B?style=flat-square" alt="Log"></picture> | Allow and Block are only offered for svchost and Defender where they take effect |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | Crash recovery also works right away in the night the clocks go back |
+| <picture><img src="https://img.shields.io/badge/Service-14B8A6?style=flat-square" alt="Service"></picture> | Signature check notices are no longer lost on restart |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | A newer version replaces an update already downloaded but not installed |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | “About” also shows the result of the automatic check, a failed check is retried after an hour |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | Failures of the automatic backup are written to the error log |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | A cancelled installation restarts the service, so the PC stays protected |
+
+</details>
+
 ## 3.2.1
 
 - Windows Defender and SmartScreen are never held anymore, so their cloud protection always keeps working
