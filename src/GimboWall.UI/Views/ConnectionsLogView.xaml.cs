@@ -317,6 +317,64 @@ public partial class ConnectionsLogView : UserControl
 
     private static readonly DayGroupDescription DayGroups = new();
 
+    private (string Member, ListSortDirection Direction)? _sort;
+    private int _sortVersion;
+
+    /// <summary>The built-in sort compares by reflection on the UI thread (200,000 rows: up to 2 s); this one sorts in the background and survives a filter change.</summary>
+    private void LogGrid_Sorting(object sender, DataGridSortingEventArgs e)
+    {
+        e.Handled = true;
+        if (string.IsNullOrEmpty(e.Column.SortMemberPath)) return;
+        var direction = e.Column.SortDirection == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+        _sort = (e.Column.SortMemberPath, direction);
+        SortShown();
+    }
+
+    private async void SortShown()
+    {
+        if (_sort is not { } sort) return;
+        var version = ++_sortVersion;
+        var items = _shown;
+        List<LogItem> sorted;
+        try { sorted = await Task.Run(() => Sorted(items, sort.Member, sort.Direction)); }
+        catch (Exception ex) { App.LogError("LogSort", ex); return; }
+        // A newer sort or filter replaced the list meanwhile.
+        if (version != _sortVersion || !ReferenceEquals(items, _shown)) return;
+        var selected = LogGrid.SelectedItem;
+        _shown = sorted;
+        ShowList();
+        LogGrid.SelectedItem = selected;
+    }
+
+    /// <summary>Stable, so rows with the same value stay newest first; text compares like the built-in sort (current culture).</summary>
+    internal static List<LogItem> Sorted(IEnumerable<LogItem> items, string member, ListSortDirection direction)
+    {
+        Func<LogItem, object> key = member switch
+        {
+            nameof(LogItem.Time) => x => x.Time,
+            nameof(LogItem.Verdict) => x => x.Verdict,
+            nameof(LogItem.Pid) => x => x.Pid,
+            nameof(LogItem.DirText) => x => x.DirText,
+            nameof(LogItem.DisplayName) => x => x.DisplayName,
+            nameof(LogItem.CountryLabel) => x => x.CountryLabel,
+            nameof(LogItem.Target) => x => x.Target,
+            _ => throw new ArgumentOutOfRangeException(nameof(member), member, null),
+        };
+        return (direction == ListSortDirection.Ascending ? items.OrderBy(key, Comparer<object>.Default) : items.OrderByDescending(key, Comparer<object>.Default)).ToList();
+    }
+
+    private void ShowList()
+    {
+        var view = new ListCollectionView(_shown);
+        view.GroupDescriptions.Add(DayGroups);
+        LogGrid.ItemsSource = view;
+        // A new list clears the arrows; they show the sort that SortShown applies.
+        foreach (var column in LogGrid.Columns)
+            column.SortDirection = _sort is { } s && column.SortMemberPath == s.Member ? s.Direction : null;
+        // A grouped list laid out before the columns got their width squeezes them all to the minimum for good.
+        Dispatcher.BeginInvoke(RestoreColumnWidths, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
     private void ApplyFilter()
     {
         if (_isInitializing || _suppressFilter || LogGrid == null) return;
@@ -348,11 +406,7 @@ public partial class ConnectionsLogView : UserControl
 
         var previous = LogGrid.SelectedItem as LogItem;
         _shown = q.ToList();
-        var view = new ListCollectionView(_shown);
-        view.GroupDescriptions.Add(DayGroups);
-        LogGrid.ItemsSource = view;
-        // A grouped list laid out before the columns got their width squeezes them all to the minimum for good.
-        Dispatcher.BeginInvoke(RestoreColumnWidths, System.Windows.Threading.DispatcherPriority.Loaded);
+        ShowList();
         CountBadge.Text = Strings.T(_shown.Count == 1 ? "EntriesCountOne" : "EntriesCount", _shown.Count);
         EmptyState.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         // An empty log explains itself; an empty result offers the way back.
@@ -372,6 +426,7 @@ public partial class ConnectionsLogView : UserControl
         if (select != null) LogGrid.ScrollIntoView(select);
         // A new list can drop the selection without SelectionChanged (hidden in the tray), so the panel follows the selection here too.
         SyncDetails();
+        SortShown();
     }
 
     private void RestoreColumnWidths()

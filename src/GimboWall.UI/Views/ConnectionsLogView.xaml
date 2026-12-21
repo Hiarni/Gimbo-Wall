@@ -307,7 +307,7 @@
                     <DataGrid x:Name="LogGrid" AutoGenerateColumns="False" IsReadOnly="True"
                               HeadersVisibility="Column" Background="Transparent" Foreground="{DynamicResource TextBrush}"
                               BorderThickness="0" GridLinesVisibility="None" CanUserAddRows="False"
-                              CanUserSortColumns="True" AlternationCount="2" Margin="0"
+                              CanUserSortColumns="True" Sorting="LogGrid_Sorting" AlternationCount="2" Margin="0"
                               SelectionMode="Single" SelectionUnit="FullRow"
                               RowStyle="{StaticResource LogRowStyle}"
                               VirtualizingPanel.IsVirtualizingWhenGrouping="True"

@@ -128,6 +128,20 @@ public class LogStatsTests
     }
 
     [Fact]
+    public void TheLogSortKeepsRowsWithTheSameValueNewestFirst()
+    {
+        LogItem I(int minutesAgo, string app, string ip) => new() { Entry = E(Now.AddMinutes(-minutesAgo), app, ip, 443) };
+        var newestFirst = new[] { I(1, @"C:\b.exe", "9.9.9.9"), I(2, @"C:\a.exe", "1.1.1.1"), I(3, @"C:\b.exe", "2.2.2.2"), I(4, @"C:\a.exe", "8.8.8.8") };
+
+        var byName = ConnectionsLogView.Sorted(newestFirst, "DisplayName", System.ComponentModel.ListSortDirection.Ascending);
+        Assert.Equal(new[] { "1.1.1.1", "8.8.8.8", "9.9.9.9", "2.2.2.2" }, byName.Select(x => x.RemoteAddress));
+
+        var oldestFirst = ConnectionsLogView.Sorted(newestFirst, "Time", System.ComponentModel.ListSortDirection.Ascending);
+        Assert.Equal(new[] { "8.8.8.8", "2.2.2.2", "1.1.1.1", "9.9.9.9" }, oldestFirst.Select(x => x.RemoteAddress));
+        Assert.Equal("9.9.9.9", ConnectionsLogView.Sorted(newestFirst, "Target", System.ComponentModel.ListSortDirection.Descending)[0].RemoteAddress);
+    }
+
+    [Fact]
     public void DayLabelsAndAgoAreReadable()
     {
         var previous = Strings.Current;

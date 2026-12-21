@@ -655,6 +655,7 @@ public static class Strings
         ["ShortcutCopy"] = ("Ctrl+C", "Strg+C"),
         ["ShortcutDelete"] = ("Del", "Entf"),
         ["NoRuleForApp"] = ("No rule for this program yet", "Für dieses Programm gibt es noch keine Regel"),
+        ["VerdictNotApplicable"] = ("Gimbo Wall does not control this for Windows services (svchost) and Defender. Nothing was changed.", "Für Windows-Dienste (svchost) und Defender regelt Gimbo Wall das nicht. Nichts wurde geändert."),
         ["EditRuleChangedMeanwhile"] = ("The rule changed while the dialog was open. Nothing was saved.", "Die Regel hat sich geändert, während der Dialog offen war. Nichts wurde gespeichert."),
         ["FooterRuleOne"] = ("{0} rule", "{0} Regel"),
         ["FooterRuleMany"] = ("{0} rules", "{0} Regeln"),
