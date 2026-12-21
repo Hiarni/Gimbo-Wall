@@ -93,11 +93,16 @@ public static class StartupHelper
             // The caller checks the setting too: a task that is missing although autostart is on is created again.
             var exePath = ResolveStartupExecutable();
             if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath)) return;
+            // Starting a portable copy once must not take the logon start from the installed one; the settings switch still moves it.
+            if (PointsToOtherCopy(GetScheduledTaskCommand(), exePath, File.Exists)) return;
 
             CreateScheduledTask(exePath, startMinimized);
         }
         catch { }
     }
+
+    internal static bool PointsToOtherCopy(string? taskCommand, string exePath, Func<string, bool> fileExists) =>
+        !string.IsNullOrEmpty(taskCommand) && fileExists(taskCommand) && !string.Equals(taskCommand, exePath, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Executable the logon task must launch. A development build (bin\Debug or bin\Release)

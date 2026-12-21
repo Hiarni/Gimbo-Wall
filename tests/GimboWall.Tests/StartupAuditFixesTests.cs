@@ -14,6 +14,16 @@ public class StartupAuditFixesTests
     private const string Exe = @"C:\Program Files\Gimbo Wall\GimboWall.exe";
 
     [Fact]
+    public void APortableCopyDoesNotTakeTheLogonStartFromTheInstalledOne()
+    {
+        const string portable = @"C:\Tools\GimboWall\GimboWall.exe";
+        Assert.True(StartupHelper.PointsToOtherCopy(Exe, portable, _ => true));
+        Assert.False(StartupHelper.PointsToOtherCopy(Exe, portable, _ => false));          // installed copy deleted: take over
+        Assert.False(StartupHelper.PointsToOtherCopy(Exe.ToUpperInvariant(), Exe, _ => true)); // its own task
+        Assert.False(StartupHelper.PointsToOtherCopy(null, portable, _ => true));         // no task yet
+    }
+
+    [Fact]
     public void OnlyAnotherProcessOfTheSameExecutableCountsAsRunningInstance()
     {
         Assert.False(StartupHelper.IsAnotherInstance(Exe, 10, []));                                   // mutex squatted, nobody running
