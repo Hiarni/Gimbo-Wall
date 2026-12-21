@@ -309,7 +309,7 @@ public partial class NotificationsView : UserControl
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Render);
         try
         {
-            bool online = await ConnectivityService.Instance.CheckConnectivityAsync(force: true);
+            bool online = await ConnectivityService.Instance.CheckConnectivityAsync();
             if (online)
             {
                 vm.MarkResolved(Strings.T("NotifInternetRestoredTitle"), Strings.T("NotifInternetRestoredDesc"));

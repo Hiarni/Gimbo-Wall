@@ -19,7 +19,8 @@ public sealed class ConnectivityService
     };
 
     private NotificationStore? _store;
-    private int _isChecking;
+    private readonly object _checkLock = new();
+    private Task<bool>? _check;
     private readonly object _stateLock = new();
     private bool _isOnline = true;
     private bool _hasCheckedAtLeastOnce;
@@ -32,7 +33,7 @@ public sealed class ConnectivityService
     {
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         // Off the UI thread: the adapter check enumerates every adapter (Hyper-V, WSL, VPN), and a slow driver would stall the window.
-        _timer.Tick += (_, _) => _ = Task.Run(() => CheckConnectivityAsync());
+        _timer.Tick += (_, _) => _ = CheckConnectivityAsync();
 
         NetworkChange.NetworkAvailabilityChanged += OnNetworkAvailabilityChanged;
         NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
@@ -45,7 +46,7 @@ public sealed class ConnectivityService
         {
             _timer.Start();
         }
-        _ = Task.Run(() => CheckConnectivityAsync());
+        _ = CheckConnectivityAsync();
     }
 
     public void Stop()
@@ -70,13 +71,14 @@ public sealed class ConnectivityService
         _ = CheckConnectivityAsync();
     }
 
-    public async Task<bool> CheckConnectivityAsync(bool force = false)
+    /// <summary>Off the UI thread. A call during a running check waits for its answer instead of getting the old state.</summary>
+    public Task<bool> CheckConnectivityAsync()
     {
-        if (Interlocked.CompareExchange(ref _isChecking, 1, 0) != 0)
-        {
-            return _isOnline;
-        }
+        lock (_checkLock) return _check ??= Task.Run(RunCheckAsync);
+    }
 
+    private async Task<bool> RunCheckAsync()
+    {
         try
         {
             bool online = await ConfirmedAsync(ProbeConnectivityAsync, _isOnline, TimeSpan.FromSeconds(5));
@@ -85,7 +87,7 @@ public sealed class ConnectivityService
         }
         finally
         {
-            Interlocked.Exchange(ref _isChecking, 0);
+            lock (_checkLock) _check = null;
         }
     }
 
@@ -102,7 +104,7 @@ public sealed class ConnectivityService
     {
         try
         {
-            if (!HasActiveNetworkInterface())
+            if (!NetworkInterface.GetIsNetworkAvailable())
                 return false;
 
             foreach (var (url, expectedBody) in Probes)
@@ -137,9 +139,6 @@ public sealed class ConnectivityService
         expectedBody == null
             ? status == HttpStatusCode.NoContent
             : status == HttpStatusCode.OK && body.Trim() == expectedBody;
-
-    /// <summary>An adapter that is up and neither loopback nor a tunnel; the probes need one.</summary>
-    internal static bool HasActiveNetworkInterface() => NetworkInterface.GetIsNetworkAvailable();
 
     private void UpdateState(bool online)
     {
