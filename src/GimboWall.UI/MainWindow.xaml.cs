@@ -794,7 +794,7 @@ public partial class MainWindow : Window
                 }
                 else if (_svc.IsMasterOn)
                 {
-                    await RunRuleWorkAsync("Disable", () => _svc.Disable());
+                    await DisableInBackgroundAsync();
                 }
             }
         }
@@ -1941,7 +1941,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            var on = _svc.IsMasterOn;
+            var on = _svc.IsMasterOn && !_disabling;
             MasterToggle.IsChecked = on;
             var real = _svc.Wfp.IsRealBlock;
             MasterLabel.Text = Strings.T(on ? "HomeProtected" : "HomeProtectionOff");
@@ -2149,6 +2149,13 @@ public partial class MainWindow : Window
     private async void MasterToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading || _updatingStatus || _isEnabling) return;
+        // The switch is greyed out meanwhile, but "Turn protection on" in Notifications sets it from code: an enable next to a
+        // restore or cleanup could lay allow rules for programs that are just being removed.
+        if (_rulesBusy)
+        {
+            UpdateStatus();
+            return;
+        }
         if (_svc.OwnedByAnotherHost)
         {
             // Another host owns the engine, the toggle is not actionable here.
@@ -2176,9 +2183,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Off the UI thread like the enable: netsh and one COM call per rule would freeze the window for seconds.
-        var restored = true;
-        if (!await RunRuleWorkAsync("Disable", () => restored = _svc.Disable()) || !restored)
+        if (!await DisableInBackgroundAsync())
         {
             AppInfoToast.ShowToast(
                 Strings.T("ProtectionRestoreFailedTitle"),
@@ -2195,6 +2200,25 @@ public partial class MainWindow : Window
         App.Settings.FirewallEnabled = _svc.IsMasterOn;
         App.Settings.Save();
         UpdateStatus();
+    }
+
+    private bool _disabling;
+
+    /// <summary>Off the UI thread like the enable: netsh and one COM call per rule would freeze the window for seconds.
+    /// Meanwhile the status already reads off; the engine reports on until the restore is done. False when it failed.</summary>
+    private async Task<bool> DisableInBackgroundAsync()
+    {
+        _disabling = true;
+        try
+        {
+            var restored = true;
+            return await RunRuleWorkAsync("Disable", () => restored = _svc.Disable()) && restored;
+        }
+        finally
+        {
+            _disabling = false;
+            UpdateStatus();
+        }
     }
 
     private async void ModeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
