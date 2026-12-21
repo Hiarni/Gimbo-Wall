@@ -59,7 +59,8 @@ public partial class MainWindow
 
     private async Task CheckDailyAsync()
     {
-        if (_updatesClosed || !App.Settings.AutoCheckForUpdates || _updatePhase != UpdatePhase.Available) return;
+        // Also with a package ready: a newer release replaces it (RecordUpdateResult).
+        if (_updatesClosed || !App.Settings.AutoCheckForUpdates || _updatePhase == UpdatePhase.Downloading) return;
         var known = _activeUpdateResult?.LatestVersion;
         var result = await GetUpdateResultAsync();
         if (_updatesClosed || !App.Settings.AutoCheckForUpdates) return;
@@ -105,9 +106,19 @@ public partial class MainWindow
         return result;
     }
 
+    /// <summary>A newer release replaces a package downloaded but not yet installed: only the newest release stays on GitHub.</summary>
+    internal static bool SupersedesReadyPackage(UpdatePhase phase, Version? ready, Version? latest, bool installing) =>
+        phase == UpdatePhase.Ready && !installing && ready is not null && latest > ready;
+
     private void RecordUpdateResult(UpdateCheckResult result, bool manual)
     {
-        if (result.IsCheckError || _updatePhase != UpdatePhase.Available) return;
+        if (result.IsCheckError) return;
+        if (SupersedesReadyPackage(_updatePhase, _activeUpdateResult?.LatestVersion, result.LatestVersion, _installRequested))
+        {
+            _verifiedPackage = null;
+            _updatePhase = UpdatePhase.Available;
+        }
+        if (_updatePhase != UpdatePhase.Available) return;
         bool skipped = result.LatestVersion is { } latest &&
             latest.ToString() == App.Settings.SkippedUpdateVersion;
         if (!result.IsUpdateAvailable)

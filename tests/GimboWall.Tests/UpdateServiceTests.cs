@@ -210,5 +210,15 @@ public sealed class UpdateServiceTests : IDisposable
         }
     }
 
+    [Fact]
+    public void ANewerReleaseReplacesADownloadedPackage()
+    {
+        var ready = new Version(3, 3, 0);
+        Assert.True(GimboWall.UI.MainWindow.SupersedesReadyPackage(GimboWall.UI.Dialogs.UpdatePhase.Ready, ready, new Version(3, 3, 1), installing: false));
+        Assert.False(GimboWall.UI.MainWindow.SupersedesReadyPackage(GimboWall.UI.Dialogs.UpdatePhase.Ready, ready, ready, installing: false));
+        Assert.False(GimboWall.UI.MainWindow.SupersedesReadyPackage(GimboWall.UI.Dialogs.UpdatePhase.Ready, ready, new Version(3, 3, 1), installing: true));
+        Assert.False(GimboWall.UI.MainWindow.SupersedesReadyPackage(GimboWall.UI.Dialogs.UpdatePhase.Downloading, ready, new Version(3, 3, 1), installing: false));
+    }
+
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 }
