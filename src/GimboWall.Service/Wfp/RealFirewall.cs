@@ -562,6 +562,24 @@ public static class RealFirewall
         catch { }
     }
 
+    // Shortcut: the Defender and SmartScreen rules are not watched, a deleted one comes back at the next enable.
+    internal static readonly string[] CoreRuleNames =
+    [
+        "GimboWall-Allow-Core-DNS-UDP", "GimboWall-Allow-Core-DNS-TCP", "GimboWall-Allow-Core-DHCP-Out", "GimboWall-Allow-Core-DHCPv6-Out",
+        "GimboWall-Allow-Core-NTP-Out", "GimboWall-Allow-Core-Loopback4-Out", "GimboWall-Allow-Core-Loopback4-In",
+        "GimboWall-Allow-Core-Loopback6-Out", "GimboWall-Allow-Core-Loopback6-In",
+    ];
+
+    internal static bool AnyCoreRuleMissing(Func<string, bool> exists) => CoreRuleNames.Any(name => !exists(name));
+
+    /// <summary>For the self-check: a cleanup tool that deleted the DNS or DHCP rule would cut every connection.</summary>
+    public static void RestoreMissingCoreRules()
+    {
+        if (!IsAdmin) return;
+        if (AnyCoreRuleMissing(RuleExists)) EnsureCoreServicesAllowed();
+        else ApplyWindowsServiceRules(missingOnly: true);
+    }
+
     public static void EnsureCoreServicesAllowed()
     {
         if (!IsAdmin) return;

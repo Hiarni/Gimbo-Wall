@@ -339,8 +339,8 @@ public sealed class FirewallService : IDisposable
         if (stateChanged) OnProtectionStateChanged?.Invoke();
         if (!watchRules) return;
 
-        // A Windows Update switch showing "on" while a cleanup tool deleted its rule would keep updates cut.
-        RealFirewall.ApplyWindowsServiceRules(missingOnly: true);
+        // A cleanup tool may have deleted the DNS, DHCP or Windows Update rules: without them connections stay cut.
+        RealFirewall.RestoreMissingCoreRules();
         var (fresh, switchedOffAgain) = ForeignRuleWatch.CheckForNew();
         foreach (var rule in fresh)
             OnSelfCheckNotice?.Invoke(new AppNotification { Kind = AppNotificationKind.ForeignRule, AppPath = rule.AppPath, AppName = rule.Name });

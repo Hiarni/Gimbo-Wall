@@ -46,4 +46,18 @@ public class FirewallRuleNameTests
 
         Assert.NotEqual($"GimboWall-Block-update~{a}", $"GimboWall-Block-update~{b}");
     }
+
+    [Fact]
+    public void TheSelfCheckNoticesADeletedDnsOrLoopbackRule()
+    {
+        var present = new HashSet<string>(RealFirewall.CoreRuleNames);
+        Assert.False(RealFirewall.AnyCoreRuleMissing(present.Contains));
+
+        foreach (var name in new[] { "GimboWall-Allow-Core-DNS-UDP", "GimboWall-Allow-Core-DHCP-Out", "GimboWall-Allow-Core-Loopback4-Out" })
+        {
+            present.Remove(name);
+            Assert.True(RealFirewall.AnyCoreRuleMissing(present.Contains), name);
+            present.Add(name);
+        }
+    }
 }
