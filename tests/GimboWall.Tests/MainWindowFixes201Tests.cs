@@ -7,6 +7,19 @@ namespace GimboWall.Tests;
 
 public class MainWindowFixes201Tests
 {
+    [Fact]
+    public void TheRuleListRefusesAChangeTheFirewallNeverApplies()
+    {
+        var svchost = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "svchost.exe");
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var defender = Path.Combine(programFiles, "Windows Defender", "MsMpEng.exe");
+        Assert.False(MainWindow.CanApply(svchost, Verdict.Allow));
+        Assert.False(MainWindow.CanApply(svchost, Verdict.Block));
+        Assert.False(MainWindow.CanApply(defender, Verdict.Block));
+        Assert.True(MainWindow.CanApply(defender, Verdict.Allow));
+        Assert.True(MainWindow.CanApply(Path.Combine(programFiles, "Mozilla Firefox", "firefox.exe"), Verdict.Block));
+    }
+
     private const string Exe = @"C:\Program Files\Gimbo Wall\GimboWall.exe";
     private const string Portable = @"D:\Tools\GimboWall\GimboWall.exe";
 

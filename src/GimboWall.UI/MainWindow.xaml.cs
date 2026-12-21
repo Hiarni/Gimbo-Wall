@@ -2318,6 +2318,13 @@ public partial class MainWindow : Window
             // Otherwise its expiry and undecided directions are kept.
             if (_svc.Store.TryGet(rule.AppPath, out var cur) && !ChangedSinceOpened(rule, cur))
             {
+                // Only a direction the dialog changed counts: an old block on Defender may stay as it is.
+                if ((dlg.InboundVerdict != cur.EffectiveInboundVerdict && !VerdictTakes(rule.AppPath, dlg.InboundVerdict))
+                    || (dlg.OutboundVerdict != cur.EffectiveOutboundVerdict && !VerdictTakes(rule.AppPath, dlg.OutboundVerdict)))
+                {
+                    RefreshRules(SearchBox.Text);
+                    return;
+                }
                 var (inUndecided, outUndecided) = UndecidedAfterEdit(cur, dlg.InboundVerdict, dlg.OutboundVerdict);
                 _svc.UpdateRule(rule.AppPath, dlg.InboundVerdict, dlg.OutboundVerdict, expiresUtc: ExpiryAfterEdit(cur, dlg.InboundVerdict, dlg.OutboundVerdict),
                     inboundUndecided: inUndecided, outboundUndecided: outUndecided);
@@ -2413,10 +2420,11 @@ public partial class MainWindow : Window
         void Show(string name, bool visible) => Item<UIElement>(name).Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
 
         var timed = rule.ExpiresUtc != null;
-        Show("CtxAllowItem", rule.Verdict != Verdict.Allow);
-        Show("CtxBlockItem", rule.Verdict == Verdict.Allow);
+        var canAllow = CanApply(rule.AppPath, Verdict.Allow);
+        Show("CtxAllowItem", rule.Verdict != Verdict.Allow && canAllow);
+        Show("CtxBlockItem", rule.Verdict == Verdict.Allow && CanApply(rule.AppPath, Verdict.Block));
         // A time limit on a permanent allow would turn it into one that runs out and is deleted.
-        Show("CtxTempAllowItem", rule.Verdict != Verdict.Allow || timed);
+        Show("CtxTempAllowItem", (rule.Verdict != Verdict.Allow || timed) && canAllow);
         Show("CtxTemp15Item", !timed);
         Show("CtxTemp60Item", !timed);
         Show("CtxTempMidnightItem", !timed);
@@ -2435,7 +2443,7 @@ public partial class MainWindow : Window
 
     private void ContextTempAllow_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuItem item || RowFrom(sender)?.Rule is not { } r) return;
+        if (sender is not MenuItem item || RowFrom(sender)?.Rule is not { } r || !VerdictTakes(r.AppPath, Verdict.Allow)) return;
 
         var expiresUtc = item.Tag as string == "midnight"
             ? DateTime.Today.AddDays(1).ToUniversalTime()
@@ -2622,8 +2630,8 @@ public partial class MainWindow : Window
         {
             var r = cb.DataContext as AppRule ?? (cb.DataContext as AppRuleRow)?.Rule;
             if (r == null) return;
-            var allow = cb.IsChecked == true;
-            _svc.SetVerdict(r.AppPath, allow ? Verdict.Allow : Verdict.Block);
+            var verdict = cb.IsChecked == true ? Verdict.Allow : Verdict.Block;
+            if (VerdictTakes(r.AppPath, verdict)) _svc.SetVerdict(r.AppPath, verdict);
             RefreshRules(SearchBox.Text);
         }
     }
@@ -2656,8 +2664,23 @@ public partial class MainWindow : Window
     /// </summary>
     public void SetVerdictFor(string appPath, bool allow)
     {
-        _svc.SetVerdict(appPath, allow ? Verdict.Allow : Verdict.Block);
+        if (VerdictTakes(appPath, allow ? Verdict.Allow : Verdict.Block)) _svc.SetVerdict(appPath, allow ? Verdict.Allow : Verdict.Block);
         RefreshRules(SearchBox.Text);
+    }
+
+    /// <summary>svchost and Defender get no rule for such a change (rules from older versions or backups): it would only look applied.</summary>
+    internal static bool CanApply(string appPath, Verdict verdict) => verdict switch
+    {
+        Verdict.Allow => GimboWall.Service.Wfp.RealFirewall.CanAllow(appPath),
+        Verdict.Block => GimboWall.Service.Wfp.RealFirewall.CanBlock(appPath),
+        _ => true,
+    };
+
+    private bool VerdictTakes(string appPath, Verdict verdict)
+    {
+        if (CanApply(appPath, verdict)) return true;
+        ShowCopyFeedback(Strings.T("VerdictNotApplicable"));
+        return false;
     }
 
     private IReadOnlyList<ConnectionLogEntry>? _todayEntries;
@@ -3394,6 +3417,7 @@ public partial class MainWindow : Window
         int currentIdx = grid.SelectedIndex >= 0 ? grid.SelectedIndex : 0;
         bool isAllowed = (grid == AllowedGrid);
         var newVerdict = r.Verdict == Verdict.Allow ? Verdict.Block : Verdict.Allow;
+        if (!VerdictTakes(r.AppPath, newVerdict)) return;
 
         _svc.SetVerdict(r.AppPath, newVerdict);
 
