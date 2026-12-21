@@ -51,7 +51,6 @@ public partial class PromptStackWindow : Window
 
         SourceInitialized += (_, _) => PopupWindowHelper.ApplyNoActivateChrome(this);
         Loaded += OnLoaded;
-        PreviewKeyDown += OnPreviewKeyDown;
         MouseLeave += (_, _) => _countdownPaused = false;
         TopBar.MouseLeftButtonDown += Drag_MouseLeftButtonDown;
 
@@ -119,13 +118,6 @@ public partial class PromptStackWindow : Window
         if (IsPreview) return;
         if (!_countdownTimer.IsEnabled && _timeoutSeconds > 0)
             _countdownTimer.Start();
-    }
-
-    private void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-    {
-        if (e.Key != System.Windows.Input.Key.Escape) return;
-        e.Handled = true;
-        DismissAll();
     }
 
     public void AddCard(ConnectionEvent ev)

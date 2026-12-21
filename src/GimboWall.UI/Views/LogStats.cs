@@ -42,7 +42,6 @@ public sealed class LogSummary
     public List<RankRow> Services { get; init; } = new();
     public List<RankRow> Targets { get; init; } = new();
     public List<RankRow> MostBlocked { get; init; } = new();
-    public int BlockedTotal { get; init; }
     public List<RankRow> NewApps { get; init; } = new();
     public List<TimelineBucket> Timeline { get; init; } = new();
     public bool Hourly { get; init; }
@@ -166,7 +165,6 @@ public static class LogStats
             Services = Top(services, top),
             Targets = Top(targets, top),
             MostBlocked = Top(blockedApps, top),
-            BlockedTotal = blocked,
             NewApps = newApps,
             Timeline = timeline,
             Hourly = hourly,

@@ -309,7 +309,7 @@ public partial class StatisticsView : UserControl
         }).ToList();
         ApplyTargets(s);
         MostBlockedList.ItemsSource = s.MostBlocked
-            .Select(r => AppItem(r, s.BlockedTotal, Plural(r.Distinct, "StatsTargetsOne", "StatsTargetsMany"))).ToList();
+            .Select(r => AppItem(r, s.Blocked, Plural(r.Distinct, "StatsTargetsOne", "StatsTargetsMany"))).ToList();
         // Shares among the new programs; against all events they would all read 0 %.
         var newTotal = s.NewApps.Sum(r => r.Count);
         NewAppsList.ItemsSource = s.NewApps

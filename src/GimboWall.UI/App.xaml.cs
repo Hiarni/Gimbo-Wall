@@ -162,7 +162,6 @@ public partial class App : System.Windows.Application
         }
 #endif
         RegisterGlobalErrorHandlers(this);
-        DpiAwarenessHelper.Initialize();
         // Before the first read of the shared data folder; changes nothing without admin rights.
         if (!GimboWall.Common.IO.DataFolderSecurity.Harden())
         {

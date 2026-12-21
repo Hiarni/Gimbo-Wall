@@ -525,12 +525,7 @@ public sealed class FirewallService : IDisposable
         try
         {
             var pid = PidIfSameProgram(appPath, ev?.ProcessId ?? 0);
-            if (verdict == Verdict.Allow) Wfp.ApplyAppRule(appPath, Verdict.Block, Verdict.Allow, pid);
-            else if (verdict == Verdict.Block) Wfp.BlockApp(appPath, pid);
-            if (verdict == Verdict.Allow)
-            {
-                lock (_sessionLock) _reappliedAllows[key] = DateTime.UtcNow;
-            }
+            if (verdict == Verdict.Block) Wfp.BlockApp(appPath, pid);
             lock (_sessionLock)
             {
                 _sessions.Remove(key); _onceAllowPids.Remove(key);

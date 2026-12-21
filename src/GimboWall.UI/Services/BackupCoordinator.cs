@@ -41,7 +41,7 @@ public sealed class BackupCoordinator : IDisposable
             PeriodicCheckInterval);
     }
 
-    public BackupCreateResult CreateManualBackup(string? explicitFilePath = null)
+    public BackupCreateResult CreateManualBackup()
     {
         BackupCreateResult result;
         lock (_gate)
@@ -55,8 +55,7 @@ public sealed class BackupCoordinator : IDisposable
                 _fw.Store.All,
                 _settings,
                 BackupReason.Manual,
-                _versionProvider(),
-                explicitFilePath);
+                _versionProvider());
         }
 
         if (result.Success && !result.SkippedUnchanged)

@@ -30,7 +30,6 @@ public sealed record ProcessActivityInfo(
     long TotalBytesOut = 0
 )
 {
-    public bool IsBlocked => Level == ProcessActivityLevel.BlockedAttempts;
     public double TotalBps => DownloadBps + UploadBps;
     public bool HasBandwidth => TotalBps > 100;
     public string FormattedSpeed

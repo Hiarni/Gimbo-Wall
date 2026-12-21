@@ -9,9 +9,6 @@ internal static class FloatingAlertsController
 {
     public static event Action? PauseStateChanged;
 
-    public static bool IsPaused(DateTime? nowUtc = null)
-        => App.Settings.IsFloatingAlertsPaused(nowUtc);
-
     public static string? GetPausedStatusLabel(AppSettings? settings, DateTime? nowUtc = null)
     {
         if (settings == null || !settings.IsFloatingAlertsPaused(nowUtc))

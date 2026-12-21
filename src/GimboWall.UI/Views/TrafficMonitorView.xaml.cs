@@ -201,7 +201,6 @@ public partial class TrafficMonitorView : UserControl
         double peakDown = 0;
         double peakUp = 0;
         double sumDown = 0;
-        double sumUp = 0;
 
         if (history.Count > 0)
         {
@@ -210,7 +209,6 @@ public partial class TrafficMonitorView : UserControl
                 if (pt.DownloadBps > peakDown) peakDown = pt.DownloadBps;
                 if (pt.UploadBps > peakUp) peakUp = pt.UploadBps;
                 sumDown += pt.DownloadBps;
-                sumUp += pt.UploadBps;
             }
             DownPeakVal.Text = NetworkSpeedService.FormatSpeed(peakDown);
             UpPeakVal.Text = NetworkSpeedService.FormatSpeed(peakUp);

@@ -8,9 +8,6 @@ public partial class MainWindow
 {
     public AppRule? RuleFor(string appPath) => _svc.Store.TryGet(appPath, out var rule) ? rule : null;
 
-    /// <summary>The short "Copied: …" note the rule list shows.</summary>
-    public void ShowCopied(string text) => ShowCopyFeedback(text);
-
     /// <summary>Connections tab filtered to an address, optionally to a period and a verdict.</summary>
     public void ShowConnectionsTo(string address, StatPeriod period = StatPeriod.AllTime, Verdict? verdict = null)
     {

@@ -663,7 +663,7 @@ public partial class ConnectionsLogView : UserControl
         if (string.IsNullOrEmpty(text)) return;
         try { WpfClipboard.SetText(text); } catch { return; }
         var shown = text.Length > 45 ? text[..20] + "…" + text[^22..] : text;
-        Main?.ShowCopied($"{Strings.T("CopiedPrefix")}: {shown}");
+        Main?.ShowCopyFeedback($"{Strings.T("CopiedPrefix")}: {shown}");
     }
 
     private void MenuCopyAddress_Click(object sender, RoutedEventArgs e)

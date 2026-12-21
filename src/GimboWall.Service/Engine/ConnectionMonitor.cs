@@ -237,13 +237,8 @@ public sealed class ConnectionMonitor : IDisposable
                 _svc.ReenforceAllow(path, pid);
             return true;
         }
-        if (_svc.TryGetSession(path, pid, out var session))
-        {
-            if (session == Verdict.Block)
-                _svc.ReenforceBlock(path, pid);
-            return true;
-        }
-        return false;
+        // Sessions are one-time allows only.
+        return _svc.TryGetSession(path, pid, out _);
     }
 
     private void TryRecordAllowedActivity(ConnectionEvent ev)
