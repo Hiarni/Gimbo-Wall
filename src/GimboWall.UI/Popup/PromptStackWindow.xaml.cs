@@ -256,10 +256,11 @@ public partial class PromptStackWindow : Window
 
             double availW = CardsScrollViewer.ActualWidth > 10 ? CardsScrollViewer.ActualWidth - 18 : 480;
             double visibleHeight = 0;
-            for (int i = 0; i < MaxVisibleCards && i < _cards.Count; i++)
+            // The viewport opens at the top, so the first cards in display order are the ones shown (the newest when anchored at the bottom).
+            foreach (var card in CardsContainer.Children.OfType<PromptCardControl>().Take(MaxVisibleCards))
             {
-                _cards[i].Measure(new System.Windows.Size(availW, double.PositiveInfinity));
-                visibleHeight += _cards[i].DesiredSize.Height;
+                card.Measure(new System.Windows.Size(availW, double.PositiveInfinity));
+                visibleHeight += card.DesiredSize.Height;
             }
             CardsScrollViewer.MaxHeight = visibleHeight > 100 ? visibleHeight : 450;
         }

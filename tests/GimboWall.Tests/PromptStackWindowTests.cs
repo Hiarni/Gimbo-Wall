@@ -125,6 +125,24 @@ public class PromptStackWindowTests
     }
 
     [Fact]
+    public void ScrollingStackIsAsHighAsTheCardsItShows()
+    {
+        RunInSta(() =>
+        {
+            var win = new PromptStackWindow { Topmost = false, Opacity = 0 };
+            win.AddCard(MakeEvent(@"C:\Tests\ShortOne.exe"));
+            win.AddCard(MakeEvent(@"C:\Tests\ShortTwo.exe"));
+            win.AddCard(MakeEvent(@"C:\Tests\TallInbound.exe") with { Direction = Direction.Inbound });
+            win.Show();
+            win.RecalculateLayoutAndPosition(guard: false);
+
+            var shown = win.CardsContainer.Children.OfType<PromptCardControl>().Take(2).Sum(c => c.DesiredSize.Height);
+            Assert.Equal(shown, win.CardsScrollViewer.MaxHeight, 1);
+            win.Close();
+        });
+    }
+
+    [Fact]
     public void UnderThePointerBlockIsHeldAfterTheCardsMove()
     {
         RunInSta(() =>
