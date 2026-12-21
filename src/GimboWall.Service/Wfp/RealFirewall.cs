@@ -711,16 +711,13 @@ public static class RealFirewall
             var allowIn = RuleName("Allow", appPath, inbound: true);
             var blockOut = RuleName("Block", appPath, inbound: false);
             var blockIn = RuleName("Block", appPath, inbound: true);
-            // A shared host gets no rule at all: an allow would open every service in it (BITS carries any
-            // program's data), and a block would beat the core rules. Every allow, also from a restored backup, passes here.
-            var shared = IsSharedServiceHost(appPath);
+            // Every rule, also from a restored backup, passes here: CanAllow and CanBlock keep svchost and Defender out
+            // (BITS in svchost carries any program's data).
             // The kernel ("System") carries file sharing to a NAS. It also carries every program's SMB client and
             // HTTP.sys traffic, so its allow is held to the local subnet.
             var system = appPath.Equals("System", StringComparison.OrdinalIgnoreCase);
-            var noAllow = shared && !system;
-            // Defender treats any rule that blocks its own programs as tampering (Behavior:Win32/WDBlockFirewallRule)
-            // and removes it with a threat alert. Without a rule the default-deny still holds them.
-            var noBlock = shared || IsDefenderProgram(appPath);
+            var noAllow = !CanAllow(appPath);
+            var noBlock = !CanBlock(appPath);
 
             if (outVerdict == Verdict.Allow && !noAllow)
             {
@@ -766,6 +763,14 @@ public static class RealFirewall
         }
         catch { return false; }
     }
+
+    /// <summary>Whether an allow becomes a Windows rule: never for svchost (it would open every hosted service), the kernel ("System") yes.</summary>
+    public static bool CanAllow(string? appPath) =>
+        !IsSharedServiceHost(appPath) || string.Equals(appPath, "System", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether a block becomes a Windows rule: not for shared hosts (it would beat the core rules), not for Defender
+    /// (it removes such rules as tampering, Behavior:Win32/WDBlockFirewallRule; default-deny still holds it).</summary>
+    public static bool CanBlock(string? appPath) => !IsSharedServiceHost(appPath) && !IsDefenderProgram(appPath);
 
     /// <summary>Allowed by the core rules (Defender, SmartScreen) without a saved rule: never held or prompted for.</summary>
     public static bool HasCoreAllow(string? appPath) =>

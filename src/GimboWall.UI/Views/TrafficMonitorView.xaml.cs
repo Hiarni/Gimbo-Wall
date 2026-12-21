@@ -407,7 +407,13 @@ public partial class TrafficMonitorView : UserControl
         {
             _activeContextMenu = cm;
             if (cm.Items[0] is MenuItem { Tag: "verdict" } verdictItem && cm.PlacementTarget is FrameworkElement { DataContext: ProcessBandwidthUsage target })
-                verdictItem.Header = Strings.T(IsBlocked(target.AppPath) ? "Allow" : "TrafficMenuBlock");
+            {
+                var blocked = IsBlocked(target.AppPath);
+                verdictItem.Header = Strings.T(blocked ? "Allow" : "TrafficMenuBlock");
+                // svchost and Defender get no rule for it.
+                verdictItem.Visibility = (blocked ? GimboWall.Service.Wfp.RealFirewall.CanAllow(target.AppPath) : GimboWall.Service.Wfp.RealFirewall.CanBlock(target.AppPath))
+                    ? Visibility.Visible : Visibility.Collapsed;
+            }
             if (cm.PlacementTarget is Border border)
             {
                 _activeRowBorder = border;
@@ -485,8 +491,10 @@ public sealed class AppBlockedVisibilityConverter : System.Windows.Data.IValueCo
 {
     public bool Invert { get; set; }
 
+    // The inverted form shows the block button: not for svchost or Defender, which get no block rule.
     public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
-        TrafficMonitorView.IsBlocked(value as string) != Invert ? Visibility.Visible : Visibility.Collapsed;
+        TrafficMonitorView.IsBlocked(value as string) != Invert
+        && (!Invert || GimboWall.Service.Wfp.RealFirewall.CanBlock(value as string)) ? Visibility.Visible : Visibility.Collapsed;
 
     public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
         throw new NotSupportedException();

@@ -32,6 +32,23 @@ public class FirewallRules203Tests
     }
 
     [Fact]
+    public void OnlyRulesThatTakeEffectAreOffered()
+    {
+        var svchost = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "svchost.exe");
+        var defender = Path.Combine(ProgramFiles, "Windows Defender", "MsMpEng.exe");
+        var firefox = Path.Combine(ProgramFiles, "Mozilla Firefox", "firefox.exe");
+
+        Assert.False(RealFirewall.CanAllow(svchost));
+        Assert.False(RealFirewall.CanBlock(svchost));
+        Assert.True(RealFirewall.CanAllow("System"));
+        Assert.False(RealFirewall.CanBlock("System"));
+        Assert.True(RealFirewall.CanAllow(defender));
+        Assert.False(RealFirewall.CanBlock(defender));
+        Assert.True(RealFirewall.CanAllow(firefox));
+        Assert.True(RealFirewall.CanBlock(firefox));
+    }
+
+    [Fact]
     public void GitCompanionsOnlyComeFromProgramFiles()
     {
         Assert.True(RealFirewall.IsUnderProgramFiles(Path.Combine(ProgramFiles, "Git")));

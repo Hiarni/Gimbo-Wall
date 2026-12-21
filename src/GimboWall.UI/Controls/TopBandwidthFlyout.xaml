@@ -1,9 +1,11 @@
 <UserControl x:Class="GimboWall.UI.Controls.TopBandwidthFlyout"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:conv="clr-namespace:GimboWall.UI.Converters">
+             xmlns:conv="clr-namespace:GimboWall.UI.Converters"
+             xmlns:views="clr-namespace:GimboWall.UI.Views">
     <UserControl.Resources>
         <conv:PathToIconConverter x:Key="PathToIconConverter"/>
+        <views:AppBlockedVisibilityConverter x:Key="HideWhenBlocked" Invert="True"/>
     </UserControl.Resources>
     <Popup x:Name="FlyoutPopup" StaysOpen="False" AllowsTransparency="True"
            Placement="Bottom" VerticalOffset="-8" HorizontalOffset="-160"
@@ -74,6 +76,7 @@
                                         </StackPanel>
 
                                         <Button Grid.Column="2" Content="{Binding QuickBlockText}" Tag="{Binding AppPath}"
+                                                Visibility="{Binding AppPath, Converter={StaticResource HideWhenBlocked}}"
                                                 Click="QuickBlock_Click"
                                                 Background="#2D1518" BorderBrush="#E81123" Foreground="#FF6B6B"
                                                 FontSize="11" FontWeight="SemiBold" Padding="8,3"

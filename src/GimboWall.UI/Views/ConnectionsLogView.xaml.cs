@@ -491,8 +491,14 @@ public partial class ConnectionsLogView : UserControl
     /// <summary>The current rule's verdict for the direction of this connection.</summary>
     private bool IsAllowedNow(LogItem item) => Main?.RuleFor(item.AppPath)?.GetVerdictFor(item.Direction) == Verdict.Allow;
 
-    /// <summary>Allow only opens outbound (see MainWindow.SetVerdictFor), so a blocked inbound entry offers "open rule" only.</summary>
-    private bool CanToggleVerdict(LogItem item) => item.Direction != Direction.Inbound || IsAllowedNow(item);
+    /// <summary>Allow only opens outbound (see MainWindow.SetVerdictFor), so a blocked inbound entry offers "open rule" only.
+    /// svchost and Defender get no rule for the change, so it is not offered (it would only look applied).</summary>
+    private bool CanToggleVerdict(LogItem item)
+    {
+        var allowed = IsAllowedNow(item);
+        return (item.Direction != Direction.Inbound || allowed)
+            && (allowed ? GimboWall.Service.Wfp.RealFirewall.CanBlock(item.AppPath) : GimboWall.Service.Wfp.RealFirewall.CanAllow(item.AppPath));
+    }
 
     private void ShowDetails(LogItem item)
     {
