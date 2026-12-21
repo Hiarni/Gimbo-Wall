@@ -81,6 +81,8 @@ public class PromptManager
 
                 AutoBlockToast.CloseAll();
                 AppInfoToast.CloseAll();
+                // The update notice sits in the same corner: the second click of a double click on a card would hit its "Restart".
+                foreach (var notice in app.Windows.OfType<Dialogs.UpdateNoticeWindow>().ToList()) notice.Close();
 
                 // IsLoaded turns true only after Show has been processed, so a second event in
                 // between would open a second window: the reference alone decides.
