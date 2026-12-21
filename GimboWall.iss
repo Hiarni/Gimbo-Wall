@@ -40,6 +40,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
 RestartApplications=no
+; A cancel mid-copy leaves old and new files mixed (Inno does not restore replaced files) and nothing starts.
+AllowCancelDuringInstall=no
 
 [Languages]
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"
@@ -52,6 +54,7 @@ german.OptionsGroup=Optionen:
 german.RunAtStartup=Gimbo Wall mit Windows starten
 german.CloseBeforeUninstall=Gimbo Wall läuft noch. Im Infobereich über das Symbol von Gimbo Wall „Beenden“ wählen und dann „Wiederholen“ klicken.
 german.StopServiceBeforeUninstall=Der Dienst „Gimbo Wall Firewall“ läuft noch. Ihn in der Windows-App „Dienste“ beenden und dann „Wiederholen“ klicken.
+german.ServiceDidNotStop=Der Dienst „Gimbo Wall Firewall“ hat nicht angehalten, daher wurde nichts geändert. Ihn in der Windows-App „Dienste“ beenden und das Setup erneut starten.
 german.ServiceStatusUnknownBeforeUninstall=Das Deinstallationsprogramm konnte nicht prüfen, ob der Dienst „Gimbo Wall Firewall“ beendet ist. Den Status in der Windows-App „Dienste“ prüfen und dann „Wiederholen“ klicken.
 
 english.CreateShortcutGroup=Create shortcuts:
@@ -60,6 +63,7 @@ english.OptionsGroup=Options:
 english.RunAtStartup=Run Gimbo Wall when Windows starts
 english.CloseBeforeUninstall=Gimbo Wall is still running. Choose Exit from the Gimbo Wall icon menu in the notification area, then click Retry.
 english.StopServiceBeforeUninstall=The Gimbo Wall Firewall service is still running. Stop it in the Windows Services app, then click Retry.
+english.ServiceDidNotStop=The Gimbo Wall Firewall service did not stop, so nothing was changed. Stop it in the Windows Services app and run the setup again.
 english.ServiceStatusUnknownBeforeUninstall=The uninstaller could not verify that the Gimbo Wall Firewall service has stopped. Check its status in the Windows Services app, then click Retry.
 
 [Tasks]
@@ -126,6 +130,7 @@ var
   PreviousInstall: Boolean;
   ServiceStoppedForUpdate: Boolean;
   InstallSucceeded: Boolean;
+  AppWasRunning: Boolean;
 
 function OpenSCManager(MachineName, DatabaseName: LongWord; DesiredAccess: Cardinal): THandle;
   external 'OpenSCManagerW@advapi32.dll stdcall';
@@ -229,21 +234,6 @@ begin
   Result := True;
 end;
 
-function PrepareToInstall(var NeedsRestart: Boolean): String;
-var
-  ServiceState: Cardinal;
-begin
-  Result := '';
-  { The running service keeps its files locked; stop it and start it again after the update. }
-  ServiceState := GimboWallServiceState;
-  if (ServiceState <> SERVICE_STOPPED) and (ServiceState <> 0) then
-  begin
-    ServiceStoppedForUpdate := True;
-    if StopGimboWallService <> SERVICE_STOPPED then
-      Log('The GimboWall service did not stop in time.');
-  end;
-end;
-
 { Any program can create the app's mutex; only a real GimboWall.exe from the install folder counts. }
 function GimboWallAppRunning: Boolean;
 var
@@ -260,6 +250,28 @@ begin
   except
     Result := CheckForMutexes('Global\GimboWall_SingleInstance_Mutex');
   end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ServiceState: Cardinal;
+begin
+  Result := '';
+  { The running service keeps its files locked; stop it and start it again after the update. }
+  ServiceState := GimboWallServiceState;
+  if (ServiceState <> SERVICE_STOPPED) and (ServiceState <> 0) then
+  begin
+    ServiceStoppedForUpdate := True;
+    // Its locked files would be skipped and roll back into a mix of versions: stop before anything is replaced.
+    if StopGimboWallService <> SERVICE_STOPPED then
+    begin
+      Log('The GimboWall service did not stop in time.');
+      Result := CustomMessage('ServiceDidNotStop');
+      Exit;
+    end;
+  end;
+  // Before the Restart Manager closes it: an aborted setup brings back an app that was protecting the PC.
+  AppWasRunning := GimboWallAppRunning;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -337,7 +349,7 @@ begin
   // A cancelled or rolled-back setup skips the [Run] restart: bring the stopped service back, or the PC stays unprotected.
   if ServiceStoppedForUpdate and not InstallSucceeded then
     Exec(ExpandConstant('{sys}\sc.exe'), 'start GimboWall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  if InstallSucceeded or not PreviousInstall or (ExpandConstant('{param:GWUPDATE|0}') <> '1') then
+  if InstallSucceeded or not PreviousInstall or not (AppWasRunning or (ExpandConstant('{param:GWUPDATE|0}') = '1')) then
     Exit;
   if not (RegQueryStringValue(HKLM64, UninstallKey, 'InstallLocation', Location) or
           RegQueryStringValue(HKLM32, UninstallKey, 'InstallLocation', Location)) then
