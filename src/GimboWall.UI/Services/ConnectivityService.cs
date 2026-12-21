@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Net.NetworkInformation;
@@ -25,12 +24,6 @@ public sealed class ConnectivityService
     private bool _isOnline = true;
     private bool _hasCheckedAtLeastOnce;
 
-    private static readonly object NicCacheLock = new();
-    private static ulong[] _cachedActiveLuids = Array.Empty<ulong>();
-    private static long _lastNicEnumTicks;
-    private static volatile bool _nicsDirty = true;
-    private static readonly long NicRefreshIntervalTicks = Stopwatch.Frequency * 120;
-
     public bool IsOnline => _isOnline;
 
     public event Action<bool>? ConnectivityChanged;
@@ -38,7 +31,8 @@ public sealed class ConnectivityService
     private ConnectivityService()
     {
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
-        _timer.Tick += (_, _) => _ = CheckConnectivityAsync();
+        // Off the UI thread: the adapter check enumerates every adapter (Hyper-V, WSL, VPN), and a slow driver would stall the window.
+        _timer.Tick += (_, _) => _ = Task.Run(() => CheckConnectivityAsync());
 
         NetworkChange.NetworkAvailabilityChanged += OnNetworkAvailabilityChanged;
         NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
@@ -51,7 +45,7 @@ public sealed class ConnectivityService
         {
             _timer.Start();
         }
-        _ = CheckConnectivityAsync();
+        _ = Task.Run(() => CheckConnectivityAsync());
     }
 
     public void Stop()
@@ -61,7 +55,6 @@ public sealed class ConnectivityService
 
     private void OnNetworkAvailabilityChanged(object? sender, NetworkAvailabilityEventArgs e)
     {
-        _nicsDirty = true;
         if (!e.IsAvailable)
         {
             UpdateState(false);
@@ -74,7 +67,6 @@ public sealed class ConnectivityService
 
     private void OnNetworkAddressChanged(object? sender, EventArgs e)
     {
-        _nicsDirty = true;
         _ = CheckConnectivityAsync();
     }
 
@@ -146,57 +138,8 @@ public sealed class ConnectivityService
             ? status == HttpStatusCode.NoContent
             : status == HttpStatusCode.OK && body.Trim() == expectedBody;
 
-    internal static bool HasActiveNetworkInterface()
-    {
-        if (!NetworkInterface.GetIsNetworkAvailable())
-            return false;
-
-        long now = Stopwatch.GetTimestamp();
-        if (!_nicsDirty)
-        {
-            ulong[] snapshot;
-            long lastEnum;
-            lock (NicCacheLock)
-            {
-                snapshot = _cachedActiveLuids;
-                lastEnum = _lastNicEnumTicks;
-            }
-
-            if (snapshot.Length > 0 && (now - lastEnum) < NicRefreshIntervalTicks)
-            {
-                foreach (var luid in snapshot)
-                {
-                    if (NetworkSpeedService.TryReadInterfaceOctets(luid, out bool isUp, out _, out _) && isUp)
-                        return true;
-                }
-            }
-        }
-
-        var nics = NetworkInterface.GetAllNetworkInterfaces();
-        var activeLuids = new List<ulong>();
-        bool hasActiveNic = false;
-
-        foreach (var nic in nics)
-        {
-            if (nic.OperationalStatus == OperationalStatus.Up &&
-                nic.NetworkInterfaceType != NetworkInterfaceType.Loopback &&
-                nic.NetworkInterfaceType != NetworkInterfaceType.Tunnel)
-            {
-                hasActiveNic = true;
-                if (NetworkSpeedService.TryResolveInterfaceLuid(nic.Id, out var luid))
-                    activeLuids.Add(luid);
-            }
-        }
-
-        lock (NicCacheLock)
-        {
-            _cachedActiveLuids = activeLuids.Count > 0 ? activeLuids.ToArray() : Array.Empty<ulong>();
-            _lastNicEnumTicks = Stopwatch.GetTimestamp();
-            _nicsDirty = false;
-        }
-
-        return hasActiveNic;
-    }
+    /// <summary>An adapter that is up and neither loopback nor a tunnel; the probes need one.</summary>
+    internal static bool HasActiveNetworkInterface() => NetworkInterface.GetIsNetworkAvailable();
 
     private void UpdateState(bool online)
     {
