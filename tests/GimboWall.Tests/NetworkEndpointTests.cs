@@ -18,6 +18,7 @@ public class NetworkEndpointTests
     [InlineData(465)]
     [InlineData(853)]
     [InlineData(135)]
+    [InlineData(5228)]
     public void PromptCardAndLogNameAPortAlike(int port)
     {
         Assert.Equal(ServiceNames.Get(port), NetworkEndpoint.ServiceLabel("TCP", port));

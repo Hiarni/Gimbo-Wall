@@ -17,7 +17,7 @@ public static class ServiceNames
         [143] = "IMAP", [993] = "IMAPS",
         [161] = "SNMP",
         [389] = "LDAP", [636] = "LDAPS",
-        [443] = "HTTPS", [8443] = "HTTPS",
+        [443] = "HTTPS", [8443] = "HTTPS", [5228] = "HTTPS",
         [445] = "SMB",
         [500] = "IPsec", [4500] = "IPsec",
         [1194] = "OpenVPN", [51820] = "WireGuard",
