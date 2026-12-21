@@ -68,6 +68,8 @@ public partial class ConnectionsLogView : UserControl
 {
     private readonly List<LogItem> _allItems = new();
     private List<LogItem> _shown = new();
+    // The filter result newest first: every sort starts from it, so equal values stay newest first whatever was sorted before.
+    private List<LogItem> _filtered = new();
     private IReadOnlyList<ConnectionLogEntry> _entries = Array.Empty<ConnectionLogEntry>();
     private bool _isInitializing = true;
     private bool _isActive;
@@ -327,23 +329,31 @@ public partial class ConnectionsLogView : UserControl
         if (string.IsNullOrEmpty(e.Column.SortMemberPath)) return;
         var direction = e.Column.SortDirection == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
         _sort = (e.Column.SortMemberPath, direction);
-        SortShown();
+        ShowSorted(LogGrid.SelectedItem as LogItem, scroll: false);
     }
 
-    private async void SortShown()
+    /// <summary>The list on screen stays until the sorted one is ready, so a filter change never shows it unsorted under the arrow.</summary>
+    private async void ShowSorted(LogItem? select, bool scroll)
     {
         if (_sort is not { } sort) return;
         var version = ++_sortVersion;
-        var items = _shown;
+        var items = _filtered;
         List<LogItem> sorted;
         try { sorted = await Task.Run(() => Sorted(items, sort.Member, sort.Direction)); }
         catch (Exception ex) { App.LogError("LogSort", ex); return; }
         // A newer sort or filter replaced the list meanwhile.
-        if (version != _sortVersion || !ReferenceEquals(items, _shown)) return;
-        var selected = LogGrid.SelectedItem;
+        if (version != _sortVersion || !ReferenceEquals(items, _filtered)) return;
         _shown = sorted;
         ShowList();
-        LogGrid.SelectedItem = selected;
+        ShowSelection(select, scroll);
+    }
+
+    private void ShowSelection(LogItem? select, bool scroll)
+    {
+        LogGrid.SelectedItem = select;
+        if (scroll && select != null) LogGrid.ScrollIntoView(select);
+        // A new list can drop the selection without SelectionChanged (hidden in the tray), so the panel follows the selection here too.
+        SyncDetails();
     }
 
     /// <summary>Stable, so rows with the same value stay newest first; text compares like the built-in sort (current culture).</summary>
@@ -368,7 +378,7 @@ public partial class ConnectionsLogView : UserControl
         var view = new ListCollectionView(_shown);
         view.GroupDescriptions.Add(DayGroups);
         LogGrid.ItemsSource = view;
-        // A new list clears the arrows; they show the sort that SortShown applies.
+        // A new list clears the arrows; they show the sort that ShowSorted applies.
         foreach (var column in LogGrid.Columns)
             column.SortDirection = _sort is { } s && column.SortMemberPath == s.Member ? s.Direction : null;
         // A grouped list laid out before the columns got their width squeezes them all to the minimum for good.
@@ -405,10 +415,9 @@ public partial class ConnectionsLogView : UserControl
         }
 
         var previous = LogGrid.SelectedItem as LogItem;
-        _shown = q.ToList();
-        ShowList();
-        CountBadge.Text = Strings.T(_shown.Count == 1 ? "EntriesCountOne" : "EntriesCount", _shown.Count);
-        EmptyState.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _filtered = q.ToList();
+        CountBadge.Text = Strings.T(_filtered.Count == 1 ? "EntriesCountOne" : "EntriesCount", _filtered.Count);
+        EmptyState.Visibility = _filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         // An empty log explains itself; an empty result offers the way back.
         var logEmpty = _allItems.Count == 0;
         EmptyMsg.Text = Strings.T(logEmpty ? "NoLogs" : "LogNoMatch");
@@ -420,13 +429,18 @@ public partial class ConnectionsLogView : UserControl
         ScopeChip.ToolTip = _scopeApp ?? _scopeAddress ?? ScopeText.Text;
 
         // The newest entry is first; otherwise the clicked one stays selected when it is still shown.
-        var select = _selectNewest ? _shown.FirstOrDefault() : previous != null && _shown.Contains(previous) ? previous : null;
+        var select = _selectNewest ? _filtered.FirstOrDefault() : previous != null && _filtered.Contains(previous) ? previous : null;
         _selectNewest = false;
-        LogGrid.SelectedItem = select;
-        if (select != null) LogGrid.ScrollIntoView(select);
-        // A new list can drop the selection without SelectionChanged (hidden in the tray), so the panel follows the selection here too.
-        SyncDetails();
-        SortShown();
+        if (_sort != null)
+        {
+            ShowSorted(select, scroll: true);
+            return;
+        }
+        // A sort still running for the previous filter must not replace this list.
+        _sortVersion++;
+        _shown = _filtered;
+        ShowList();
+        ShowSelection(select, scroll: true);
     }
 
     private void RestoreColumnWidths()
