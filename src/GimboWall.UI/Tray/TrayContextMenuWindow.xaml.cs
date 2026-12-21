@@ -873,6 +873,6 @@ public partial class TrayContextMenuWindow : Window
     private void Exit_Click(object sender, RoutedEventArgs e)
     {
         CloseMenu();
-        _mainWindow.ExitApplication();
+        _mainWindow.ExitApplication(confirm: true);
     }
 }

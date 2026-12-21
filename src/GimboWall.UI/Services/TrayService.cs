@@ -347,6 +347,10 @@ public sealed class TrayService : IDisposable
                 catch { }
             }
         }
+        else if (!_win.ConfirmExit())
+        {
+            e.Cancel = true;
+        }
         else
         {
             _icon.Visible = false;

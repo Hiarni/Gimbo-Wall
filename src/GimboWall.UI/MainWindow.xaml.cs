@@ -264,6 +264,7 @@ public partial class MainWindow : Window
             WindowLayoutPersistence.Save(this, App.Settings);
         };
         _tray = new TrayService(this, _svc);
+        System.Windows.Application.Current.SessionEnding += (_, _) => _sessionEnding = true;
         _backupCoordinator = new BackupCoordinator(_svc, App.Settings);
         _backupCoordinator.BackupCompleted += _ => SettingsTabContent?.NotifyBackupStatusChanged();
         // Started here, not in Loaded: a start minimized to the tray never loads the window.
@@ -818,11 +819,20 @@ public partial class MainWindow : Window
         UpdateCloseButtonTooltip();
     }
 
-    public void ExitApplication()
+    /// <summary>Without a running service, exiting lifts the protection: asked first, except while Windows shuts down.</summary>
+    internal bool ConfirmExit() =>
+        _sessionEnding || !_svc.IsMasterOn || IsServiceRunning()
+        || ConfirmDialog.Show(IsVisible ? this : null, Strings.T("ExitUnprotectedTitle"), Strings.T("ExitUnprotectedDesc"),
+            Strings.T("ExitUnprotectedOk"), Strings.T("Cancel"), ConfirmIconType.Warning);
+
+    /// <param name="confirm">From a menu; an update install exits without asking.</param>
+    public void ExitApplication(bool confirm = false)
     {
+        if (confirm && !ConfirmExit()) return;
         _tray?.RequestExit();
     }
 
+    private bool _sessionEnding;
     private bool _isBrandingPressed;
     private System.Windows.Point _brandingDownPos;
 
@@ -2834,7 +2844,7 @@ public partial class MainWindow : Window
             OpenAbout(checkUpdatesNow: false);
     }
 
-    private void MoreExit_Click(object sender, RoutedEventArgs e) => ExitApplication();
+    private void MoreExit_Click(object sender, RoutedEventArgs e) => ExitApplication(confirm: true);
 
     private void WidgetBtn_Click(object sender, RoutedEventArgs e) =>
         SetTrafficWidgetVisible(_trafficWidget?.IsVisible != true);
