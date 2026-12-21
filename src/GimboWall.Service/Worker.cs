@@ -108,6 +108,8 @@ public sealed class Worker : BackgroundService
             var r = rule;
             SignerCheck.Run(ref r, _fw, notifications);
         }
+        // A refreshed unread notice is only marked dirty.
+        notifications.Flush();
     }
 
     public override async Task StopAsync(CancellationToken ct)
