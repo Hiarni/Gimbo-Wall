@@ -101,9 +101,14 @@ public sealed class WfpBlockWatcher : IDisposable
     /// <summary>Puts the audit subcategory back the way it was found.</summary>
     private static void RestoreAuditPolicy()
     {
+        // Never changed it, or it was already enabled: the marker, if any, belongs to the process that did (the service beside this app).
+        if (_auditWasEnabled != false)
+        {
+            _auditWasEnabled = null;
+            return;
+        }
         try
         {
-            if (_auditWasEnabled != false) return; // never changed it, or it was already enabled
             RunAuditPol($"/set /subcategory:\"{WfpConnectionSubcategoryGuid}\" /failure:disable");
         }
         catch (Exception ex)
