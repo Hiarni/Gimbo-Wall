@@ -22,6 +22,7 @@ public sealed class AppInfoMonitorService
     private NotificationStore? _notifications;
     private FirewallService? _svc;
     private int _scanning;
+    private readonly ConcurrentDictionary<string, byte> _inspecting = new(StringComparer.OrdinalIgnoreCase);
 
     public void Start(NotificationStore notifications, FirewallService svc)
     {
@@ -79,7 +80,15 @@ public sealed class AppInfoMonitorService
 
     private void InspectAppFile(string appPath, NotificationStore notifications, FirewallService svc)
     {
+        // The live check and the 30 s scan can reach the same program at once: both would see it changed and report it twice.
         var key = AppRule.Normalize(appPath);
+        if (!_inspecting.TryAdd(key, 0)) return;
+        try { InspectAppFile(appPath, key, notifications, svc); }
+        finally { _inspecting.TryRemove(key, out _); }
+    }
+
+    private void InspectAppFile(string appPath, string key, NotificationStore notifications, FirewallService svc)
+    {
 
         FileInfo fi;
         try
