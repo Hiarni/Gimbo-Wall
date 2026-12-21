@@ -100,8 +100,8 @@ public sealed class ProcessTrafficTracker : IDisposable
         if (!_running)
         {
             _running = true;
-            Poll();
-            _timer.Change(1500, 1500);
+            // The first poll on the timer thread too: on the UI thread it held up the first window paint.
+            _timer.Change(0, 1500);
         }
     }
 
