@@ -794,7 +794,7 @@ public partial class MainWindow : Window
                 }
                 else if (_svc.IsMasterOn)
                 {
-                    _svc.Disable();
+                    await RunRuleWorkAsync("Disable", () => _svc.Disable());
                 }
             }
         }
@@ -2146,7 +2146,7 @@ public partial class MainWindow : Window
         TopBandwidthFlyout.Toggle(FirewallThroughputPill);
     }
 
-    private void MasterToggle_Changed(object sender, RoutedEventArgs e)
+    private async void MasterToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading || _updatingStatus || _isEnabling) return;
         if (_svc.OwnedByAnotherHost)
@@ -2176,7 +2176,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!_svc.Disable())
+        // Off the UI thread like the enable: netsh and one COM call per rule would freeze the window for seconds.
+        var restored = true;
+        if (!await RunRuleWorkAsync("Disable", () => restored = _svc.Disable()) || !restored)
         {
             AppInfoToast.ShowToast(
                 Strings.T("ProtectionRestoreFailedTitle"),
