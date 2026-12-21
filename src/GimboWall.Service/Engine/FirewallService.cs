@@ -702,9 +702,11 @@ public sealed class FirewallService : IDisposable
             expiresUtc: expiresUtc);
         if (before == null || !Store.TryGet(appPath, out var temporary)) return;
         // Extending a time-limited allow keeps what it goes back to.
+        // A direction never decided goes back as Ask, so it asks again on its first attempt instead of blocking silently.
         var (previousIn, previousOut) = before.ExpiresUtc != null
             ? (before.PreviousInboundVerdict, before.PreviousOutboundVerdict)
-            : (before.EffectiveInboundVerdict, before.EffectiveOutboundVerdict);
+            : (before.AsksFor(Direction.Inbound) ? Verdict.Ask : before.EffectiveInboundVerdict,
+               before.AsksFor(Direction.Outbound) ? Verdict.Ask : before.EffectiveOutboundVerdict);
         if (previousIn == null || previousOut == null) return;
         Store.Upsert(temporary with { PreviousInboundVerdict = previousIn, PreviousOutboundVerdict = previousOut });
     }
@@ -717,7 +719,10 @@ public sealed class FirewallService : IDisposable
             try
             {
                 if (rule is { PreviousInboundVerdict: { } previousIn, PreviousOutboundVerdict: { } previousOut })
-                    UpdateRule(rule.AppPath, previousIn, previousOut);
+                    UpdateRule(rule.AppPath,
+                        previousIn == Verdict.Ask ? Verdict.Block : previousIn,
+                        previousOut == Verdict.Ask ? Verdict.Block : previousOut,
+                        inboundUndecided: previousIn == Verdict.Ask, outboundUndecided: previousOut == Verdict.Ask);
                 else
                     RemoveRule(rule.AppPath);
             }

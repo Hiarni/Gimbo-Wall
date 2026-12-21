@@ -65,6 +65,21 @@ public class TemporaryAllowTests : IDisposable
     }
 
     [Fact]
+    public void ADirectionNeverDecidedAsksAgainAfterTheTemporaryAllow()
+    {
+        // Allowed outbound, inbound never decided: inbound asks on its first attempt.
+        _svc.UpdateRule(App, Verdict.Block, Verdict.Allow, inboundUndecided: true);
+        Assert.True(Rule().AsksFor(Direction.Inbound));
+
+        _svc.AllowUntil(App, Direction.Inbound, DateTime.UtcNow.AddMinutes(-1));
+        _svc.RemoveExpiredRules();
+
+        var rule = Rule();
+        Assert.Equal(Verdict.Allow, rule.EffectiveOutboundVerdict);
+        Assert.True(rule.AsksFor(Direction.Inbound));
+    }
+
+    [Fact]
     public void ATemporaryAllowWithoutAnEarlierRuleIsRemoved()
     {
         _svc.AllowUntil(App, Direction.Outbound, DateTime.UtcNow.AddMinutes(-1));

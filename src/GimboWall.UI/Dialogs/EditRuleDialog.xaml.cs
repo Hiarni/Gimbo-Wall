@@ -140,7 +140,8 @@ public partial class EditRuleDialog : Window
     {
         if (rule is not { PreviousInboundVerdict: { } inbound, PreviousOutboundVerdict: { } outbound })
             return Strings.T("RuleAfterExpiryAsk");
-        var key = (inbound, outbound) switch
+        // Ask is a direction never decided: blocked until it asks.
+        var key = (inbound == Verdict.Ask ? Verdict.Block : inbound, outbound == Verdict.Ask ? Verdict.Block : outbound) switch
         {
             (Verdict.Allow, Verdict.Allow) => "PresetBoth",
             (Verdict.Block, Verdict.Allow) => "DirectionOutboundOnly",
