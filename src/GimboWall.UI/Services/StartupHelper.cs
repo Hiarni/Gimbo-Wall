@@ -94,15 +94,21 @@ public static class StartupHelper
             var exePath = ResolveStartupExecutable();
             if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath)) return;
             // Starting a portable copy once must not take the logon start from the installed one; the settings switch still moves it.
-            if (PointsToOtherCopy(GetScheduledTaskCommand(), exePath, File.Exists)) return;
+            if (KeepsInstalledCopy(GetScheduledTaskCommand(), exePath, File.Exists)) return;
 
             CreateScheduledTask(exePath, startMinimized);
         }
         catch { }
     }
 
-    internal static bool PointsToOtherCopy(string? taskCommand, string exePath, Func<string, bool> fileExists) =>
-        !string.IsNullOrEmpty(taskCommand) && fileExists(taskCommand) && !string.Equals(taskCommand, exePath, StringComparison.OrdinalIgnoreCase);
+    /// <summary>Only an installed copy (its uninstaller beside it) keeps the task from a portable one; an older portable or
+    /// installed copy gives it up, or logon would keep starting an outdated version.</summary>
+    internal static bool KeepsInstalledCopy(string? taskCommand, string exePath, Func<string, bool> fileExists)
+    {
+        static string Uninstaller(string exe) => Path.Combine(Path.GetDirectoryName(exe) ?? "", "unins000.exe");
+        return !string.IsNullOrEmpty(taskCommand) && !string.Equals(taskCommand, exePath, StringComparison.OrdinalIgnoreCase)
+            && fileExists(taskCommand) && fileExists(Uninstaller(taskCommand)) && !fileExists(Uninstaller(exePath));
+    }
 
     /// <summary>
     /// Executable the logon task must launch. A development build (bin\Debug or bin\Release)

@@ -17,10 +17,18 @@ public class StartupAuditFixesTests
     public void APortableCopyDoesNotTakeTheLogonStartFromTheInstalledOne()
     {
         const string portable = @"C:\Tools\GimboWall\GimboWall.exe";
-        Assert.True(StartupHelper.PointsToOtherCopy(Exe, portable, _ => true));
-        Assert.False(StartupHelper.PointsToOtherCopy(Exe, portable, _ => false));          // installed copy deleted: take over
-        Assert.False(StartupHelper.PointsToOtherCopy(Exe.ToUpperInvariant(), Exe, _ => true)); // its own task
-        Assert.False(StartupHelper.PointsToOtherCopy(null, portable, _ => true));         // no task yet
+        const string olderPortable = @"C:\Tools\GimboWall 3.2.3\GimboWall.exe";
+        const string oldInstall = @"D:\Apps\Gimbo Wall\GimboWall.exe";
+        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            Exe, @"C:\Program Files\Gimbo Wall\unins000.exe", portable, olderPortable, oldInstall, @"D:\Apps\Gimbo Wall\unins000.exe",
+        };
+        Assert.True(StartupHelper.KeepsInstalledCopy(Exe, portable, files.Contains));
+        Assert.False(StartupHelper.KeepsInstalledCopy(olderPortable, portable, files.Contains)); // an older portable copy gives it up
+        Assert.False(StartupHelper.KeepsInstalledCopy(oldInstall, Exe, files.Contains));        // installed copy takes it from an old install
+        Assert.False(StartupHelper.KeepsInstalledCopy(Exe, portable, _ => false));              // installed copy deleted: take over
+        Assert.False(StartupHelper.KeepsInstalledCopy(Exe.ToUpperInvariant(), Exe, files.Contains)); // its own task
+        Assert.False(StartupHelper.KeepsInstalledCopy(null, portable, files.Contains));        // no task yet
     }
 
     [Fact]
