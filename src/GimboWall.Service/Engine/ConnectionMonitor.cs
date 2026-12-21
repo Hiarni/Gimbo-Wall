@@ -93,6 +93,13 @@ public sealed class ConnectionMonitor : IDisposable
         // Shared service hosts are never held or asked about: one rule on svchost.exe hits every service, and default-deny covers the rest.
         if (RealFirewall.IsSharedServiceHost(ev.AppPath)) return;
 
+        // Defender started from a new platform folder (monthly update) is no unknown program: its core allow lags behind, renew it.
+        if (RealFirewall.HasCoreAllow(ev.AppPath))
+        {
+            _svc.ReenforceAllow(ev.AppPath, ev.ProcessId);
+            return;
+        }
+
         if (!(_svc.Store.TryGet(ev.AppPath, out var asking) && asking.AsksFor(ev.Direction)))
             _svc.HoldPending(ev);
         if (_svc.Mode == FirewallMode.BlockAll || _svc.Mode == FirewallMode.Killswitch)
