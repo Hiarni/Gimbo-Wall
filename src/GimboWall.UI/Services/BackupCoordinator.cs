@@ -182,7 +182,7 @@ public sealed class BackupCoordinator : IDisposable
         }
 
         if (result is { Success: false })
-            ReportAutoBackupFailure(new IOException(result.ErrorMessage ?? "Automatic backup failed."));
+            ReportAutoBackupFailure(new System.IO.IOException(result.ErrorMessage ?? "Automatic backup failed."));
         else if (result != null)
             _autoBackupFailing = false;
 
