@@ -126,6 +126,16 @@ public class PolicyRecoveryTests
     }
 
     [Fact]
+    public void TheRecoveryTaskRemovesItselfOnceOutboundIsOpen()
+    {
+        // Left armed, it would set inbound to block and turn the notice back on every 2 minutes while protection stays off.
+        var script = PolicyRecovery.BuildRecoveryScript();
+        var delete = script.IndexOf("schtasks.exe\" /Delete /TN 'GimboWall Recovery' /F", StringComparison.Ordinal);
+        Assert.True(delete > script.IndexOf("Remove-Item $profiles -Force", StringComparison.Ordinal));
+        Assert.True(delete > script.IndexOf("DefaultOutboundAction -eq 'Block'", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void TheRecoveryScriptGivesBackTheUsersProfilesAndWindowsNotice()
     {
         var script = PolicyRecovery.BuildRecoveryScript();

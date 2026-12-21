@@ -140,6 +140,10 @@ public static class PolicyRecovery
             "    }",
             "    Remove-Item $profiles -Force",
             "} else { Set-NetFirewallProfile -All -NotifyOnListen True }",
+            // Done once outbound is open: a task left armed would block inbound and reset the notice every 2 minutes. The next enable arms it again.
+            "if (-not (Get-NetFirewallProfile | Where-Object { $_.DefaultOutboundAction -eq 'Block' })) {",
+            $"    & \"$env:SystemRoot\\System32\\schtasks.exe\" /Delete /TN '{TaskName}' /F | Out-Null",
+            "}",
             "exit 0",
         });
     }
