@@ -17,7 +17,8 @@ public sealed class PathToIconConverter : IValueConverter
 
     public object? Convert(object value, Type _, object __, CultureInfo ___)
     {
-        if (value is not string path || string.IsNullOrWhiteSpace(path)) return null;
+        // A share that is offline stalls the UI thread (and the prompt cards) for the whole SMB timeout.
+        if (value is not string path || string.IsNullOrWhiteSpace(path) || path.StartsWith(@"\\", StringComparison.Ordinal)) return null;
         lock (Lock)
         {
             if (Cache.TryGetValue(path, out var c)) return c;
@@ -35,7 +36,7 @@ public sealed class PathToIconConverter : IValueConverter
     {
         foreach (var path in paths)
         {
-            if (string.IsNullOrWhiteSpace(path)) continue;
+            if (string.IsNullOrWhiteSpace(path) || path.StartsWith(@"\\", StringComparison.Ordinal)) continue;
             lock (Lock)
             {
                 if (Cache.ContainsKey(path)) continue;

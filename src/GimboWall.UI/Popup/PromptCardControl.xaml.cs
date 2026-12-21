@@ -362,28 +362,9 @@ public partial class PromptCardControl : UserControl
         catch { }
     }
 
-    private void OpenFolder_Click(object s, RoutedEventArgs e)
+    private async void OpenFolder_Click(object s, RoutedEventArgs e)
     {
-        try
-        {
-            var path = Event.AppPath;
-            if (File.Exists(path))
-            {
-                ShellOpen.Explorer($"/select,\"{path}\"");
-                return;
-            }
-            var dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
-            {
-                ShellOpen.Explorer($"\"{dir}\"");
-                return;
-            }
-            ShowFeedback(Strings.T("FolderOpenFailed"));
-        }
-        catch
-        {
-            ShowFeedback(Strings.T("FolderOpenFailed"));
-        }
+        if (!await ShellFolderHelper.RevealAsync(Event.AppPath)) ShowFeedback(Strings.T("FolderOpenFailed"));
     }
 
     private void ShowFeedback(string text)

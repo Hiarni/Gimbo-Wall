@@ -345,7 +345,7 @@ public partial class AppInfoToast : Window
         openFolderBtn.Click += (_, e) =>
         {
             e.Handled = true;
-            OpenProcessFolder(entry.AppPath);
+            _ = ShellFolderHelper.RevealAsync(entry.AppPath);
         };
         cardRoot.MouseLeftButtonDown += OnBodyClick;
 
@@ -718,25 +718,6 @@ public partial class AppInfoToast : Window
         {
             System.Windows.Clipboard.SetText(entry.AppPath);
             entry.CopyPathBtn.ToolTip = Strings.T("CopiedToClipboard");
-        }
-        catch { }
-    }
-
-    private static void OpenProcessFolder(string? appPath)
-    {
-        if (string.IsNullOrWhiteSpace(appPath)) return;
-        try
-        {
-            if (File.Exists(appPath))
-            {
-                ShellOpen.Explorer($"/select,\"{appPath}\"");
-                return;
-            }
-            var dir = Path.GetDirectoryName(appPath);
-            if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
-            {
-                ShellOpen.Explorer($"\"{dir}\"");
-            }
         }
         catch { }
     }
