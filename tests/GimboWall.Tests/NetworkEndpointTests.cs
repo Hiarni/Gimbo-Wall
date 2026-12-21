@@ -14,6 +14,15 @@ public class NetworkEndpointTests
         Assert.Equal(expected, NetworkEndpoint.ServiceLabel("TCP", port));
     }
 
+    [Theory]
+    [InlineData(465)]
+    [InlineData(853)]
+    [InlineData(135)]
+    public void PromptCardAndLogNameAPortAlike(int port)
+    {
+        Assert.Equal(ServiceNames.Get(port), NetworkEndpoint.ServiceLabel("TCP", port));
+    }
+
     [Fact]
     public void UnknownPortsFallBackToTheProtocol()
     {

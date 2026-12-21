@@ -4,37 +4,9 @@ namespace GimboWall.Common;
 
 public static class NetworkEndpoint
 {
-    private static readonly Dictionary<int, string> WellKnown = new()
-    {
-        [20] = "FTP",
-        [21] = "FTP",
-        [22] = "SSH",
-        [25] = "SMTP",
-        [53] = "DNS",
-        [80] = "HTTP",
-        [110] = "POP3",
-        [123] = "NTP",
-        [135] = "RPC",
-        [139] = "NetBIOS",
-        [143] = "IMAP",
-        [443] = "HTTPS",
-        [445] = "SMB",
-        [465] = "SMTPS",
-        [587] = "SMTP",
-        [853] = "DoT",
-        [993] = "IMAPS",
-        [995] = "POP3S",
-        [3389] = "RDP",
-        [3478] = "STUN",
-        [5228] = "HTTPS",
-        [5353] = "mDNS",
-        [8080] = "HTTP",
-        [8443] = "HTTPS",
-    };
-
     public static string ServiceLabel(string protocol, int port)
     {
-        if (WellKnown.TryGetValue(port, out var name)) return name;
+        if (ServiceNames.Get(port) is { } name) return name;
         return string.IsNullOrWhiteSpace(protocol) ? "TCP" : protocol.ToUpperInvariant();
     }
 

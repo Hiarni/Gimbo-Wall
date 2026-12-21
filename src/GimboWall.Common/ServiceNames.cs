@@ -1,17 +1,18 @@
 namespace GimboWall.Common;
 
-/// <summary>Short names of well-known ports, shown instead of the bare number.</summary>
+/// <summary>Short names of well-known ports, shown instead of the bare number (prompt card, log, statistics).</summary>
 public static class ServiceNames
 {
     private static readonly Dictionary<int, string> Map = new()
     {
         [20] = "FTP", [21] = "FTP", [22] = "SSH", [23] = "Telnet",
-        [25] = "SMTP", [465] = "SMTP", [587] = "SMTP",
+        [25] = "SMTP", [465] = "SMTPS", [587] = "SMTP",
         [53] = "DNS", [853] = "DNS over TLS",
         [67] = "DHCP", [68] = "DHCP",
         [80] = "HTTP", [8080] = "HTTP",
         [110] = "POP3", [995] = "POP3S",
         [123] = "NTP",
+        [135] = "RPC",
         [137] = "NetBIOS", [138] = "NetBIOS", [139] = "NetBIOS",
         [143] = "IMAP", [993] = "IMAPS",
         [161] = "SNMP",
