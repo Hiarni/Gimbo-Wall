@@ -54,6 +54,28 @@ public class Fixes211bEngineTests : IDisposable
         Assert.Equal((1, true, false), fromFile[1]);
     }
 
+    [Fact]
+    public void AfterAHandoverTheProfilesTheUserChangedSinceAreKept()
+    {
+        // Captured U1 and handed over; the next owner restored U1 and deleted the file, the user changed to U2.
+        var path = Path.Combine(_dir, "original-profiles.json");
+        var captured = new Dictionary<int, (int Inbound, bool Enabled, bool Quiet)> { [1] = (0, false, false), [2] = (0, false, false), [4] = (0, false, false) };
+        RealFirewall.SaveProfiles(path, captured);
+        RealFirewall.ForgetCaptureOnHandover(path, captured);
+        Assert.Empty(captured);
+        File.Delete(path);
+
+        var open = new FirewallStateTests.FakePolicy();
+        foreach (var p in new[] { 1, 2, 4 }) { open.DefaultOutboundAction[p] = 1; open.DefaultInboundAction[p] = 1; }
+        RealFirewall.CaptureOriginalActions(open, path, captured);
+        Assert.Equal((1, true, false), captured[2]);
+
+        // Without the file the memory is the only copy and stays.
+        var only = new Dictionary<int, (int Inbound, bool Enabled, bool Quiet)> { [1] = (0, false, false) };
+        RealFirewall.ForgetCaptureOnHandover(Path.Combine(_dir, "missing.json"), only);
+        Assert.Single(only);
+    }
+
     [Theory]
     [InlineData("msedgewebview2.exe --type=utility --webview-exe-name=ms-teams.exe --foo", "Teams.exe", false)]
     [InlineData("msedgewebview2.exe --webview-exe-name=VSCode.exe", "Code.exe", false)]

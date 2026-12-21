@@ -228,6 +228,19 @@ public static class RealFirewall
 
     internal static string OriginalProfilesPath => Path.Combine(DataFolderSecurity.DataDirectory, "original-profiles.json");
 
+    /// <summary>At a handover: the next owner may restore and the user change the profiles before this process owns again, so the file decides then.</summary>
+    internal static void ForgetCaptureOnHandover()
+    {
+        lock (_originalInboundActions)
+            ForgetCaptureOnHandover(DataFolderSecurity.IsHardened ? OriginalProfilesPath : null, _originalInboundActions);
+    }
+
+    internal static void ForgetCaptureOnHandover(string? savedPath, Dictionary<int, (int Inbound, bool Enabled, bool Quiet)> captured)
+    {
+        // Without the file the memory is the only copy of the user's state.
+        if (savedPath != null && File.Exists(savedPath)) captured.Clear();
+    }
+
     // Fields: the (Inbound, Enabled) tuple has no properties.
     private static readonly JsonSerializerOptions ProfilesJson = new() { IncludeFields = true };
 
