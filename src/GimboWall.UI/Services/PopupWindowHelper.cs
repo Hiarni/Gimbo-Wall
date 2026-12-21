@@ -161,7 +161,7 @@ public static class PopupWindowHelper
             EnsureWindowOnMonitorContext(window, hwnd, screen);
 
             var (physW, physH) = GetPhysicalWindowSize(window, hwnd, scaleX, scaleY);
-            int stackOffsetPx = ComputeStackOffsetPx(window, screen, physH, gapPx, scaleY, explicitStackIndex);
+            int stackOffsetPx = ComputeStackOffsetPx(window, screen, phys, physW, physH, gapPx, scaleX, scaleY, position, explicitStackIndex);
             var (leftPx, topPx) = ComputeTargetPhysicalOrigin(phys, physW, physH, scaleX, scaleY, position, stackOffsetPx);
 
             MoveWindowPhysical(hwnd, leftPx, topPx);
@@ -173,7 +173,7 @@ public static class PopupWindowHelper
         var (dipW, dipH) = GetDipWindowSize(window);
         int prePhysW = (int)Math.Round(dipW * scaleX);
         int prePhysH = (int)Math.Round(dipH * scaleY);
-        int preStackOffsetPx = ComputeStackOffsetPx(window, screen, prePhysH, gapPx, scaleY, explicitStackIndex);
+        int preStackOffsetPx = ComputeStackOffsetPx(window, screen, phys, prePhysW, prePhysH, gapPx, scaleX, scaleY, position, explicitStackIndex);
         var (preLeftPx, preTopPx) = ComputeTargetPhysicalOrigin(phys, prePhysW, prePhysH, scaleX, scaleY, position, preStackOffsetPx);
 
         ApplyPreShowLogicalPosition(window, preLeftPx, preTopPx);
@@ -300,9 +300,13 @@ public static class PopupWindowHelper
     private static int ComputeStackOffsetPx(
         Window currentWindow,
         Screen targetScreen,
+        System.Drawing.Rectangle physWorkArea,
+        int currentPhysWidth,
         int currentPhysHeight,
         int gapPx,
+        double targetScaleX,
         double targetScaleY,
+        PopupPosition position,
         int? explicitStackIndex)
     {
         if (explicitStackIndex.HasValue)
@@ -320,30 +324,28 @@ public static class PopupWindowHelper
 
         if (existing == null || existing.Count == 0) return 0;
 
-        int totalPx = 0;
+        var rects = new List<System.Drawing.Rectangle>();
         foreach (var w in existing)
         {
             var wHwnd = new WindowInteropHelper(w).Handle;
-            if (wHwnd != IntPtr.Zero)
-            {
-                var wScreen = Screen.FromHandle(wHwnd);
-                if (!string.Equals(wScreen.DeviceName, targetScreen.DeviceName, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                if (GetWindowRect(wHwnd, out var rc) && rc.Bottom > rc.Top)
-                {
-                    totalPx += (rc.Bottom - rc.Top) + gapPx;
-                    continue;
-                }
-            }
-
-            double hDip = w.ActualHeight > 1 ? w.ActualHeight : (w.Height > 0 ? w.Height : 160);
-            totalPx += (int)Math.Round(hDip * targetScaleY) + gapPx;
+            if (wHwnd == IntPtr.Zero || !GetWindowRect(wHwnd, out var rc) || rc.Bottom <= rc.Top) continue;
+            if (!string.Equals(Screen.FromHandle(wHwnd).DeviceName, targetScreen.DeviceName, StringComparison.OrdinalIgnoreCase)) continue;
+            rects.Add(System.Drawing.Rectangle.FromLTRB(rc.Left, rc.Top, rc.Right, rc.Bottom));
         }
 
-        return totalPx;
+        var (_, topAtNoOffset) = ComputeTargetPhysicalOrigin(physWorkArea, currentPhysWidth, currentPhysHeight, targetScaleX, targetScaleY, position, 0);
+        bool stacksUp = position is PopupPosition.BottomLeft or PopupPosition.BottomCenter or PopupPosition.BottomRight;
+        return StackOffsetPast(rects, topAtNoOffset, currentPhysHeight, gapPx, stacksUp);
+    }
+
+    /// <summary>Past the far edge of every window already there. A sum of heights put a new toast right onto an older one
+    /// once a toast nearer the corner had closed.</summary>
+    internal static int StackOffsetPast(IEnumerable<System.Drawing.Rectangle> existing, int topAtNoOffset, int height, int gapPx, bool stacksUp)
+    {
+        int offset = 0;
+        foreach (var rc in existing)
+            offset = Math.Max(offset, stacksUp ? topAtNoOffset + height + gapPx - rc.Top : rc.Bottom + gapPx - topAtNoOffset);
+        return offset;
     }
 
     internal static (double ScaleX, double ScaleY) GetMonitorScale(Screen screen)

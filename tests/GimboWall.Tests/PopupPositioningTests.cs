@@ -6,6 +6,18 @@ namespace GimboWall.Tests;
 
 public class PopupPositioningTests
 {
+    [Fact]
+    public void ANewToastGoesPastTheHighestOneAfterALowerOneClosed()
+    {
+        // Bottom corner, 100 px toasts, 10 px gap: slots at 900, 790, 680 from a top of 900 without offset. Slot 0 closed.
+        var remaining = new[] { new Rectangle(0, 790, 500, 100), new Rectangle(0, 680, 500, 100) };
+        Assert.Equal(330, PopupWindowHelper.StackOffsetPast(remaining, topAtNoOffset: 900, height: 100, gapPx: 10, stacksUp: true));
+        // Top corner: from 8 down, one toast at 8..108 and one at 118..218.
+        var below = new[] { new Rectangle(0, 8, 500, 100), new Rectangle(0, 118, 500, 100) };
+        Assert.Equal(220, PopupWindowHelper.StackOffsetPast(below, topAtNoOffset: 8, height: 100, gapPx: 10, stacksUp: false));
+        Assert.Equal(0, PopupWindowHelper.StackOffsetPast([], topAtNoOffset: 900, height: 100, gapPx: 10, stacksUp: true));
+    }
+
     [Theory]
     [InlineData(PopupPosition.TopRight, 12)]
     [InlineData(PopupPosition.Right, 435)]
