@@ -123,6 +123,30 @@ public class BlockedLogTests : IDisposable
     }
 
     /// <summary>The service held the file for an append at that moment: the clear failed without a word and the log came back.</summary>
+    /// <summary>A scanner held the file on the first append after a crash: the check counted as done and the next line stuck to the torn one.</summary>
+    [Fact]
+    public void TheTornLineCheckRunsAgainWhenTheFileWasHeld()
+    {
+        File.WriteAllText(_path, "2026-12-22 10:00:00|Block|Outbound|C:\\Fire");
+        using (new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.None))
+            BlockedLog.Append(Event(), Verdict.Block, LogDecision.Rule);
+        BlockedLog.Append(Event(), Verdict.Block, LogDecision.Rule);
+
+        var entries = ConnectionLogReader.Refresh();
+        Assert.Equal(App, Assert.Single(entries).AppPath);
+    }
+
+    /// <summary>The app cleared the log while the service wrote its trimmed copy: the replace brought the cleared lines back.</summary>
+    [Fact]
+    public void AReplaceNoLongerWantedLeavesTheFileAndNoCopy()
+    {
+        File.WriteAllText(_path, "");
+        AtomicFile.WriteAllBytes(_path, Encoding.UTF8.GetBytes("old lines"), stillWanted: () => false);
+
+        Assert.Equal(0, new FileInfo(_path).Length);
+        Assert.Empty(Directory.GetFiles(_dir, "*.tmp"));
+    }
+
     [Fact]
     public async Task ClearingWaitsForAnAppendThatHoldsTheFile()
     {

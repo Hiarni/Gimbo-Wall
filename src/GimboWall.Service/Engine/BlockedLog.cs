@@ -42,8 +42,9 @@ public static class BlockedLog
             {
                 if (_tailCheckedFor != Path)
                 {
-                    _tailCheckedFor = Path;
+                    // Marked only once it ran: a scanner holding the file now must not skip it for good.
                     if (!EndsWithNewLine()) line = Environment.NewLine + line;
+                    _tailCheckedFor = Path;
                 }
                 // The handle is closed before the trim, so the file can be replaced.
                 using (var fs = new FileStream(Path, FileMode.Append, FileAccess.Write, FileShare.Read))
