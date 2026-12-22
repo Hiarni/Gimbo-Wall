@@ -376,7 +376,7 @@ public sealed class NetworkSpeedService
     }
 
     /// <summary>One point per sample, offline ones too: the graph lays the history out as one slot per second.</summary>
-    private static readonly TimeSpan HistoryGap = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan HistoryGap = TimeSpan.FromSeconds(30); // above a slow sample (adapter enumeration), below any sleep
 
     private void AddHistoryPoint(double downBps, double upBps)
     {
