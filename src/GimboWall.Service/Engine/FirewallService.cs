@@ -317,9 +317,12 @@ public sealed class FirewallService : IDisposable
             catch { }
         }
 
+        var removedPfns = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in removedRules ?? [])
+            if (!string.IsNullOrEmpty(r.PackageFamilyName)) removedPfns[SafeKey(r.AppPath)] = r.PackageFamilyName;
         foreach (var oldPath in removedPaths)
         {
-            var pfn = removedRules?.FirstOrDefault(r => SafeKey(r.AppPath) == SafeKey(oldPath))?.PackageFamilyName;
+            removedPfns.TryGetValue(SafeKey(oldPath), out var pfn);
             try { RemoveFromWfp(oldPath, pfn); }
             catch { }
         }
