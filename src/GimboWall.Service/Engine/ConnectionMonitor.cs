@@ -85,7 +85,8 @@ public sealed class ConnectionMonitor : IDisposable
                 }
                 _svc.ReenforceAllow(ev.AppPath, ev.ProcessId);
             }
-            else if (isHelper && _svc.TryGetSession(ev.AppPath, ev.ProcessId, out var session) && session == Verdict.Allow)
+            // Only a one-time allow that opened outbound: one for inbound alone must not let the shared runtime out.
+            else if (isHelper && _svc.OnceAllowCovers(ev.AppPath, ev.ProcessId, Direction.Outbound))
             {
                 _svc.Wfp.ApplyAppRule(rawPath, Verdict.Block, Verdict.Allow, FirewallService.PidIfSameProgram(rawPath, rawPid));
             }
