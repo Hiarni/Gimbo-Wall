@@ -308,8 +308,10 @@ public partial class SettingsView : UserControl
     {
         if (sender is not TextBox box || !ReferenceEquals(box, _activeHotkeyBox)) return;
 
-        e.Handled = true;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        // Tab moves on, as everywhere: the box would keep the keyboard for good.
+        if (key == Key.Tab && (Keyboard.Modifiers & ~ModifierKeys.Shift) == 0) return;
+        e.Handled = true;
         if (key == Key.Escape)
         {
             Keyboard.ClearFocus();
