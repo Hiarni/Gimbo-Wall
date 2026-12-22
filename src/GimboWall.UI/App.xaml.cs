@@ -24,6 +24,10 @@ public partial class App : System.Windows.Application
 
     private static Mutex? _singleInstanceMutex;
     private const string MutexName = "Global\\GimboWall_SingleInstance_Mutex";
+    // Opened by every instance before the mutex: a click while the running one has no window yet (its start waiting on
+    // settings.json) is kept here, where a broadcast found no window and was lost.
+    private static EventWaitHandle? _showRequested;
+    private const string ShowRequestedName = "Global\\GimboWall_ShowRequested";
     public const string ShowWindowMessageName = "GimboWall_RestoreMainWindowMessage";
     public static readonly uint WM_SHOW_MAIN_WINDOW = RegisterWindowMessage(ShowWindowMessageName);
 
@@ -200,6 +204,7 @@ public partial class App : System.Windows.Application
         // Started by the Task Scheduler without args: honour StartMinimized so the window does not pop up unexpectedly.
         var isStartingMinimized = minimizedByArgument || Settings.StartMinimized && IsLaunchedByTaskScheduler();
 
+        try { _showRequested = new EventWaitHandle(false, EventResetMode.AutoReset, ShowRequestedName); } catch { }
         // A click on the icon while the app runs shows its window at once, not after the wait below.
         if (RunningInstanceShown(isStartingMinimized)) return;
 
@@ -229,10 +234,7 @@ public partial class App : System.Windows.Application
 
             if (StartupHelper.IsAnotherInstanceRunning(heldByOther))
             {
-                if (!isStartingMinimized)
-                {
-                    PostMessage(HWND_BROADCAST, WM_SHOW_MAIN_WINDOW, IntPtr.Zero, IntPtr.Zero);
-                }
+                if (!isStartingMinimized) RequestShow();
                 Shutdown();
                 return;
             }
@@ -247,6 +249,7 @@ public partial class App : System.Windows.Application
 
         var mainWindow = new MainWindow();
         MainWindow = mainWindow;
+        try { if (isStartingMinimized && _showRequested?.WaitOne(0) == true) isStartingMinimized = false; } catch { }
 
         if (isStartingMinimized)
         {
@@ -306,9 +309,15 @@ public partial class App : System.Windows.Application
         }
         catch { return false; } // squatted under another type or DACL: the check after the wait handles it
         if (!StartupHelper.IsAnotherInstanceRunning(heldByOther)) return false;
-        if (!isStartingMinimized) PostMessage(HWND_BROADCAST, WM_SHOW_MAIN_WINDOW, IntPtr.Zero, IntPtr.Zero);
+        if (!isStartingMinimized) RequestShow();
         Shutdown();
         return true;
+    }
+
+    private static void RequestShow()
+    {
+        PostMessage(HWND_BROADCAST, WM_SHOW_MAIN_WINDOW, IntPtr.Zero, IntPtr.Zero);
+        try { _showRequested?.Set(); } catch { }
     }
 
     private static bool IsLaunchedByTaskScheduler()
