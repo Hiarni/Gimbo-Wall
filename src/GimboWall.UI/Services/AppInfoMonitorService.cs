@@ -136,6 +136,14 @@ public sealed class AppInfoMonitorService
             return;
         }
 
+        // A package's rule answers for every program in it, but its version, size and icon are those of its own program:
+        // measured against another one they read as "changed" and were overwritten.
+        if (AppRule.Normalize(rule.AppPath) != key)
+        {
+            _sessionCache[key] = (cleanCurrent, currentSize, currentWriteTime);
+            return;
+        }
+
         if (!inCache)
         {
             // First time seen in this runtime session
