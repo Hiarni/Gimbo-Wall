@@ -145,6 +145,8 @@ public class LogStatsTests
 
         Assert.Single(s.Apps);
         Assert.Equal(2, s.Apps[0].Count);
+        // The old version folder is gone after the update: icon and tooltip come from the newest path.
+        Assert.Equal(entries[1].AppPath, s.Apps[0].AppPath);
         Assert.Empty(s.NewApps);
         Assert.True(LogStats.SameApp(entries[0].AppPath, entries[1].AppPath));
     }

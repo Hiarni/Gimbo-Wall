@@ -100,8 +100,13 @@ public static class LogStats
     private static void Add(Dictionary<string, Tally> map, string key, string name, string appPath, string distinct)
     {
         if (!map.TryGetValue(key, out var t)) map[key] = t = new Tally { Name = name, AppPath = appPath };
-        // Block events report the path in lower case; a name with its real casing wins.
-        else if (t.Name == t.Name.ToLowerInvariant() && name != name.ToLowerInvariant()) t.Name = name;
+        else
+        {
+            // Block events report the path in lower case; a name with its real casing wins.
+            if (t.Name == t.Name.ToLowerInvariant() && name != name.ToLowerInvariant()) t.Name = name;
+            // The log reads oldest first: a program in a folder per version (WebView2) shows its newest, still existing path.
+            if (!string.IsNullOrEmpty(appPath) && !appPath.Equals(t.AppPath, StringComparison.OrdinalIgnoreCase)) t.AppPath = appPath;
+        }
         t.Count++;
         if (!string.IsNullOrEmpty(distinct)) t.Distinct.Add(distinct);
     }
