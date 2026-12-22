@@ -719,7 +719,7 @@ public static class RealFirewall
             {
                 ApplySingleCustomRule(p, inVerdict, outVerdict);
             }
-            if (!string.IsNullOrEmpty(pfn)) ApplyPackageRuleWithDirection(pfn, inVerdict, outVerdict);
+            if (!string.IsNullOrEmpty(pfn)) ApplyPackageRuleWithDirection(pfn, inVerdict, outVerdict, SharesPackageRule(appPath));
         }
 
         if (inVerdict != Verdict.Allow && outVerdict != Verdict.Allow)
@@ -836,7 +836,12 @@ public static class RealFirewall
         catch { return false; }
     }
 
-    private static void ApplyPackageRuleWithDirection(string pfn, Verdict inVerdict, Verdict outVerdict)
+    /// <summary>SystemApps programs keep rules of their own but share one package rule (Search and the touch keyboard):
+    /// a block of one must not cut the others. Each one's path rule blocks it; the package rule only ever allows.</summary>
+    internal static bool SharesPackageRule(string appPath) => PackagePath.TryGetSystemAppsFamilyName(appPath, out _);
+
+    /// <param name="onlyAllow">Lays the allowed directions only and leaves the package rule of the others as it is.</param>
+    private static void ApplyPackageRuleWithDirection(string pfn, Verdict inVerdict, Verdict outVerdict, bool onlyAllow = false)
     {
         var allow = PackageRuleName("Allow", pfn);
         var block = PackageRuleName("Block", pfn);
@@ -851,7 +856,7 @@ public static class RealFirewall
             RemoveRule(block);
             AddPackageRule(allow, sid, userSid, outbound: true, allow: true);
         }
-        else
+        else if (!onlyAllow)
         {
             RemoveRule(allow);
             AddPackageRule(block, sid, userSid, outbound: true, allow: false);
@@ -862,7 +867,7 @@ public static class RealFirewall
             RemoveRule(block + "-in");
             AddPackageRule(allow + "-in", sid, userSid, outbound: false, allow: true);
         }
-        else
+        else if (!onlyAllow)
         {
             RemoveRule(allow + "-in");
             AddPackageRule(block + "-in", sid, userSid, outbound: false, allow: false);
@@ -877,7 +882,7 @@ public static class RealFirewall
         lock (_ruleLock)
         {
             if (!_active) return;
-            if (!string.IsNullOrEmpty(pfn))
+            if (!string.IsNullOrEmpty(pfn) && !SharesPackageRule(appPath))
                 ApplyPackageBlock(pfn);
             ApplySingleBlock(appPath);
         }

@@ -33,6 +33,18 @@ public class EnableSnapshotTests
         Assert.False(FirewallService.SharesSystemAppsPackage(family, []));
     }
 
+    /// <summary>A prompt for the touch keyboard laid a package block that cut Search, which shares its package.</summary>
+    [Fact]
+    public void OnlyASystemAppsProgramLeavesItsPackageUnblocked()
+    {
+        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+
+        Assert.True(GimboWall.Service.Wfp.RealFirewall.SharesPackageRule(Path.Combine(windows, "SystemApps", "MicrosoftWindows.Client.CBS_cw5n1h2txyewy", "TextInputHost.exe")));
+        Assert.False(GimboWall.Service.Wfp.RealFirewall.SharesPackageRule(Path.Combine(programFiles, "WindowsApps", "Microsoft.App_1.0.0.0_x64__8wekyb3d8bbwe", "App.exe")));
+        Assert.False(GimboWall.Service.Wfp.RealFirewall.SharesPackageRule(@"C:\Tools\app.exe"));
+    }
+
     /// <summary>"Allow once" inbound for a program allowed outbound only opened inbound; its end must close it again.</summary>
     [Fact]
     public void TheSavedRuleIsLaidAgainWhenAOneTimeAllowEnds()
