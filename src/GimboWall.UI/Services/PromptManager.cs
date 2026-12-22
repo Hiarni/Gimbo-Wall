@@ -18,7 +18,8 @@ public class PromptManager
     private MainWindow? _mainWindow;
     private PromptStackWindow? _activeStack;
     private readonly HashSet<string> _pendingKeys = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, DateTime> _snoozeUntil = new(StringComparer.OrdinalIgnoreCase);
+    // Uptime, not the clock: set back, it would keep a "not now" for as long as it was set back.
+    private readonly Dictionary<string, long> _snoozeUntil = new(StringComparer.OrdinalIgnoreCase);
     // Answered, but the verdict is not stored yet: a blocked retry in between must not ask again.
     private readonly HashSet<string> _deciding = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _verdictGate = new(1, 1);
@@ -61,7 +62,7 @@ public class PromptManager
                 var key = AppRule.Normalize(ev.AppPath);
                 if (_snoozeUntil.TryGetValue(key, out var until))
                 {
-                    if (DateTime.UtcNow < until) return;
+                    if (Environment.TickCount64 < until) return;
                     _snoozeUntil.Remove(key);
                 }
                 if (_deciding.Contains(key)) return;
@@ -124,7 +125,7 @@ public class PromptManager
             // "Not now": keep the app pending (the engine already holds its traffic)
             // but save no verdict, so the next connection attempt asks again later.
             var minutes = App.Settings.PromptReminderMinutes;
-            var due = DateTime.UtcNow + (minutes > 0 ? TimeSpan.FromMinutes(minutes) : RepromptCooldown);
+            var due = Environment.TickCount64 + (long)(minutes > 0 ? TimeSpan.FromMinutes(minutes) : RepromptCooldown).TotalMilliseconds;
             _snoozeUntil[key] = due;
             if (minutes > 0) ScheduleReminder(card.Event, key, due);
         }
@@ -186,9 +187,9 @@ public class PromptManager
     /// Shows the prompt again once the reminder time is up, even if the app made no new attempt.
     /// A decision in between, a later "not now" (new due time) or the app having quit cancels it.
     /// </summary>
-    private void ScheduleReminder(ConnectionEvent ev, string key, DateTime due)
+    private void ScheduleReminder(ConnectionEvent ev, string key, long due)
     {
-        var timer = new System.Windows.Threading.DispatcherTimer { Interval = due - DateTime.UtcNow };
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Max(0, due - Environment.TickCount64)) };
         timer.Tick += (_, _) =>
         {
             timer.Stop();
