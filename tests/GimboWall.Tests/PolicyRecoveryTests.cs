@@ -172,6 +172,16 @@ public class PolicyRecoveryTests
         Assert.Contains("auditpol.exe\" /set", script);
     }
 
+    /// <summary>A crashed service left the PC unprotected until the next boot once the recovery task opened the network.</summary>
+    [Fact]
+    public void SetupAndInstallScriptRestartTheServiceAfterACrash()
+    {
+        var root = StringsTests.RepositoryRoot();
+        const string failure = "failure GimboWall reset= 86400 actions= restart/10000/restart/60000//";
+        Assert.Contains(failure, File.ReadAllText(Path.Combine(root, "GimboWall.iss")));
+        Assert.Contains(failure.Replace("GimboWall", "$svcName"), File.ReadAllText(Path.Combine(root, "installer", "install.ps1")));
+    }
+
     /// <summary>Uninstall set every profile to block inbound, over a user's "allow inbound" (home network services stopped).</summary>
     [Fact]
     public void UninstallOpensOutboundOnlyAndLeavesTheInboundSetting()

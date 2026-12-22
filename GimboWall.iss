@@ -89,6 +89,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags
 Filename: "{app}\{#AppExeName}"; Parameters: "--register-startup"; Tasks: startup; Flags: runhidden; Check: not WasInstalled
 ; The optional service must run the new files (older custom folder) and depend on the Windows Firewall service.
 Filename: "{sys}\sc.exe"; Parameters: "config GimboWall binPath= ""\""{app}\GimboWall.Service.exe\"""" depend= MpsSvc"; Flags: runhidden; Check: GimboWallServiceExists
+; Restarted after a crash: the recovery task only opens the network again, the PC would stay unprotected until the next boot.
+Filename: "{sys}\sc.exe"; Parameters: "failure GimboWall reset= 86400 actions= restart/10000/restart/60000//"; Flags: runhidden; Check: GimboWallServiceExists
 ; The optional service was stopped for the update (PrepareToInstall); bring it back.
 Filename: "{sys}\sc.exe"; Parameters: "start GimboWall"; Flags: runhidden; Check: ServiceWasRunning
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall runascurrentuser
