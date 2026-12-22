@@ -303,8 +303,9 @@ public partial class PromptStackWindow : Window
         if (top < -1 || top + card.ActualHeight > CardsScrollViewer.ActualHeight + 1) return false;
         if (IsPreview) return true;
 
-        var inWindow = card.TransformToAncestor(this).Transform(new System.Windows.Point(0, 0));
-        var onScreen = new Rect(Left + inWindow.X, Top + inWindow.Y - slideY, card.ActualWidth, card.ActualHeight);
+        // Bounds through the whole chain, so the window's text-size scale counts; shifted back by the slide, in card units.
+        var inWindow = card.TransformToAncestor(this).TransformBounds(new Rect(0, -slideY, card.ActualWidth, card.ActualHeight));
+        var onScreen = new Rect(Left + inWindow.X, Top + inWindow.Y, inWindow.Width, inWindow.Height);
         var area = WorkAreaMaximize.GetWorkAreaDip(this);
         area.Inflate(1, 1);
         return area.Contains(onScreen);
