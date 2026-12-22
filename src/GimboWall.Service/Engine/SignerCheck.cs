@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using GimboWall.Common;
 using GimboWall.Common.I18n;
 using GimboWall.Common.IO;
@@ -23,22 +24,30 @@ public static class SignerCheck
         lastKnownHash == null ? Change.Remember
         : string.Equals(lastKnownHash, currentHash, StringComparison.OrdinalIgnoreCase) ? Change.None : Change.Revoke;
 
+    /// <summary>How long a checked file in a writable folder may stay unreadable: a short lock is a scan or an update,
+    /// a long one a swapped program locking its own file against every check.</summary>
+    public static readonly TimeSpan UnreadableLimit = TimeSpan.FromMinutes(10);
+    private static readonly ConcurrentDictionary<string, DateTime> UnreadableSince = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Remembers a first signer in <paramref name="rule"/>; returns the notice text when the allow was withdrawn.</summary>
-    public static string? Run(ref AppRule rule, FirewallService svc, NotificationStore notifications)
+    public static string? Run(ref AppRule rule, FirewallService svc, NotificationStore notifications, DateTime? nowUtc = null)
     {
         // Only allows are at stake; a rewritten rule keeps the signer known before (FirewallService).
         if (rule.EffectiveOutboundVerdict != Verdict.Allow && rule.EffectiveInboundVerdict != Verdict.Allow) return null;
 
         // The signature cache is keyed on the file's USN, so this hashes the file only after it changed.
+        var writable = !SecureLocation.IsSecure(rule.AppPath);
         var sig = AppIdentity.TryGetSignature(rule.AppPath);
-        // Not checkable right now, or signed without a readable signer: no verdict either way.
-        if (sig is not { } s || (s.Signed && string.IsNullOrEmpty(s.Publisher))) return null;
+        if (sig is not { } s) return WhileUnreadable(rule, writable, svc, notifications, nowUtc ?? DateTime.UtcNow);
+        // Signed without a readable signer: no verdict either way.
+        if (s.Signed && string.IsNullOrEmpty(s.Publisher)) return null;
         var current = s.Signed ? s.Publisher : null;
 
         // shortcut: the first hash is taken at the first check after the allow (up to a minute later), not at the click; pinning it there needs every allow path to hash.
-        if (rule.LastKnownSigner == null && !SecureLocation.IsSecure(rule.AppPath))
+        if (rule.LastKnownSigner == null && writable)
         {
-            if (AppIdentity.TryGetFileHash(rule.AppPath) is not { } hash) return null;
+            if (AppIdentity.TryGetFileHash(rule.AppPath) is not { } hash) return WhileUnreadable(rule, writable, svc, notifications, nowUtc ?? DateTime.UtcNow);
+            UnreadableSince.TryRemove(rule.AppPath, out _);
             switch (EvaluateContent(rule.LastKnownHash, hash))
             {
                 case Change.Remember:
@@ -53,6 +62,7 @@ public static class SignerCheck
             }
         }
 
+        UnreadableSince.TryRemove(rule.AppPath, out _);
         switch (Evaluate(rule.LastKnownSigner, current))
         {
             case Change.Remember:
@@ -67,5 +77,23 @@ public static class SignerCheck
             default:
                 return null;
         }
+    }
+
+    /// <summary>No verdict while the file cannot be read, unless a checked file in a writable folder stays locked past
+    /// <see cref="UnreadableLimit"/>: then the allow goes as for a swapped file.</summary>
+    private static string? WhileUnreadable(AppRule rule, bool writable, FirewallService svc, NotificationStore notifications, DateTime nowUtc)
+    {
+        // A missing file is an uninstalled program, not a swap; a never-checked one has nothing to compare against.
+        if (!writable || (rule.LastKnownSigner == null && rule.LastKnownHash == null) || !File.Exists(rule.AppPath))
+        {
+            UnreadableSince.TryRemove(rule.AppPath, out _);
+            return null;
+        }
+        if (nowUtc - UnreadableSince.GetOrAdd(rule.AppPath, nowUtc) < UnreadableLimit) return null;
+        UnreadableSince.TryRemove(rule.AppPath, out _);
+        var swapped = Strings.T("NotifAppFileSwappedDesc", rule.DisplayName);
+        svc.RemoveRule(rule.AppPath);
+        notifications.Add(AppNotificationKind.AppExecutableChanged, rule.AppPath, rule.DisplayName, swapped);
+        return swapped;
     }
 }

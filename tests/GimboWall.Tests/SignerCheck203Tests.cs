@@ -77,4 +77,49 @@ public class SignerCheck203Tests : IDisposable
         Assert.False(svc.Store.TryGet(_exe, out _));
         Assert.Contains(notifications.All, n => n.Kind == AppNotificationKind.AppExecutableChanged && n.AppPath == _exe);
     }
+
+    /// <summary>A swapped program can lock its own file: every check then found it "not checkable right now" and kept the allow.</summary>
+    [Fact]
+    public void AnAllowedProgramWhoseFileStaysLockedLosesItsAllow()
+    {
+        var svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
+        var notifications = new NotificationStore(Path.Combine(_dir, "notifications.json"));
+        svc.Store.Upsert(new AppRule { AppPath = _exe, Verdict = Verdict.Allow });
+        Assert.True(svc.Store.TryGet(_exe, out var rule));
+        var start = DateTime.UtcNow;
+        Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start));
+        Assert.NotNull(rule.LastKnownSigner);
+
+        SwapKeepingSizeAndTime();
+        using (new FileStream(_exe, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start));
+            Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start + TimeSpan.FromMinutes(5)));
+            Assert.True(svc.Store.TryGet(_exe, out _));
+            Assert.NotNull(SignerCheck.Run(ref rule, svc, notifications, start + SignerCheck.UnreadableLimit));
+        }
+        Assert.False(svc.Store.TryGet(_exe, out _));
+    }
+
+    /// <summary>A short lock (a scan, an update) ends before the limit: the next readable check starts the wait over.</summary>
+    [Fact]
+    public void AShortLockKeepsTheAllow()
+    {
+        var svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
+        var notifications = new NotificationStore(Path.Combine(_dir, "notifications.json"));
+        svc.Store.Upsert(new AppRule { AppPath = _exe, Verdict = Verdict.Allow });
+        Assert.True(svc.Store.TryGet(_exe, out var rule));
+        var start = DateTime.UtcNow;
+        Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start));
+
+        // Without the cached signer the locked file is really read, as after an update.
+        AppIdentity.Invalidate(_exe);
+        using (new FileStream(_exe, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start + TimeSpan.FromMinutes(1)));
+        Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start + TimeSpan.FromMinutes(2)));
+        AppIdentity.Invalidate(_exe);
+        using (new FileStream(_exe, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start + SignerCheck.UnreadableLimit + TimeSpan.FromMinutes(1)));
+        Assert.True(svc.Store.TryGet(_exe, out _));
+    }
 }
