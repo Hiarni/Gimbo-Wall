@@ -512,6 +512,17 @@ public sealed class FirewallService : IDisposable
             Wfp.AllowApp(appPath, pid);
     }
 
+    /// <summary>A reset of the Windows Firewall also deletes the rule of a one-time allow, which the self-check does not restore
+    /// (it has no saved rule); the next outbound block event lays it again. Outbound only: that is all an allow-once asks for.</summary>
+    public void ReenforceOnceAllow(string appPath, int pid)
+    {
+        if (!IsEnabled || Mode == FirewallMode.Killswitch) return;
+        var key = SafeKey(appPath);
+        lock (_sessionLock)
+            if (!ReapplyDue(_reappliedAllows, key, DateTime.UtcNow)) return;
+        Wfp.ApplyAppRule(appPath, Verdict.Block, Verdict.Allow, PidIfSameProgram(appPath, pid));
+    }
+
     public void ReenforceBlock(string appPath, int pid)
     {
         if (!IsEnabled) return;
