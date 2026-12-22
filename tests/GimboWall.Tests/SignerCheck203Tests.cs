@@ -93,12 +93,34 @@ public class SignerCheck203Tests : IDisposable
         SwapKeepingSizeAndTime();
         using (new FileStream(_exe, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start));
-            Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start + TimeSpan.FromMinutes(5)));
+            // Checked every minute, as the service does.
+            for (var minute = 0; minute < SignerCheck.UnreadableLimit.TotalMinutes; minute++)
+                Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start + TimeSpan.FromMinutes(minute)));
             Assert.True(svc.Store.TryGet(_exe, out _));
             Assert.NotNull(SignerCheck.Run(ref rule, svc, notifications, start + SignerCheck.UnreadableLimit));
         }
         Assert.False(svc.Store.TryGet(_exe, out _));
+    }
+
+    /// <summary>A gap without checks (sleep, the app checking instead of the service) is no proof the file stayed locked:
+    /// an old failure must not revoke at the next momentary lock.</summary>
+    [Fact]
+    public void ALockSeenLongAgoStartsTheWaitOver()
+    {
+        var svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
+        var notifications = new NotificationStore(Path.Combine(_dir, "notifications.json"));
+        svc.Store.Upsert(new AppRule { AppPath = _exe, Verdict = Verdict.Allow });
+        Assert.True(svc.Store.TryGet(_exe, out var rule));
+        var start = DateTime.UtcNow;
+        Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start));
+
+        SwapKeepingSizeAndTime();
+        using (new FileStream(_exe, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start));
+            Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start + TimeSpan.FromHours(2)));
+        }
+        Assert.True(svc.Store.TryGet(_exe, out _));
     }
 
     /// <summary>A short lock (a scan, an update) ends before the limit: the next readable check starts the wait over.</summary>

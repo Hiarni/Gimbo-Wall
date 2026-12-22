@@ -27,20 +27,30 @@ public static class SignerCheck
     /// <summary>How long a checked file in a writable folder may stay unreadable: a short lock is a scan or an update,
     /// a long one a swapped program locking its own file against every check.</summary>
     public static readonly TimeSpan UnreadableLimit = TimeSpan.FromMinutes(10);
-    private static readonly ConcurrentDictionary<string, DateTime> UnreadableSince = new(StringComparer.OrdinalIgnoreCase);
+    // Checks run every 30 to 60 seconds: a longer gap (sleep, the other host checking) starts the wait over.
+    private static readonly TimeSpan UnreadableGap = TimeSpan.FromMinutes(3);
+    private static readonly ConcurrentDictionary<string, (DateTime First, DateTime Last)> UnreadableSince = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Remembers a first signer in <paramref name="rule"/>; returns the notice text when the allow was withdrawn.</summary>
     public static string? Run(ref AppRule rule, FirewallService svc, NotificationStore notifications, DateTime? nowUtc = null)
     {
         // Only allows are at stake; a rewritten rule keeps the signer known before (FirewallService).
-        if (rule.EffectiveOutboundVerdict != Verdict.Allow && rule.EffectiveInboundVerdict != Verdict.Allow) return null;
+        if (rule.EffectiveOutboundVerdict != Verdict.Allow && rule.EffectiveInboundVerdict != Verdict.Allow)
+        {
+            UnreadableSince.TryRemove(rule.AppPath, out _);
+            return null;
+        }
 
         // The signature cache is keyed on the file's USN, so this hashes the file only after it changed.
         var writable = !SecureLocation.IsSecure(rule.AppPath);
         var sig = AppIdentity.TryGetSignature(rule.AppPath);
         if (sig is not { } s) return WhileUnreadable(rule, writable, svc, notifications, nowUtc ?? DateTime.UtcNow);
         // Signed without a readable signer: no verdict either way.
-        if (s.Signed && string.IsNullOrEmpty(s.Publisher)) return null;
+        if (s.Signed && string.IsNullOrEmpty(s.Publisher))
+        {
+            UnreadableSince.TryRemove(rule.AppPath, out _);
+            return null;
+        }
         var current = s.Signed ? s.Publisher : null;
 
         // shortcut: the first hash is taken at the first check after the allow (up to a minute later), not at the click; pinning it there needs every allow path to hash.
@@ -83,17 +93,32 @@ public static class SignerCheck
     /// <see cref="UnreadableLimit"/>: then the allow goes as for a swapped file.</summary>
     private static string? WhileUnreadable(AppRule rule, bool writable, FirewallService svc, NotificationStore notifications, DateTime nowUtc)
     {
-        // A missing file is an uninstalled program, not a swap; a never-checked one has nothing to compare against.
-        if (!writable || (rule.LastKnownSigner == null && rule.LastKnownHash == null) || !File.Exists(rule.AppPath))
+        // A missing file is an uninstalled program, not a swap; a never-checked one has nothing to compare against. Only a
+        // sharing lock counts: access denied (EFS, a cloud placeholder offline) or a broken catalog service is no swap.
+        if (!writable || (rule.LastKnownSigner == null && rule.LastKnownHash == null) || !IsLockedAgainstReading(rule.AppPath))
         {
             UnreadableSince.TryRemove(rule.AppPath, out _);
             return null;
         }
-        if (nowUtc - UnreadableSince.GetOrAdd(rule.AppPath, nowUtc) < UnreadableLimit) return null;
+        var span = UnreadableSince.AddOrUpdate(rule.AppPath, (nowUtc, nowUtc),
+            (_, s) => nowUtc - s.Last > UnreadableGap ? (nowUtc, nowUtc) : (s.First, nowUtc));
+        if (nowUtc - span.First < UnreadableLimit) return null;
         UnreadableSince.TryRemove(rule.AppPath, out _);
         var swapped = Strings.T("NotifAppFileSwappedDesc", rule.DisplayName);
         svc.RemoveRule(rule.AppPath);
         notifications.Add(AppNotificationKind.AppExecutableChanged, rule.AppPath, rule.DisplayName, swapped);
         return swapped;
+    }
+
+    /// <summary>True when another handle shuts out reading (sharing or lock violation); false for any other failure.</summary>
+    private static bool IsLockedAgainstReading(string path)
+    {
+        try
+        {
+            using var probe = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return false;
+        }
+        catch (IOException ex) when ((ex.HResult & 0xFFFF) is 32 or 33) { return true; }
+        catch { return false; }
     }
 }
