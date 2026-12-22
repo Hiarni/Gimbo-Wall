@@ -240,6 +240,21 @@ public sealed class BackupServiceTests : IDisposable
         Assert.Equal("BackupErrChecksumMismatch", failed.ErrorKey);
     }
 
+    /// <summary>A hash written again kept its first place and fell out first: the user's own backup was then listed as foreign.</summary>
+    [Fact]
+    public void AHashWrittenAgainIsKeptAsTheNewest()
+    {
+        BackupService.RememberWrittenHash("own");
+        for (int i = 0; i < 499; i++) BackupService.RememberWrittenHash($"auto{i}");
+        BackupService.RememberWrittenHash("own");
+        BackupService.RememberWrittenHash("next");
+
+        var kept = BackupService.ReadWrittenHashes();
+        Assert.Contains("own", kept);
+        Assert.Contains("next", kept);
+        Assert.DoesNotContain("auto0", kept);
+    }
+
     [Fact]
     public void ValidateWritableDirectory_RefusesAFolderUsersCanChange_AndRejectsEmpty()
     {

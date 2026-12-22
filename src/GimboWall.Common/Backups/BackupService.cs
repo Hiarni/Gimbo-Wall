@@ -444,7 +444,7 @@ public static partial class BackupService
         string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir)),
             Path.TrimEndingDirectorySeparator(Path.GetFullPath(DefaultBackupDirectory)), StringComparison.OrdinalIgnoreCase);
 
-    private static HashSet<string> ReadWrittenHashes()
+    internal static HashSet<string> ReadWrittenHashes()
     {
         try
         {
@@ -463,14 +463,17 @@ public static partial class BackupService
     private static bool IsWrittenBackup(string path, HashSet<string> written) =>
         LoadAndVerify(path) is { Success: true, Document: { } doc } && written.Contains(doc.ContentSha256);
 
-    private static void RememberWrittenHash(string hash)
+    internal static void RememberWrittenHash(string hash)
     {
         try
         {
             lock (WrittenHashesLock)
             {
                 var hashes = File.Exists(WrittenHashesPath) ? File.ReadAllLines(WrittenHashesPath).ToList() : [];
-                if (hashes.Contains(hash, StringComparer.OrdinalIgnoreCase)) return;
+                // Kept by last write, not first: a backup written again (same content) must not be the first to fall out and
+                // then be listed as foreign.
+                if (hashes.Count > 0 && hashes[^1].Equals(hash, StringComparison.OrdinalIgnoreCase)) return;
+                hashes.RemoveAll(h => h.Equals(hash, StringComparison.OrdinalIgnoreCase));
                 hashes.Add(hash);
                 AtomicFile.WriteAllText(WrittenHashesPath, string.Join(Environment.NewLine, hashes.TakeLast(MaxWrittenHashes)));
             }
