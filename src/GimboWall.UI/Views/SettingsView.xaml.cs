@@ -739,11 +739,11 @@ public partial class SettingsView : UserControl
         LoadCurrentSettings();
     }
 
-    private void StartupToggle_Click(object sender, RoutedEventArgs e)
+    private async void StartupToggle_Click(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
         var enabled = StartupToggle.IsChecked == true;
-        if (StartupHelper.SetStartupEnabled(enabled, _s.StartMinimized) is { } problem)
+        if (await SetStartupInBackground(enabled) is { } problem)
         {
             enabled = false;
             StartupToggle.IsChecked = false;
@@ -754,14 +754,29 @@ public partial class SettingsView : UserControl
         UpdateStartupTogglesState();
     }
 
-    private void StartMinimizedToggle_Click(object sender, RoutedEventArgs e)
+    /// <summary>schtasks.exe can take seconds (a scanner looks at it): off the UI thread, with both switches locked meanwhile so
+    /// two task writes never overlap.</summary>
+    private async Task<string?> SetStartupInBackground(bool enabled)
+    {
+        var minimized = _s.StartMinimized;
+        StartupToggle.IsEnabled = false;
+        StartMinimizedRow.IsEnabled = false;
+        try { return await Task.Run(() => StartupHelper.SetStartupEnabled(enabled, minimized)); }
+        finally
+        {
+            StartupToggle.IsEnabled = true;
+            UpdateStartupTogglesState();
+        }
+    }
+
+    private async void StartMinimizedToggle_Click(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
         _s.StartMinimized = StartMinimizedToggle.IsChecked == true;
         _s.Save();
         if (StartupToggle.IsChecked == true)
         {
-            StartupHelper.SetStartupEnabled(true, _s.StartMinimized);
+            await SetStartupInBackground(true);
         }
     }
 
