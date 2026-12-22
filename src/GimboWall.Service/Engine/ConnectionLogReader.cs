@@ -59,10 +59,6 @@ public static class ConnectionLogReader
 
     private static string LogPath => PathOverride ?? BlockedLog.LogPath;
 
-    public static int Count
-    {
-        get { lock (Lock) return Entries.Count; }
-    }
 
     /// <summary>Parses only the lines appended since the last call; the result is a stable snapshot.</summary>
     public static IReadOnlyList<ConnectionLogEntry> Refresh()
