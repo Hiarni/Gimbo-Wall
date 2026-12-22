@@ -6,6 +6,58 @@
 
 # Änderungen
 
+## 3.3.2
+
+- „Erlauben“ und „Blockieren“ in der Glocke gelten nur noch für die Richtung, die gefragt hat
+- Sperren und Freigaben von Store-Apps gelten für die ganze App und auch nach Updates
+- Sperren gehen nicht mehr verloren, wenn gleichzeitig etwas anderes an der Regel arbeitet
+- Bedienung mit der Tastatur: ein Rahmen zeigt, was ausgewählt ist
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-35.svg" alt="35 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Der Selbstcheck merkt auch, wenn etwas eingehende Verbindungen in der Windows-Firewall freigibt, und stellt den Schutz wieder her |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Fällt die Überwachung gesperrter Verbindungen aus, startet sie von selbst neu; eine abgeschaltete Notfall-Aufgabe wird neu angelegt |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Beim Einschalten räumt Gimbo Wall eigene Windows-Regeln weg, zu denen es keinen Eintrag oder kein Programm mehr gibt |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Verschlüsseltes DNS funktioniert auch, wenn der Schalter für Windows Update aus ist |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Sperren, Erlauben, Einschränken und Entfernen gelten bei Store-Apps für die ganze App und auch nach einem Update |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Eine Sperre bleibt bestehen, auch wenn im selben Moment eine Freigabe abläuft, der Herausgeber geprüft oder WebView2 freigegeben wird |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | „Einmal erlauben“ hält auch, wenn sich das Programm gerade neu gestartet hat |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Läuft das Zertifikat eines unveränderten Programms ab, behält es seine Freigabe |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Entscheidungen, während ein Virenscanner beim Start die Regeldatei festhält, bleiben erhalten |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Beim Aufräumen oder Wiederherstellen vieler Regeln friert das Fenster nicht mehr ein, und Abfragen kommen weiter |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Programme auf verbundenen Netzlaufwerken werden nicht mehr überwacht, ein schlafendes NAS bleibt in Ruhe |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Die Abfrage nennt immer das Programm, das jetzt an diesem Ort liegt, nicht ein früheres mit gleichem Dateinamen |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Abfragen kommen auch nach einer zurückgestellten Uhr sofort und bleiben auf ihrem Bildschirm, wenn sie größer werden |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Ein eigener MP3-Ton bleibt nicht mehr stumm, wenn Windows den Media Player nicht hat: dann spielt der eingebaute Ton |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | „Erlauben“ und „Blockieren“ gelten nur für die Richtung, die gefragt hat: Eine eingehende Anfrage öffnet nicht mehr den Weg ins Internet |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | Eine offene eingehende Anfrage verschwindet nicht mehr ungesehen, wenn das Programm nach außen schon erlaubt ist |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | Hinweise zu Schutz und Herausgeber zeigen ein Schild mit „AKTIV“ oder „WARNUNG“ statt „ONLINE“ oder „OFFLINE“ |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | Store-Apps lösen keine falsche Meldung „Programm geändert“ mehr aus, und ihre Freigabe wird als „Store-App“ gemeldet |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | Ist die Meldungsdatei gerade gesperrt, gehen weder Meldungen noch Gelesen-Markierungen verloren |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | Neue Meldungen zählen auch bei offener Seite als ungelesen, und „Später“ meldet nichts mehr, was schon entschieden ist |
+| <picture><img src="https://img.shields.io/badge/Protokoll-F59E0B?style=flat-square" alt="Protokoll"></picture> | Die Suche ruckelt bei großen Protokollen nicht mehr, und eine nach einem Absturz abgerissene Zeile bremst nichts mehr aus |
+| <picture><img src="https://img.shields.io/badge/Protokoll-F59E0B?style=flat-square" alt="Protokoll"></picture> | Ländernamen erscheinen auch, wenn der erste Start ohne Internet war |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-06B6D4?style=flat-square" alt="Datenverkehr"></picture> | „Durchschnitt“ zeigt Download und Upload samt Zeitfenster, „Aktive Programme“ zählt über 12 hinaus |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-06B6D4?style=flat-square" alt="Datenverkehr"></picture> | Die Sitzungssumme zählt kein Programm mehr doppelt |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-06B6D4?style=flat-square" alt="Datenverkehr"></picture> | Das Widget zeigt seine Tooltips und ohne Internet kein Grün mehr |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-84CC16?style=flat-square" alt="Einstellungen"></picture> | Bei Bedienung mit der Tastatur zeigt ein Rahmen, was ausgewählt ist; Hinweisposition und Statistiklisten gehen auch ohne Maus |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-84CC16?style=flat-square" alt="Einstellungen"></picture> | Mit Tab kommt man aus den Feldern für Tastenkürzel und aus der Regelliste wieder heraus |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Wer den Schutz während einer Wiederherstellung ausschaltet, bekommt ihn nicht von selbst wieder eingeschaltet |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Eine ältere Sicherung hebt keine Sperre einer aktualisierten Store-App mehr auf; Modus und getauschte Tastenkürzel werden richtig übernommen |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Ein Klick auf die Titelleiste verkleinert das maximierte Fenster nicht mehr, und beim Ziehen bleibt es unter dem Mauszeiger |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Ein Klick auf das Symbol im Infobereich wirkt auch neben maximierten Fenstern sofort und holt das Fenster von einem anderen Desktop her |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Ein Klick auf das Programmsymbol geht nicht mehr verloren, während Gimbo Wall gerade startet oder sich beendet |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Das Fenster zeigt sich beim Anmelden auch bei gesperrter Einstellungsdatei, wenn „Minimiert starten“ aus ist |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Ein Update wartet, bis Gimbo Wall fertig beendet ist, statt still abzubrechen |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Ein über die Glocke gefundenes Update steht auch in Einstellungen und Über; nach dem Wechsel der portablen Version bleibt der Autostart an |
+
+</details>
+
 ## 3.3.1
 
 - Jedes Land zeigt seine echte Flagge (aus flag-icons), unbekannte Codes eine neutrale Kachel

@@ -6,6 +6,58 @@
 
 # Changelog
 
+## 3.3.2
+
+- "Allow" and "Block" in the notifications apply only to the direction that asked
+- Blocks and allows of Store apps apply to the whole app, also after updates
+- Blocks are no longer lost when something else works on the rule at the same time
+- Using the keyboard: a frame shows what is selected
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-35.svg" alt="35 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | The self-check also notices when something opens inbound connections in the Windows Firewall, and restores protection |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | The monitoring of blocked connections restarts by itself after a failure; a recovery task that was switched off is set up again |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Turning protection on clears Gimbo Wall's own Windows rules that have no entry or no program any more |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Encrypted DNS also works with the Windows Update switch off |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Blocking, allowing, restricting and removing apply to the whole Store app, also after an update |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | A block stays in place even if an allow expires, the publisher is checked or WebView2 is allowed at the same moment |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | "Allow once" also holds when the program has just restarted itself |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | An unchanged program keeps its allow when its certificate expires |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Decisions made while a virus scanner holds the rules file at start are kept |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | The window no longer freezes while many rules are cleaned up or restored, and prompts keep coming |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Programs on mapped network drives are no longer monitored, so a sleeping NAS stays asleep |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | The prompt always names the program that is there now, not an earlier one with the same file name |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Prompts appear at once even after the clock was set back, and stay on their screen when they grow |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Your own MP3 sound no longer stays silent when Windows has no Media Player: the built-in tone plays instead |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | "Allow" and "Block" apply only to the direction that asked: an incoming request no longer opens the way to the internet |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | An open incoming request no longer disappears unseen when the program is already allowed outbound |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | Notices about protection and publisher show a shield with "ACTIVE" or "WARNING" instead of "ONLINE" or "OFFLINE" |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | Store apps no longer cause false "program changed" notices, and their allow rule is reported as "Store app" |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | If the notifications file is held, neither notifications nor read marks are lost |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | New notifications count as unread while the page is open, and "Later" no longer reports what is already decided |
+| <picture><img src="https://img.shields.io/badge/Log-F59E0B?style=flat-square" alt="Log"></picture> | Searching a large log no longer stutters, and a line torn by a crash no longer slows things down |
+| <picture><img src="https://img.shields.io/badge/Log-F59E0B?style=flat-square" alt="Log"></picture> | Country names also appear when the first start was offline |
+| <picture><img src="https://img.shields.io/badge/Traffic-06B6D4?style=flat-square" alt="Traffic"></picture> | "Average" shows download and upload with the time window, "Active programs" counts past 12 |
+| <picture><img src="https://img.shields.io/badge/Traffic-06B6D4?style=flat-square" alt="Traffic"></picture> | The session total no longer counts a program twice |
+| <picture><img src="https://img.shields.io/badge/Traffic-06B6D4?style=flat-square" alt="Traffic"></picture> | The widget shows its tooltips and no longer shows green while offline |
+| <picture><img src="https://img.shields.io/badge/Settings-84CC16?style=flat-square" alt="Settings"></picture> | With the keyboard a frame shows what is selected; notice position and statistics lists work without a mouse |
+| <picture><img src="https://img.shields.io/badge/Settings-84CC16?style=flat-square" alt="Settings"></picture> | Tab leaves the shortcut boxes and the rule list again |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | Turning protection off during a restore no longer turns it back on by itself |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | An older backup no longer lifts the block of an updated Store app; mode and swapped shortcuts are restored correctly |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | A click on the title bar no longer shrinks the maximized window, and it stays under the pointer while dragging |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | A click on the tray icon works at once also next to maximized windows and brings the window over from another desktop |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | A click on the program icon is no longer lost while Gimbo Wall is starting or closing |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The window shows at logon even if the settings file is held, when "Start minimized" is off |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | An update waits until Gimbo Wall has fully closed instead of stopping silently |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | An update found through the bell also shows in Settings and About; autostart stays on after moving to a new portable version |
+
+</details>
+
 ## 3.3.1
 
 - Every country shows its real flag (from flag-icons), unknown codes a neutral tile
