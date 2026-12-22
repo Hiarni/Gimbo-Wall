@@ -260,7 +260,9 @@ public sealed class FirewallService : IDisposable
     /// A newer allow is not laid under the killswitch; the block just laid stays.</summary>
     internal static RecheckResult Recheck(AppRule applied, TryGetRule tryGet, bool killswitch, out AppRule? later)
     {
-        later = tryGet(applied.AppPath, out var now) ? now : null;
+        // Only the same program counts: a removed Store or WebView2 rule otherwise finds a sibling of its package and
+        // stays laid, and with it out of the synced keys no later sync takes it away.
+        later = tryGet(applied.AppPath, out var now) && SafeKey(now.AppPath) == SafeKey(applied.AppPath) ? now : null;
         if (later is null) return RecheckResult.Remove;
         if (later == applied || (killswitch && AllowsAny(later))) return RecheckResult.Keep;
         return RecheckResult.Apply;

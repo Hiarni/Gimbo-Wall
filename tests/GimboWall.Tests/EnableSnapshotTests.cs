@@ -171,4 +171,16 @@ public class EnableSnapshotTests
         now.Remove(applied.AppPath);
         Assert.Equal(FirewallService.RecheckResult.Remove, FirewallService.Recheck(applied, TryGet, killswitch: false, out _));
     }
+
+    /// <summary>A Store app's rule removed while it went in: the lookup fell back to another program of its package, and the
+    /// removed allow stayed in Windows.</summary>
+    [Fact]
+    public void ARuleRemovedMeanwhileIsNotKeptForASiblingOfItsPackage()
+    {
+        var applied = Rule(@"C:\Program Files\WindowsApps\Pkg_1.0_x64__abc\p.exe", Verdict.Allow);
+        var sibling = Rule(@"C:\Program Files\WindowsApps\Pkg_1.0_x64__abc\s.exe", Verdict.Block);
+        bool TryGet(string path, out AppRule rule) { rule = sibling; return true; }
+
+        Assert.Equal(FirewallService.RecheckResult.Remove, FirewallService.Recheck(applied, TryGet, killswitch: false, out _));
+    }
 }
