@@ -45,6 +45,24 @@ public sealed class Fixes211bBackupTests : IDisposable
         }
     }
 
+    /// <summary>rules.json held at start: the safety backup before a restore saved the empty list, and the real rules were gone.</summary>
+    [Fact]
+    public void NoBackupIsMadeOfAListNeverRead()
+    {
+        BackupService.TrustedFolderOverride = _dir;
+        var path = Path.Combine(_dir, "rules.json");
+        new GimboWall.Service.Rules.RuleStore(path).Upsert(new AppRule { AppPath = @"C:\Apps\Kept.exe", Verdict = Verdict.Allow });
+        var settings = new AppSettings { AutoBackupEnabled = false, BackupDirectory = _dir };
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var fw = new GimboWall.Service.Engine.FirewallService(new GimboWall.Service.Rules.RuleStore(path));
+            using var coordinator = new GimboWall.UI.Services.BackupCoordinator(fw, settings, () => "test");
+            Assert.False(coordinator.CreateSafetyBackup(BackupReason.PreRestore).Success);
+            Assert.False(coordinator.CreateManualBackup().Success);
+        }
+        Assert.Empty(Directory.GetFiles(_dir, "*" + BackupService.FileExtension));
+    }
+
     [Fact]
     public void AFolderUsersCanChangeIsNeverUsedForBackups()
     {

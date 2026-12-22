@@ -1,4 +1,5 @@
 using GimboWall.Common.Backups;
+using GimboWall.Common.I18n;
 using GimboWall.Common.Settings;
 using GimboWall.Service.Engine;
 
@@ -50,6 +51,7 @@ public sealed class BackupCoordinator : IDisposable
             {
                 return new BackupCreateResult { Success = false, ErrorMessage = "Coordinator disposed." };
             }
+            if (Unread() is { } unread) return unread;
 
             result = BackupService.CreateBackup(
                 _fw.Store.All,
@@ -66,6 +68,14 @@ public sealed class BackupCoordinator : IDisposable
         return result;
     }
 
+    /// <summary>rules.json unread since the start (held by a scanner): the list is empty, not the user's. Saved as a backup it
+    /// would push out a real one, and a restore after it would leave nothing to go back to.</summary>
+    private BackupCreateResult? Unread()
+    {
+        if (_fw.Store.LoadFailed) _fw.Store.TakeInOthers();
+        return _fw.Store.LoadFailed ? new BackupCreateResult { Success = false, ErrorMessage = Strings.T("RulesFileHeld") } : null;
+    }
+
     public BackupCreateResult CreateSafetyBackup(BackupReason reason)
     {
         BackupCreateResult result;
@@ -75,6 +85,7 @@ public sealed class BackupCoordinator : IDisposable
             {
                 return new BackupCreateResult { Success = false, ErrorMessage = "Coordinator disposed." };
             }
+            if (Unread() is { } unread) return unread;
 
             result = BackupService.CreateBackup(
                 _fw.Store.All,

@@ -620,6 +620,7 @@ public static class Strings
         ["BackupErrInvalidFormat"] = ("The selected file is not a valid Gimbo Wall backup.", "Die gewählte Datei ist keine gültige Sicherung von Gimbo Wall."),
         ["BackupErrUnsupportedVersion"] = ("This backup uses an unsupported format version.", "Diese Sicherung hat ein nicht unterstütztes Format."),
         ["BackupErrChecksumMismatch"] = ("Backup integrity check failed. The file may be corrupted or modified.", "Prüfung der Sicherung fehlgeschlagen. Die Datei ist beschädigt oder wurde verändert."),
+        ["RulesFileHeld"] = ("Another program is holding the rules file right now (for example a virus scanner). Please try again in a moment.", "Ein anderes Programm hält die Regeldatei gerade fest (zum Beispiel ein Virenscanner). Bitte gleich noch einmal versuchen."),
         ["SafetyBackupFailed"] = ("The safety backup could not be created, so nothing was changed. {0}", "Die Sicherheitskopie konnte nicht erstellt werden, daher wurde nichts geändert. {0}"),
         ["BackupErrReadFailed"] = ("Failed to read backup file.", "Sicherungsdatei konnte nicht gelesen werden."),
         ["BackupBrowseTitle"] = ("Select Gimbo Wall backup file", "Sicherungsdatei von Gimbo Wall wählen"),
