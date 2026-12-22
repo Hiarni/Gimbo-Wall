@@ -107,13 +107,15 @@ public static class StartupHelper
         catch { return enable ? "StartupTaskFailed" : null; }
     }
 
-    /// <summary>Removes a logon task that starts the app from an unsafe folder, as 1.0.0 created them without checking. True when it removed one.</summary>
+    /// <summary>Removes a logon task that starts the app from an unsafe folder, as 1.0.0 created them without checking. True when it
+    /// removed one that worked; one of a deleted copy goes too (anyone could put a program there), but autostart moves on to this copy.</summary>
     public static bool RemoveTaskAtUnsafeLocation()
     {
         var command = GetScheduledTaskCommand();
         if (command == null || SecureLocation.IsSecure(command)) return false;
+        var worked = File.Exists(command);
         ScheduledTask.Delete(TaskName);
-        return true;
+        return worked;
     }
 
     /// <summary>Self-heal: with startup enabled, makes sure the task has the right settings (Normal priority, no battery/timeout limits, correct arguments).</summary>
