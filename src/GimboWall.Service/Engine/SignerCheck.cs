@@ -93,8 +93,8 @@ public static class SignerCheck
     /// <see cref="UnreadableLimit"/>: then the allow goes as for a swapped file.</summary>
     private static string? WhileUnreadable(AppRule rule, bool writable, FirewallService svc, NotificationStore notifications, DateTime nowUtc)
     {
-        // A missing file is an uninstalled program, not a swap; a never-checked one has nothing to compare against. Only a
-        // sharing lock counts: access denied (EFS, a cloud placeholder offline) or a broken catalog service is no swap.
+        // A missing file is an uninstalled program, not a swap; a never-checked one has nothing to compare against. Only a lock
+        // or a denied read counts: an encrypted file, a cloud placeholder offline or a broken catalog service is no swap.
         if (!writable || (rule.LastKnownSigner == null && rule.LastKnownHash == null) || !IsLockedAgainstReading(rule.AppPath))
         {
             UnreadableSince.TryRemove(rule.AppPath, out _);
@@ -110,15 +110,23 @@ public static class SignerCheck
         return swapped;
     }
 
-    /// <summary>True when another handle shuts out reading (sharing or lock violation); false for any other failure.</summary>
+    /// <summary>True when the file cannot be read to its end: a sharing lock, a byte-range lock (only a read reports it) or a
+    /// denied read. Not for an encrypted file (EFS, unreadable without the user's key) or any other failure.</summary>
     private static bool IsLockedAgainstReading(string path)
     {
         try
         {
             using var probe = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            probe.CopyTo(Stream.Null);
             return false;
         }
         catch (IOException ex) when ((ex.HResult & 0xFFFF) is 32 or 33) { return true; }
+        // The app runs elevated: Administrators and SYSTEM read every profile, so a denial was set on purpose.
+        catch (UnauthorizedAccessException)
+        {
+            try { return (File.GetAttributes(path) & FileAttributes.Encrypted) == 0; }
+            catch { return false; }
+        }
         catch { return false; }
     }
 }

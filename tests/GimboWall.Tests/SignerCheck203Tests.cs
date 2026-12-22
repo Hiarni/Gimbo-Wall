@@ -102,6 +102,66 @@ public class SignerCheck203Tests : IDisposable
         Assert.False(svc.Store.TryGet(_exe, out _));
     }
 
+    /// <summary>The minute of the check that withdrew the allow, checked every minute up to the limit; -1 when it stayed.</summary>
+    private static int RevokedAtMinute(ref AppRule rule, FirewallService svc, NotificationStore notifications, DateTime from)
+    {
+        for (var minute = 0; minute <= SignerCheck.UnreadableLimit.TotalMinutes; minute++)
+            if (SignerCheck.Run(ref rule, svc, notifications, from + TimeSpan.FromMinutes(minute)) != null) return minute;
+        return -1;
+    }
+
+    /// <summary>A lock over a byte range only shows at a read: an unsigned program pinned by its hash kept its allow when only
+    /// the open was probed.</summary>
+    [Fact]
+    public void AByteRangeLockCounts()
+    {
+        var tool = Path.Combine(_dir, "tool.exe");
+        File.WriteAllBytes(tool, Enumerable.Range(0, 4096).Select(i => (byte)i).ToArray());
+        var svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
+        var notifications = new NotificationStore(Path.Combine(_dir, "notifications.json"));
+        svc.Store.Upsert(new AppRule { AppPath = tool, Verdict = Verdict.Allow });
+        Assert.True(svc.Store.TryGet(tool, out var rule));
+        var start = DateTime.UtcNow;
+        Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start));
+        Assert.NotNull(rule.LastKnownHash);
+
+        File.WriteAllBytes(tool, Enumerable.Range(0, 4096).Select(i => (byte)(255 - i)).ToArray());
+        using var locker = new FileStream(tool, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        locker.Lock(0, locker.Length);
+        Assert.Equal((int)SignerCheck.UnreadableLimit.TotalMinutes, RevokedAtMinute(ref rule, svc, notifications, start));
+        locker.Unlock(0, locker.Length);
+    }
+
+    /// <summary>A swapped file can deny reading in its own permissions; only an encrypted file is excused.</summary>
+    [Fact]
+    public void ADeniedReadCounts()
+    {
+        var svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
+        var notifications = new NotificationStore(Path.Combine(_dir, "notifications.json"));
+        svc.Store.Upsert(new AppRule { AppPath = _exe, Verdict = Verdict.Allow });
+        Assert.True(svc.Store.TryGet(_exe, out var rule));
+        var start = DateTime.UtcNow;
+        Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start));
+
+        var me = System.Security.Principal.WindowsIdentity.GetCurrent().User!;
+        var deny = new System.Security.AccessControl.FileSystemAccessRule(me, System.Security.AccessControl.FileSystemRights.ReadData,
+            System.Security.AccessControl.AccessControlType.Deny);
+        var file = new FileInfo(_exe);
+        var acl = file.GetAccessControl();
+        acl.AddAccessRule(deny);
+        file.SetAccessControl(acl);
+        AppIdentity.Invalidate(_exe);
+        try
+        {
+            Assert.Equal((int)SignerCheck.UnreadableLimit.TotalMinutes, RevokedAtMinute(ref rule, svc, notifications, start));
+        }
+        finally
+        {
+            acl.RemoveAccessRule(deny);
+            file.SetAccessControl(acl);
+        }
+    }
+
     /// <summary>A gap without checks (sleep, the app checking instead of the service) is no proof the file stayed locked:
     /// an old failure must not revoke at the next momentary lock.</summary>
     [Fact]
