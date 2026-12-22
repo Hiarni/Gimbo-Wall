@@ -910,9 +910,9 @@ public sealed class FirewallService : IDisposable
         return MoveRule(rule, appPath);
     }
 
-    private AppRule? MoveRule(AppRule rule, string appPath)
+    private AppRule? MoveRule(AppRule rule, string appPath, bool otherProgram = false)
     {
-        if (Store.MoveTo(rule.AppPath, appPath) is { } moved)
+        if (Store.MoveTo(rule.AppPath, appPath, otherProgram) is { } moved)
         {
             // The old path is no longer the rule's: a full sync would remove it as gone, and with it the package rules the
             // new version's verdict laid.
@@ -933,15 +933,17 @@ public sealed class FirewallService : IDisposable
 
     /// <summary>A path from a list drawn before <see cref="FollowUpdate"/> moved its rule: the rule's path now. Acting on the
     /// old one would lay a second rule there and leave the new version as it was.</summary>
-    private string CurrentPath(string appPath)
+    /// <param name="removing">The user removes this one row: also finds the rule of a program the update renamed. Not for the cleanup, whose list names programs that are gone. A new verdict gets there by <see cref="FamilyRulePath"/>.</param>
+    private string CurrentPath(string appPath, bool removing = false)
     {
         try
         {
             // The other process may have moved the rule since the list was shown.
             Store.TakeInOthers();
-            return Store.TryGet(appPath, out var rule) && IsSameFileOfNewerVersion(appPath, rule.AppPath) && !File.Exists(appPath)
-                ? rule.AppPath
-                : appPath;
+            if (!Store.TryGet(appPath, out var rule) || File.Exists(appPath)) return appPath;
+            var renamed = removing && PackagePath.TryGetPackageDir(appPath, out var dir) && PackagePath.TryGetPackageDir(rule.AppPath, out var ruleDir)
+                && !dir.Equals(ruleDir, StringComparison.OrdinalIgnoreCase);
+            return renamed || IsSameFileOfNewerVersion(appPath, rule.AppPath) ? rule.AppPath : appPath;
         }
         catch { return appPath; }
     }
@@ -963,7 +965,7 @@ public sealed class FirewallService : IDisposable
             // The old version is still there: its rule is the package's.
             if (File.Exists(rule.AppPath)) return rule.AppPath;
             // The update renamed the rule's program: this one takes the rule over, or a second one would contradict it.
-            return (File.Exists(updated) ? FollowUpdate(updated, rule) : MoveRule(rule, appPath))?.AppPath ?? appPath;
+            return (File.Exists(updated) ? FollowUpdate(updated, rule) : MoveRule(rule, appPath, otherProgram: true))?.AppPath ?? appPath;
         }
         catch { return appPath; }
     }
@@ -1294,7 +1296,7 @@ public sealed class FirewallService : IDisposable
 
     private void RemoveRuleInTurn(string appPath)
     {
-        appPath = CurrentPath(appPath);
+        appPath = CurrentPath(appPath, removing: true);
         var key = SafeKey(appPath);
         // Before the session goes: its name removes the package allow a one-time allow laid.
         var knownPfn = KnownPfn(appPath);

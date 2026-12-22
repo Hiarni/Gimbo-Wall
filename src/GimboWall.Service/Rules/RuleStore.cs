@@ -111,7 +111,8 @@ public sealed class RuleStore
     }
 
     /// <summary>Moves a rule to the same program in a newer version folder; null when it is gone or the new path has its own.</summary>
-    public AppRule? MoveTo(string fromPath, string toPath)
+    /// <param name="otherProgram">The update renamed the program: signer and content known of the old file say nothing about this one.</param>
+    public AppRule? MoveTo(string fromPath, string toPath, bool otherProgram = false)
     {
         lock (_saveLock)
         {
@@ -123,7 +124,14 @@ public sealed class RuleStore
                 var to = AppRule.Normalize(toPath);
                 if (from == to || _rules.ContainsKey(to) || !_rules.TryGetValue(from, out var rule)) return null;
                 _rules.Remove(from);
-                _rules[to] = moved = rule with { AppPath = toPath };
+                moved = rule with { AppPath = toPath };
+                if (otherProgram)
+                    moved = moved with
+                    {
+                        LastKnownVersion = null, LastKnownFileSize = null, LastKnownWriteTimeUtc = null,
+                        LastKnownIconHash = null, LastKnownSigner = null, LastKnownHash = null,
+                    };
+                _rules[to] = moved;
             }
             Save();
             return moved;

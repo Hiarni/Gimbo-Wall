@@ -107,6 +107,33 @@ public sealed class FollowUpdateTests : IDisposable
         var rule = svc.Store.All.Single();
         Assert.Equal(renamed, rule.AppPath);
         Assert.Equal(Verdict.Block, rule.Verdict);
+
+        // From a list drawn before: it removed nothing, and the rule stayed.
+        svc.RemoveRule(Old);
+        Assert.Empty(svc.Store.All);
+    }
+
+    /// <summary>The renamed program was measured by the old one's signer: the next check withdrew the allow as "signer changed".</summary>
+    [Fact]
+    public void ARenamedProgramDoesNotInheritTheSigner()
+    {
+        var svc = Service();
+        svc.Store.UpdateMetadata(svc.Store.All.Single() with { LastKnownSigner = "Contoso", LastKnownHash = "AB" });
+
+        svc.LaySavedRule(Path.Combine(Path.GetDirectoryName(Now)!, "new.exe"), 0);
+
+        Assert.Null(svc.Store.All.Single().LastKnownSigner);
+        Assert.Null(svc.Store.All.Single().LastKnownHash);
+    }
+
+    /// <summary>The same program in its new version is still held to its signer.</summary>
+    [Fact]
+    public void AnUpdatedProgramKeepsItsSigner()
+    {
+        var svc = Service();
+        svc.Store.UpdateMetadata(svc.Store.All.Single() with { LastKnownSigner = "Contoso" });
+
+        Assert.Equal("Contoso", svc.FollowUpdate(Now, svc.Store.All.Single())!.LastKnownSigner);
     }
 
     /// <summary>A backup from before an update: the new version's path is out of the list, but the package's rule still covers it.
