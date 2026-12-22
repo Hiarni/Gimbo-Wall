@@ -87,6 +87,8 @@ public partial class UpdateNoticeWindow : Window
         bool cancelling, bool installing, string? error)
     {
         _release = release;
+        // "Cancel download" and "Update now"/"Restart" share the right-hand slot: a click meant for the one must not hit the other.
+        if (IsVisible && phase != _phase) _guardClicks();
         _phase = phase;
         _progress = progress;
         _cancelling = cancelling;

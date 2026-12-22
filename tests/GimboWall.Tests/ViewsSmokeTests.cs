@@ -238,9 +238,12 @@ public class ViewsSmokeTests
                 Assert.False(((UIElement)unasked.Content).IsHitTestVisible);
                 Assert.True(unasked.PrimaryButton.IsEnabled);
 
-                asked.Render(release, UpdatePhase.Ready, default, false, false, null);
+                asked.Render(release, UpdatePhase.Downloading, new(1, 2), false, false, null);
                 asked.Present(-1, PopupPosition.BottomRight, activate: true);
                 Assert.True(((UIElement)asked.Content).IsHitTestVisible);
+                // The download ends: "Restart" takes the place of "Cancel download".
+                asked.Render(release, UpdatePhase.Ready, default, false, false, null);
+                Assert.False(((UIElement)asked.Content).IsHitTestVisible);
 
                 var frame = new System.Windows.Threading.DispatcherFrame();
                 var wait = new System.Windows.Threading.DispatcherTimer { Interval = PopupWindowHelper.AllowClickDelay + TimeSpan.FromMilliseconds(300) };
@@ -248,6 +251,7 @@ public class ViewsSmokeTests
                 wait.Start();
                 System.Windows.Threading.Dispatcher.PushFrame(frame);
                 Assert.True(((UIElement)unasked.Content).IsHitTestVisible);
+                Assert.True(((UIElement)asked.Content).IsHitTestVisible);
             }
             finally
             {
