@@ -128,7 +128,7 @@ public sealed class FirewallService : IDisposable
                     try { Wfp.RemoveApp(path); }
                     catch { }
                 }
-                foreach (var rule in allowRules.Concat(blockRules))
+                foreach (var rule in StillCurrent(allowRules.Concat(blockRules), Store.TryGet, Mode == FirewallMode.Killswitch))
                 {
                     try
                     {
@@ -200,6 +200,20 @@ public sealed class FirewallService : IDisposable
         }
     }
     public bool IsMasterOn => IsEnabled;
+
+    internal delegate bool TryGetRule(string appPath, out AppRule rule);
+
+    /// <summary>Each rule as it is stored right now: the list stays usable during the seconds an enable takes, and a block
+    /// or removal made meanwhile must not be undone by the snapshot. Killswitch lays no allows.</summary>
+    internal static IEnumerable<AppRule> StillCurrent(IEnumerable<AppRule> snapshot, TryGetRule tryGet, bool killswitch)
+    {
+        foreach (var old in snapshot)
+        {
+            if (!tryGet(old.AppPath, out var rule)) continue;
+            if (killswitch && (rule.EffectiveOutboundVerdict == Verdict.Allow || rule.EffectiveInboundVerdict == Verdict.Allow)) continue;
+            yield return rule;
+        }
+    }
 
     /// <summary>Removes the Windows rules of deleted apps and applies changed verdicts in place.</summary>
     public void SyncStoreToWfp()
