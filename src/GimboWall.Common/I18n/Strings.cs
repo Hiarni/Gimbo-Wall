@@ -125,6 +125,7 @@ public static class Strings
         ["AutoBlockedBadge"] = ("BLOCKED", "BLOCKIERT"),
         ["PendingDecisionTitle"] = ("Waiting for your decision", "Wartet auf deine Entscheidung"),
         ["PendingDecisionDesc"] = ("{0} tried to connect to {1}. No rule has been saved.", "{0} wollte sich mit {1} verbinden. Es wurde keine Regel gespeichert."),
+        ["PendingDecisionDescInbound"] = ("{1} tried to reach {0} from outside. No rule has been saved.", "{1} wollte {0} von außen erreichen. Es wurde keine Regel gespeichert."),
         ["PendingDecisionDescNoRemote"] = ("{0} is waiting for a decision. No rule has been saved.", "{0} wartet auf eine Entscheidung. Es wurde keine Regel gespeichert."),
         ["NotifBlocked"] = ("Blocked", "Blockiert"),
         ["NotifBlockedDesc"] = ("{0} will stay blocked.", "{0} bleibt blockiert."),

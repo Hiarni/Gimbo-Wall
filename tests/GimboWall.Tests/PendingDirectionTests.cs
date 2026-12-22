@@ -1,0 +1,69 @@
+using GimboWall.Common.Models;
+using GimboWall.Common.Notifications;
+using GimboWall.Service.Engine;
+using GimboWall.Service.Rules;
+
+namespace GimboWall.Tests;
+
+/// <summary>A request answered later from the notifications decides the direction that asked, not always outbound.</summary>
+public class PendingDirectionTests : IDisposable
+{
+    private const string App = @"C:\Apps\Demo.exe";
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "GimboWallTests", Guid.NewGuid().ToString("N"));
+    private readonly FirewallService _svc;
+
+    public PendingDirectionTests()
+    {
+        Directory.CreateDirectory(_dir);
+        _svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, recursive: true); } catch { }
+        GC.SuppressFinalize(this);
+    }
+
+    private AppRule Rule() => _svc.Store.TryGet(App, out var r) ? r : throw new InvalidOperationException("no rule");
+
+    [Fact]
+    public void AllowingAnInboundRequestOpensOnlyInbound()
+    {
+        _svc.DecideLater(App, inbound: true, allow: true);
+        Assert.Equal(Verdict.Allow, Rule().EffectiveInboundVerdict);
+        Assert.Equal(Verdict.Block, Rule().EffectiveOutboundVerdict);
+        Assert.True(Rule().AsksFor(Direction.Outbound));
+    }
+
+    [Fact]
+    public void BlockingAnInboundRequestKeepsTheOutboundAllow()
+    {
+        _svc.SetVerdict(App, Verdict.Allow);
+        _svc.DecideLater(App, inbound: true, allow: false);
+        Assert.Equal(Verdict.Allow, Rule().EffectiveOutboundVerdict);
+        Assert.Equal(Verdict.Block, Rule().EffectiveInboundVerdict);
+        Assert.False(Rule().AsksFor(Direction.Inbound));
+    }
+
+    [Fact]
+    public void AnOutboundAllowLeavesTheInboundRequestOpen()
+    {
+        Assert.False(_svc.IsDecided(App, Direction.Inbound));
+        _svc.DecideLater(App, inbound: false, allow: true);
+        Assert.True(_svc.IsDecided(App, Direction.Outbound));
+        Assert.False(_svc.IsDecided(App, Direction.Inbound));
+        _svc.DecideLater(App, inbound: true, allow: false);
+        Assert.True(_svc.IsDecided(App, Direction.Inbound));
+    }
+
+    [Fact]
+    public void BothDirectionsKeepTheirOwnEntry()
+    {
+        var path = Path.Combine(_dir, "notifications.json");
+        var store = new NotificationStore(path);
+        store.Add(AppNotificationKind.PendingDecision, App, "Demo", "1.2.3.4:443");
+        store.Add(AppNotificationKind.PendingDecision, App, "Demo", "5.6.7.8:50000", inbound: true);
+        store.Add(AppNotificationKind.PendingDecision, App, "Demo", "5.6.7.9:50000", inbound: true);
+        Assert.Equal([true, false], new NotificationStore(path).All.Select(n => n.Inbound).ToArray());
+    }
+}

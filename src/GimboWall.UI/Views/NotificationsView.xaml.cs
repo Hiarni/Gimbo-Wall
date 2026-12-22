@@ -18,8 +18,8 @@ namespace GimboWall.UI.Views;
 public partial class NotificationsView : UserControl
 {
     private NotificationStore? _store;
-    private Func<string, Task>? _onAllow;
-    private Func<string, Task>? _onBlock;
+    private Func<string, bool, Task>? _onAllow;
+    private Func<string, bool, Task>? _onBlock;
     private Action? _onEnableProtection;
     private Action? _onOpenUpdate;
     private Action? _onBeforeActivate;
@@ -53,8 +53,8 @@ public partial class NotificationsView : UserControl
 
     public void Initialize(
         NotificationStore store,
-        Func<string, Task> onAllow,
-        Func<string, Task> onBlock,
+        Func<string, bool, Task> onAllow,
+        Func<string, bool, Task> onBlock,
         Action onEnableProtection,
         Action onOpenUpdate,
         Action? onBeforeActivate = null,
@@ -291,8 +291,8 @@ public partial class NotificationsView : UserControl
         if (_store == null || _onAllow == null || string.IsNullOrWhiteSpace(vm.AppPath)) return;
         var name = string.IsNullOrWhiteSpace(vm.AppName) ? "?" : vm.AppName;
         // The name in the notification is chosen by the program itself: same check as "Allow anyway" on the start page.
-        if (Window.GetWindow(this) is not MainWindow mw || !ConfirmWhileBusy(() => mw.ConfirmAllowProgram(name, vm.AppPath))) return;
-        await RunResolveAsync(vm, Strings.T("NotifAllowing"), async () => { await _onAllow(vm.AppPath); return true; },
+        if (Window.GetWindow(this) is not MainWindow mw || !ConfirmWhileBusy(() => mw.ConfirmAllowProgram(name, vm.AppPath, vm.Inbound ? Strings.T("InboundWarning") : null))) return;
+        await RunResolveAsync(vm, Strings.T("NotifAllowing"), async () => { await _onAllow(vm.AppPath, vm.Inbound); return true; },
             Strings.T("NotifAllowed"), Strings.T("NotifAllowedDesc", name));
     }
 
@@ -324,7 +324,7 @@ public partial class NotificationsView : UserControl
     {
         if (_store == null || _onBlock == null || string.IsNullOrWhiteSpace(vm.AppPath)) return;
         var name = string.IsNullOrWhiteSpace(vm.AppName) ? "?" : vm.AppName;
-        await RunResolveAsync(vm, null, async () => { await _onBlock(vm.AppPath); return true; },
+        await RunResolveAsync(vm, null, async () => { await _onBlock(vm.AppPath, vm.Inbound); return true; },
             Strings.T("NotifBlocked"), Strings.T("NotifBlockedDesc", name), blocked: true);
     }
 

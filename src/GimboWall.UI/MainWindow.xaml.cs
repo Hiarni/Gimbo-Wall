@@ -209,14 +209,14 @@ public partial class MainWindow : Window
         _hotkeys.RegisterBoth(this, App.Settings.GlobalHotkey, App.Settings.WidgetHotkey);
         NotificationsTabContent.Initialize(
             _notifications,
-            async path =>
+            async (path, inbound) =>
             {
-                await Task.Run(() => _svc.SetVerdict(path, Verdict.Allow));
+                await Task.Run(() => _svc.DecideLater(path, inbound, allow: true));
                 RefreshRules(SearchBox.Text);
             },
-            async path =>
+            async (path, inbound) =>
             {
-                await Task.Run(() => _svc.SetVerdict(path, Verdict.Block));
+                await Task.Run(() => _svc.DecideLater(path, inbound, allow: false));
                 RefreshRules(SearchBox.Text);
             },
             () =>
@@ -1015,7 +1015,7 @@ public partial class MainWindow : Window
         {
             RememberLastRemote(ev, isBlocked: true);
             _notifications.Add(AppNotificationKind.SilentBlock, ev.AppPath, ev.DisplayName,
-                string.IsNullOrEmpty(ev.RemoteAddress) ? null : NetworkEndpoint.Join(ev.RemoteAddress, ev.RemotePort));
+                string.IsNullOrEmpty(ev.RemoteAddress) ? null : NetworkEndpoint.Join(ev.RemoteAddress, ev.RemotePort), ev.Direction == Direction.Inbound);
         });
     }
 
@@ -1037,7 +1037,7 @@ public partial class MainWindow : Window
     {
         RememberLastRemote(ev, isBlocked: true);
         _notifications.Add(AppNotificationKind.AutoBlocked, ev.AppPath, ev.DisplayName,
-            string.IsNullOrEmpty(ev.RemoteAddress) ? null : NetworkEndpoint.Join(ev.RemoteAddress, ev.RemotePort));
+            string.IsNullOrEmpty(ev.RemoteAddress) ? null : NetworkEndpoint.Join(ev.RemoteAddress, ev.RemotePort), ev.Direction == Direction.Inbound);
         // One notice, the card, as the switch says; no Windows balloon beside it: a burst of timeouts turned each into a
         // notification of its own. The bell lists every one either way.
         if (App.Settings.ToastAutoBlockEnabled)
@@ -1061,12 +1061,7 @@ public partial class MainWindow : Window
     internal void RecordPendingDecision(ConnectionEvent ev)
     {
         _notifications.Add(AppNotificationKind.PendingDecision, ev.AppPath, ev.DisplayName,
-            string.IsNullOrEmpty(ev.RemoteAddress) ? null : NetworkEndpoint.Join(ev.RemoteAddress, ev.RemotePort));
-    }
-
-    internal void ClearPendingDecision(string appPath)
-    {
-        _notifications.RemoveRelated(AppNotificationKind.PendingDecision, appPath);
+            string.IsNullOrEmpty(ev.RemoteAddress) ? null : NetworkEndpoint.Join(ev.RemoteAddress, ev.RemotePort), ev.Direction == Direction.Inbound);
     }
 
     private void OnFloatingAlertsPauseStateChanged()
@@ -1190,13 +1185,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private void CleanPendingDecisionNotifications()
+    internal void CleanPendingDecisionNotifications()
     {
-        // Pending items are only meaningful while the app still has no verdict.
+        // Pending items are only meaningful while their direction still has no verdict.
         // Collected first and removed in one go: one save of the file, not one per entry.
         var settled = _notifications.All
             .Where(n => n.Kind == AppNotificationKind.PendingDecision && !string.IsNullOrWhiteSpace(n.AppPath)
-                && (_svc.Store.TryGet(n.AppPath!, out _) || _svc.TryGetSession(n.AppPath!, 0, out _)))
+                && _svc.IsDecided(n.AppPath!, n.Inbound ? Direction.Inbound : Direction.Outbound))
             .Select(n => n.Id)
             .ToHashSet();
         if (settled.Count > 0) _notifications.RemoveAll(n => settled.Contains(n.Id));

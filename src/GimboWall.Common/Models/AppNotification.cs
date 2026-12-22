@@ -27,4 +27,6 @@ public sealed class AppNotification
     public string? AppPath { get; set; }
     public string? AppName { get; set; }
     public string? Detail { get; set; }
+    /// <summary>The connection came from outside: allowing it later must open that way, not the outbound one.</summary>
+    public bool Inbound { get; set; }
 }

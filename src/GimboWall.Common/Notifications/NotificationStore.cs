@@ -53,13 +53,13 @@ public sealed class NotificationStore
         }
     }
 
-    public AppNotification Add(AppNotificationKind kind, string? appPath = null, string? appName = null, string? detail = null)
+    public AppNotification Add(AppNotificationKind kind, string? appPath = null, string? appName = null, string? detail = null, bool inbound = false)
     {
         AppNotification item;
         lock (_lock)
         {
             var existing = _items.FirstOrDefault(n =>
-                n.Kind == kind &&
+                n.Kind == kind && n.Inbound == inbound &&
                 string.Equals(n.AppPath ?? "", appPath ?? "", StringComparison.OrdinalIgnoreCase) &&
                 // A program can have several foreign rules; each keeps its own "disable" action.
                 (kind is not (AppNotificationKind.ForeignRule or AppNotificationKind.ForeignRuleKeptOff) || n.AppName == appName) &&
@@ -82,7 +82,8 @@ public sealed class NotificationStore
                     Kind = kind,
                     AppPath = appPath,
                     AppName = appName,
-                    Detail = detail
+                    Detail = detail,
+                    Inbound = inbound
                 };
                 _touched.Add(item.Id);
                 _items.Insert(0, item);
@@ -155,19 +156,9 @@ public sealed class NotificationStore
         Changed?.Invoke();
     }
 
-    /// <summary>Removes every notification of a kind for one app (e.g. a resolved pending decision).</summary>
+    /// <summary>Removes every notification of a kind for one app (null: those without a program).</summary>
     public void RemoveRelated(AppNotificationKind kind, string? appPath)
-    {
-        lock (_lock)
-        {
-            var removed = _items.RemoveAll(n =>
-                n.Kind == kind &&
-                string.Equals(n.AppPath ?? "", appPath ?? "", StringComparison.OrdinalIgnoreCase));
-            if (removed == 0) return;
-            Save();
-        }
-        Changed?.Invoke();
-    }
+        => RemoveAll(n => n.Kind == kind && string.Equals(n.AppPath ?? "", appPath ?? "", StringComparison.OrdinalIgnoreCase));
 
     public int RemoveAll(Predicate<AppNotification> match)
     {

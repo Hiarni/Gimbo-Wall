@@ -171,7 +171,7 @@ public class PromptManager
 
                 if (decision != PopupDecision.Dismiss)
                 {
-                    _mainWindow?.Dispatcher.BeginInvoke(() => _mainWindow.ClearPendingDecision(ev.AppPath));
+                    _mainWindow?.Dispatcher.BeginInvoke(() => _mainWindow.CleanPendingDecisionNotifications());
                 }
             }
             catch { }

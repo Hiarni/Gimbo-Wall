@@ -81,8 +81,8 @@ public class ViewsSmokeTests
                 var view = new NotificationsView();
                 view.Initialize(
                     store,
-                    _ => Task.CompletedTask,
-                    _ => Task.CompletedTask,
+                    (_, _) => Task.CompletedTask,
+                    (_, _) => Task.CompletedTask,
                     () => { },
                     () => { },
                     isProtectionOn: () => false,
@@ -156,7 +156,7 @@ public class ViewsSmokeTests
             {
                 var store = new NotificationStore(tempPath);
                 var view = new NotificationsView();
-                view.Initialize(store, _ => Task.CompletedTask, _ => Task.CompletedTask, () => { }, () => { },
+                view.Initialize(store, (_, _) => Task.CompletedTask, (_, _) => Task.CompletedTask, () => { }, () => { },
                     isProtectionOn: () => false, isOnline: () => true);
                 view.Activate();
                 Assert.False(view.MarkReadBtn.IsEnabled);

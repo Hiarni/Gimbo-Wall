@@ -23,6 +23,7 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
     public AppNotificationKind Kind { get; init; }
     public string? AppPath { get; init; }
     public string? AppName { get; init; }
+    public bool Inbound { get; init; }
     public bool Highlight { get; init; }
     public string TimeLabel { get; init; } = "";
     public bool HasAppIcon => (Kind is AppNotificationKind.AutoBlocked or AppNotificationKind.SilentBlock or AppNotificationKind.AppVersionChanged or AppNotificationKind.AppExecutableChanged or AppNotificationKind.PendingDecision or AppNotificationKind.ForeignRule or AppNotificationKind.ForeignRuleKeptOff) && !string.IsNullOrWhiteSpace(AppPath);
@@ -155,7 +156,7 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
                 Strings.T("PendingDecisionTitle"),
                 string.IsNullOrWhiteSpace(n.Detail)
                     ? Strings.T("PendingDecisionDescNoRemote", string.IsNullOrEmpty(name) ? "?" : name)
-                    : Strings.T("PendingDecisionDesc", string.IsNullOrEmpty(name) ? "?" : name, n.Detail)),
+                    : Strings.T(n.Inbound ? "PendingDecisionDescInbound" : "PendingDecisionDesc", string.IsNullOrEmpty(name) ? "?" : name, n.Detail)),
             AppNotificationKind.ProtectionOff => (
                 Strings.T("NotifProtectionOffTitle"),
                 isProtectionOn ? Strings.T("NotifProtectionOnDesc") : Strings.T("NotifProtectionOffDesc")),
@@ -209,6 +210,7 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
             Kind = n.Kind,
             AppPath = n.AppPath,
             AppName = name,
+            Inbound = n.Inbound,
             Highlight = highlight,
             TimeLabel = FormatRelative(n.Timestamp),
             Title = title,

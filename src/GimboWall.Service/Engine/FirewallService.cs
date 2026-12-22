@@ -1229,6 +1229,20 @@ public sealed class FirewallService : IDisposable
         SetVerdict(ev.AppPath, Verdict.Block, ev, decision);
     }
 
+    /// <summary>A decision taken from the notifications, for the direction that asked.</summary>
+    public void DecideLater(string appPath, bool inbound, bool allow)
+    {
+        // Without a remote address nothing goes into the log: the connection is long over.
+        var ev = new ConnectionEvent { AppPath = appPath, RemoteAddress = "", Direction = inbound ? Direction.Inbound : Direction.Outbound };
+        if (!allow) BlockRequest(ev);
+        else if (inbound) AllowRequest(ev, alsoInbound: false, permanent: true);
+        else SetVerdict(appPath, Verdict.Allow);
+    }
+
+    /// <summary>The direction has a verdict: a saved rule that does not ask about it, or a running one-time allow.</summary>
+    public bool IsDecided(string appPath, Direction direction) =>
+        Store.TryGet(appPath, out var rule) && !rule.AsksFor(direction) || OnceAllowCovers(appPath, 0, direction);
+
     /// <returns>False when the rule could not be saved: it works until the next start and is lost then.</returns>
     public bool UpdateRule(string appPath, Verdict inVerdict, Verdict outVerdict, int pid = 0, DateTime? expiresUtc = null,
         bool inboundUndecided = false, bool outboundUndecided = false)
