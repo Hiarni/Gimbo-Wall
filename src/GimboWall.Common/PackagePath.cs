@@ -49,6 +49,16 @@ public static class PackagePath
         return true;
     }
 
+    /// <summary>The folders of the package's other installed versions beside this one, which itself may be gone.</summary>
+    public static IEnumerable<string> OtherVersionDirs(string packageDir)
+    {
+        var fullName = Path.GetFileName(packageDir);
+        if (Path.GetDirectoryName(packageDir) is not { } root || !FamilyFromFullName(fullName, out var family)) return [];
+        return Directory.EnumerateDirectories(root, fullName[..fullName.IndexOf('_')] + "*")
+            .Where(dir => !dir.Equals(packageDir, StringComparison.OrdinalIgnoreCase)
+                && FamilyFromFullName(Path.GetFileName(dir), out var other) && other.Equals(family, StringComparison.OrdinalIgnoreCase));
+    }
+
     private static bool TryGetPackageFullName(string? path, out string fullName)
         => TryGetWindowsAppsRootAndFullName(path, out _, out fullName);
 

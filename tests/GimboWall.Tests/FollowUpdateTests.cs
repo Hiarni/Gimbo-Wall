@@ -81,6 +81,74 @@ public sealed class FollowUpdateTests : IDisposable
         return (svc, old, now);
     }
 
+    /// <summary>Another program of the package connected first after an update: the new version was opened while the rule stayed on
+    /// the old path, where a later change in the list did not reach it.</summary>
+    [Fact]
+    public void TheRuleMovesWhenAnotherProgramConnectsFirst()
+    {
+        var svc = Service();
+        var helper = Path.Combine(Path.GetDirectoryName(Now)!, "helper.exe");
+
+        svc.LaySavedRule(helper, 0);
+
+        Assert.StartsWith(Path.GetDirectoryName(Now)!, svc.Store.All.Single().AppPath);
+        Assert.False(svc.IsSynced(Old));
+    }
+
+    /// <summary>The update renamed the main program: a verdict for the new one was saved beside the old rule and contradicted it.</summary>
+    [Fact]
+    public void ARenamedProgramTakesTheRuleOver()
+    {
+        var svc = Service();
+        var renamed = Path.Combine(Path.GetDirectoryName(Now)!, "new.exe");
+
+        svc.SetVerdict(renamed, Verdict.Block);
+
+        var rule = svc.Store.All.Single();
+        Assert.Equal(renamed, rule.AppPath);
+        Assert.Equal(Verdict.Block, rule.Verdict);
+    }
+
+    /// <summary>A backup from before an update: the new version's path is out of the list, but the package's rule still covers it.
+    /// Removing it took the package block along.</summary>
+    [Fact]
+    public void ARestoredOlderVersionStillCoversTheNewOne()
+    {
+        var svc = Service();
+
+        Assert.True(svc.TryGetLaidRule(Now, out var rule));
+        Assert.Equal(Old, rule.AppPath);
+        Assert.False(svc.TryGetLaidRule(@"C:\Other\app.exe", out _));
+    }
+
+    /// <summary>The user's own block of the shared runtime counts more than an allowed host app.</summary>
+    [Fact]
+    public void ABlockedHelperStaysBlocked()
+    {
+        var svc = Service();
+        const string helper = @"C:\Runtime\msedgewebview2.exe";
+        Assert.True(svc.HelperMayPass(helper, Old, 0));
+        Assert.False(svc.HelperMayPass(helper, @"C:\Other\app.exe", 0));
+
+        svc.Store.Upsert(new AppRule { AppPath = helper, Verdict = Verdict.Block });
+
+        Assert.False(svc.HelperMayPass(helper, Old, 0));
+    }
+
+    [Fact]
+    public void OtherVersionsArePackagesOfTheSameFamily()
+    {
+        string Dir(string name) => Directory.CreateDirectory(Path.Combine(_dir, "apps", name)).FullName;
+        var v2 = Dir("Pub.App_2.0.0.0_x64__abc123");
+        Dir("Pub.App_1.0.0.0_x64__other");
+        Dir("Pub.AppX_1.0.0.0_x64__abc123");
+        Dir("Pub.App");
+        var gone = Path.Combine(_dir, "apps", "Pub.App_1.0.0.0_x64__abc123");
+
+        Assert.Equal([v2], GimboWall.Common.PackagePath.OtherVersionDirs(gone));
+        Assert.Empty(GimboWall.Common.PackagePath.OtherVersionDirs(v2));
+    }
+
     /// <summary>A held program stayed "held" for good when its answer went to the package's rule: it was never held again.</summary>
     [Fact]
     public void TheAnsweredProgramIsNoLongerHeld()

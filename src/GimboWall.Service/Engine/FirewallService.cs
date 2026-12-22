@@ -348,7 +348,16 @@ public sealed class FirewallService : IDisposable
         foreach (var oldPath in removedPaths)
         {
             removedPfns.TryGetValue(SafeKey(oldPath), out var pfn);
-            try { RemoveFromWfp(oldPath, pfn); }
+            try
+            {
+                lock (_ruleWriteLock)
+                {
+                    // A restored backup names the version before an update: its rule covers this program too, and a removal
+                    // would take the package block just laid along.
+                    if (TryGetLaidRule(oldPath, out var family)) LayWithOnceAllow(oldPath, family);
+                    else RemoveFromWfp(oldPath, pfn);
+                }
+            }
             catch { }
         }
     }
@@ -579,14 +588,20 @@ public sealed class FirewallService : IDisposable
         lock (_sessionLock)
             if (!ReapplyDue(_reappliedAllows, key, DateTime.UtcNow)) return;
         pid = PidIfSameProgram(appPath, pid);
+        LaySavedRule(appPath, pid);
+    }
+
+    internal void LaySavedRule(string appPath, int pid)
+    {
         // Read in turn with the rule changes: one waiting lays its own rule after this, and one done is read here.
         lock (_ruleWriteLock)
         {
+            // Moves the rule along after an update, also when another program of the package connects first: laid for the new
+            // version but saved on the old path, a change in the list would not reach what is open here.
+            FamilyRulePath(appPath);
             // The saved direction is kept: an outbound-only allow must not open inbound too, nor close a one-time inbound allow.
             if (Store.TryGet(appPath, out var rule))
-            {
-                if (FollowUpdate(appPath, rule) is { } current) LayWithOnceAllow(appPath, current, pid);
-            }
+                LayWithOnceAllow(appPath, rule, pid);
             // Only Defender's core allow has no rule: a rule removed meanwhile must not come back open both ways.
             else if (RealFirewall.HasCoreAllow(appPath))
                 Wfp.AllowApp(appPath, pid);
@@ -617,20 +632,38 @@ public sealed class FirewallService : IDisposable
         // Read in turn with the rule changes, as in ReenforceAllow.
         lock (_ruleWriteLock)
         {
-            var program = FamilyRulePath(appPath);
+            FamilyRulePath(appPath);
             if (!Blocked(out var current)) return;
-            var moved = SafeKey(program) != SafeKey(rule.AppPath);
+            var moved = SafeKey(current.AppPath) != SafeKey(rule.AppPath);
             // Laid before and still there: a program knocking all the time must not rewrite its rules each time.
             if (!moved && RealFirewall.HasBlock(appPath)) return;
             LayWithOnceAllow(appPath, current, pid);
             // Moved to the new version for another program of the package: that one has no Windows rule yet either.
-            if (moved && SafeKey(program) != key) LayWithOnceAllow(program, current);
+            if (moved && SafeKey(current.AppPath) != key) LayWithOnceAllow(current.AppPath, current);
         }
 
-        // The killswitch lays no rule with an allow.
-        bool Blocked(out AppRule saved) => Store.TryGet(appPath, out saved) && saved.Verdict == Verdict.Block
-            && !(Mode == FirewallMode.Killswitch && AllowsAny(saved));
+        bool Blocked(out AppRule saved) => TryGetLaidRule(appPath, out saved) && saved.Verdict == Verdict.Block;
     }
+
+    /// <summary>The saved rule that covers this program, also by its package or version folder; not one with an allow under the
+    /// killswitch, which then has no Windows rule.</summary>
+    internal bool TryGetLaidRule(string appPath, out AppRule rule) =>
+        Store.TryGet(appPath, out rule) && !(Mode == FirewallMode.Killswitch && AllowsAny(rule));
+
+    /// <summary>Lets the shared WebView2 runtime out for an allowed host app. Only outbound: inbound would open it for every host app.</summary>
+    public void ReenforceHelper(string helperPath, int helperPid, string hostPath, int hostPid)
+    {
+        if (!IsEnabled || Mode == FirewallMode.Killswitch) return;
+        // In turn with the rule changes: a block of the runtime laid meanwhile would be written over and never heal.
+        lock (_ruleWriteLock)
+            if (HelperMayPass(helperPath, hostPath, hostPid))
+                Wfp.ApplyAppRule(helperPath, Verdict.Block, Verdict.Allow, PidIfSameProgram(helperPath, helperPid));
+    }
+
+    internal bool HelperMayPass(string helperPath, string hostPath, int hostPid) =>
+        !(Store.TryGet(helperPath, out var own) && own.EffectiveOutboundVerdict == Verdict.Block)
+        && (Store.TryGet(hostPath, out var host) && host.EffectiveOutboundVerdict == Verdict.Allow
+            || OnceAllowCovers(hostPath, hostPid, Direction.Outbound));
 
     /// <summary>True while any process of this program holds an unexpired allow-once.</summary>
     public bool HasAllowOnceFor(string appPath)
@@ -859,7 +892,8 @@ public sealed class FirewallService : IDisposable
             if (!ReapplyDue(_reappliedAllows, key, DateTime.UtcNow)) return;
         lock (_ruleWriteLock)
         {
-            LayWithOnceAllow(appPath, Store.TryGet(appPath, out var rule) ? FollowUpdate(appPath, rule) : null, PidIfSameProgram(appPath, pid));
+            FamilyRulePath(appPath);
+            LayWithOnceAllow(appPath, Store.TryGet(appPath, out var rule) ? rule : null, PidIfSameProgram(appPath, pid));
         }
     }
 
@@ -873,6 +907,11 @@ public sealed class FirewallService : IDisposable
             if (!IsSameFileOfNewerVersion(rule.AppPath, appPath) || File.Exists(rule.AppPath)) return rule;
         }
         catch { return rule; }
+        return MoveRule(rule, appPath);
+    }
+
+    private AppRule? MoveRule(AppRule rule, string appPath)
+    {
         if (Store.MoveTo(rule.AppPath, appPath) is { } moved)
         {
             // The old path is no longer the rule's: a full sync would remove it as gone, and with it the package rules the
@@ -921,7 +960,10 @@ public sealed class FirewallService : IDisposable
             if (!PackagePath.TryGetPackageDir(appPath, out var dir) || !PackagePath.TryGetPackageDir(rule.AppPath, out var ruleDir)) return appPath;
             if (dir.Equals(ruleDir, StringComparison.OrdinalIgnoreCase)) return rule.AppPath;
             var updated = Path.Combine(dir, Path.GetRelativePath(ruleDir, rule.AppPath));
-            return File.Exists(updated) && FollowUpdate(updated, rule) is { } moved ? moved.AppPath : appPath;
+            // The old version is still there: its rule is the package's.
+            if (File.Exists(rule.AppPath)) return rule.AppPath;
+            // The update renamed the rule's program: this one takes the rule over, or a second one would contradict it.
+            return (File.Exists(updated) ? FollowUpdate(updated, rule) : MoveRule(rule, appPath))?.AppPath ?? appPath;
         }
         catch { return appPath; }
     }

@@ -1334,17 +1334,30 @@ public static class RealFirewall
         }
         catch { }
 
-        if (PackagePath.TryGetPackageDir(appPath, out var packageDir) && Directory.Exists(packageDir))
+        if (PackagePath.TryGetPackageDir(appPath, out var packageDir))
         {
             try
             {
-                foreach (var exe in Directory.GetFiles(packageDir, "*.exe", SearchOption.TopDirectoryOnly))
-                    result.Add(exe);
-                // Deeper ones get a rule only when they connect (ReenforceAllow): such a rule must follow the package's verdict,
-                // or a block would leave its allow.
-                var deeper = Directory.EnumerateFiles(packageDir, "*.exe", new EnumerationOptions { RecurseSubdirectories = true })
+                if (Directory.Exists(packageDir))
+                    foreach (var exe in Directory.GetFiles(packageDir, "*.exe", SearchOption.TopDirectoryOnly))
+                        result.Add(exe);
+                // Deeper ones and those of another installed version get a rule only when they connect (ReenforceAllow): such a
+                // rule must follow the package's verdict, or a block would leave its allow.
+                var others = PackagePath.OtherVersionDirs(packageDir).Append(packageDir).Where(Directory.Exists)
+                    .SelectMany(dir => Directory.EnumerateFiles(dir, "*.exe", new EnumerationOptions { RecurseSubdirectories = true }))
                     .Where(exe => !result.Contains(exe)).ToList();
-                result.UnionWith(WithRule(deeper));
+                result.UnionWith(WithRule(others));
+            }
+            catch { }
+        }
+        else if (Rules.RuleStore.StableWebViewPath(appPath) != null)
+        {
+            try
+            {
+                // An older WebView2 version stays while programs still run on it.
+                var versions = Path.GetDirectoryName(Path.GetDirectoryName(appPath))!;
+                result.UnionWith(WithRule(Directory.GetDirectories(versions)
+                    .Select(dir => Path.Combine(dir, Path.GetFileName(appPath))).Where(exe => !result.Contains(exe) && File.Exists(exe)).ToList()));
             }
             catch { }
         }
