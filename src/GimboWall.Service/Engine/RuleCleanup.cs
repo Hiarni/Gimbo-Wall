@@ -124,7 +124,9 @@ public static class RuleCleanup
             if (!away.TryGetValue(root, out var absent))
             {
                 var drive = new DriveInfo(root);
-                away[root] = absent = drive.DriveType == DriveType.NoRootDirectory || !drive.IsReady;
+                // IsReady on a mapped drive whose server is out of reach waits for the network timeout, on every list rebuild.
+                var type = drive.DriveType;
+                away[root] = absent = type == DriveType.NoRootDirectory || (type != DriveType.Network && !drive.IsReady);
             }
             return absent;
         }
