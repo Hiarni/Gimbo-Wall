@@ -78,6 +78,8 @@ public partial class BackupRestoreDialog : Window
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         InitializeComponent();
+        // IsEnabled does not stop Alt+F4: a load coming back to a closed dialog would open its message on it and crash.
+        Closing += (_, e) => e.Cancel |= _busy;
         GimboWallWindowChrome.Apply(this, 12);
         Icon = AppIconHelper.CreateShieldImageSource(64);
 
@@ -240,10 +242,17 @@ public partial class BackupRestoreDialog : Window
     /// <summary>Reading, hashing or deleting on a share that went offline after the list loaded would freeze both windows.</summary>
     private async Task<T> OffUiThreadAsync<T>(Func<T> work)
     {
+        _busy = true;
         IsEnabled = false;
         try { return await Task.Run(work); }
-        finally { IsEnabled = true; }
+        finally
+        {
+            IsEnabled = true;
+            _busy = false;
+        }
     }
+
+    private bool _busy;
 
     private async void BrowseFileBtn_Click(object sender, RoutedEventArgs e)
     {
