@@ -124,6 +124,8 @@ public sealed class NetworkSpeedService
         lock (_historyLock)
         {
             _history.Clear();
+            // Listeners reset their graph from this before the new adapter's first sample: not with the old one's rate.
+            CurrentSnapshot = CurrentSnapshot with { DownloadBps = 0, UploadBps = 0 };
         }
 
         if (sampleNow) Sample(isInitial: true);
