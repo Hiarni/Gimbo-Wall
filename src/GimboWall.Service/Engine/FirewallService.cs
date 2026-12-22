@@ -216,7 +216,7 @@ public sealed class FirewallService : IDisposable
                 // Not restored: the watchdog stays armed to retry within minutes. Without a heartbeat file it also retries
                 // while the service or the app runs (neither enables again while protection is off).
                 StopHeartbeatTimer();
-                try { PolicyRecovery.ClearHeartbeat(); } catch { }
+                try { PolicyRecovery.ClearHeartbeat(); PolicyRecovery.EnsureArmed(); } catch { }
                 Debug.WriteLine("FirewallService: the firewall policy was not restored, the recovery task stays armed.");
             }
 
@@ -369,6 +369,8 @@ public sealed class FirewallService : IDisposable
         var now = DateTime.UtcNow;
         var due = _beats++ % 10 == 0 || now - _lastBeatUtc > TimeSpan.FromMinutes(2);
         _lastBeatUtc = now;
+        // Without the task a crash under default-deny leaves the PC offline with nothing to restore it.
+        if (due && _ownsEngine) PolicyRecovery.EnsureArmed();
 
         // Under the state lock: racing with Disable, the check would re-apply the default-deny after the restore.
         if (!System.Threading.Monitor.TryEnter(_stateLock)) return;
