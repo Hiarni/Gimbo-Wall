@@ -185,8 +185,9 @@ begin
   end;
 end;
 
-{ Asks the optional service to stop and waits up to 15 seconds, up to 3 minutes while it reports stopping: with hundreds
-  of rules its cleanup takes longer, and an update given up then left it stopped until the next boot. Returns the last known state. }
+{ Asks the optional service to stop and waits up to 15 seconds. A service still stopping is waited for up to 3.5 minutes
+  more: with hundreds of rules its cleanup takes longer, and an update given up then left it stopped until the next boot.
+  Returns the last known state. }
 function StopGimboWallService: Cardinal;
 var
   ResultCode, I: Integer;
@@ -194,11 +195,22 @@ begin
   Exec(ExpandConstant('{sys}\sc.exe'), 'stop GimboWall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := GimboWallServiceState;
   I := 0;
-  while (Result <> SERVICE_STOPPED) and ((I < 30) or ((Result = SERVICE_STOP_PENDING) and (I < 360))) do
+  while (Result <> SERVICE_STOPPED) and (I < 30) do
   begin
     Sleep(500);
     Result := GimboWallServiceState;
     I := I + 1;
+  end;
+  // Waited in PowerShell, not with Sleep: Exec keeps the setup window responsive. Also until the process is gone: past its
+  // own limit the host reports "stopped" while the cleanup still runs and its files are in use.
+  if Result = SERVICE_STOP_PENDING then
+  begin
+    Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+      '-NoProfile -NonInteractive -WindowStyle Hidden -Command "$env:PSModulePath=$env:SystemRoot+''\System32\WindowsPowerShell\v1.0\Modules''; ' +
+      'try { (Get-Service -Name ''GimboWall'' -ErrorAction Stop).WaitForStatus(''Stopped'', ''00:03:30'') } catch { }; ' +
+      'Wait-Process -Name ''GimboWall.Service'' -Timeout 60 -ErrorAction SilentlyContinue"',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Result := GimboWallServiceState;
   end;
 end;
 

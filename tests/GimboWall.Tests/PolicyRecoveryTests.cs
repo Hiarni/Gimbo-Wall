@@ -192,7 +192,11 @@ public class PolicyRecoveryTests
     public void SetupAndServiceWaitTheSameForALongStop()
     {
         var root = StringsTests.RepositoryRoot();
-        Assert.Contains("(Result = SERVICE_STOP_PENDING) and (I < 360)", File.ReadAllText(Path.Combine(root, "GimboWall.iss")));
+        var setup = File.ReadAllText(Path.Combine(root, "GimboWall.iss"));
+        // In PowerShell, so the setup window stays responsive, and until the process is gone.
+        Assert.Contains("if Result = SERVICE_STOP_PENDING then", setup);
+        Assert.Contains("WaitForStatus(''Stopped'', ''00:03:30'')", setup);
+        Assert.Contains("Wait-Process -Name ''GimboWall.Service''", setup);
         Assert.Contains("o.ShutdownTimeout = TimeSpan.FromMinutes(3)",
             File.ReadAllText(Path.Combine(root, "src", "GimboWall.Service", "Program.cs")));
     }
