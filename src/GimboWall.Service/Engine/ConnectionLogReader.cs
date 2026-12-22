@@ -153,33 +153,21 @@ public static class ConnectionLogReader
         firstLine = "";
 
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        if (startOffset > 0) fs.Seek(startOffset, SeekOrigin.Begin);
+        if (fs.Length <= startOffset) return;
+        fs.Seek(startOffset, SeekOrigin.Begin);
+        var bytes = new byte[fs.Length - startOffset];
+        var read = fs.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
 
-        var newlineBytes = DetectNewlineBytes(fs);
-        var endsWithNewline = EndsWithNewline(fs);
-        using var sr = new StreamReader(fs, Encoding.UTF8);
+        // The end comes from the bytes: a character torn by a crash decodes to more of them than the file holds.
+        var end = bytes.AsSpan(0, read).LastIndexOf((byte)'\n') + 1;
+        newOffset = startOffset + end;
 
-        long consumed = startOffset;
-
-        // The last line is held back: it is only complete when the file ends with a line break.
-        string? pending = null;
-        while (sr.ReadLine() is { } line)
+        using var sr = new StreamReader(new MemoryStream(bytes, 0, end), Encoding.UTF8);
+        for (var first = startOffset == 0; sr.ReadLine() is { } line; first = false)
         {
-            if (pending != null)
-            {
-                if (consumed == 0) firstLine = pending;
-                consumed += Consume(pending, target, newlineBytes);
-            }
-            pending = line;
+            if (first) firstLine = line;
+            if (TryParse(line, out var entry) && entry != null) target.Add(entry);
         }
-
-        if (pending != null && endsWithNewline)
-        {
-            if (consumed == 0) firstLine = pending;
-            consumed += Consume(pending, target, newlineBytes);
-        }
-
-        newOffset = consumed;
     }
 
     /// <summary>The first complete line, read like <see cref="LoadRange"/> does; empty when there is none.</summary>
@@ -190,13 +178,6 @@ public static class ConnectionLogReader
         using var sr = new StreamReader(fs, Encoding.UTF8);
         var first = sr.ReadLine() ?? "";
         return complete || sr.Peek() >= 0 ? first : "";
-    }
-
-    /// <summary>Adds a parsed line to the target and returns the bytes it used.</summary>
-    private static int Consume(string line, List<ConnectionLogEntry> target, int newlineBytes)
-    {
-        if (TryParse(line, out var entry) && entry != null) target.Add(entry);
-        return Encoding.UTF8.GetByteCount(line) + newlineBytes;
     }
 
     private static bool EndsWithNewline(FileStream fs)
@@ -211,25 +192,6 @@ public static class ConnectionLogReader
             return last == '\n';
         }
         catch { return true; }
-    }
-
-    private static int DetectNewlineBytes(FileStream fs)
-    {
-        try
-        {
-            var position = fs.Position;
-            var buffer = new byte[512];
-            var read = fs.Read(buffer, 0, buffer.Length);
-            fs.Position = position;
-
-            for (int i = 1; i < read; i++)
-            {
-                if (buffer[i] != (byte)'\n') continue;
-                return buffer[i - 1] == (byte)'\r' ? 2 : 1;
-            }
-        }
-        catch { }
-        return 2;
     }
 
     /// <summary>Checks that a line starts with the timestamp, which proves the offset was right.</summary>

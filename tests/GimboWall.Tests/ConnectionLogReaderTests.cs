@@ -85,6 +85,24 @@ public class ConnectionLogReaderTests : IDisposable
         Assert.Single(entries);
     }
 
+    /// <summary>A crash cut a line in the middle of an umlaut: the counted offset ran past the end of the file, and every refresh read everything again.</summary>
+    [Fact]
+    public void ACharacterTornByACrashDoesNotForceAFullReadEveryTime()
+    {
+        Write(Line("2026-10-20 10:00:00", "Block", "Outbound", @"C:\Apps\Demo.exe", "1.1.1.1:443", 1));
+        using (var file = new FileStream(_path, FileMode.Append))
+            file.Write([.. Encoding.UTF8.GetBytes(@"2026-10-20 10:00:01 | Block | Outbound | C:\B"), 0xC3, (byte)'\r', (byte)'\n']);
+        var before = ConnectionLogReader.Refresh();
+        Assert.Same(before, ConnectionLogReader.Refresh());
+
+        Append(Line("2026-10-20 10:00:02", "Allow", "Outbound", @"C:\Apps\Büro.exe", "2.2.2.2:443", 2));
+        var after = ConnectionLogReader.Refresh();
+
+        Assert.Equal(2, after.Count);
+        Assert.Same(before[0], after[0]);
+        Assert.Equal(@"C:\Apps\Büro.exe", after[1].AppPath);
+    }
+
     [Fact]
     public void OnlyTheAppendedLinesAreParsedOnARefresh()
     {
