@@ -36,6 +36,33 @@ public class AppIdentityTests
         }
     }
 
+    /// <summary>A new file at the path of an earlier one (a setup.exe in Downloads): the prompt named the earlier program.</summary>
+    [Fact]
+    public void AReplacedFileIsNamedAnew()
+    {
+        var dir = Directory.CreateTempSubdirectory("GimboWall-name-").FullName;
+        var path = Path.Combine(dir, "setup.exe");
+        try
+        {
+            File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), path);
+            var first = AppIdentity.Resolve(path).ProductName;
+
+            File.Copy(typeof(object).Assembly.Location, path, overwrite: true);
+            var second = AppIdentity.Resolve(path).ProductName;
+            Assert.NotEqual(first, second);
+            Assert.Equal(second, AppIdentity.ResolveName(path));
+
+            // Gone (a temporary installer): the name known stays.
+            File.Delete(path);
+            Assert.Equal(second, AppIdentity.Resolve(path).ProductName);
+        }
+        finally
+        {
+            AppIdentity.Invalidate(path);
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     [Fact]
     public void EmbeddedSignedFile_IsVerified()
     {

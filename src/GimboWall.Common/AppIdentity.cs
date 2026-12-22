@@ -16,7 +16,7 @@ public sealed record AppIdentityInfo(
 
 public static class AppIdentity
 {
-    private static readonly ConcurrentDictionary<string, (string FileName, string ProductName)> Names = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, ((long Usn, long Length, DateTime WriteTime)? Key, string FileName, string ProductName)> Names = new(StringComparer.OrdinalIgnoreCase);
 
     // Keyed on the NTFS USN: no user can set it, unlike size, times (SetFileTime) or ChangeTime (SetFileInformationByHandle).
     // shortcut: without a USN (FAT/exFAT, network share, journal off) only size + write time remain, which a user who
@@ -31,7 +31,7 @@ public static class AppIdentity
 
         try
         {
-            var (fileName, productName) = Names.GetOrAdd(path, ReadNames);
+            var (fileName, productName) = CurrentNames(path);
             var (signed, publisher) = GetSignature(path);
             return new AppIdentityInfo(fileName, productName, publisher, signed);
         }
@@ -48,12 +48,31 @@ public static class AppIdentity
         if (string.IsNullOrWhiteSpace(path)) return "unknown";
         try
         {
-            return Names.GetOrAdd(path, ReadNames).ProductName;
+            return Names.GetOrAdd(path, static p => { var (file, product) = ReadNames(p); return (null, file, product); }).ProductName;
         }
         catch
         {
             return DisplayFileName(path);
         }
+    }
+
+    /// <summary>Like <see cref="ResolveName"/>, but read again when another file sits at the path now; opens the file, so not for lists.</summary>
+    public static string ResolveCurrentName(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return "unknown";
+        try { return CurrentNames(path).ProductName; }
+        catch { return DisplayFileName(path); }
+    }
+
+    private static (string FileName, string ProductName) CurrentNames(string path)
+    {
+        var key = TryGetChangeKey(path);
+        // A file that is gone keeps the name known.
+        if (Names.TryGetValue(path, out var known) && (key is null || (key is { Usn: not 0 } && known.Key == key)))
+            return (known.FileName, known.ProductName);
+        var (fileName, productName) = ReadNames(path);
+        Names[path] = (key, fileName, productName);
+        return (fileName, productName);
     }
 
     /// <summary>The file name for display, cleaned like the metadata names: NTFS allows line separators and direction overrides in it.</summary>
