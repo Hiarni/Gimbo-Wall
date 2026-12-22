@@ -533,7 +533,11 @@ public partial class ConnectionsLogView : UserControl
     {
         if (!ConfirmDialog.Show(owner, Strings.T("ClearLog"), Strings.T("ClearLogConfirm"), Strings.T("ClearLog"), Strings.T("Cancel"), ConfirmIconType.Trash))
             return false;
-        BlockedLog.Clear();
+        if (!BlockedLog.Clear())
+        {
+            ConfirmDialog.Show(owner, Strings.T("ClearLog"), Strings.T("ClearLogFailed"), Strings.T("Ok"), string.Empty, ConfirmIconType.Warning);
+            return false;
+        }
         ConnectionLogReader.Reset();
         return true;
     }

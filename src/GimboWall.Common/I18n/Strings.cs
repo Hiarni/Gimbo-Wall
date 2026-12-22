@@ -343,6 +343,7 @@ public static class Strings
         ["EntriesCount"] = ("{0} entries", "{0} Einträge"),
         ["EntriesCountOne"] = ("{0} entry", "{0} Eintrag"),
         ["ClearLogConfirm"] = ("Are you sure you want to clear the connection log?", "Verbindungsprotokoll wirklich leeren?"),
+        ["ClearLogFailed"] = ("The log could not be cleared because it is in use right now. Please try again in a moment.", "Das Protokoll konnte nicht geleert werden, weil es gerade benutzt wird. Bitte gleich noch einmal versuchen."),
         ["CopiedToClipboard"] = ("Copied to clipboard", "In die Zwischenablage kopiert"),
         ["AboutTitle"] = ("About ᐧ Gimbo Wall", "Über ᐧ Gimbo Wall"),
         ["Back"] = ("Back", "Zurück"),

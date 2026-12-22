@@ -94,6 +94,8 @@ public static class BlockedLog
             var start = TrimStart(bytes, now - KeepFor, SizeAfterTrim);
             if (start == 0) return;
             var kept = bytes[start..];
+            // Only a clear from the app shrinks the file while the lock is held: writing would bring the cleared lines back.
+            if (new FileInfo(Path).Length < bytes.Length) return;
 
             // The UI may hold the file open: then an in-place rewrite still brings the log back to its limit.
             try
@@ -157,21 +159,30 @@ public static class BlockedLog
         return DateTime.TryParseExact(chars, StampFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out stamp);
     }
 
-    public static void Clear()
+    /// <summary>False when the log could not be emptied: the caller says so instead of the old lines coming back unnoticed.</summary>
+    public static bool Clear()
     {
-        try
+        // During a burst the service holds the file for its appends many times a second: a moment later it is free again.
+        for (var attempt = 1; ; attempt++)
         {
-            lock (Lock)
+            try
             {
-                // Opened with FileShare.Read so it cannot race with a concurrent append.
-                File.WriteAllText(Path, string.Empty, Utf8NoBom);
+                lock (Lock)
+                {
+                    // Opened with FileShare.Read so it cannot race with a concurrent append.
+                    File.WriteAllText(Path, string.Empty, Utf8NoBom);
+                }
+                break;
             }
-            TryDeleteTempFiles();
+            catch (IOException) when (attempt < 20) { Thread.Sleep(100); }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"BlockedLog: could not clear the log: {ex.Message}");
+                return false;
+            }
         }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"BlockedLog: could not clear the log: {ex.Message}");
-        }
+        TryDeleteTempFiles();
+        return true;
     }
 
     /// <summary>Removes the temporary files interrupted writes left in the data folder (log trim, rules, settings).</summary>

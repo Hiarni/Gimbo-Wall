@@ -122,6 +122,19 @@ public class BlockedLogTests : IDisposable
         Assert.Equal("93.184.216.34", entries[^1].RemoteAddress);
     }
 
+    /// <summary>The service held the file for an append at that moment: the clear failed without a word and the log came back.</summary>
+    [Fact]
+    public async Task ClearingWaitsForAnAppendThatHoldsTheFile()
+    {
+        BlockedLog.Append(Event(), Verdict.Block, LogDecision.Rule);
+        var held = new FileStream(_path, FileMode.Append, FileAccess.Write, FileShare.Read);
+        var release = Task.Run(async () => { await Task.Delay(300); held.Dispose(); });
+
+        Assert.True(BlockedLog.Clear());
+        await release;
+        Assert.Equal(0, new FileInfo(_path).Length);
+    }
+
     [Fact]
     public void AppendingTrimsLinesOlderThanThirtyDays()
     {
