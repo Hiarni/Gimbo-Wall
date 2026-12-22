@@ -1209,40 +1209,42 @@ public sealed class FirewallService : IDisposable
 
     public void ReplaceAllRules(IEnumerable<AppRule> rules)
     {
-        lock (_ruleWriteLock) ReplaceAllRulesInTurn(rules);
-    }
-
-    private void ReplaceAllRulesInTurn(IEnumerable<AppRule> rules)
-    {
-        var previous = Store.All.ToList();
-        var incoming = rules.ToList();
-        // The one-time allow of a program without a rule before or after stays: its end removes it, with the package name it keeps.
-        var ruled = previous.Concat(incoming).Select(r => SafeKey(r.AppPath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        List<(string Key, string? Pfn)> sessions;
-        lock (_sessionLock) sessions = _sessions.Select(kv => (kv.Key, kv.Value.Pfn)).ToList();
-        // A rule may cover a program by its package or version folder (WebView2, Defender): nothing lays that path, so its
-        // one-time allow is closed here, once the new rules are in.
-        var dropped = SessionsEndedByReplace(sessions, ruled, k => Store.TryGet(k, out _));
-        lock (_pendingLock) _pendingHolds.Clear();
-        lock (_sessionLock)
+        List<AppRule> previous;
+        List<(string Key, string? Pfn)> dropped, coveredNow;
+        // Only the list change in turn with the self-healing: laying hundreds of rules takes many seconds, and the sync
+        // reads each rule again before and after it is laid.
+        lock (_ruleWriteLock)
         {
-            foreach (var (key, _) in dropped)
+            previous = Store.All.ToList();
+            var incoming = rules.ToList();
+            // The one-time allow of a program without a rule before or after stays: its end removes it, with the package name it keeps.
+            var ruled = previous.Concat(incoming).Select(r => SafeKey(r.AppPath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            List<(string Key, string? Pfn)> sessions;
+            lock (_sessionLock) sessions = _sessions.Select(kv => (kv.Key, kv.Value.Pfn)).ToList();
+            // A rule may cover a program by its package or version folder (WebView2, Defender): nothing lays that path, so its
+            // one-time allow is closed here, once the new rules are in.
+            dropped = SessionsEndedByReplace(sessions, ruled, k => Store.TryGet(k, out _));
+            lock (_pendingLock) _pendingHolds.Clear();
+            lock (_sessionLock)
             {
-                _sessions.Remove(key); _onceAllowPids.Remove(key);
+                foreach (var (key, _) in dropped)
+                {
+                    _sessions.Remove(key); _onceAllowPids.Remove(key);
+                }
+                _reappliedAllows.Clear();
+                foreach (var r in previous)
+                {
+                    _syncedRuleKeys[SafeKey(r.AppPath)] = r.AppPath;
+                }
             }
-            _reappliedAllows.Clear();
-            foreach (var r in previous)
-            {
-                _syncedRuleKeys[SafeKey(r.AppPath)] = r.AppPath;
-            }
+            Store.ReplaceAll(incoming);
+            coveredNow = SessionsEndedByReplace(sessions.Except(dropped).ToList(), new HashSet<string>(), k => Store.TryGet(k, out _));
+            lock (_sessionLock)
+                foreach (var (key, _) in coveredNow)
+                {
+                    _sessions.Remove(key); _onceAllowPids.Remove(key);
+                }
         }
-        Store.ReplaceAll(incoming);
-        var coveredNow = SessionsEndedByReplace(sessions.Except(dropped).ToList(), new HashSet<string>(), k => Store.TryGet(k, out _));
-        lock (_sessionLock)
-            foreach (var (key, _) in coveredNow)
-            {
-                _sessions.Remove(key); _onceAllowPids.Remove(key);
-            }
         SyncStoreToWfp(previous);
         // Also a program with a rule: a rule without a package name cannot take back the package allow its one-time allow laid.
         // Not over a one-time allow given while the rules were laid: its own end closes it.
@@ -1267,28 +1269,28 @@ public sealed class FirewallService : IDisposable
     /// <summary>Like RemoveRule for each path, but with one save instead of one per rule; one-time allows stay.</summary>
     public void RemoveRules(IReadOnlyCollection<string> appPaths)
     {
-        lock (_ruleWriteLock) RemoveRulesInTurn(appPaths);
-    }
-
-    private void RemoveRulesInTurn(IReadOnlyCollection<string> appPaths)
-    {
-        var keys = appPaths.Select(p => SafeKey(CurrentPath(p))).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var all = Store.All.ToList();
-        var removed = all.Where(r => keys.Contains(SafeKey(r.AppPath))).ToList();
-        if (removed.Count == 0) return;
-        lock (_pendingLock) foreach (var r in removed) _pendingHolds.Remove(SafeKey(r.AppPath));
+        List<AppRule> removed;
         var dropped = new List<(string Key, string? Pfn)>();
-        lock (_sessionLock)
+        // Only the list change in turn with the self-healing, as in ReplaceAllRules.
+        lock (_ruleWriteLock)
         {
-            foreach (var r in removed)
+            var keys = appPaths.Select(p => SafeKey(CurrentPath(p))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var all = Store.All.ToList();
+            removed = all.Where(r => keys.Contains(SafeKey(r.AppPath))).ToList();
+            if (removed.Count == 0) return;
+            lock (_pendingLock) foreach (var r in removed) _pendingHolds.Remove(SafeKey(r.AppPath));
+            lock (_sessionLock)
             {
-                var key = SafeKey(r.AppPath);
-                if (_sessions.TryGetValue(key, out var s)) dropped.Add((key, s.Pfn));
-                _sessions.Remove(key); _onceAllowPids.Remove(key);
-                _syncedRuleKeys[key] = r.AppPath;
+                foreach (var r in removed)
+                {
+                    var key = SafeKey(r.AppPath);
+                    if (_sessions.TryGetValue(key, out var s)) dropped.Add((key, s.Pfn));
+                    _sessions.Remove(key); _onceAllowPids.Remove(key);
+                    _syncedRuleKeys[key] = r.AppPath;
+                }
             }
+            Store.RemoveWhere(r => keys.Contains(SafeKey(r.AppPath)));
         }
-        Store.RemoveWhere(r => keys.Contains(SafeKey(r.AppPath)));
         // Removes the Windows rules of every entry that was synced before.
         SyncStoreToWfp(removed);
         // A rule without a package name cannot take back the package allow a running one-time allow laid; its session can.
