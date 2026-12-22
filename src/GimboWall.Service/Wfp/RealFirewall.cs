@@ -942,11 +942,11 @@ public static class RealFirewall
     public static void RemoveApp(string appPath, int pid = 0, string? knownPfn = null)
     {
         // The package rule was laid from the live process; without it a SystemApps app or a Store app on another drive
-        // has no family name in its path, so the saved rule's or the SystemApps folder's name stands in.
+        // has no family name in its path, so the name saved with the rule or the one-time allow, or the SystemApps folder's, stands in.
+        // Not the other drive's folder name: any user may create X:\WindowsApps and borrow a family by it.
         if (!ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn))
             pfn = !string.IsNullOrEmpty(knownPfn) ? knownPfn
-                : PackagePath.TryGetSystemAppsFamilyName(appPath, out var sys) ? sys
-                : PackagePath.TryGetOtherDriveFamilyName(appPath, out var moved) ? moved : "";
+                : PackagePath.TryGetSystemAppsFamilyName(appPath, out var sys) ? sys : "";
         var (othersIn, othersOut) = OthersAllow(appPath, pfn);
         var paths = GetCompanionBinaries(appPath);
         lock (_ruleLock)

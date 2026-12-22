@@ -11,23 +11,6 @@ public static class PackagePath
         return TryGetPackageFullName(path, out var fullName) && FamilyFromFullName(fullName, out familyName);
     }
 
-    /// <summary>A Store app moved to another drive lies under X:\WindowsApps. Only for removing package rules: that folder is not
-    /// one of the admin-only roots, so it must never give a program a family's rule.</summary>
-    public static bool TryGetOtherDriveFamilyName(string? path, out string familyName)
-    {
-        familyName = "";
-        if (string.IsNullOrEmpty(path)) return false;
-        string full;
-        try { full = Path.GetFullPath(path); }
-        catch { return false; }
-        var root = Path.GetPathRoot(full);
-        if (root is not { Length: 3 }) return false;
-        var prefix = root + "WindowsApps\\";
-        if (!full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
-        var slash = full.IndexOf('\\', prefix.Length);
-        return slash > prefix.Length && FamilyFromFullName(full[prefix.Length..slash], out familyName);
-    }
-
     private static bool FamilyFromFullName(string fullName, out string familyName)
     {
         familyName = "";

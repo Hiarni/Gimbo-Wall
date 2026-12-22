@@ -25,7 +25,8 @@ public sealed class FirewallService : IDisposable
     private readonly HashSet<string> _pendingHolds = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _pendingLock = new();
     // In/Out: the directions a one-time allow opened beyond the saved rule.
-    private readonly Dictionary<string, (Verdict Verdict, int Pid, DateTime ExpiresUtc, bool In, bool Out)> _sessions = new(StringComparer.OrdinalIgnoreCase);
+    // Pfn: the package name the process gave when the allow was laid; its end needs it for a Store app on another drive.
+    private readonly Dictionary<string, (Verdict Verdict, int Pid, DateTime ExpiresUtc, bool In, bool Out, string? Pfn)> _sessions = new(StringComparer.OrdinalIgnoreCase);
     // Every live instance a one-time allow was given to (Electron helpers, a second window): the rule goes with the last one.
     private readonly Dictionary<string, HashSet<int>> _onceAllowPids = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _sessionLock = new();
@@ -267,7 +268,11 @@ public sealed class FirewallService : IDisposable
     }
 
     /// <summary>Removes the Windows rules of deleted apps and applies changed verdicts in place.</summary>
-    public void SyncStoreToWfp()
+    public void SyncStoreToWfp() => SyncStoreToWfp(null);
+
+    /// <param name="removedRules">Rules just taken out of the store: the package name they saved from the process removes the
+    /// package rule of a Store app on another drive, whose path does not tell it.</param>
+    private void SyncStoreToWfp(IReadOnlyCollection<AppRule>? removedRules)
     {
         var current = Store.All.ToList();
         var currentMap = new Dictionary<string, AppRule>(StringComparer.OrdinalIgnoreCase);
@@ -314,7 +319,8 @@ public sealed class FirewallService : IDisposable
 
         foreach (var oldPath in removedPaths)
         {
-            try { RemoveFromWfp(oldPath); }
+            var pfn = removedRules?.FirstOrDefault(r => SafeKey(r.AppPath) == SafeKey(oldPath))?.PackageFamilyName;
+            try { RemoveFromWfp(oldPath, pfn); }
             catch { }
         }
     }
@@ -644,6 +650,7 @@ public sealed class FirewallService : IDisposable
         var (ownIn, ownOut) = (inbound || alsoInbound, !inbound);
         var (ownInVerdict, ownOutVerdict) = (inVerdict, outVerdict);
         var (onceIn, onceOut) = (ownIn, ownOut);
+        var livePfn = ProcessIdentity.TryGetPackageFamilyName(pid, ev.AppPath, out var p) && !string.IsNullOrEmpty(p) ? p : null;
         lock (_sessionLock)
             if (RunningOnceAllow(key) is { } running) (onceIn, onceOut) = (onceIn || running.In, onceOut || running.Out);
         if (onceIn) inVerdict = Verdict.Allow;
@@ -662,14 +669,14 @@ public sealed class FirewallService : IDisposable
                     // Another instance already runs on a one-time allow: this one joins it instead of taking the rule over.
                     var current = _sessions[key];
                     if (pid > 0) _onceAllowPids[key].Add(pid);
-                    _sessions[key] = (current.Verdict, current.Pid, current.ExpiresUtc, onceIn || current.In, onceOut || current.Out);
+                    _sessions[key] = (current.Verdict, current.Pid, current.ExpiresUtc, onceIn || current.In, onceOut || current.Out, current.Pfn ?? livePfn);
                     joined = true;
                 }
                 else
                 {
                     // Without a process to watch, the time limit ends the session. Only its own directions: the instance
                     // whose directions were added has ended meanwhile.
-                    _sessions[key] = (Verdict.Allow, pid, pid > 0 ? DateTime.MaxValue : DateTime.UtcNow.Add(SessionTtl), ownIn, ownOut);
+                    _sessions[key] = (Verdict.Allow, pid, pid > 0 ? DateTime.MaxValue : DateTime.UtcNow.Add(SessionTtl), ownIn, ownOut, livePfn);
                     _onceAllowPids[key] = pid > 0 ? new HashSet<int> { pid } : new HashSet<int>();
                 }
             }
@@ -770,10 +777,12 @@ public sealed class FirewallService : IDisposable
     private void EndOnceAllow(string appPath, int pid)
     {
         var key = SafeKey(appPath);
+        string? pfn = null;
         lock (_sessionLock)
         {
             if (_sessions.TryGetValue(key, out var s))
             {
+                pfn = s.Pfn;
                 // Other instances still run on this one-time allow.
                 if (_onceAllowPids.TryGetValue(key, out var pids) && pids.Remove(pid)) { if (pids.Count > 0) return; }
                 // A newer one-time allow for another instance of the program owns the rule now.
@@ -792,12 +801,12 @@ public sealed class FirewallService : IDisposable
                 // A block or removal saved meanwhile must not be undone by the rule read before it, as at enable.
                 switch (Recheck(saved, Store.TryGet, Mode == FirewallMode.Killswitch, out var later))
                 {
-                    case RecheckResult.Remove: RemoveFromWfp(appPath); break;
+                    case RecheckResult.Remove: RemoveFromWfp(appPath, pfn); break;
                     case RecheckResult.Apply: Wfp.ApplyAppRule(appPath, later!.EffectiveInboundVerdict, later.EffectiveOutboundVerdict); break;
                 }
             }
             else
-                RemoveFromWfp(appPath);
+                RemoveFromWfp(appPath, pfn);
         }
         catch (Exception ex) { Debug.WriteLine(ex); }
     }
@@ -842,8 +851,7 @@ public sealed class FirewallService : IDisposable
     }
 
     private static string? FamilyOf(string appPath, string? knownPfn) =>
-        !string.IsNullOrEmpty(knownPfn) ? knownPfn : PackagePath.TryGetSystemAppsFamilyName(appPath, out var family) ? family
-            : PackagePath.TryGetOtherDriveFamilyName(appPath, out var moved) ? moved : null;
+        !string.IsNullOrEmpty(knownPfn) ? knownPfn : PackagePath.TryGetSystemAppsFamilyName(appPath, out var family) ? family : null;
 
     private static readonly string OnceAllowListPath = Path.Combine(DataFolderSecurity.DataDirectory, "once-allow.txt");
     private static readonly object _onceListLock = new();
@@ -1034,7 +1042,7 @@ public sealed class FirewallService : IDisposable
             }
         }
         Store.ReplaceAll(rules);
-        SyncStoreToWfp();
+        SyncStoreToWfp(previous);
     }
 
     /// <summary>An svchost allow never becomes a Windows rule (it would open every hosted service); one from an older version or backup would only look allowed.</summary>
@@ -1067,7 +1075,7 @@ public sealed class FirewallService : IDisposable
         }
         Store.ReplaceAll(all.Where(r => !keys.Contains(SafeKey(r.AppPath))));
         // Removes the Windows rules of every entry that was synced before.
-        SyncStoreToWfp();
+        SyncStoreToWfp(removed);
     }
 
     /// <summary>The PID while it still runs <paramref name="appPath"/>, else 0: a decision can come minutes later, and a reused PID would hand the allow to another app.</summary>
