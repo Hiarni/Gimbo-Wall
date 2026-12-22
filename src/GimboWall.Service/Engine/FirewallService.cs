@@ -22,6 +22,8 @@ public sealed class FirewallService : IDisposable
     public event Action<AppNotification>? OnSelfCheckNotice;
     /// <summary>The self-check changed <see cref="WfpEngine.IsRealBlock"/>, e.g. Group Policy keeps the firewall off.</summary>
     public event Action? OnProtectionStateChanged;
+    /// <summary>rules.json was unreadable at the enable and has now been read and laid: the list shows rules again.</summary>
+    public event Action? OnRulesReloaded;
     private readonly HashSet<string> _pendingHolds = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _pendingLock = new();
     // A rule change (laid in Windows, then saved) and the self-healing take turns: healing in between read the rule before the
@@ -393,8 +395,15 @@ public sealed class FirewallService : IDisposable
         if (!System.Threading.Monitor.TryEnter(_stateLock)) return;
         var stateChanged = false;
         var watchRules = false;
+        var reloaded = false;
         try
         {
+            // Held by a scanner at the enable: the session ran on an empty list. Read and laid once the file opens.
+            if (_ownsEngine && Store.LoadFailed && Store.ReloadIfChanged())
+            {
+                SyncStoreToWfp();
+                reloaded = true;
+            }
             // Without the task a crash under default-deny leaves the PC offline with nothing to restore it. Under the lock:
             // armed after a clean disable, the orphan task would rewrite the restored profiles.
             if (due && _ownsEngine) PolicyRecovery.EnsureArmed();
@@ -434,6 +443,7 @@ public sealed class FirewallService : IDisposable
 
         // Outside the lock: a handler may read the state back.
         if (stateChanged) OnProtectionStateChanged?.Invoke();
+        if (reloaded) OnRulesReloaded?.Invoke();
         if (!watchRules) return;
 
         // A cleanup tool may have deleted the DNS, DHCP or Windows Update rules: without them connections stay cut.

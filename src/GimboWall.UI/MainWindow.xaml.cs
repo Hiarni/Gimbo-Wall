@@ -241,6 +241,7 @@ public partial class MainWindow : Window
         _svc.OnAllowedActivity += OnAllowedActivity;
         _svc.OnSelfCheckNotice += n => _notifications.Add(n.Kind, n.AppPath, n.AppName, n.Detail);
         _svc.OnProtectionStateChanged += RefreshProtectionState;
+        _svc.OnRulesReloaded += () => Dispatcher.BeginInvoke(() => { if (!_closed) RefreshRules(SearchBox.Text); });
         _notifications.Changed += () => Dispatcher.BeginInvoke(UpdateNotifBadge);
         AllowedExpander.IsExpanded = App.Settings.AllowedRulesExpanded;
         BlockedExpander.IsExpanded = App.Settings.BlockedRulesExpanded;
