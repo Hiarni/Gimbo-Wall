@@ -27,7 +27,9 @@ public static class AtomicFile
         WriteAllBytes(path, [.. enc.GetPreamble(), .. enc.GetBytes(contents)]);
     }
 
-    public static void WriteAllBytes(string path, byte[] contents)
+    /// <param name="stillWanted">Asked right before each replace: false drops the new contents (the file changed meanwhile in a
+    /// way the caller must not undo, e.g. cleared by another process).</param>
+    public static void WriteAllBytes(string path, byte[] contents, Func<bool>? stillWanted = null)
     {
         var directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
@@ -46,6 +48,11 @@ public static class AtomicFile
             {
                 try
                 {
+                    if (stillWanted?.Invoke() == false)
+                    {
+                        File.Delete(temp);
+                        return;
+                    }
                     File.Move(temp, path, overwrite: true);
                     return;
                 }

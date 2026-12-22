@@ -95,13 +95,14 @@ public static class BlockedLog
             var start = TrimStart(bytes, now - KeepFor, SizeAfterTrim);
             if (start == 0) return;
             var kept = bytes[start..];
-            // Only a clear from the app shrinks the file while the lock is held: writing would bring the cleared lines back.
-            if (new FileInfo(Path).Length < bytes.Length) return;
+            // Only a clear shrinks the file meanwhile (from the app: another process, so not under this lock). Checked right
+            // before the replace, not before writing the copy: the trimmed copy would bring the cleared lines back.
+            bool NotCleared() => new FileInfo(Path).Length >= bytes.Length;
 
             // The UI may hold the file open: then an in-place rewrite still brings the log back to its limit.
             try
             {
-                AtomicFile.WriteAllBytes(Path, kept);
+                AtomicFile.WriteAllBytes(Path, kept, NotCleared);
                 return;
             }
             catch (Exception ex)
@@ -109,7 +110,7 @@ public static class BlockedLog
                 Debug.WriteLine($"BlockedLog: atomic trim failed: {ex.Message}");
             }
 
-            if (bytes.Length > MaxSizeBytes)
+            if (bytes.Length > MaxSizeBytes && NotCleared())
             {
                 using var fs = new FileStream(Path, FileMode.Create, FileAccess.Write, FileShare.Read);
                 fs.Write(kept);
