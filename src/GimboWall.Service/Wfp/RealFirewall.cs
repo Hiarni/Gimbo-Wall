@@ -890,7 +890,8 @@ public static class RealFirewall
         HostAppResolver.TerminateHelpers(appPath);
     }
 
-    public static void RemoveApp(string appPath, int pid = 0, string? knownPfn = null)
+    /// <param name="keepPackage">Another program of the same package still has a rule of its own that needs the package rule.</param>
+    public static void RemoveApp(string appPath, int pid = 0, string? knownPfn = null, bool keepPackage = false)
     {
         // The package rule was laid from the live process; without it a SystemApps app or a Store app on another drive
         // has no family name in its path, so the saved rule's or the SystemApps folder's name stands in.
@@ -910,7 +911,7 @@ public static class RealFirewall
                 }
                 catch { }
             }
-            if (!string.IsNullOrEmpty(pfn)) RemovePackageRules(pfn);
+            if (!keepPackage && !string.IsNullOrEmpty(pfn)) RemovePackageRules(pfn);
         }
     }
 

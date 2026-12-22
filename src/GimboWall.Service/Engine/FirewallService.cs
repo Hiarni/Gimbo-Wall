@@ -131,7 +131,7 @@ public sealed class FirewallService : IDisposable
                 // replaces them, and removing them first would cut the program off while the previous owner's default-deny is live.
                 foreach (var path in LeftoversToClear(TakeLeftoverOnceAllows(), allowRules.Concat(blockRules)).Where(p => !RealFirewall.HasCoreAllow(p)))
                 {
-                    try { Wfp.RemoveApp(path); }
+                    try { RemoveFromWfp(path); }
                     catch { }
                 }
                 var killswitch = Mode == FirewallMode.Killswitch;
@@ -144,7 +144,7 @@ public sealed class FirewallService : IDisposable
                         // would be undone by it, so the rule is read once more.
                         switch (Recheck(rule, Store.TryGet, killswitch, out var later))
                         {
-                            case RecheckResult.Remove: Wfp.RemoveApp(rule.AppPath); break;
+                            case RecheckResult.Remove: RemoveFromWfp(rule.AppPath); break;
                             case RecheckResult.Apply: Wfp.ApplyAppRule(later!.AppPath, later.EffectiveInboundVerdict, later.EffectiveOutboundVerdict); break;
                         }
                     }
@@ -298,7 +298,7 @@ public sealed class FirewallService : IDisposable
 
         foreach (var oldPath in removedPaths)
         {
-            try { Wfp.RemoveApp(oldPath); }
+            try { RemoveFromWfp(oldPath); }
             catch { }
         }
     }
@@ -699,9 +699,22 @@ public sealed class FirewallService : IDisposable
         }
         // A saved rule is never touched.
         if (Store.TryGet(appPath, out _)) return;
-        try { Wfp.RemoveApp(appPath); }
+        try { RemoveFromWfp(appPath); }
         catch (Exception ex) { Debug.WriteLine(ex); }
     }
+
+    /// <summary>Programs in one SystemApps package keep rules of their own but share one package rule: removing one must
+    /// leave it while another of them still has a saved rule.</summary>
+    private void RemoveFromWfp(string appPath, string? knownPfn = null)
+    {
+        var key = SafeKey(appPath);
+        var keepPackage = PackagePath.TryGetSystemAppsFamilyName(appPath, out var family)
+            && SharesSystemAppsPackage(family, Store.All.Where(r => !SafeKey(r.AppPath).Equals(key, StringComparison.OrdinalIgnoreCase)));
+        Wfp.RemoveApp(appPath, knownPfn: knownPfn, keepPackage: keepPackage);
+    }
+
+    internal static bool SharesSystemAppsPackage(string family, IEnumerable<AppRule> otherRules) =>
+        otherRules.Any(r => PackagePath.TryGetSystemAppsFamilyName(r.AppPath, out var f) && f.Equals(family, StringComparison.OrdinalIgnoreCase));
 
     private static readonly string OnceAllowListPath = Path.Combine(DataFolderSecurity.DataDirectory, "once-allow.txt");
     private static readonly object _onceListLock = new();
@@ -853,7 +866,7 @@ public sealed class FirewallService : IDisposable
         }
         Store.TryGet(appPath, out var removed);
         Store.Remove(appPath);
-        Wfp.RemoveApp(appPath, knownPfn: removed?.PackageFamilyName);
+        RemoveFromWfp(appPath, removed?.PackageFamilyName);
     }
 
     public void ReplaceAllRules(IEnumerable<AppRule> rules)

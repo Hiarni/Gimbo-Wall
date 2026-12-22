@@ -20,6 +20,19 @@ public class EnableSnapshotTests
         Assert.Equal(leftovers, FirewallService.LeftoversToClear(leftovers, []));
     }
 
+    /// <summary>Two programs of one SystemApps package share its package rule; ending one's allow must not take it from the other.</summary>
+    [Fact]
+    public void ASystemAppsPackageRuleStaysWhileAnotherOfItsProgramsHasARule()
+    {
+        var systemApps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SystemApps");
+        const string family = "MicrosoftWindows.Client.CBS_cw5n1h2txyewy";
+        var sibling = Rule(Path.Combine(systemApps, family, "TextInputHost.exe"), Verdict.Allow);
+
+        Assert.True(FirewallService.SharesSystemAppsPackage(family, [sibling]));
+        Assert.False(FirewallService.SharesSystemAppsPackage(family, [Rule(@"C:\A\a.exe", Verdict.Allow)]));
+        Assert.False(FirewallService.SharesSystemAppsPackage(family, []));
+    }
+
     [Fact]
     public void AnEnableAppliesTheRulesAsTheyAreNotAsTheyWereAtItsStart()
     {
