@@ -249,8 +249,9 @@ public partial class TrafficMonitorView : UserControl
             }
         }
 
-        // A new list mid-press would drop the click of the pressed button.
-        if (!ConsumersList.IsMouseCaptureWithin)
+        // Re-sorted every second: never under the pointer (a row moving there would take the click meant for another program,
+        // "Block" asked about the wrong one), nor mid-press. Like the flyout.
+        if (!ConsumersList.IsMouseOver && !ConsumersList.IsMouseCaptureWithin)
         {
             ConsumersList.ItemsSource = top;
             bool hasConsumers = top.Count > 0;
