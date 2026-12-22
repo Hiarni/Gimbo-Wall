@@ -583,6 +583,8 @@ public sealed class FirewallService : IDisposable
     public void ReenforceBlock(string appPath, int pid)
     {
         if (!IsEnabled) return;
+        // The event may arrive after the process ended and its number went to another program, whose connections would be cut.
+        pid = PidIfSameProgram(appPath, pid);
         ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
         if (string.IsNullOrEmpty(pfn) && !PackagePath.TryGetFamilyName(appPath, out pfn))
             return;
