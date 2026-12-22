@@ -241,6 +241,20 @@ public class ViewsSmokeTests
         });
     }
 
+    /// <summary>A flag drawn without its emblem passed for another country's: Canada for Peru, Mexico for Italy, Iraq for Yemen.
+    /// Those countries show their code too.</summary>
+    [Fact]
+    public void AFlagThatLooksLikeAnotherCountryWithoutItsEmblemIsNotPainted()
+    {
+        PromptStackWindowTests.RunInSta(() =>
+        {
+            foreach (var code in new[] { "CA", "MX", "HR", "SI", "SK", "IQ", "GH", "SN", "EC", "VE", "HN", "NI", "SV" })
+                Assert.Null(GimboWall.UI.Controls.FlagPainter.Create(code));
+            foreach (var code in new[] { "PE", "IT", "NL", "RU", "YE", "BO", "ML", "CO", "AR" })
+                Assert.NotNull(GimboWall.UI.Controls.FlagPainter.Create(code));
+        });
+    }
+
     /// <summary>Made-up stripes for an unpainted country gave Belarus the look of Ghana's or Bolivia's flag.</summary>
     [Fact]
     public void ACountryWithoutAPaintedFlagShowsItsCodeNotMadeUpColors()
