@@ -73,7 +73,6 @@ public partial class TopBandwidthFlyout : UserControl
         }
 
         var snapshot = NetworkSpeedService.Instance.CurrentSnapshot;
-        double totalBps = snapshot.DownloadBps + snapshot.UploadBps;
         TotalThroughputText.Text = $"↓ {NetworkSpeedService.FormatSpeed(snapshot.DownloadBps)}  ↑ {NetworkSpeedService.FormatSpeed(snapshot.UploadBps)}";
     }
 
