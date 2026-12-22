@@ -180,7 +180,7 @@ public partial class MainWindow : Window
     private bool _rulesColumnSyncQueued;
     private DispatcherTimer? _alertsPauseExpiryTimer;
     private readonly BackupCoordinator _backupCoordinator;
-    private bool _closed;
+    private volatile bool _closed;
 
     static MainWindow()
     {
@@ -1863,7 +1863,8 @@ public partial class MainWindow : Window
             {
                 await Task.Delay(TimeSpan.FromSeconds(2));
 
-                if (!App.Settings.FirewallEnabled || _svc.IsEnabled) return;
+                // After Closed the engine is released for good: taking it now would leave a default-deny nobody owns.
+                if (_closed || !App.Settings.FirewallEnabled || _svc.IsEnabled) return;
                 if (_svc.Enable(App.Settings.FirewallMode))
                 {
                     _ = Dispatcher.BeginInvoke(() =>
