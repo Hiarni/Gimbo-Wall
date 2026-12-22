@@ -319,7 +319,8 @@ public static class PopupWindowHelper
             .Where(w => w != currentWindow && w.IsVisible && (
                 (w is PromptStackWindow psw && !psw.IsPreview) ||
                 w is AppInfoToast ||
-                w is AutoBlockToast))
+                w is AutoBlockToast ||
+                w is Dialogs.UpdateNoticeWindow))
             .ToList();
 
         if (existing == null || existing.Count == 0) return 0;
@@ -333,18 +334,30 @@ public static class PopupWindowHelper
             rects.Add(System.Drawing.Rectangle.FromLTRB(rc.Left, rc.Top, rc.Right, rc.Bottom));
         }
 
-        var (_, topAtNoOffset) = ComputeTargetPhysicalOrigin(physWorkArea, currentPhysWidth, currentPhysHeight, targetScaleX, targetScaleY, position, 0);
+        var (left, topAtNoOffset) = ComputeTargetPhysicalOrigin(physWorkArea, currentPhysWidth, currentPhysHeight, targetScaleX, targetScaleY, position, 0);
         bool stacksUp = position is PopupPosition.BottomLeft or PopupPosition.BottomCenter or PopupPosition.BottomRight;
-        return StackOffsetPast(rects, topAtNoOffset, currentPhysHeight, gapPx, stacksUp);
+        return FirstFreeOffset(rects, left, currentPhysWidth, topAtNoOffset, currentPhysHeight, gapPx, stacksUp);
     }
 
-    /// <summary>Past the far edge of every window already there. A sum of heights put a new toast right onto an older one
-    /// once a toast nearer the corner had closed.</summary>
-    internal static int StackOffsetPast(IEnumerable<System.Drawing.Rectangle> existing, int topAtNoOffset, int height, int gapPx, bool stacksUp)
+    /// <summary>The first free place from the corner. Only windows in the way count: a dragged prompt stack or a toast left
+    /// in the other corner does not push a new one to the far edge, and a place freed near the corner is used again.</summary>
+    internal static int FirstFreeOffset(IReadOnlyList<System.Drawing.Rectangle> existing, int left, int width, int topAtNoOffset, int height, int gapPx, bool stacksUp)
     {
         int offset = 0;
-        foreach (var rc in existing)
-            offset = Math.Max(offset, stacksUp ? topAtNoOffset + height + gapPx - rc.Top : rc.Bottom + gapPx - topAtNoOffset);
+        for (var moved = true; moved;)
+        {
+            moved = false;
+            int top = stacksUp ? topAtNoOffset - offset : topAtNoOffset + offset;
+            foreach (var rc in existing)
+            {
+                bool inTheWay = rc.Left < left + width && left < rc.Right && rc.Top < top + height + gapPx && top < rc.Bottom + gapPx;
+                if (!inTheWay) continue;
+                // Strictly further out each time, so the loop ends.
+                offset = stacksUp ? topAtNoOffset + height + gapPx - rc.Top : rc.Bottom + gapPx - topAtNoOffset;
+                moved = true;
+                break;
+            }
+        }
         return offset;
     }
 

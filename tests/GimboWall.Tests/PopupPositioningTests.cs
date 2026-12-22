@@ -7,15 +7,19 @@ namespace GimboWall.Tests;
 public class PopupPositioningTests
 {
     [Fact]
-    public void ANewToastGoesPastTheHighestOneAfterALowerOneClosed()
+    public void ANewToastTakesTheFirstFreePlaceFromTheCorner()
     {
-        // Bottom corner, 100 px toasts, 10 px gap: slots at 900, 790, 680 from a top of 900 without offset. Slot 0 closed.
-        var remaining = new[] { new Rectangle(0, 790, 500, 100), new Rectangle(0, 680, 500, 100) };
-        Assert.Equal(330, PopupWindowHelper.StackOffsetPast(remaining, topAtNoOffset: 900, height: 100, gapPx: 10, stacksUp: true));
+        // Bottom corner, 100 px toasts, 10 px gap: places at 900, 790, 680 from a top of 900 without offset.
+        static int Up(params Rectangle[] r) => PopupWindowHelper.FirstFreeOffset(r, left: 0, width: 500, topAtNoOffset: 900, height: 100, gapPx: 10, stacksUp: true);
+        Assert.Equal(0, Up());
+        Assert.Equal(0, Up(new Rectangle(0, 790, 500, 100), new Rectangle(0, 680, 500, 100)));   // place 0 freed: used again
+        Assert.Equal(110, Up(new Rectangle(0, 900, 500, 100), new Rectangle(0, 680, 500, 100))); // place 1 free between two
+        Assert.Equal(330, Up(new Rectangle(0, 900, 500, 100), new Rectangle(0, 790, 500, 100), new Rectangle(0, 680, 500, 100)));
+        Assert.Equal(0, Up(new Rectangle(0, 0, 500, 300)));                                       // stack dragged to the top
+        Assert.Equal(0, Up(new Rectangle(1200, 900, 500, 100)));                                   // beside it, not in the way
         // Top corner: from 8 down, one toast at 8..108 and one at 118..218.
-        var below = new[] { new Rectangle(0, 8, 500, 100), new Rectangle(0, 118, 500, 100) };
-        Assert.Equal(220, PopupWindowHelper.StackOffsetPast(below, topAtNoOffset: 8, height: 100, gapPx: 10, stacksUp: false));
-        Assert.Equal(0, PopupWindowHelper.StackOffsetPast([], topAtNoOffset: 900, height: 100, gapPx: 10, stacksUp: true));
+        Assert.Equal(220, PopupWindowHelper.FirstFreeOffset([new Rectangle(0, 8, 500, 100), new Rectangle(0, 118, 500, 100)],
+            left: 0, width: 500, topAtNoOffset: 8, height: 100, gapPx: 10, stacksUp: false));
     }
 
     [Theory]

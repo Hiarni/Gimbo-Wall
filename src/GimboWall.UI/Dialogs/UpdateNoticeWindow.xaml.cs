@@ -52,11 +52,11 @@ public partial class UpdateNoticeWindow : Window
         if (!IsVisible)
         {
             Opacity = 0;
-            PopupWindowHelper.PositionWindow(this, _position, _monitorIndex, explicitStackIndex: 0);
+            PopupWindowHelper.PositionWindow(this, _position, _monitorIndex);
             Show();
         }
         UpdateLayout();
-        PopupWindowHelper.PositionWindow(this, _position, _monitorIndex, explicitStackIndex: 0);
+        PopupWindowHelper.PositionWindow(this, _position, _monitorIndex);
         Opacity = 1;
         if (activate)
         {
@@ -73,7 +73,7 @@ public partial class UpdateNoticeWindow : Window
         {
             _positionQueued = false;
             if (IsVisible)
-                PopupWindowHelper.PositionWindow(this, _position, _monitorIndex, explicitStackIndex: 0);
+                PopupWindowHelper.PositionWindow(this, _position, _monitorIndex);
         });
     }
 
