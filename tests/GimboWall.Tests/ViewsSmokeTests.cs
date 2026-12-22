@@ -241,30 +241,31 @@ public class ViewsSmokeTests
         });
     }
 
-    /// <summary>A flag drawn without its emblem passed for another country's: Canada for Peru, Mexico for Italy, Iraq for Yemen.
-    /// Those countries show their code too.</summary>
+    /// <summary>Hand-drawn flags without their emblems passed for other countries' (Czechia for Poland, Georgia for England),
+    /// so many showed only their code. The embedded set has every country; lowercase and the UK alias find it too.</summary>
     [Fact]
-    public void AFlagThatLooksLikeAnotherCountryWithoutItsEmblemIsNotPainted()
+    public void EveryCountryHasItsFlagFromTheEmbeddedSet()
     {
         PromptStackWindowTests.RunInSta(() =>
         {
-            // Czechia without its triangle was Poland, Georgia without its four small crosses England's St George's cross.
-            foreach (var code in new[] { "CA", "MX", "HR", "SI", "SK", "IQ", "GH", "SN", "EC", "VE", "HN", "NI", "SV", "CZ", "GE" })
-                Assert.Null(GimboWall.UI.Controls.FlagPainter.Create(code));
-            foreach (var code in new[] { "PE", "IT", "NL", "RU", "YE", "BO", "ML", "CO", "AR", "PL", "LV", "AT" })
+            var embedded = typeof(GimboWall.UI.Controls.FlagPainter).Assembly.GetManifestResourceNames().Count(n => n.StartsWith("Flags.", StringComparison.Ordinal));
+            Assert.True(embedded >= 250, $"only {embedded} flags embedded");
+            foreach (var code in new[] { "CA", "MX", "CZ", "GE", "BY", "PL", "LV", "AT", "DE", "US", "gb", "UK", "xk" })
                 Assert.NotNull(GimboWall.UI.Controls.FlagPainter.Create(code));
+            foreach (var code in new[] { "QQ", "XX", "ZZ", "D", "DEU", "1A", "" })
+                Assert.Null(GimboWall.UI.Controls.FlagPainter.Create(code));
         });
     }
 
-    /// <summary>Made-up stripes for an unpainted country gave Belarus the look of Ghana's or Bolivia's flag.</summary>
+    /// <summary>Made-up stripes for a country without a flag gave Belarus the look of Ghana's or Bolivia's flag.</summary>
     [Fact]
-    public void ACountryWithoutAPaintedFlagShowsItsCodeNotMadeUpColors()
+    public void ACodeWithoutAFlagShowsItsCodeNotMadeUpColors()
     {
         PromptStackWindowTests.RunInSta(() =>
         {
-            var mark = new GimboWall.UI.Controls.CountryFlagMark { HasCountry = true, CountryCode = "by" };
+            var mark = new GimboWall.UI.Controls.CountryFlagMark { HasCountry = true, CountryCode = "qq" };
             Assert.Equal(Visibility.Visible, mark.CodeFlagBorder.Visibility);
-            Assert.Equal("BY", mark.CodeFlagText.Text);
+            Assert.Equal("QQ", mark.CodeFlagText.Text);
             Assert.Equal(Visibility.Collapsed, mark.FlagImage.Visibility);
             Assert.Equal(Visibility.Collapsed, mark.UnknownFlagBorder.Visibility);
 

@@ -34,6 +34,8 @@
     <Resource Include="Assets\GimboWall.png" />
     <!-- Prompt tones are read by PromptSoundService.GetWav as Sounds.<name>.wav -->
     <EmbeddedResource Include="Assets\Sounds\*.wav" LogicalName="Sounds.%(Filename)%(Extension)" />
+    <!-- Read by FlagPainter as Flags.<iso>.png; WithCulture=false: names like "de" must not become satellite assemblies -->
+    <EmbeddedResource Include="Assets\Flags\*.png" LogicalName="Flags.%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="Changelog.de.md" />
     <!-- WithCulture=false: otherwise the ".en." in the name moves it into a satellite assembly -->
     <EmbeddedResource Include="..\..\CHANGELOG.en.md" LogicalName="Changelog.en.md" WithCulture="false" />

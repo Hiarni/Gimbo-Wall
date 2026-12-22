@@ -20,7 +20,7 @@
                     </Canvas>
                 </Viewbox>
             </Border>
-            <!-- A country without a painted flag: its code on a neutral tile, never made-up colors that could pass for another flag -->
+            <!-- A code without a flag in the set: its code on a neutral tile, never made-up colors that could pass for another flag -->
             <Border x:Name="CodeFlagBorder" Width="20" Height="13" CornerRadius="2.5"
                     Background="{DynamicResource CardSecondaryBrush}"
                     BorderBrush="{DynamicResource BorderLightBrush}" BorderThickness="0.7"

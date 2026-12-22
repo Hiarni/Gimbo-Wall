@@ -87,7 +87,7 @@ Prompt for every new program · rules per program and direction · live traffic 
 
 ## License
 
-[GPL-3.0](LICENSE), no warranty: a firewall can cut connections you need. Fork of [CyberWall](https://github.com/CyberGems/CyberWall) 2.5.5 (© CyberGems), developed further by Hiarni. The country table from [ip-location-db](https://github.com/sapics/ip-location-db) is not bundled but downloaded (its terms apply). Use only on your own PCs or with permission.
+[GPL-3.0](LICENSE), no warranty: a firewall can cut connections you need. Fork of [CyberWall](https://github.com/CyberGems/CyberWall) 2.5.5 (© CyberGems), developed further by Hiarni. The country table from [ip-location-db](https://github.com/sapics/ip-location-db) is not bundled but downloaded (its terms apply). The country flags come from [flag-icons](https://github.com/lipis/flag-icons) (MIT, © Panayiotis Lipiridis, notice in `LICENSE-flag-icons.txt`). Use only on your own PCs or with permission.
 
 ## Building
 

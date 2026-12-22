@@ -82,6 +82,7 @@ jobs:
           New-Item -ItemType Directory -Force publish-win64/Assets | Out-Null
           Copy-Item src/GimboWall.UI/Assets/GimboWall.ico publish-win64/Assets/
           Copy-Item LICENSE publish-win64/LICENSE.txt
+          Copy-Item src/GimboWall.UI/Assets/Flags/LICENSE.txt publish-win64/LICENSE-flag-icons.txt
 
       # Portabel ohne Dienst: eine Single-File-EXE. Die WPF-DLLs bleiben daneben statt in %TEMP%, weil das Programm
       # mit Adminrechten laeuft und nur aus einem geschuetzten Ordner startet; im Temp-Ordner koennte sie jeder tauschen.
@@ -95,6 +96,8 @@ jobs:
           if ($extra.Count -gt 0) { throw "Neben der portablen EXE liegt mehr als die WPF-DLLs: $($extra.Name -join ', ')" }
           if (-not (Test-Path publish-portable/GimboWall.exe)) { throw 'GimboWall.exe fehlt in der portablen Fassung' }
           Copy-Item LICENSE publish-portable/LICENSE.txt
+          # The embedded flags are MIT: their notice travels with every copy.
+          Copy-Item src/GimboWall.UI/Assets/Flags/LICENSE.txt publish-portable/LICENSE-flag-icons.txt
 
       - name: ZIP (portabel) und Setup (Inno Setup) bauen
         shell: pwsh

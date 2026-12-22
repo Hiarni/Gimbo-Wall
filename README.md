@@ -87,7 +87,7 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 
 ## Lizenz
 
-[GPL-3.0](LICENSE), ohne Gewähr: Eine Firewall kann Verbindungen unterbrechen, die du brauchst. Fork von [CyberWall](https://github.com/CyberGems/CyberWall) 2.5.5 (© CyberGems), weiterentwickelt von Hiarni. Die Ländertabelle von [ip-location-db](https://github.com/sapics/ip-location-db) wird nicht mitgeliefert, sondern geladen (deren Bedingungen gelten). Nur auf eigenen PCs oder mit Erlaubnis verwenden.
+[GPL-3.0](LICENSE), ohne Gewähr: Eine Firewall kann Verbindungen unterbrechen, die du brauchst. Fork von [CyberWall](https://github.com/CyberGems/CyberWall) 2.5.5 (© CyberGems), weiterentwickelt von Hiarni. Die Ländertabelle von [ip-location-db](https://github.com/sapics/ip-location-db) wird nicht mitgeliefert, sondern geladen (deren Bedingungen gelten). Die Länderflaggen stammen aus [flag-icons](https://github.com/lipis/flag-icons) (MIT, © Panayiotis Lipiridis, Hinweis in `LICENSE-flag-icons.txt`). Nur auf eigenen PCs oder mit Erlaubnis verwenden.
 
 ## Bauen
 
