@@ -54,12 +54,8 @@ public static class ProcessIdentity
 
     /// <summary>Store firewall rules key off the AppContainer SID (S-1-15-2-...), not the family name.</summary>
     public static bool TryGetPackageSid(string? packageFamilyName, out string sid)
-        => TryGetPackageSid(packageFamilyName, out sid, out _);
-
-    public static bool TryGetPackageSid(string? packageFamilyName, out string sid, out string userSid)
     {
         sid = "";
-        userSid = "";
         if (string.IsNullOrWhiteSpace(packageFamilyName)) return false;
         if (packageFamilyName.StartsWith("S-1-15-2-", StringComparison.OrdinalIgnoreCase))
         {

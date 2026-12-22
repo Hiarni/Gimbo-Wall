@@ -106,10 +106,8 @@ public class FirewallRules203Tests
     {
         const string pfn = "Microsoft.WindowsCalculator_8wekyb3d8bbwe";
 
-        Assert.True(ProcessIdentity.TryGetPackageSid(pfn, out var sid, out var userSid));
+        Assert.True(ProcessIdentity.TryGetPackageSid(pfn, out var sid));
         Assert.StartsWith("S-1-15-2-", sid);
-        // Only the registry mappings named a user; the derived SID holds for every user.
-        Assert.Equal("", userSid);
         Assert.True(ProcessIdentity.TryGetPackageSid(pfn.ToUpperInvariant(), out var again));
         Assert.Equal(sid, again);
     }

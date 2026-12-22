@@ -535,7 +535,6 @@ public static class Strings
         ["WindowAbout"] = ("About Gimbo Wall", "Über Gimbo Wall"),
         ["WindowAutoBlocked"] = ("Gimbo Wall: Blocked automatically", "Gimbo Wall: Automatisch blockiert"),
         ["WindowConfirm"] = ("Confirm", "Bestätigen"),
-        ["WindowEditRule"] = ("Gimbo Wall: Edit Rule", "Gimbo Wall: Regel bearbeiten"),
         ["WindowNetworkPrompts"] = ("Gimbo Wall: Network Prompts", "Gimbo Wall: Netzwerk-Anfragen"),
         ["WindowNotification"] = ("Gimbo Wall: Notification", "Gimbo Wall: Hinweis"),
         ["WindowTrayMenu"] = ("Gimbo Wall Menu", "Menü von Gimbo Wall"),

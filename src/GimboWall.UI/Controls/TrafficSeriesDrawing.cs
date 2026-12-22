@@ -17,8 +17,6 @@ internal sealed class TrafficSeriesDrawing
     private StreamGeometry? _fill;
     private StreamGeometry? _line;
 
-    internal int BuildCount { get; private set; }
-
     internal void Reset()
     {
         _data = null;
@@ -166,6 +164,5 @@ internal sealed class TrafficSeriesDrawing
 
         _fill.Freeze();
         _line.Freeze();
-        BuildCount++;
     }
 }

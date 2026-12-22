@@ -869,7 +869,7 @@ public static class RealFirewall
     {
         var allow = PackageRuleName("Allow", pfn);
         var block = PackageRuleName("Block", pfn);
-        if (!ProcessIdentity.TryGetPackageSid(pfn, out var sid, out var userSid) || string.IsNullOrEmpty(sid))
+        if (!ProcessIdentity.TryGetPackageSid(pfn, out var sid) || string.IsNullOrEmpty(sid))
         {
             // AppContainer rules need an AppContainer SID (S-1-15-2-...); full-trust Centennial packages (e.g. WhatsApp Desktop) go by path rules.
             return;
@@ -878,12 +878,12 @@ public static class RealFirewall
         if (outVerdict == Verdict.Allow)
         {
             RemoveRule(block);
-            AddPackageRule(allow, sid, userSid, outbound: true, allow: true);
+            AddPackageRule(allow, sid, outbound: true, allow: true);
         }
         else if (!onlyAllow)
         {
             RemoveRule(allow);
-            AddPackageRule(block, sid, userSid, outbound: true, allow: false);
+            AddPackageRule(block, sid, outbound: true, allow: false);
         }
         else if (!othersOut)
         {
@@ -893,12 +893,12 @@ public static class RealFirewall
         if (inVerdict == Verdict.Allow)
         {
             RemoveRule(block + "-in");
-            AddPackageRule(allow + "-in", sid, userSid, outbound: false, allow: true);
+            AddPackageRule(allow + "-in", sid, outbound: false, allow: true);
         }
         else if (!onlyAllow)
         {
             RemoveRule(allow + "-in");
-            AddPackageRule(block + "-in", sid, userSid, outbound: false, allow: false);
+            AddPackageRule(block + "-in", sid, outbound: false, allow: false);
         }
         else if (!othersIn)
         {
@@ -1186,8 +1186,8 @@ public static class RealFirewall
     private static readonly object WindowsServiceRuleLock = new();
 
     /// <summary>Set by the app to its live switches: after a failed save the file still holds the old ones, and the self-check
-    /// and every enable would lay those again. The service has none and follows the file.</summary>
-    /// <summary>The live switches; null while unknown (settings.json unreadable), then the rules stay as they are.</summary>
+    /// and every enable would lay those again. The service has none and follows the file. Returns null while unknown (settings.json
+    /// unreadable), then the rules stay as they are.</summary>
     public static Func<(bool WindowsUpdate, bool Account)?>? WindowsServiceSwitches { get; set; }
 
     internal static (bool WindowsUpdate, bool Account)? CurrentWindowsServiceSwitches() => WindowsServiceSwitches is { } live ? live() : FromFile();
@@ -1368,10 +1368,10 @@ public static class RealFirewall
         var block = PackageRuleName("Block", pfn);
         RemoveRule(allow);
         RemoveRule(allow + "-in");
-        if (ProcessIdentity.TryGetPackageSid(pfn, out var sid, out var userSid) && !string.IsNullOrEmpty(sid))
+        if (ProcessIdentity.TryGetPackageSid(pfn, out var sid) && !string.IsNullOrEmpty(sid))
         {
-            AddPackageRule(block, sid, userSid, outbound: true, allow: false);
-            AddPackageRule(block + "-in", sid, userSid, outbound: false, allow: false);
+            AddPackageRule(block, sid, outbound: true, allow: false);
+            AddPackageRule(block + "-in", sid, outbound: false, allow: false);
         }
     }
 
@@ -1387,19 +1387,12 @@ public static class RealFirewall
 
     private static string PackageRuleName(string kind, string pfn) => $"GimboWall-{kind}-Pkg-{pfn}";
 
-    private static bool AddPackageRule(string name, string packageId, string? userOwnerSid, bool outbound, bool allow)
+    private static bool AddPackageRule(string name, string packageId, bool outbound, bool allow)
     {
         if (string.IsNullOrWhiteSpace(packageId) || !packageId.StartsWith("S-1-15-2-", StringComparison.OrdinalIgnoreCase))
             return false;
 
-        return TryAddComRule(name, outbound, allow, r =>
-        {
-            r.LocalAppPackageId = packageId;
-            if (!string.IsNullOrEmpty(userOwnerSid))
-            {
-                try { r.LocalUserOwner = userOwnerSid; } catch { }
-            }
-        });
+        return TryAddComRule(name, outbound, allow, r => r.LocalAppPackageId = packageId);
     }
 
     private static string EscapePs(string value) => value.Replace("'", "''");

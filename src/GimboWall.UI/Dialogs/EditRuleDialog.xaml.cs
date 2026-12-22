@@ -46,7 +46,6 @@ public partial class EditRuleDialog : Window
         InitializeComponent();
         Icon = AppIconHelper.CreateShieldImageSource(64);
         GimboWallWindowChrome.Apply(this, 12);
-        Title = Strings.T("WindowEditRule");
 
         AppNameLbl.Text = DisplayName;
         AppPathLbl.Text = GimboWall.Common.AppIdentity.ShowPath(AppPath);
