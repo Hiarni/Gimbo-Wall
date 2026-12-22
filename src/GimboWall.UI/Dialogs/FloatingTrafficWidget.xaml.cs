@@ -76,7 +76,8 @@ public partial class FloatingTrafficWidget : Window
         ApplySectionVisibility();
         RefreshLanguage();
         MoreButton.ContextMenu = WidgetMenu;
-        MenuToggleHelper.Attach(MoreButton, WidgetMenu, beforeOpen: PopulateAdapterMenu);
+        // The adapter submenu fills in WidgetMenu_Opened, which runs for the button and for a right-click.
+        MenuToggleHelper.Attach(MoreButton, WidgetMenu);
 
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) => RefreshData();
