@@ -1250,7 +1250,8 @@ public sealed class FirewallService : IDisposable
         SyncStoreToWfp(previous);
         // Also a program with a rule: a rule without a package name cannot take back the package allow its one-time allow laid.
         // Not over a one-time allow given while the rules were laid: its own end closes it.
-        foreach (var (key, pfn) in dropped.Concat(coveredNow)) if (!HasAllowOnceFor(key)) CloseOnceAllow(key, pfn);
+        // Checked and closed in turn with the rule changes: a one-time allow given in between would lose its rule.
+        foreach (var (key, pfn) in dropped.Concat(coveredNow)) lock (_ruleWriteLock) if (!HasAllowOnceFor(key)) CloseOnceAllow(key, pfn);
     }
 
     /// <summary>The one-time allows a restore ends: of a program with a rule before or after it, or one a rule covers by
@@ -1296,7 +1297,7 @@ public sealed class FirewallService : IDisposable
         // Removes the Windows rules of every entry that was synced before.
         SyncStoreToWfp(removed);
         // A rule without a package name cannot take back the package allow a running one-time allow laid; its session can.
-        foreach (var (key, pfn) in dropped) if (!HasAllowOnceFor(key)) CloseOnceAllow(key, pfn);
+        foreach (var (key, pfn) in dropped) lock (_ruleWriteLock) if (!HasAllowOnceFor(key)) CloseOnceAllow(key, pfn);
     }
 
     /// <summary>The PID while it still runs <paramref name="appPath"/>, else 0: a decision can come minutes later, and a reused PID would hand the allow to another app.</summary>
