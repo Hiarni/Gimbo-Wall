@@ -51,8 +51,7 @@ public partial class MainWindow
 
             RecordUpdateResult(result, manual: false);
             ShowBackgroundCheckResult(result);
-            if (_activeUpdateResult is not null && !AppSettings.ShouldSuppressRegularFloatingAlert(App.Settings))
-                ShowUpdateNotice(activate: false);
+            if (_activeUpdateResult is not null) ShowOrHoldUpdateNotice();
         }
         catch (OperationCanceledException) when (_updatesClosed) { }
     }
@@ -68,8 +67,14 @@ public partial class MainWindow
         RecordUpdateResult(result, manual: false);
         ShowBackgroundCheckResult(result);
         // Only for a newer release than the one offered already: a closed notice does not come back every day.
-        if (_activeUpdateResult?.LatestVersion is { } latest && latest != known && !AppSettings.ShouldSuppressRegularFloatingAlert(App.Settings))
-            ShowUpdateNotice(activate: false);
+        if (_activeUpdateResult?.LatestVersion is { } latest && latest != known) ShowOrHoldUpdateNotice();
+    }
+
+    /// <summary>Found during a pause of the notices: shown when it ends (<see cref="ShowHeldUpdateNotice"/>), not only in the bell.</summary>
+    private void ShowOrHoldUpdateNotice()
+    {
+        if (AppSettings.ShouldSuppressRegularFloatingAlert(App.Settings)) _updateNoticeHeld = true;
+        else ShowUpdateNotice(activate: false);
     }
 
     private void ShowBackgroundCheckResult(UpdateCheckResult result)
