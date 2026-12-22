@@ -243,6 +243,34 @@ public class ViewsSmokeTests
         });
     }
 
+    /// <summary>The box showed the resolved folder: the default while the drive was offline, and leaving the box saved that.</summary>
+    [Fact]
+    public void AnOfflineBackupFolderIsKeptWhenTheBoxLosesFocus()
+    {
+        PromptStackWindowTests.RunInSta(() =>
+        {
+            var used = DriveInfo.GetDrives().Select(d => char.ToUpperInvariant(d.Name[0])).ToHashSet();
+            var offline = $@"{"QRSTUVWXYZ".First(c => !used.Contains(c))}:\Backups";
+            var settingsProp = typeof(GimboWall.UI.App).GetProperty("Settings")!;
+            var before = settingsProp.GetValue(null);
+            var settings = new AppSettings { BackupDirectory = offline };
+            settingsProp.SetValue(null, settings);
+            try
+            {
+                var view = new GimboWall.UI.Views.SettingsView();
+                view.LoadCurrentSettings();
+                Assert.Equal(offline, view.BackupFolderBox.Text);
+
+                view.BackupFolderBox.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                Assert.Equal(offline, settings.BackupDirectory);
+            }
+            finally
+            {
+                settingsProp.SetValue(null, before);
+            }
+        });
+    }
+
     [Fact]
     public void UpdateNotice_OpenedUnaskedHoldsClicksOffForAMoment()
     {

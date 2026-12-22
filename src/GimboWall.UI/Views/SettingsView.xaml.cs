@@ -149,7 +149,7 @@ public partial class SettingsView : UserControl
         AutoCleanupToggle.IsChecked = _s.AutoCleanupEnabled;
         PopulateBackupFrequency();
         PopulateBackupRetention();
-        BackupFolderBox.Text = BackupService.GetEffectiveDirectory(_s);
+        BackupFolderBox.Text = ConfiguredBackupFolder();
         BackupFolderErrorLbl.Visibility = Visibility.Collapsed;
         BackupFeedbackLbl.Visibility = Visibility.Collapsed;
         // UpdateTexts also refreshes the pause banner and the backup state.
@@ -1255,9 +1255,8 @@ public partial class SettingsView : UserControl
         AutoBackupOptionsPanel.IsEnabled = autoEnabled;
         AutoBackupOptionsPanel.Opacity = autoEnabled ? 1.0 : 0.5;
 
-        var effectiveDir = BackupService.GetEffectiveDirectory(_s);
-        var defaultDir = Path.GetFullPath(BackupService.DefaultBackupDirectory);
-        BackupFolderResetBtn.IsEnabled = !string.Equals(effectiveDir, defaultDir, StringComparison.OrdinalIgnoreCase);
+        // ApplyBackupFolder stores the default as empty.
+        BackupFolderResetBtn.IsEnabled = !string.IsNullOrWhiteSpace(_s.BackupDirectory);
 
         DateTime? latestUtc = _s.LastAutoBackupUtc;
         var generation = ++_backupStateGeneration;
@@ -1327,7 +1326,7 @@ public partial class SettingsView : UserControl
         {
             BackupFolderErrorLbl.Text = string.Format(Strings.T("BackupFolderInvalid"), err ?? "");
             BackupFolderErrorLbl.Visibility = Visibility.Visible;
-            BackupFolderBox.Text = BackupService.GetEffectiveDirectory(_s);
+            BackupFolderBox.Text = ConfiguredBackupFolder();
             return;
         }
 
@@ -1336,7 +1335,7 @@ public partial class SettingsView : UserControl
         var defaultFull = Path.GetFullPath(BackupService.DefaultBackupDirectory);
         _s.BackupDirectory = string.Equals(full, defaultFull, StringComparison.OrdinalIgnoreCase) ? "" : full;
         _s.Save();
-        BackupFolderBox.Text = BackupService.GetEffectiveDirectory(_s);
+        BackupFolderBox.Text = ConfiguredBackupFolder();
         UpdateBackupUiState();
 
         if (_s.AutoBackupEnabled && Window.GetWindow(this) is MainWindow mw)
@@ -1345,10 +1344,15 @@ public partial class SettingsView : UserControl
         }
     }
 
+    /// <summary>The chosen folder as text. Not the resolved one: that is the default while a drive is offline, and leaving the
+    /// box would then save the default. Resolving also reads the rights of every parent, which waits on a sleeping share.</summary>
+    private string ConfiguredBackupFolder() =>
+        string.IsNullOrWhiteSpace(_s.BackupDirectory) ? BackupService.DefaultBackupDirectory : _s.BackupDirectory.Trim();
+
     private void BackupFolderBox_LostFocus(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
-        var current = BackupService.GetEffectiveDirectory(_s);
+        var current = ConfiguredBackupFolder();
         var entered = BackupFolderBox.Text?.Trim() ?? "";
         if (!string.Equals(entered, current, StringComparison.OrdinalIgnoreCase))
         {
@@ -1367,19 +1371,20 @@ public partial class SettingsView : UserControl
         else if (e.Key == Key.Escape)
         {
             BackupFolderErrorLbl.Visibility = Visibility.Collapsed;
-            BackupFolderBox.Text = BackupService.GetEffectiveDirectory(_s);
+            BackupFolderBox.Text = ConfiguredBackupFolder();
             Keyboard.ClearFocus();
             e.Handled = true;
         }
     }
 
-    private void BackupFolderBrowseBtn_Click(object sender, RoutedEventArgs e)
+    private async void BackupFolderBrowseBtn_Click(object sender, RoutedEventArgs e)
     {
-        var current = BackupService.GetEffectiveDirectory(_s);
+        var current = ConfiguredBackupFolder();
+        var there = await Task.Run(() => Directory.Exists(current));
         var dlg = new OpenFolderDialog
         {
             Title = Strings.T("BackupBrowseFolderTitle"),
-            InitialDirectory = Directory.Exists(current)
+            InitialDirectory = there
                 ? current
                 : Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)
         };
@@ -1390,9 +1395,11 @@ public partial class SettingsView : UserControl
         }
     }
 
-    private void BackupFolderOpenBtn_Click(object sender, RoutedEventArgs e)
+    private async void BackupFolderOpenBtn_Click(object sender, RoutedEventArgs e)
     {
-        var dir = BackupService.GetEffectiveDirectory(_s);
+        // Where backups really go: resolving and creating the folder touches the drive, which waits on a sleeping share.
+        var settings = _s;
+        var dir = await Task.Run(() => BackupService.GetEffectiveDirectory(settings));
         // Explorer runs without admin rights and cannot open the data folder (its "Continue" would open it to every program): the restore list shows those backups.
         if (dir.StartsWith(GimboWall.Common.IO.DataFolderSecurity.DataDirectory, StringComparison.OrdinalIgnoreCase))
         {
@@ -1401,7 +1408,7 @@ public partial class SettingsView : UserControl
         }
         try
         {
-            Directory.CreateDirectory(dir);
+            await Task.Run(() => Directory.CreateDirectory(dir));
             ShellOpen.Explorer($"\"{dir}\"");
         }
         catch (Exception ex)
