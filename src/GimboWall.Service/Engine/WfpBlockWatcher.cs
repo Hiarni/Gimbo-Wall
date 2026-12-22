@@ -178,11 +178,7 @@ public sealed class WfpBlockWatcher : IDisposable
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
-            using var p = Process.Start(psi);
-            if (p == null) return null;
-            var output = p.StandardOutput.ReadToEnd();
-            if (!p.WaitForExit(5000)) { try { p.Kill(); } catch { } return null; }
-            return output;
+            return SystemTools.RunCapture(psi, 5000);
         }
         catch { return null; }
     }

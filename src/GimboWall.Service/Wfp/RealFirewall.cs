@@ -1427,11 +1427,7 @@ public static class RealFirewall
         try
         {
             var psi = new ProcessStartInfo(SystemTools.Netsh, args) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-            using var p = Process.Start(psi);
-            if (p == null) return null;
-            var output = p.StandardOutput.ReadToEnd();
-            if (!p.WaitForExit(8000)) { try { p.Kill(); } catch { } return null; }
-            return output;
+            return SystemTools.RunCapture(psi, 8000);
         }
         catch { return null; }
     }
@@ -1453,11 +1449,7 @@ public static class RealFirewall
             psi.ArgumentList.Add("-NonInteractive");
             psi.ArgumentList.Add("-Command");
             psi.ArgumentList.Add(command);
-            using var p = Process.Start(psi);
-            if (p == null) return null;
-            var output = p.StandardOutput.ReadToEnd();
-            if (!p.WaitForExit(20000)) { try { p.Kill(); } catch { } return null; }
-            return output;
+            return SystemTools.RunCapture(psi, 20000);
         }
         catch { return null; }
     }
