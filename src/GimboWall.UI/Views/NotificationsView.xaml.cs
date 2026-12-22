@@ -29,6 +29,9 @@ public partial class NotificationsView : UserControl
     // Actions may overlap; the list is rebuilt once the last one ends, not under one still running.
     private int _busyCount;
     private bool _subscribed;
+    // Bursts of blocks change the store several times a second: one rebuild per half second, and none while the pointer is
+    // on the list, cards moving under it would lose or misplace its click.
+    private readonly System.Windows.Threading.DispatcherTimer _storeRebind = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private NotificationSortBy _sortOrder = App.Settings?.NotificationsSortBy ?? NotificationSortBy.Date;
 
     public event EventHandler? BackRequested;
@@ -38,6 +41,12 @@ public partial class NotificationsView : UserControl
         InitializeComponent();
         MenuToggleHelper.Attach(SortBtn, SortMenu, beforeOpen: UpdateSortUi);
         Unloaded += (_, _) => Unsubscribe();
+        _storeRebind.Tick += (_, _) =>
+        {
+            if (NotifList.IsMouseOver) return;
+            _storeRebind.Stop();
+            Rebind();
+        };
         // The "time ago" labels are computed when the list is built: refresh them when the view is shown again (e.g. from the tray).
         IsVisibleChanged += (_, e) => { if (e.NewValue is true && _subscribed) Rebind(); };
     }
@@ -123,6 +132,7 @@ public partial class NotificationsView : UserControl
         if (!_subscribed || _store == null) return;
         _store.Changed -= OnStoreChanged;
         FloatingAlertsController.PauseStateChanged -= OnPauseStateChanged;
+        _storeRebind.Stop();
         _subscribed = false;
     }
 
@@ -154,7 +164,7 @@ public partial class NotificationsView : UserControl
     private void OnStoreChanged()
     {
         if (_busyCount > 0) return;
-        Dispatcher.BeginInvoke(Rebind);
+        Dispatcher.BeginInvoke(() => { if (_subscribed && !_storeRebind.IsEnabled) _storeRebind.Start(); });
     }
 
     /// <summary>While an action runs its card keeps its state; the last one to finish rebuilds the list.</summary>
