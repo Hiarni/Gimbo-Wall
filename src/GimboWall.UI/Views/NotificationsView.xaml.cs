@@ -154,7 +154,7 @@ public partial class NotificationsView : UserControl
     private void OnStoreChanged()
     {
         if (_busyCount > 0) return;
-        Dispatcher.BeginInvoke(BindList);
+        Dispatcher.BeginInvoke(Rebind);
     }
 
     /// <summary>While an action runs its card keeps its state; the last one to finish rebuilds the list.</summary>
@@ -219,12 +219,27 @@ public partial class NotificationsView : UserControl
     {
         if (_store == null || vm.AppName is not { Length: > 0 } ruleName) return;
         // Like every one-click allow: the card shows only names, which the rule's creator chose.
-        if (!keepOff && (Window.GetWindow(this) is not MainWindow main || !main.ConfirmAllowProgram(NotificationItemVm.RuleLabel(ruleName),
-                string.IsNullOrWhiteSpace(vm.AppPath) ? Strings.T("NotifAnyProgram") : vm.AppPath))) return;
+        if (!keepOff && (Window.GetWindow(this) is not MainWindow main || !ConfirmWhileBusy(() => main.ConfirmAllowProgram(NotificationItemVm.RuleLabel(ruleName),
+                string.IsNullOrWhiteSpace(vm.AppPath) ? Strings.T("NotifAnyProgram") : vm.AppPath)))) return;
         // Without admin rights or once the rule is gone this fails; the button stays for another try.
         await RunResolveAsync(vm, null,
             () => Task.Run(() => keepOff ? ForeignRuleWatch.Disable(ruleName, vm.AppPath) : ForeignRuleWatch.AllowAgain(ruleName, vm.AppPath)),
             Strings.T(keepOff ? "NotifRuleDisabled" : "NotifRuleAllowedAgain"), vm.Description);
+    }
+
+    /// <summary>The confirm dialog runs its own message loop: a list rebuilt meanwhile would part the card from its action.
+    /// A yes goes straight on to <see cref="RunResolveAsync"/>, which counts as busy itself.</summary>
+    private bool ConfirmWhileBusy(Func<bool> confirm)
+    {
+        _busyCount++;
+        var ok = false;
+        try { ok = confirm(); }
+        finally
+        {
+            _busyCount--;
+            if (!ok) Rebind();
+        }
+        return ok;
     }
 
     /// <summary>Busy, run the action, show the result for a moment and remove the entry; a failed action leaves it for another try.</summary>
@@ -262,7 +277,7 @@ public partial class NotificationsView : UserControl
         if (_store == null || _onAllow == null || string.IsNullOrWhiteSpace(vm.AppPath)) return;
         var name = string.IsNullOrWhiteSpace(vm.AppName) ? "?" : vm.AppName;
         // The name in the notification is chosen by the program itself: same check as "Allow anyway" on the start page.
-        if (Window.GetWindow(this) is not MainWindow mw || !mw.ConfirmAllowProgram(name, vm.AppPath)) return;
+        if (Window.GetWindow(this) is not MainWindow mw || !ConfirmWhileBusy(() => mw.ConfirmAllowProgram(name, vm.AppPath))) return;
         await RunResolveAsync(vm, Strings.T("NotifAllowing"), async () => { await _onAllow(vm.AppPath); return true; },
             Strings.T("NotifAllowed"), Strings.T("NotifAllowedDesc", name));
     }

@@ -122,6 +122,19 @@ public class ViewsSmokeTests
                 Assert.Same(afterDismiss, view.NotifList.ItemsSource);
                 busy.SetValue(view, 0);
 
+                // An Allow confirm dialog counts as busy: a rebuild while it is open would part the card from its action.
+                var confirm = typeof(NotificationsView).GetMethod("ConfirmWhileBusy", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+                var shownBefore = view.NotifList.ItemsSource;
+                var refused = (bool)confirm.Invoke(view, [new Func<bool>(() =>
+                {
+                    view.RefreshLanguage();
+                    Assert.Same(shownBefore, view.NotifList.ItemsSource);
+                    return false;
+                })])!;
+                Assert.False(refused);
+                Assert.NotSame(shownBefore, view.NotifList.ItemsSource);
+                Assert.Equal(0, (int)busy.GetValue(view)!);
+
                 view.Deactivate();
                 Assert.Equal(Visibility.Visible, view.NotifList.Visibility);
             });
