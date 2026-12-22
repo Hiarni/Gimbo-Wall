@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Threading;
@@ -80,6 +81,32 @@ public class PromptStackWindowTests
         Direction = Direction.Outbound,
         ProcessId = 4242
     };
+
+    /// <summary>The stack read "block on timeout" once at open: switched off from its own gear meanwhile, it still blocked every card for good.</summary>
+    [Fact]
+    public void ATimeoutFollowsTheSettingAtExpiryNotAtOpen()
+    {
+        var settingsProperty = typeof(GimboWall.UI.App).GetProperty(nameof(GimboWall.UI.App.Settings))!;
+        var before = GimboWall.UI.App.Settings;
+        try
+        {
+            RunInSta(() =>
+            {
+                settingsProperty.SetValue(null, new AppSettings { PopupAutoBlockEnabled = true, PopupAutoBlockSeconds = 60 });
+                var win = new PromptStackWindow { Topmost = false, Opacity = 0 };
+                var decisions = new List<(PopupDecision Decision, bool TimedOut)>();
+                win.CardResolved += (_, d, t) => decisions.Add((d, t));
+                win.AddCard(MakeEvent(@"C:\Tests\Waiting.exe"));
+
+                GimboWall.UI.App.Settings.PopupAutoBlockEnabled = false;
+                typeof(PromptStackWindow).GetField("_remaining", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(win, 1);
+                typeof(PromptStackWindow).GetMethod("TickCountdown", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(win, null);
+
+                Assert.Equal([(PopupDecision.Dismiss, false)], decisions);
+            });
+        }
+        finally { RunInSta(() => settingsProperty.SetValue(null, before)); }
+    }
 
     [Fact]
     public void AtTheBottomANewCardGoesOnTopSoTheOlderOneStaysUnderThePointer()

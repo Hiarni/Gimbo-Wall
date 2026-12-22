@@ -48,7 +48,7 @@ public partial class PromptStackWindow : Window
 
         var settings = App.Settings;
         _timeoutSeconds = AppSettings.NormalizePromptTimeout(settings?.PopupAutoBlockSeconds ?? DefaultTimeoutSeconds);
-        _autoBlockEnabled = !isPreview && _timeoutSeconds > 0 && (settings?.PopupAutoBlockEnabled ?? false);
+        _autoBlockEnabled = AutoBlocksAtTimeout(settings, isPreview);
         _remaining = _timeoutSeconds;
 
         SourceInitialized += (_, _) => PopupWindowHelper.ApplyNoActivateChrome(this);
@@ -309,8 +309,10 @@ public partial class PromptStackWindow : Window
         {
             // Timed out: auto-block when the user opted in, otherwise close without a
             // verdict so the prompt is shown again on the next connection attempt.
-            var decision = _autoBlockEnabled ? PopupDecision.BlockAlways : PopupDecision.Dismiss;
-            ResolveAllCards(decision, timedOut: _autoBlockEnabled, closeWindow: true);
+            // Read now, not at open: the setting may have been switched off (or restored) while the stack stayed open.
+            var autoBlock = AutoBlocksAtTimeout(App.Settings, IsPreview);
+            var decision = autoBlock ? PopupDecision.BlockAlways : PopupDecision.Dismiss;
+            ResolveAllCards(decision, timedOut: autoBlock, closeWindow: true);
             return;
         }
         UpdateCountdownLabel();
@@ -331,6 +333,10 @@ public partial class PromptStackWindow : Window
 
     /// <summary>True (and the user told why) when another program's window lies over the stack: it could paint a false name or signature over a card
     /// while clicks pass through to the real button. Blocking stays possible.</summary>
+    /// <summary>Whether an unanswered prompt becomes a permanent block when its time runs out.</summary>
+    internal static bool AutoBlocksAtTimeout(AppSettings? settings, bool isPreview) =>
+        !isPreview && settings is { PopupAutoBlockEnabled: true } && AppSettings.NormalizePromptTimeout(settings.PopupAutoBlockSeconds) > 0;
+
     internal bool RefuseCoveredAllow() => !IsPreview && PopupWindowHelper.RefuseWhenCovered(this);
 
     private void AllowAll_Click(object sender, RoutedEventArgs e)
