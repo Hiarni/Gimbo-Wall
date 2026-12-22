@@ -169,9 +169,9 @@ public partial class MainWindow
         if (_updatesClosed) return;
 
         RecordUpdateResult(result, manual: true);
-        if (TryOpenPendingUpdate()) return;
-        OpenAbout();
+        SettingsTabContent.ApplyUpdateResult(result);
         AboutTabContent.ApplyCheckResult(result);
+        if (!TryOpenPendingUpdate()) OpenAbout();
     }
 
     // A notice the prompts closed or kept from showing comes back once they are answered.
