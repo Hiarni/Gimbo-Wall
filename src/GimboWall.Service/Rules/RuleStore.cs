@@ -265,10 +265,11 @@ public sealed class RuleStore
         }
     }
 
-    internal static string DefenderPlatformRoot => Path.Combine(
+    // Once per process: the log filter asks for every Defender row.
+    internal static readonly string DefenderPlatformRoot = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Microsoft", "Windows Defender", "Platform") + @"\";
 
-    private static string DefenderProgramRoot => Path.Combine(
+    private static readonly string DefenderProgramRoot = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Windows Defender") + @"\";
 
     /// <summary>True when the full path lies below <paramref name="root"/>, which ends with a backslash.</summary>
