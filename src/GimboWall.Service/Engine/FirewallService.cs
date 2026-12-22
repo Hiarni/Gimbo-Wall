@@ -554,7 +554,7 @@ public sealed class FirewallService : IDisposable
         pid = PidIfSameProgram(appPath, pid);
         // The saved direction is kept: an outbound-only allow must not open inbound too, nor close a one-time inbound allow.
         if (Store.TryGet(appPath, out var rule))
-            LayWithOnceAllow(appPath, rule, pid);
+            LayWithOnceAllow(appPath, FollowUpdate(appPath, rule), pid);
         // Only Defender's core allow has no rule: a rule removed meanwhile must not come back open both ways.
         else if (RealFirewall.HasCoreAllow(appPath))
             Wfp.AllowApp(appPath, pid);
@@ -607,6 +607,7 @@ public sealed class FirewallService : IDisposable
     /// <param name="decision">Who decided, logged with <paramref name="ev"/>.</param>
     public void SetVerdict(string appPath, Verdict verdict, ConnectionEvent? ev = null, LogDecision decision = LogDecision.Unknown)
     {
+        appPath = CurrentPath(appPath);
         if (verdict == Verdict.Allow)
         {
             // Allowing from the rule list or a notification opens outbound only; an inbound allow set before stays.
@@ -785,7 +786,42 @@ public sealed class FirewallService : IDisposable
         var key = SafeKey(appPath);
         lock (_sessionLock)
             if (!ReapplyDue(_reappliedAllows, key, DateTime.UtcNow)) return;
-        LayWithOnceAllow(appPath, Store.TryGet(appPath, out var rule) ? rule : null, PidIfSameProgram(appPath, pid));
+        LayWithOnceAllow(appPath, Store.TryGet(appPath, out var rule) ? FollowUpdate(appPath, rule) : null, PidIfSameProgram(appPath, pid));
+    }
+
+    /// <summary>After an update (Store package, WebView2 or Defender version folder) the rule still names the old folder: a block,
+    /// removal or expiry from the list would reach only that, while the allow laid here opens the new one. Moved once the old file is gone.</summary>
+    private AppRule FollowUpdate(string appPath, AppRule rule)
+    {
+        try
+        {
+            if (!IsSameFileOfNewerVersion(rule.AppPath, appPath) || File.Exists(rule.AppPath)) return rule;
+        }
+        catch { return rule; }
+        return Store.MoveTo(rule.AppPath, appPath) ?? rule;
+    }
+
+    /// <summary>A path from a list drawn before <see cref="FollowUpdate"/> moved its rule: the rule's path now. Acting on the
+    /// old one would lay a second rule there and leave the new version as it was.</summary>
+    private string CurrentPath(string appPath)
+    {
+        try
+        {
+            return Store.TryGet(appPath, out var rule) && IsSameFileOfNewerVersion(appPath, rule.AppPath) && !File.Exists(appPath)
+                ? rule.AppPath
+                : appPath;
+        }
+        catch { return appPath; }
+    }
+
+    /// <summary>The same file of the program in another version folder: same place inside the package, or (WebView2, Defender,
+    /// matched by their stable path) the same name. Another program of the package keeps its own rule.</summary>
+    internal static bool IsSameFileOfNewerVersion(string oldPath, string newPath)
+    {
+        if (SafeKey(oldPath) == SafeKey(newPath)) return false;
+        if (PackagePath.TryGetPackageDir(oldPath, out var oldDir) && PackagePath.TryGetPackageDir(newPath, out var newDir))
+            return Path.GetRelativePath(oldDir, oldPath).Equals(Path.GetRelativePath(newDir, newPath), StringComparison.OrdinalIgnoreCase);
+        return Path.GetFileName(oldPath).Equals(Path.GetFileName(newPath), StringComparison.OrdinalIgnoreCase);
     }
 
     private void EndOnceAllowWhenExited(string appPath, int pid)
@@ -1039,6 +1075,7 @@ public sealed class FirewallService : IDisposable
     public bool UpdateRule(string appPath, Verdict inVerdict, Verdict outVerdict, int pid = 0, DateTime? expiresUtc = null,
         bool inboundUndecided = false, bool outboundUndecided = false)
     {
+        appPath = CurrentPath(appPath);
         pid = PidIfSameProgram(appPath, pid);
         var key = SafeKey(appPath);
         // Counts as pending until the rule is saved: a block event in between finds neither rule nor session and must not hold the app.
@@ -1089,6 +1126,7 @@ public sealed class FirewallService : IDisposable
 
     public void RemoveRule(string appPath)
     {
+        appPath = CurrentPath(appPath);
         var key = SafeKey(appPath);
         // Before the session goes: its name removes the package allow a one-time allow laid.
         var knownPfn = KnownPfn(appPath);
@@ -1160,7 +1198,7 @@ public sealed class FirewallService : IDisposable
     /// <summary>Like RemoveRule for each path, but with one save instead of one per rule; one-time allows stay.</summary>
     public void RemoveRules(IReadOnlyCollection<string> appPaths)
     {
-        var keys = appPaths.Select(SafeKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var keys = appPaths.Select(p => SafeKey(CurrentPath(p))).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var all = Store.All.ToList();
         var removed = all.Where(r => keys.Contains(SafeKey(r.AppPath))).ToList();
         if (removed.Count == 0) return;

@@ -99,6 +99,22 @@ public sealed class RuleStore
         Save();
     }
 
+    /// <summary>Moves a rule to the same program in a newer version folder; null when it is gone or the new path has its own.</summary>
+    public AppRule? MoveTo(string fromPath, string toPath)
+    {
+        AppRule moved;
+        lock (_lock)
+        {
+            var from = AppRule.Normalize(fromPath);
+            var to = AppRule.Normalize(toPath);
+            if (from == to || _rules.ContainsKey(to) || !_rules.TryGetValue(from, out var rule)) return null;
+            _rules.Remove(from);
+            _rules[to] = moved = rule with { AppPath = toPath };
+        }
+        Save();
+        return moved;
+    }
+
     public void Remove(string appPath)
     {
         lock (_lock) _rules.Remove(AppRule.Normalize(appPath));

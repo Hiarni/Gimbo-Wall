@@ -256,4 +256,37 @@ public class RuleStoreTests : IDisposable
 
         Assert.Equal([@"C:\Apps\Done.exe"], expired);
     }
+
+    private static readonly string Apps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps");
+
+    /// <summary>After a Store update the allow was laid on 2.0 while the rule kept 1.0: blocking from the list reached only 1.0.</summary>
+    [Fact]
+    public void AnUpdatedStoreAppTakesItsRuleAlong()
+    {
+        var old = Path.Combine(Apps, @"Pub.App_1.0.0.0_x64__abc123\app.exe");
+        var now = Path.Combine(Apps, @"Pub.App_2.0.0.0_x64__abc123\app.exe");
+        var store = new RuleStore(_path);
+        store.Upsert(new AppRule { AppPath = old, Verdict = Verdict.Allow, PackageFamilyName = "Pub.App_abc123" });
+
+        Assert.True(GimboWall.Service.Engine.FirewallService.IsSameFileOfNewerVersion(old, now));
+        Assert.Equal(now, store.MoveTo(old, now)!.AppPath);
+
+        var reloaded = new RuleStore(_path);
+        Assert.Equal(now, Assert.Single(reloaded.All).AppPath);
+        Assert.Equal(Verdict.Allow, reloaded.All.Single().Verdict);
+    }
+
+    [Fact]
+    public void AnotherProgramOfThePackageKeepsItsOwnRule()
+    {
+        var helper = Path.Combine(Apps, @"Pub.App_1.0.0.0_x64__abc123\helper.exe");
+        var app = Path.Combine(Apps, @"Pub.App_2.0.0.0_x64__abc123\app.exe");
+        Assert.False(GimboWall.Service.Engine.FirewallService.IsSameFileOfNewerVersion(helper, app));
+        Assert.False(GimboWall.Service.Engine.FirewallService.IsSameFileOfNewerVersion(app, app));
+
+        var store = new RuleStore(_path);
+        store.Upsert(new AppRule { AppPath = helper });
+        store.Upsert(new AppRule { AppPath = app });
+        Assert.Null(store.MoveTo(helper, app));
+    }
 }
