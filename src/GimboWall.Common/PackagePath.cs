@@ -34,10 +34,13 @@ public static class PackagePath
         return true;
     }
 
+    /// <summary>Only WindowsApps: a SystemApps folder holds unrelated system programs (Search, touch keyboard, Windows Backup),
+    /// which must not share one program's rule.</summary>
     public static bool TryGetPackageDir(string? path, out string packageDir)
     {
         packageDir = "";
-        if (!TryGetWindowsAppsRootAndFullName(path, out var appsRoot, out var fullName)) return false;
+        if (!TryGetWindowsAppsRootAndFullName(path, out var appsRoot, out var fullName)
+            || !appsRoot.Equals(PackageRoots[0].TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return false;
         packageDir = Path.Combine(appsRoot, fullName);
         return true;
     }

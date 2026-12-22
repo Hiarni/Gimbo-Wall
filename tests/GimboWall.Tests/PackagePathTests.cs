@@ -42,6 +42,8 @@ public class PackagePathTests
         var systemApps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SystemApps");
         Assert.True(PackagePath.TryGetSystemAppsFamilyName(Path.Combine(systemApps, @"MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe"), out var family));
         Assert.Equal("MicrosoftWindows.Client.CBS_cw5n1h2txyewy", family);
+        // Its folder holds unrelated system programs: none of them rides along on another's rule.
+        Assert.False(PackagePath.TryGetPackageDir(Path.Combine(systemApps, @"MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe"), out _));
         // Only SystemApps: a two-part folder elsewhere is no package.
         Assert.False(PackagePath.TryGetSystemAppsFamilyName(Path.Combine(WindowsApps, @"Demo_abcdefghijklmnop\Demo.exe"), out _));
         // Rule matching keeps treating SystemApps programs one by one.

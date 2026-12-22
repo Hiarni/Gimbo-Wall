@@ -134,6 +134,11 @@ public sealed class FirewallService : IDisposable
                     try { RemoveFromWfp(path); }
                     catch { }
                 }
+                foreach (var rule in allowRules.Concat(blockRules))
+                {
+                    try { RealFirewall.RemoveSystemAppsFolderRules(rule.AppPath); }
+                    catch { }
+                }
                 var killswitch = Mode == FirewallMode.Killswitch;
                 foreach (var rule in StillCurrent(allowRules.Concat(blockRules), Store.TryGet, killswitch))
                 {

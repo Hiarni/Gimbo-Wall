@@ -895,6 +895,28 @@ public static class RealFirewall
         HostAppResolver.TerminateHelpers(appPath);
     }
 
+    /// <summary>Up to 3.2.3 a SystemApps program's rule also went to every program of its folder: those without a rule of their own lose it.</summary>
+    public static void RemoveSystemAppsFolderRules(string appPath)
+    {
+        if (!IsAdmin || !PackagePath.TryGetSystemAppsFamilyName(appPath, out var family)) return;
+        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SystemApps", family);
+        string[] exes;
+        try { exes = Directory.GetFiles(dir, "*.exe", SearchOption.TopDirectoryOnly); }
+        catch { return; }
+        lock (_ruleLock)
+        {
+            foreach (var exe in exes)
+            {
+                if (exe.Equals(Path.GetFullPath(appPath), StringComparison.OrdinalIgnoreCase) || HasOwnRule?.Invoke(exe) == true) continue;
+                foreach (var kind in new[] { "Allow", "Block" })
+                {
+                    RemoveRule(RuleName(kind, exe, inbound: false));
+                    RemoveRule(RuleName(kind, exe, inbound: true));
+                }
+            }
+        }
+    }
+
     /// <param name="keepPackage">Another program of the same package still has a rule of its own that needs the package rule.</param>
     public static void RemoveApp(string appPath, int pid = 0, string? knownPfn = null, bool keepPackage = false)
     {
