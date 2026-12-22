@@ -179,7 +179,11 @@ public partial class NotificationsView : UserControl
 
         bool isProt = _isProtectionOn?.Invoke() ?? false;
         bool isOnline = _isOnline?.Invoke() ?? ConnectivityService.Instance.IsOnline;
-        var sorted = SortNotifications(_store.All, CurrentSortOrder);
+        var all = _store.All;
+        // One that arrived while the page is open is unread too, like on the bell; a removed one no longer counts.
+        _openedUnread.UnionWith(all.Where(n => !n.Read).Select(n => n.Id));
+        _openedUnread.IntersectWith(all.Select(n => n.Id));
+        var sorted = SortNotifications(all, CurrentSortOrder);
         var items = sorted
             .Select(n => NotificationItemVm.From(n, _openedUnread.Contains(n.Id), isProt, isOnline))
             .ToList();

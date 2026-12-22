@@ -145,6 +145,40 @@ public class ViewsSmokeTests
         }
     }
 
+    /// <summary>One that arrived while the page was open counted on the bell only: "Mark all as read" stayed grey.</summary>
+    [Fact]
+    public void NotificationsView_CountsWhatArrivesWhileItIsOpen()
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"gimbowall-notif-view-{Guid.NewGuid():N}.json");
+        try
+        {
+            RunOnSta(() =>
+            {
+                var store = new NotificationStore(tempPath);
+                var view = new NotificationsView();
+                view.Initialize(store, _ => Task.CompletedTask, _ => Task.CompletedTask, () => { }, () => { },
+                    isProtectionOn: () => false, isOnline: () => true);
+                view.Activate();
+                Assert.False(view.MarkReadBtn.IsEnabled);
+
+                store.Add(AppNotificationKind.AutoBlocked, @"C:\Apps\Other.exe", "Other");
+                view.RefreshLanguage(); // rebuilds the list, like the store's change does
+
+                Assert.True(view.MarkReadBtn.IsEnabled);
+                Assert.Equal(Strings.T("NotifUnread", 1), view.CountBadge.Text);
+
+                store.Clear();
+                view.RefreshLanguage();
+                Assert.False(view.MarkReadBtn.IsEnabled);
+                view.Deactivate();
+            });
+        }
+        finally
+        {
+            if (File.Exists(tempPath)) File.Delete(tempPath);
+        }
+    }
+
     [Fact]
     public void NotificationsView_SortNotificationsOrdersByDateTypeAndApps()
     {
