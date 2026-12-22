@@ -198,4 +198,38 @@ public class AppSettingsTests
             Directory.Delete(dir, recursive: true);
         }
     }
+
+    /// <summary>A scanner held the file at logon: the defaults were saved over it at once, every setting was gone.</summary>
+    [Fact]
+    public void AFileThatCannotBeReadIsNotOverwrittenWithDefaults()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "GimboWallTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, "settings.json");
+        const string Saved = "{\"FirewallMode\":\"Killswitch\",\"PromptReminderMinutes\":99999}";
+        try
+        {
+            AppSettings.PathOverride = path;
+            File.WriteAllText(path, Saved);
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var held = AppSettings.Load();
+                Assert.True(held.LoadFailed);
+                Assert.False(held.TrySave());
+            }
+            Assert.Equal(Saved, File.ReadAllText(path));
+            Assert.Empty(Directory.GetFiles(dir, "settings.json.corrupt-*"));
+
+            var loaded = AppSettings.Load();
+            Assert.False(loaded.LoadFailed);
+            Assert.Equal(FirewallMode.Killswitch, loaded.FirewallMode);
+            // Over about 35,000 minutes the reminder timer overflowed and "Not now" crashed the app.
+            Assert.Equal(1440, loaded.PromptReminderMinutes);
+        }
+        finally
+        {
+            AppSettings.PathOverride = null;
+            Directory.Delete(dir, recursive: true);
+        }
+    }
 }

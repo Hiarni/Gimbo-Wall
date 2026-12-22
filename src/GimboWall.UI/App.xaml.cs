@@ -169,6 +169,8 @@ public partial class App : System.Windows.Application
             return;
         }
         Settings = AppSettings.Load();
+        if (Settings.LoadFailed)
+            LogError("Settings", new IOException("settings.json could not be read; defaults are used this session and not saved over it."));
         // The self-check and every enable lay the Windows service rules too: from the live switches, not the file a failed save left behind.
         GimboWall.Service.Wfp.RealFirewall.WindowsServiceSwitches = () => (Settings.AllowWindowsUpdate, Settings.AllowMicrosoftAccount);
         RefreshShellIconsOnce();

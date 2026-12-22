@@ -34,6 +34,11 @@ public sealed class AppSettings
     public double UiScale { get; set; } = 1.0;
     public bool FirewallEnabled { get; set; } = true;
 
+    /// <summary>The file exists but could not be read (held open by a scanner or backup, no access): these are defaults that
+    /// must not be saved over it, or every setting is gone for good.</summary>
+    [JsonIgnore]
+    public bool LoadFailed { get; private set; }
+
     [JsonConverter(typeof(FirewallModeConverter))]
     public Models.FirewallMode FirewallMode { get; set; } = Models.FirewallMode.Ask;
     public PopupPosition NotificationPosition { get; set; } = PopupPosition.BottomRight;
@@ -304,6 +309,8 @@ public sealed class AppSettings
         if (!Enum.IsDefined(NotificationPosition)) NotificationPosition = PopupPosition.BottomRight;
         if (!Enum.IsDefined(AutoBackupFrequency)) AutoBackupFrequency = BackupFrequency.Daily;
         if (!Enum.IsDefined(NotificationsSortBy)) NotificationsSortBy = NotificationSortBy.Date;
+        // A huge value overflowed the reminder timer and crashed the app on "Not now"; a restore clamps it the same way.
+        PromptReminderMinutes = Math.Clamp(PromptReminderMinutes, 0, 1440);
     }
 
     public static AppSettings Load()
@@ -321,13 +328,23 @@ public sealed class AppSettings
                 return loaded;
             }
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Debug.WriteLine($"AppSettings: settings in use or not readable, defaults until the next load: {ex.Message}");
+            return Defaults(loadFailed: true);
+        }
         catch (Exception ex)
         {
             Debug.WriteLine($"AppSettings: could not read settings, using defaults: {ex.Message}");
             AtomicFile.PreserveUnreadable(Path);
         }
 
-        var s = new AppSettings();
+        return Defaults(loadFailed: false);
+    }
+
+    private static AppSettings Defaults(bool loadFailed)
+    {
+        var s = new AppSettings { LoadFailed = loadFailed };
         s.ManualBlockDefaultApplied = true;
         s.GermanDefaultApplied = true;
         s.Language = SystemIsGerman ? Lang.De : Lang.En;
@@ -358,6 +375,11 @@ public sealed class AppSettings
 
     public bool TrySave()
     {
+        if (LoadFailed)
+        {
+            Debug.WriteLine("AppSettings: not saved, the settings file could not be read and would be overwritten with defaults.");
+            return false;
+        }
         try
         {
             AtomicFile.WriteAllText(Path, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));

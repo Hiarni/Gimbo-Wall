@@ -73,6 +73,8 @@ public sealed class Worker : BackgroundService
         }
 
         var settings = AppSettings.Load();
+        // Unreadable this tick (held by a scanner or backup): its defaults would switch the mode, keep what runs.
+        if (settings.LoadFailed) return;
         // The user may switch the language in the app; notices written here follow it without a restart.
         GimboWall.Common.I18n.Strings.Current = settings.Language;
 
