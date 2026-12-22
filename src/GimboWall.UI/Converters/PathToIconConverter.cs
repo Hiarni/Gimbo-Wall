@@ -17,8 +17,7 @@ public sealed class PathToIconConverter : IValueConverter
 
     public object? Convert(object value, Type _, object __, CultureInfo ___)
     {
-        // A share that is offline stalls the UI thread (and the prompt cards) for the whole SMB timeout.
-        if (value is not string path || string.IsNullOrWhiteSpace(path) || path.StartsWith(@"\\", StringComparison.Ordinal)) return null;
+        if (value is not string path || string.IsNullOrWhiteSpace(path) || IsRemote(path)) return null;
         lock (Lock)
         {
             if (Cache.TryGetValue(path, out var c)) return c;
@@ -36,7 +35,7 @@ public sealed class PathToIconConverter : IValueConverter
     {
         foreach (var path in paths)
         {
-            if (string.IsNullOrWhiteSpace(path) || path.StartsWith(@"\\", StringComparison.Ordinal)) continue;
+            if (string.IsNullOrWhiteSpace(path) || IsRemote(path)) continue;
             lock (Lock)
             {
                 if (Cache.ContainsKey(path)) continue;
@@ -48,6 +47,15 @@ public sealed class PathToIconConverter : IValueConverter
                 Cache[path] = img;
             }
         }
+    }
+
+    /// <summary>A share that is offline stalls the UI thread (and the prompt cards) for the whole SMB timeout, also behind a
+    /// mapped drive letter. The drive type is known locally, without asking the share.</summary>
+    internal static bool IsRemote(string path)
+    {
+        if (path.StartsWith(@"\\", StringComparison.Ordinal)) return true;
+        try { return Path.GetPathRoot(path) is { Length: > 0 } root && new DriveInfo(root).DriveType == DriveType.Network; }
+        catch { return false; }
     }
 
     public static void UpdateCache(string path, ImageSource? image, bool notify = true)
