@@ -994,7 +994,11 @@ public partial class MainWindow : Window
 
     private void OnFloatingAlertsPauseStateChanged()
     {
-        Dispatcher.BeginInvoke(UpdateNotifPauseIndicator);
+        Dispatcher.BeginInvoke(() =>
+        {
+            UpdateNotifPauseIndicator();
+            ShowHeldUpdateNotice();
+        });
     }
 
     private void UpdateNotifPauseIndicator()
