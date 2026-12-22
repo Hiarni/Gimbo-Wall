@@ -29,6 +29,8 @@ public sealed class FirewallService : IDisposable
     // A rule change (laid in Windows, then saved) and the self-healing take turns: healing in between read the rule before the
     // save and laid the old allow over a block just set. Always taken before the store's and the firewall's own locks.
     private readonly object _ruleWriteLock = new();
+    // rules.json was unreadable at the enable: laid by the self-check once it has been read.
+    private volatile bool _reloadAfterUnread;
     // In/Out: the directions a one-time allow opened beyond the saved rule.
     // Pfn: the package name the process gave when the allow was laid; its end needs it for a Store app on another drive.
     private readonly Dictionary<string, (Verdict Verdict, int Pid, DateTime ExpiresUtc, bool In, bool Out, string? Pfn)> _sessions = new(StringComparer.OrdinalIgnoreCase);
@@ -90,6 +92,7 @@ public sealed class FirewallService : IDisposable
             PolicyRecovery.WaitWhileRecovering();
             // The other host may have changed or withdrawn rules (signer check) while it owned the engine.
             Store.ReloadIfChanged();
+            _reloadAfterUnread = Store.LoadFailed;
 
             Mode = mode == FirewallMode.Disabled ? FirewallMode.Ask : mode;
             RemoveExpiredRules();
@@ -385,6 +388,12 @@ public sealed class FirewallService : IDisposable
     }
 
     /// <summary>Policy on every beat (cheap); default-deny retry and foreign rules (expensive COM read) on the first beat, every 10th (5 minutes) and after a sleep.</summary>
+    private bool TakenInNow()
+    {
+        Store.TakeInOthers();
+        return !Store.LoadFailed;
+    }
+
     private void SelfCheckTick()
     {
         var now = DateTime.UtcNow;
@@ -398,9 +407,12 @@ public sealed class FirewallService : IDisposable
         var reloaded = false;
         try
         {
-            // Held by a scanner at the enable: the session ran on an empty list. Read and laid once the file opens.
-            if (_ownsEngine && Store.LoadFailed && Store.ReloadIfChanged())
+            // Held by a scanner at the enable: the session ran on an empty list. Read and laid once the file opens, also when a
+            // rule change read it first. Programs held meanwhile may have a saved rule now: laid from it, not held on.
+            if (_ownsEngine && _reloadAfterUnread && TakenInNow())
             {
+                _reloadAfterUnread = false;
+                lock (_pendingLock) _pendingHolds.Clear();
                 SyncStoreToWfp();
                 reloaded = true;
             }
@@ -566,10 +578,9 @@ public sealed class FirewallService : IDisposable
         lock (_sessionLock)
             if (!ReapplyDue(_reappliedAllows, key, DateTime.UtcNow)) return;
         pid = PidIfSameProgram(appPath, pid);
+        // Read in turn with the rule changes: one waiting lays its own rule after this, and one done is read here.
         lock (_ruleWriteLock)
         {
-            // A change waiting for its turn lays its own rule next; the one read now is the old one.
-            if (IsPendingHold(appPath)) return;
             // The saved direction is kept: an outbound-only allow must not open inbound too, nor close a one-time inbound allow.
             if (Store.TryGet(appPath, out var rule))
             {
@@ -813,7 +824,6 @@ public sealed class FirewallService : IDisposable
             if (!ReapplyDue(_reappliedAllows, key, DateTime.UtcNow)) return;
         lock (_ruleWriteLock)
         {
-            if (IsPendingHold(appPath)) return;
             LayWithOnceAllow(appPath, Store.TryGet(appPath, out var rule) ? FollowUpdate(appPath, rule) : null, PidIfSameProgram(appPath, pid));
         }
     }
@@ -1173,7 +1183,13 @@ public sealed class FirewallService : IDisposable
         }
     }
 
+    // In turn with the self-healing, like every rule change: an allow it read before would come back after the removal.
     public void RemoveRule(string appPath)
+    {
+        lock (_ruleWriteLock) RemoveRuleInTurn(appPath);
+    }
+
+    private void RemoveRuleInTurn(string appPath)
     {
         appPath = CurrentPath(appPath);
         var key = SafeKey(appPath);
@@ -1191,6 +1207,11 @@ public sealed class FirewallService : IDisposable
     }
 
     public void ReplaceAllRules(IEnumerable<AppRule> rules)
+    {
+        lock (_ruleWriteLock) ReplaceAllRulesInTurn(rules);
+    }
+
+    private void ReplaceAllRulesInTurn(IEnumerable<AppRule> rules)
     {
         var previous = Store.All.ToList();
         var incoming = rules.ToList();
@@ -1244,6 +1265,11 @@ public sealed class FirewallService : IDisposable
 
     /// <summary>Like RemoveRule for each path, but with one save instead of one per rule; one-time allows stay.</summary>
     public void RemoveRules(IReadOnlyCollection<string> appPaths)
+    {
+        lock (_ruleWriteLock) RemoveRulesInTurn(appPaths);
+    }
+
+    private void RemoveRulesInTurn(IReadOnlyCollection<string> appPaths)
     {
         var keys = appPaths.Select(p => SafeKey(CurrentPath(p))).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var all = Store.All.ToList();
