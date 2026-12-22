@@ -411,5 +411,15 @@ public sealed class BackupServiceTests : IDisposable
 
         Assert.Null(captured);
     }
+
+    /// <summary>Every other test trusts its folder by override: a broken walk up to the nearest existing folder would refuse
+    /// every new protected backup folder without a failing test.</summary>
+    [Fact]
+    public void ANotYetCreatedFolderUnderProgramFilesIsProtected()
+    {
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "gw-test-" + Guid.NewGuid().ToString("N"), "sub");
+        Assert.True(BackupService.IsProtectedFolder(path));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(path)));
+    }
 }
 

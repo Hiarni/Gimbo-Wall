@@ -152,4 +152,31 @@ public class AppSettingsTests
         live.ApplyRestoredPreferences(new AppSettings { BackupRetentionCount = 5 });
         Assert.Equal(5, live.BackupRetentionCount);
     }
+
+    /// <summary>An unreadable settings file is kept as a copy before the defaults (and the next save) replace it.</summary>
+    [Fact]
+    public void LoadKeepsAnUnreadableFileAndCleansOutOfRangeValues()
+    {
+        var dir = Directory.CreateTempSubdirectory("gw-settings-").FullName;
+        var path = Path.Combine(dir, "settings.json");
+        try
+        {
+            AppSettings.PathOverride = path;
+
+            File.WriteAllText(path, "{not json");
+            var fallback = AppSettings.Load();
+            Assert.Equal(AppTheme.GimboWall, fallback.Theme);
+            Assert.Single(Directory.GetFiles(dir, "settings.json.corrupt-*"));
+
+            File.WriteAllText(path, "{\"Theme\":9,\"UiScale\":7}");
+            var loaded = AppSettings.Load();
+            Assert.Equal(AppTheme.GimboWall, loaded.Theme);
+            Assert.Equal(1.0, loaded.UiScale);
+        }
+        finally
+        {
+            AppSettings.PathOverride = null;
+            Directory.Delete(dir, recursive: true);
+        }
+    }
 }
