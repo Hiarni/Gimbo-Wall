@@ -47,6 +47,18 @@ public class MainWindowFixes201Tests
         Assert.True(PromptManager.IsDecided(true, FirewallMode.BlockAll, null, Direction.Outbound, hasSession: false));
     }
 
+    /// <summary>The program was blocked in the rule list while its card stayed open: "Allow once" then opened it anyway.</summary>
+    [Fact]
+    public void AStaleAllowOnceYieldsToADecisionMadeElsewhere()
+    {
+        var blocked = new AppRule { AppPath = Exe, Verdict = Verdict.Block, Direction = Direction.Both };
+        Assert.True(PromptManager.Overruled(timedOut: false, PopupDecision.AllowOnce)
+            && PromptManager.IsDecided(true, FirewallMode.Ask, blocked, Direction.Outbound, hasSession: false));
+        // A deliberate "Always" still wins: the user chose it over what the list says.
+        Assert.False(PromptManager.Overruled(timedOut: false, PopupDecision.AllowAlways));
+        Assert.False(PromptManager.Overruled(timedOut: false, PopupDecision.BlockAlways));
+    }
+
     [Fact]
     public void AnEditedRuleKeepsItsExpiryOnlyWhileSomethingStaysAllowed()
     {
