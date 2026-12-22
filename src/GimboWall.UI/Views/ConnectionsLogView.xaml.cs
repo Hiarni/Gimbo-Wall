@@ -632,12 +632,14 @@ public partial class ConnectionsLogView : UserControl
         // so a Store app's versions before and after an update count together.
         var today = DateTime.Today;
         var key = LogStats.ProgramKey(item.AppPath);
+        // An ordinary program is its path: the key per line (twice per selection, on the UI thread) only for versioned ones.
+        var byKey = !key.Equals(item.AppPath, StringComparison.OrdinalIgnoreCase);
         int count = 0, blocked = 0;
         var last = DateTime.MinValue;
         foreach (var e in _entries)
         {
             if (!e.AppPath.Equals(item.AppPath, StringComparison.OrdinalIgnoreCase)
-                && !LogStats.ProgramKey(e.AppPath).Equals(key, StringComparison.OrdinalIgnoreCase)) continue;
+                && !(byKey && LogStats.ProgramKey(e.AppPath).Equals(key, StringComparison.OrdinalIgnoreCase))) continue;
             if (e.Timestamp > last) last = e.Timestamp;
             if (e.Timestamp.Date != today) continue;
             count++;
