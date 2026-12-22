@@ -245,6 +245,13 @@ public sealed class NotificationStore
             {
                 if (System.IO.File.Exists(_path)) onDisk = JsonSerializer.Deserialize<List<AppNotification>>(AtomicFile.ReadAllTextRetrying(_path));
             }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+            {
+                // Held by a scanner: written now, the file would lose what the other process added (a signer warning of the
+                // service). Saved with the next change or the flush instead.
+                lock (_lock) _dirty = true;
+                return;
+            }
             catch { }
             List<AppNotification> snap;
             lock (_lock)

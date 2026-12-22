@@ -8,6 +8,31 @@ public class NotificationStoreTests
     private static string TempPath() =>
         Path.Combine(Path.GetTempPath(), $"gimbowall-notifications-{Guid.NewGuid():N}.json");
 
+    /// <summary>A file held by a scanner was overwritten with this copy only: the service's warning in it was gone.</summary>
+    [Fact]
+    public void AHeldFileIsNotWrittenOverWhatTheOtherProcessAdded()
+    {
+        var path = TempPath();
+        try
+        {
+            new NotificationStore(path).Add(AppNotificationKind.AutoBlocked, @"C:\Apps\FromService.exe", "FromService");
+            NotificationStore app;
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                app = new NotificationStore(path);
+                app.Add(AppNotificationKind.AutoBlocked, @"C:\Apps\FromApp.exe", "FromApp");
+            }
+            app.Flush();
+
+            var names = new NotificationStore(path).All.Select(n => n.AppName).OrderBy(n => n).ToList();
+            Assert.Equal(["FromApp", "FromService"], names);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
     [Fact]
     public void APendingDecisionIsReusedAfterBeingRead()
     {
