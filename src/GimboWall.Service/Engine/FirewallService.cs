@@ -641,7 +641,9 @@ public sealed class FirewallService : IDisposable
 
         var key = SafeKey(ev.AppPath);
         // Joining a running one-time allow keeps the directions it opened.
-        var (onceIn, onceOut) = (inbound || alsoInbound, !inbound);
+        var (ownIn, ownOut) = (inbound || alsoInbound, !inbound);
+        var (ownInVerdict, ownOutVerdict) = (inVerdict, outVerdict);
+        var (onceIn, onceOut) = (ownIn, ownOut);
         lock (_sessionLock)
             if (RunningOnceAllow(key) is { } running) (onceIn, onceOut) = (onceIn || running.In, onceOut || running.Out);
         if (onceIn) inVerdict = Verdict.Allow;
@@ -651,6 +653,7 @@ public sealed class FirewallService : IDisposable
         try
         {
             Wfp.ApplyAppRule(ev.AppPath, inVerdict, outVerdict, pid);
+            var joined = false;
             lock (_sessionLock)
             {
                 _reappliedAllows[key] = DateTime.UtcNow;
@@ -660,14 +663,18 @@ public sealed class FirewallService : IDisposable
                     var current = _sessions[key];
                     if (pid > 0) _onceAllowPids[key].Add(pid);
                     _sessions[key] = (current.Verdict, current.Pid, current.ExpiresUtc, onceIn || current.In, onceOut || current.Out);
+                    joined = true;
                 }
                 else
                 {
-                    // Without a process to watch, the time limit ends the session.
-                    _sessions[key] = (Verdict.Allow, pid, pid > 0 ? DateTime.MaxValue : DateTime.UtcNow.Add(SessionTtl), onceIn, onceOut);
+                    // Without a process to watch, the time limit ends the session. Only its own directions: the instance
+                    // whose directions were added has ended meanwhile.
+                    _sessions[key] = (Verdict.Allow, pid, pid > 0 ? DateTime.MaxValue : DateTime.UtcNow.Add(SessionTtl), ownIn, ownOut);
                     _onceAllowPids[key] = pid > 0 ? new HashSet<int> { pid } : new HashSet<int>();
                 }
             }
+            if (!joined && (inVerdict, outVerdict) != (ownInVerdict, ownOutVerdict))
+                Wfp.ApplyAppRule(ev.AppPath, ownInVerdict, ownOutVerdict, pid);
         }
         finally
         {
@@ -702,9 +709,15 @@ public sealed class FirewallService : IDisposable
                     if (OnceAllowOpens(s.Out, rule, Direction.Outbound)) outVerdict = Verdict.Allow;
                 }
         Wfp.ApplyAppRule(appPath, inVerdict, outVerdict, pid);
-        // The one-time allow may have ended while this was laid; its end laid the saved rule before this one.
+        // The one-time allow may have ended while this was laid; its end laid the saved rule before this one. Read again:
+        // a block saved meanwhile must not be undone by the rule read before.
         if ((inVerdict, outVerdict) != (savedIn, savedOut) && !HasAllowOnceFor(appPath))
-            Wfp.ApplyAppRule(appPath, savedIn, savedOut, pid);
+        {
+            if (Store.TryGet(appPath, out var now))
+                Wfp.ApplyAppRule(appPath, now.EffectiveInboundVerdict, now.EffectiveOutboundVerdict, pid);
+            else
+                RemoveFromWfp(appPath);
+        }
     }
 
     /// <summary>True while a one-time allow of this process covers the direction.</summary>
