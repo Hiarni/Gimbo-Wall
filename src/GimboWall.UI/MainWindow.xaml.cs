@@ -327,7 +327,8 @@ public partial class MainWindow : Window
                 // service keeps enforcing the last state the user chose.
                 // The mode is not taken from the engine: it stays Ask until an enable has
                 // run, the setting is the source of truth (the mode selector saves it).
-                App.Settings.FirewallEnabled = _svc.IsMasterOn;
+                // An enable still running (it can wait minutes for a recovery run) counts as on: off would start the next run unprotected.
+                App.Settings.FirewallEnabled = _svc.IsMasterOn || _isEnabling;
                 App.Settings.Save();
             }
             if (!ReleaseEngine())
@@ -830,7 +831,7 @@ public partial class MainWindow : Window
 
     /// <summary>Without a running service, exiting lifts the protection: asked first, except while Windows shuts down.</summary>
     internal bool ConfirmExit() =>
-        _sessionEnding || !_svc.IsMasterOn || IsServiceRunning()
+        _sessionEnding || (!_svc.IsMasterOn && !_isEnabling) || IsServiceRunning()
         || ConfirmDialog.Show(IsVisible ? this : null, Strings.T("ExitUnprotectedTitle"), Strings.T("ExitUnprotectedDesc"),
             Strings.T("ExitUnprotectedOk"), Strings.T("Cancel"), ConfirmIconType.Warning);
 
