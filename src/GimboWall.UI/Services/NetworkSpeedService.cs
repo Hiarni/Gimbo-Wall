@@ -176,7 +176,10 @@ public sealed class NetworkSpeedService
     private void Sample(bool isInitial = false)
     {
         if (!_running && !isInitial) return;
-        if (Interlocked.Exchange(ref _samplingLock, 1) == 1) return;
+        // A first sample after an adapter switch must not be dropped for a timer sample in flight: that one would leave the old
+        // adapter showing. It waits briefly instead; a timer sample just skips a busy round.
+        if (isInitial ? !SpinWait.SpinUntil(() => Interlocked.Exchange(ref _samplingLock, 1) == 0, 500)
+                      : Interlocked.Exchange(ref _samplingLock, 1) == 1) return;
 
         try
         {
