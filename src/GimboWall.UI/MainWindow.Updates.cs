@@ -2,6 +2,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Threading;
 using GimboWall.Common.Models;
 using GimboWall.Common.Settings;
 using GimboWall.UI.Dialogs;
@@ -180,11 +181,20 @@ public partial class MainWindow
         _updateNoticeHeld = true;
     }
 
+    /// <summary>Not at once: it would open where the last card's "Allow" was, and the second click of a double click would
+    /// hit its "Restart". A prompt arriving meanwhile holds it again.</summary>
     internal void ShowHeldUpdateNotice()
     {
         if (!_updateNoticeHeld) return;
-        _updateNoticeHeld = false;
-        ShowUpdateNotice(activate: false);
+        var timer = new DispatcherTimer { Interval = PopupWindowHelper.AllowClickDelay };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (!_updateNoticeHeld || AppSettings.ShouldSuppressRegularFloatingAlert(App.Settings)) return;
+            _updateNoticeHeld = false;
+            ShowUpdateNotice(activate: false);
+        };
+        timer.Start();
     }
 
     private void ShowUpdateNotice(bool activate)
