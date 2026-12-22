@@ -291,14 +291,23 @@ public partial class PromptStackWindow : Window
         foreach (var card in _cards) card.SetAllowEnabled(enabled);
     }
 
-    /// <summary>A card counts as seen only when it is fully inside the scroll viewport.</summary>
+    /// <summary>A card counts as seen only when it is fully inside the scroll viewport and on the screen: the stack can be
+    /// dragged past the screen's edge, or be left there by a monitor that went away.</summary>
     private bool IsCardFullyVisible(PromptCardControl card)
     {
         if (!card.IsVisible) return false;
         var top = card.TransformToAncestor(CardsScrollViewer).Transform(new System.Windows.Point(0, 0)).Y;
         // A card still sliding in (FadeIn) is drawn a few pixels lower; judge where it lands.
-        if (card.RenderTransform is System.Windows.Media.TranslateTransform slide) top -= slide.Y;
-        return top >= -1 && top + card.ActualHeight <= CardsScrollViewer.ActualHeight + 1;
+        var slideY = card.RenderTransform is System.Windows.Media.TranslateTransform slide ? slide.Y : 0;
+        top -= slideY;
+        if (top < -1 || top + card.ActualHeight > CardsScrollViewer.ActualHeight + 1) return false;
+        if (IsPreview) return true;
+
+        var inWindow = card.TransformToAncestor(this).Transform(new System.Windows.Point(0, 0));
+        var onScreen = new Rect(Left + inWindow.X, Top + inWindow.Y - slideY, card.ActualWidth, card.ActualHeight);
+        var area = WorkAreaMaximize.GetWorkAreaDip(this);
+        area.Inflate(1, 1);
+        return area.Contains(onScreen);
     }
 
     private void TickCountdown()
