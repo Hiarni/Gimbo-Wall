@@ -321,6 +321,22 @@ public class RuleStoreTests : IDisposable
         Assert.Equal(2, new RuleStore(_path).All.Count);
     }
 
+    /// <summary>Held at start and broken once it opened: every save failed for the session, and the broken file stayed.</summary>
+    [Fact]
+    public void AFileHeldAtStartAndBrokenAfterIsReplacedByTheNextSave()
+    {
+        new RuleStore(_path).Upsert(new AppRule { AppPath = @"C:\Apps\Kept.exe" });
+        RuleStore store;
+        using (new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.None))
+            store = new RuleStore(_path);
+        File.WriteAllText(_path, "{ broken");
+
+        store.ReloadIfChanged();
+
+        Assert.False(store.LoadFailed);
+        Assert.True(store.Upsert(new AppRule { AppPath = @"C:\Apps\New.exe" }));
+    }
+
     /// <summary>Removing several rules wrote back the app's whole copy: an allow the service had withdrawn meanwhile returned.</summary>
     [Fact]
     public void RemovingSeveralRulesKeepsWhatTheOtherProcessChanged()

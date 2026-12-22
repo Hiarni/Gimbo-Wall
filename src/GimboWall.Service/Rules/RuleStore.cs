@@ -260,6 +260,12 @@ public sealed class RuleStore
         }
         catch (Exception ex)
         {
+            // Unreadable at the start and broken now that it opens: kept aside like at the start, else every save failed for the session.
+            if (_unreadable && ex is JsonException)
+            {
+                AtomicFile.PreserveUnreadable(_path);
+                _unreadable = false;
+            }
             Debug.WriteLine($"RuleStore: could not reload rules: {ex.Message}");
             return false;
         }
