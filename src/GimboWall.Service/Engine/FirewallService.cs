@@ -420,6 +420,8 @@ public sealed class FirewallService : IDisposable
             // armed after a clean disable, the orphan task would rewrite the restored profiles.
             if (due && _ownsEngine) PolicyRecovery.EnsureArmed();
             watchRules = due && _ownsEngine && Wfp.IsRealBlock;
+            // Under the lock: a disable in between restores the audit policy, turned on again here it would stay on for good.
+            if (watchRules) Monitor.KeepAuditing();
             if (_ownsEngine && !Wfp.IsRealBlock)
             {
                 // The default-deny failed at the enable (firewall service not ready at boot): try again. Under Group Policy
@@ -458,7 +460,6 @@ public sealed class FirewallService : IDisposable
         if (reloaded) OnRulesReloaded?.Invoke();
         if (!watchRules) return;
 
-        Monitor.KeepAuditing();
         // A cleanup tool may have deleted the DNS, DHCP or Windows Update rules: without them connections stay cut.
         RealFirewall.RestoreMissingCoreRules();
         var (fresh, switchedOffAgain) = ForeignRuleWatch.CheckForNew();

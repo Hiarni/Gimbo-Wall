@@ -166,6 +166,26 @@ public sealed class Fixes211bBackupTests : IDisposable
         Assert.True(File.Exists(newest));
     }
 
+    /// <summary>Hours ahead (a clock in UTC after a dual boot) is no time sync: such a backup must not keep the real ones out.</summary>
+    [Fact]
+    public void BackupsFromHoursAheadArePrunedFirst()
+    {
+        BackupService.TrustedFolderOverride = _dir;
+        var settings = new AppSettings { BackupDirectory = _dir, BackupRetentionCount = 2 };
+        var t0 = new DateTime(2026, 11, 12, 12, 0, 0, DateTimeKind.Utc);
+        string Write(int i) => BackupService.CreateBackup([new AppRule { AppPath = $@"C:\Apps\A{i}.exe" }], settings, BackupReason.Auto, "1.0.0", nowUtc: t0.AddMinutes(i)).FilePath!;
+
+        var ahead = Write(1);
+        File.SetLastWriteTimeUtc(ahead, DateTime.UtcNow.AddHours(3));
+        var older = Write(2);
+        File.SetLastWriteTimeUtc(older, DateTime.UtcNow.AddHours(-1));
+        var newest = Write(3);
+
+        Assert.False(File.Exists(ahead));
+        Assert.True(File.Exists(older));
+        Assert.True(File.Exists(newest));
+    }
+
     [Fact]
     public void RestoreSnapshotsHaveOwnSlots_AndNeverPushOutThePreClearSnapshot()
     {
