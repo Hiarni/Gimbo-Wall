@@ -944,7 +944,9 @@ public static class RealFirewall
         // The package rule was laid from the live process; without it a SystemApps app or a Store app on another drive
         // has no family name in its path, so the saved rule's or the SystemApps folder's name stands in.
         if (!ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn))
-            pfn = !string.IsNullOrEmpty(knownPfn) ? knownPfn : PackagePath.TryGetSystemAppsFamilyName(appPath, out var sys) ? sys : "";
+            pfn = !string.IsNullOrEmpty(knownPfn) ? knownPfn
+                : PackagePath.TryGetSystemAppsFamilyName(appPath, out var sys) ? sys
+                : PackagePath.TryGetOtherDriveFamilyName(appPath, out var moved) ? moved : "";
         var (othersIn, othersOut) = OthersAllow(appPath, pfn);
         var paths = GetCompanionBinaries(appPath);
         lock (_ruleLock)

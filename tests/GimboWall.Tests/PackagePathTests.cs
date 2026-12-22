@@ -91,4 +91,17 @@ public class PackagePathTests
         var path = Path.Combine(WindowsApps, @"..\..\Temp\WindowsApps\WhatsApp_2.2420.5.0_x64__8wekyb3d8bbwe\x.exe");
         Assert.False(PackagePath.TryGetFamilyName(path, out _));
     }
+
+    /// <summary>A Store app moved to another drive: without the live process its package rule could not be removed.</summary>
+    [Fact]
+    public void FindsTheFamilyOfAStoreAppOnAnotherDriveForRemovalOnly()
+    {
+        const string moved = @"D:\WindowsApps\Contoso.App_1.0.0.0_x64__8wekyb3d8bbwe\App.exe";
+        Assert.True(PackagePath.TryGetOtherDriveFamilyName(moved, out var family));
+        Assert.Equal("Contoso.App_8wekyb3d8bbwe", family);
+        Assert.False(PackagePath.TryGetFamilyName(moved, out _));
+        Assert.False(PackagePath.TryGetOtherDriveFamilyName(@"D:\Temp\WindowsApps\Contoso.App_1.0.0.0_x64__8wekyb3d8bbwe\App.exe", out _));
+        Assert.False(PackagePath.TryGetOtherDriveFamilyName(@"D:\WindowsApps\App.exe", out _));
+        Assert.False(PackagePath.TryGetOtherDriveFamilyName(@"D:\WindowsApps\NoPackage\App.exe", out _));
+    }
 }

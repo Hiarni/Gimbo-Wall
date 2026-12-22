@@ -829,7 +829,8 @@ public sealed class FirewallService : IDisposable
     }
 
     private static string? FamilyOf(string appPath, string? knownPfn) =>
-        !string.IsNullOrEmpty(knownPfn) ? knownPfn : PackagePath.TryGetSystemAppsFamilyName(appPath, out var family) ? family : null;
+        !string.IsNullOrEmpty(knownPfn) ? knownPfn : PackagePath.TryGetSystemAppsFamilyName(appPath, out var family) ? family
+            : PackagePath.TryGetOtherDriveFamilyName(appPath, out var moved) ? moved : null;
 
     private static readonly string OnceAllowListPath = Path.Combine(DataFolderSecurity.DataDirectory, "once-allow.txt");
     private static readonly object _onceListLock = new();
