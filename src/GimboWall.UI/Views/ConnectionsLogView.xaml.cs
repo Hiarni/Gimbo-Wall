@@ -432,7 +432,9 @@ public partial class ConnectionsLogView : UserControl
         ScopeChip.ToolTip = _scopeApp ?? _scopeAddress ?? ScopeText.Text;
 
         // The newest entry is first; otherwise the clicked one stays selected when it is still shown.
-        var select = _selectNewest ? _filtered.FirstOrDefault() : previous != null && _filtered.Contains(previous) ? previous : null;
+        // By its entry: a grown log builds new rows for the same entries.
+        var select = _selectNewest ? _filtered.FirstOrDefault()
+            : previous == null ? null : _filtered.FirstOrDefault(x => ReferenceEquals(x.Entry, previous.Entry));
         _selectNewest = false;
         if (_sort != null)
         {
