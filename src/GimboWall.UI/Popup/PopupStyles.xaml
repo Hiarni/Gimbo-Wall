@@ -28,22 +28,6 @@
         <Setter Property="Margin" Value="0,10,0,0"/>
     </Style>
 
-    <Style x:Key="PopupAppIcon" TargetType="Image">
-        <Setter Property="Width" Value="22"/>
-        <Setter Property="Height" Value="22"/>
-        <Setter Property="Stretch" Value="Uniform"/>
-        <Setter Property="VerticalAlignment" Value="Top"/>
-        <Setter Property="Margin" Value="0,1,10,0"/>
-        <Setter Property="RenderOptions.BitmapScalingMode" Value="HighQuality"/>
-    </Style>
-
-    <Style x:Key="PopupTitle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="13.5"/>
-        <Setter Property="FontWeight" Value="Bold"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-        <Setter Property="TextWrapping" Value="Wrap"/>
-    </Style>
-
     <Style x:Key="PopupSubLine" TargetType="TextBlock">
         <Setter Property="FontSize" Value="11"/>
         <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
@@ -126,15 +110,6 @@
         <Setter Property="StrokeLineJoin" Value="Round"/>
         <Setter Property="Stroke" Value="{DynamicResource SubTextBrush}"/>
         <Setter Property="Fill" Value="Transparent"/>
-    </Style>
-
-    <!-- Small coloured tag next to a toast's sub line (NEW, BLOCKED …). -->
-    <Style x:Key="PopupTag" TargetType="Border">
-        <Setter Property="CornerRadius" Value="5"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Padding" Value="5,0.5"/>
-        <Setter Property="Margin" Value="0,0,7,0"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
 
     <Style x:Key="PopupPrimaryButton" TargetType="Button">
