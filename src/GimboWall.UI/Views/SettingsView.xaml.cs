@@ -1321,25 +1321,42 @@ public partial class SettingsView : UserControl
     }
 
     private bool _applyingFolder;
+    private string? _queuedFolder;
 
     /// <summary>The check reads the rights of every parent and writes a test file: on a sleeping share that waits for the
-    /// network timeout, so it runs off the UI thread with the box locked meanwhile.</summary>
+    /// network timeout, so it runs off the UI thread with the box locked meanwhile. A Reset or Browse during it waits its
+    /// turn and wins, as it did when the check ran at once.</summary>
     private async Task ApplyBackupFolder(string candidatePath)
     {
-        if (_applyingFolder) return;
+        if (_applyingFolder)
+        {
+            _queuedFolder = candidatePath;
+            return;
+        }
         _applyingFolder = true;
         BackupFolderBox.IsEnabled = false;
-        bool valid;
-        string? err;
         try
         {
-            (valid, err) = await Task.Run(() => (BackupService.ValidateWritableDirectory(candidatePath, out var e), e));
+            for (string? next = candidatePath; next != null; next = TakeQueuedFolder())
+                await ApplyOneBackupFolder(next);
         }
         finally
         {
             BackupFolderBox.IsEnabled = true;
             _applyingFolder = false;
         }
+    }
+
+    private string? TakeQueuedFolder()
+    {
+        var next = _queuedFolder;
+        _queuedFolder = null;
+        return next;
+    }
+
+    private async Task ApplyOneBackupFolder(string candidatePath)
+    {
+        var (valid, err) = await Task.Run(() => (BackupService.ValidateWritableDirectory(candidatePath, out var e), e));
         if (!valid)
         {
             BackupFolderErrorLbl.Text = string.Format(Strings.T("BackupFolderInvalid"), err ?? "");
@@ -1369,7 +1386,8 @@ public partial class SettingsView : UserControl
 
     private async void BackupFolderBox_LostFocus(object sender, RoutedEventArgs e)
     {
-        if (_loading) return;
+        // The running apply is this text (Enter) or an explicit choice; locking the box during it also moves the focus.
+        if (_loading || _applyingFolder) return;
         var current = ConfiguredBackupFolder();
         var entered = BackupFolderBox.Text?.Trim() ?? "";
         if (!string.Equals(entered, current, StringComparison.OrdinalIgnoreCase))
@@ -1383,9 +1401,10 @@ public partial class SettingsView : UserControl
         if (e.Key == Key.Enter)
         {
             e.Handled = true;
-            var entered = BackupFolderBox.Text ?? "";
+            // Started before the focus leaves, so the LostFocus that follows finds it running and does not apply it twice.
+            var apply = ApplyBackupFolder(BackupFolderBox.Text ?? "");
             Keyboard.ClearFocus();
-            await ApplyBackupFolder(entered);
+            await apply;
         }
         else if (e.Key == Key.Escape)
         {
