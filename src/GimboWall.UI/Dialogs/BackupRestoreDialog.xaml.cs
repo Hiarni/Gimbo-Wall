@@ -119,25 +119,30 @@ public partial class BackupRestoreDialog : Window
     {
         var generation = ++_reloadGeneration;
         var settings = _settings;
-        // Every file is parsed and hashed: a folder full of large files (or an offline share) must not freeze the window.
-        Task.Run(() => BackupService.ListBackups(settings)).ContinueWith(t =>
+        var externalPaths = _items.Where(i => i.IsExternal).Select(i => i.FilePath).ToList();
+        // Every file is parsed and hashed, and picked files are checked: a folder full of large files (or an offline share)
+        // must not freeze the window.
+        Task.Run(() => (Entries: BackupService.ListBackups(settings),
+                        Gone: externalPaths.Where(p => !File.Exists(p)).ToHashSet(StringComparer.OrdinalIgnoreCase)))
+            .ContinueWith(t =>
         {
-            var entries = t.IsCompletedSuccessfully ? t.Result : [];
+            var (entries, gone) = t.IsCompletedSuccessfully ? t.Result : ([], new HashSet<string>());
             Dispatcher.BeginInvoke(() =>
             {
-                if (generation == _reloadGeneration) ShowList(entries, selectFilePath); // else a newer reload is on its way
+                if (generation == _reloadGeneration) ShowList(entries, gone, selectFilePath); // else a newer reload is on its way
             });
         }, TaskScheduler.Default);
     }
 
-    private void ShowList(IReadOnlyList<BackupEntryInfo> folderEntries, string? selectFilePath)
+    /// <param name="externalGone">Picked files found missing; one picked while the listing ran is not in it and stays.</param>
+    private void ShowList(IReadOnlyList<BackupEntryInfo> folderEntries, ISet<string> externalGone, string? selectFilePath)
     {
         var externalItems = _items.Where(i => i.IsExternal).ToList();
         _items.Clear();
 
         foreach (var ext in externalItems)
         {
-            if (File.Exists(ext.FilePath))
+            if (!externalGone.Contains(ext.FilePath))
             {
                 _items.Add(ext);
             }
@@ -257,11 +262,12 @@ public partial class BackupRestoreDialog : Window
     private async void BrowseFileBtn_Click(object sender, RoutedEventArgs e)
     {
         var dir = BackupService.GetEffectiveDirectory(_settings);
+        var dirThere = await OffUiThreadAsync(() => Directory.Exists(dir));
         var dlg = new OpenFileDialog
         {
             Title = Strings.T("BackupBrowseTitle"),
             Filter = $"Gimbo Wall Backup (*{BackupService.FileExtension})|*{BackupService.FileExtension}|JSON (*.json)|*.json",
-            InitialDirectory = Directory.Exists(dir) ? dir : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+            InitialDirectory = dirThere ? dir : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
         };
 
         if (dlg.ShowDialog(this) != true) return;
