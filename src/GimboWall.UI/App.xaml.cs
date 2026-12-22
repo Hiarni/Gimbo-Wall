@@ -191,17 +191,14 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        bool isStartingMinimized = e.Args.Any(a =>
+        var minimizedByArgument = e.Args.Any(a =>
             a.Equals("--minimized", StringComparison.OrdinalIgnoreCase) ||
             a.Equals("--tray", StringComparison.OrdinalIgnoreCase) ||
             a.Equals("-minimized", StringComparison.OrdinalIgnoreCase) ||
             a.Equals("/minimized", StringComparison.OrdinalIgnoreCase));
 
         // Started by the Task Scheduler without args: honour StartMinimized so the window does not pop up unexpectedly.
-        if (!isStartingMinimized && Settings.StartMinimized && IsLaunchedByTaskScheduler())
-        {
-            isStartingMinimized = true;
-        }
+        var isStartingMinimized = minimizedByArgument || Settings.StartMinimized && IsLaunchedByTaskScheduler();
 
         // A click on the icon while the app runs shows its window at once, not after the wait below.
         if (RunningInstanceShown(isStartingMinimized)) return;
@@ -216,8 +213,8 @@ public partial class App : System.Windows.Application
         }
         if (Settings.LoadFailed)
             LogError("Settings", new IOException("settings.json could not be read; defaults are used this session and not saved over it."));
-        // Judged above from the first try; the file read now may say otherwise.
-        if (!isStartingMinimized && Settings.StartMinimized && IsLaunchedByTaskScheduler()) isStartingMinimized = true;
+        // Judged above from the first try, whose defaults say minimized: the file read now decides, either way.
+        isStartingMinimized = minimizedByArgument || Settings.StartMinimized && IsLaunchedByTaskScheduler();
 
         bool createdNew = false;
         try { _singleInstanceMutex = new Mutex(true, MutexName, out createdNew); }
