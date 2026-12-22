@@ -16,6 +16,17 @@ public class TrafficTimingTests
     }
 
     /// <summary>The start time tells a reused PID from the program a path was cached for.</summary>
+    /// <summary>The adapter list started at long.MinValue: "now - listedAt" overflowed, so it was never read and every
+    /// program was still capped by the adapter on screen alone.</summary>
+    [Fact]
+    public void TheAdapterListIsReadOnTheFirstPass()
+    {
+        Assert.True(ProcessBandwidthService.AdapterListDue(0, ProcessBandwidthService.NeverListed));
+        Assert.True(ProcessBandwidthService.AdapterListDue(Environment.TickCount64, ProcessBandwidthService.NeverListed));
+        Assert.False(ProcessBandwidthService.AdapterListDue(40_000, 20_000));
+        Assert.True(ProcessBandwidthService.AdapterListDue(60_000, 20_000));
+    }
+
     [Fact]
     public void TheStartTimeNamesTheRunningProcess()
     {

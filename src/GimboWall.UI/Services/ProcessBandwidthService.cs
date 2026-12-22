@@ -253,7 +253,10 @@ public sealed class ProcessBandwidthService : IDisposable
     }
 
     private ulong[] _adapterLuids = [];
-    private long _adapterListAt = long.MinValue;
+    private long _adapterListAt = NeverListed;
+    // Not long.MinValue: "now - listedAt" overflowed to a negative number and the list was never read.
+    internal const long NeverListed = -30_001;
+    internal static bool AdapterListDue(long now, long listedAt) => now - listedAt > 30_000;
     private long _lastAllIn = -1, _lastAllOut = -1;
 
     /// <summary>Bytes per second over every connected adapter; the list is read every 30 s, the counters every pass.</summary>
@@ -262,7 +265,7 @@ public sealed class ProcessBandwidthService : IDisposable
         try
         {
             var now = Environment.TickCount64;
-            if (now - _adapterListAt > 30_000)
+            if (AdapterListDue(now, _adapterListAt))
             {
                 _adapterListAt = now;
                 var luids = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
