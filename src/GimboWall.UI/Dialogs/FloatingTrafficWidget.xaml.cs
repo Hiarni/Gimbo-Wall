@@ -35,7 +35,7 @@ public partial class FloatingTrafficWidget : Window
     private static readonly SolidColorBrush WarningDotBrush = FreezeDotBrush(WarningColor);
     private static readonly SolidColorBrush OfflineDotBrush = FreezeDotBrush(OfflineColor);
 
-    private readonly DispatcherTimer _timer;
+    private bool _live;
     private IntPtr _windowHandle;
     private bool _positionApplied;
     private bool _firewallActive = true;
@@ -78,9 +78,6 @@ public partial class FloatingTrafficWidget : Window
         MoreButton.ContextMenu = WidgetMenu;
         // The adapter submenu fills in WidgetMenu_Opened, which runs for the button and for a right-click.
         MenuToggleHelper.Attach(MoreButton, WidgetMenu);
-
-        _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
-        _timer.Tick += (_, _) => RefreshData();
 
         ConnectivityService.Instance.ConnectivityChanged += OnConnectivityChanged;
         RenderStabilityManager.Instance.RenderPausedChanged += OnRenderPausedChanged;
@@ -355,6 +352,25 @@ public partial class FloatingTrafficWidget : Window
         }
     }
 
+    /// <summary>Refreshes on each sample, like the Traffic page: an own 1 s timer drifted against the sampler, read one sample
+    /// twice every few minutes and made the curve stand still, then jump two slots.</summary>
+    private void StartLive()
+    {
+        if (_live) return;
+        _live = true;
+        NetworkSpeedService.Instance.SpeedUpdated += OnSpeedUpdated;
+    }
+
+    private void StopLive()
+    {
+        if (!_live) return;
+        _live = false;
+        NetworkSpeedService.Instance.SpeedUpdated -= OnSpeedUpdated;
+    }
+
+    private void OnSpeedUpdated(NetworkSpeedSnapshot _) =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { if (_live) RefreshData(); });
+
     private void Widget_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (IsVisible)
@@ -364,12 +380,12 @@ public partial class FloatingTrafficWidget : Window
             if (!RenderStabilityManager.Instance.IsRenderPaused)
             {
                 RefreshData();
-                _timer.Start();
+                StartLive();
             }
         }
         else
         {
-            _timer.Stop();
+            StopLive();
         }
     }
 
@@ -377,7 +393,7 @@ public partial class FloatingTrafficWidget : Window
     {
         if (paused)
         {
-            _timer.Stop();
+            StopLive();
             return;
         }
 
@@ -385,7 +401,7 @@ public partial class FloatingTrafficWidget : Window
         {
             if (_positionApplied) MoveOnScreen(Left, Top);
             RefreshData();
-            _timer.Start();
+            StartLive();
         }
     }
 
@@ -425,7 +441,7 @@ public partial class FloatingTrafficWidget : Window
 
     private void Widget_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        _timer.Stop();
+        StopLive();
         ConnectivityService.Instance.ConnectivityChanged -= OnConnectivityChanged;
         RenderStabilityManager.Instance.RenderPausedChanged -= OnRenderPausedChanged;
         NetworkSpeedService.Instance.PreferredAdapterChanged -= OnPreferredAdapterChanged;
