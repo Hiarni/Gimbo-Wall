@@ -53,7 +53,8 @@ public partial class TrafficMonitorView : UserControl
     {
         _overrideSettings = settings;
         InitializeComponent();
-        MenuToggleHelper.Attach(AdapterSwitchBtn, AdapterSwitchMenu, beforeOpen: PopulateAdapterSwitchMenu);
+        // The menu fills in AdapterSwitchMenu_Opened, which runs for the button and for a right-click.
+        MenuToggleHelper.Attach(AdapterSwitchBtn, AdapterSwitchMenu);
         RefreshLanguage();
 
         // No own timer: SpeedUpdated (1 s, the sampler never stops) drives the refresh; a second one rebuilt the list twice a second.
