@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using GimboWall.Common.I18n;
 
@@ -268,15 +269,15 @@ public static class CountryDisplay
             return deName;
         }
 
-        try
+        // Kept: the log search builds a name per row, and a code without a region (EU, ZZ) threw each time.
+        return EnglishNames.GetOrAdd(code, c =>
         {
-            return new RegionInfo(code).EnglishName;
-        }
-        catch
-        {
-            return code;
-        }
+            try { return new RegionInfo(c).EnglishName; }
+            catch { return c; }
+        });
     }
+
+    private static readonly ConcurrentDictionary<string, string> EnglishNames = new();
 
     public static string Label(GeoResult result) => result.Kind switch
     {
