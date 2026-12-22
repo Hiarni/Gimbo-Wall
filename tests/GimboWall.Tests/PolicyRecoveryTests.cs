@@ -177,7 +177,7 @@ public class PolicyRecoveryTests
     public void SetupAndInstallScriptRestartTheServiceAfterACrash()
     {
         var root = StringsTests.RepositoryRoot();
-        const string failure = "failure GimboWall reset= 86400 actions= restart/10000/restart/60000//";
+        const string failure = "failure GimboWall reset= 86400 actions= restart/10000/restart/60000";
         Assert.Contains(failure, File.ReadAllText(Path.Combine(root, "GimboWall.iss")));
         Assert.Contains(failure.Replace("GimboWall", "$svcName"), File.ReadAllText(Path.Combine(root, "installer", "install.ps1")));
     }

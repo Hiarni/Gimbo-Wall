@@ -44,7 +44,7 @@ if ($existing) {
 sc.exe config $svcName depend= MpsSvc | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-Host "Warning: could not make the $svcName service depend on the Windows Firewall service (sc.exe exit code $LASTEXITCODE)." }
 # After a crash the recovery task opens the network again; without a restart the PC then stays unprotected until the next boot.
-sc.exe failure $svcName reset= 86400 actions= restart/10000/restart/60000// | Out-Null
+sc.exe failure $svcName reset= 86400 actions= restart/10000/restart/60000 | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-Host "Warning: could not make Windows restart the $svcName service after a crash (sc.exe exit code $LASTEXITCODE)." }
 if ((Get-Service -Name $svcName).Status -ne 'Running') { Start-Service -Name $svcName -ErrorAction Stop }
 
