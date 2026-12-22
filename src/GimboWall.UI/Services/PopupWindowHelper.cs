@@ -259,6 +259,14 @@ public static class PopupWindowHelper
         }
     }
 
+    internal static bool TryGetWindowOrigin(IntPtr hwnd, out int leftPx, out int topPx)
+    {
+        leftPx = topPx = 0;
+        if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var rect)) return false;
+        (leftPx, topPx) = (rect.Left, rect.Top);
+        return true;
+    }
+
     internal static void MoveWindowPhysical(IntPtr hwnd, int leftPx, int topPx)
     {
         SetWindowPos(hwnd, IntPtr.Zero, leftPx, topPx, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);

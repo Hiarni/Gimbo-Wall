@@ -316,13 +316,21 @@ public partial class FloatingTrafficWidget : Window
 
         if (App.Settings.TrafficWidgetBoundsSaved)
         {
-            // Windows opens the window on the primary monitor: moved there first, the clamp takes the saved monitor's work area,
-            // or the nearest one's when it was removed.
-            Left = App.Settings.TrafficWidgetLeft;
-            Top = App.Settings.TrafficWidgetTop;
+            // Windows opens the window on the primary monitor: moved there first (in pixels, which need no scaling of the
+            // wrong monitor), the clamp takes the saved monitor's work area, or the nearest one's when it was removed.
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (App.Settings.TrafficWidgetInPixels && hwnd != IntPtr.Zero)
+            {
+                PopupWindowHelper.MoveWindowPhysical(hwnd, (int)App.Settings.TrafficWidgetLeft, (int)App.Settings.TrafficWidgetTop);
+                UpdateLayout();
+            }
+            else
+            {
+                // Saved by an older version, in DIPs of its monitor.
+                Left = App.Settings.TrafficWidgetLeft;
+                Top = App.Settings.TrafficWidgetTop;
+            }
             MoveOnScreen(Left, Top);
-            // The position was saved at that monitor's scaling, the first move converted it at the primary's: once there, again.
-            MoveOnScreen(App.Settings.TrafficWidgetLeft, App.Settings.TrafficWidgetTop);
             return;
         }
 
@@ -452,8 +460,10 @@ public partial class FloatingTrafficWidget : Window
         if (!_positionApplied) return;
 
         // The widget only closes at application shutdown; persist its last position.
-        App.Settings.TrafficWidgetLeft = Left;
-        App.Settings.TrafficWidgetTop = Top;
+        var inPixels = PopupWindowHelper.TryGetWindowOrigin(new WindowInteropHelper(this).Handle, out var leftPx, out var topPx);
+        App.Settings.TrafficWidgetLeft = inPixels ? leftPx : Left;
+        App.Settings.TrafficWidgetTop = inPixels ? topPx : Top;
+        App.Settings.TrafficWidgetInPixels = inPixels;
         App.Settings.TrafficWidgetBoundsSaved = true;
         App.Settings.Save();
     }

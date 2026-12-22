@@ -575,6 +575,7 @@ public static partial class BackupService
             clone.TrafficWidgetBoundsSaved = false;
             clone.TrafficWidgetLeft = 0;
             clone.TrafficWidgetTop = 0;
+            clone.TrafficWidgetInPixels = false;
             clone.TrafficWidgetVisible = false;
             clone.TrafficWidgetCompactMode = false;
             clone.TrafficWidgetShowGraph = false;

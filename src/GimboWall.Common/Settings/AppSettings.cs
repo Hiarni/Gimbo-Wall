@@ -169,6 +169,8 @@ public sealed class AppSettings
     public bool TrafficWidgetBoundsSaved { get; set; } = false;
     public double TrafficWidgetLeft { get; set; }
     public double TrafficWidgetTop { get; set; }
+    /// <summary>Left/Top are screen pixels: DIPs depend on the monitor's scaling, and the widget opens on the primary's first.</summary>
+    public bool TrafficWidgetInPixels { get; set; }
     public double MainWindowLeft { get; set; }
     public double MainWindowTop { get; set; }
     public double MainWindowWidth { get; set; }
