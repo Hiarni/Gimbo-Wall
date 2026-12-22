@@ -38,7 +38,7 @@ public sealed class ProcessBandwidthService : IDisposable
     private readonly ConcurrentDictionary<string, ProcessBandwidthUsage> _appBandwidths = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<int, (string? Path, DateTime CachedAt, long Start)> _pidPathCache = new();
     private static readonly TimeSpan PidPathCacheTtl = TimeSpan.FromSeconds(45);
-    private readonly ConcurrentDictionary<int, (ulong ReadTransfer, ulong WriteTransfer)> _lastIoCounters = new();
+    private readonly ConcurrentDictionary<int, (ulong ReadTransfer, ulong WriteTransfer, long Start)> _lastIoCounters = new();
 
     private volatile bool _running;
     private int _aggregating;
@@ -337,7 +337,9 @@ public sealed class ProcessBandwidthService : IDisposable
                 // shortcut: counts all process I/O (disk too), not only network; upgrade to per-connection ESTATS if exact per-app network numbers are needed.
                 if (GetProcessIoCounters(handle, out var io))
                 {
-                    if (_lastIoCounters.TryGetValue(pid, out var last))
+                    // A PID reused within the second belongs to another program: its counters are no delta of the old ones.
+                    var start = GetProcessTimes(handle, out var created, out _, out _, out _) ? created : 0;
+                    if (_lastIoCounters.TryGetValue(pid, out var last) && last.Start == start)
                     {
                         if (io.ReadTransferCount >= last.ReadTransfer && io.WriteTransferCount >= last.WriteTransfer)
                         {
@@ -357,7 +359,7 @@ public sealed class ProcessBandwidthService : IDisposable
                             }
                         }
                     }
-                    _lastIoCounters[pid] = (io.ReadTransferCount, io.WriteTransferCount);
+                    _lastIoCounters[pid] = (io.ReadTransferCount, io.WriteTransferCount, start);
                 }
             }
             catch { }
@@ -408,6 +410,9 @@ public sealed class ProcessBandwidthService : IDisposable
 
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool GetProcessIoCounters(SafeProcessHandle hProcess, out IO_COUNTERS lpIoCounters);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetProcessTimes(SafeProcessHandle hProcess, out long creation, out long exit, out long kernel, out long user);
 
     #endregion
 
