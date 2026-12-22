@@ -203,6 +203,22 @@ public partial class App : System.Windows.Application
             isStartingMinimized = true;
         }
 
+        // A click on the icon while the app runs shows its window at once, not after the wait below.
+        if (RunningInstanceShown(isStartingMinimized)) return;
+
+        // A scanner or backup holding the file at logon: up to half a minute before the session falls back to defaults, whose
+        // "Ask" would loosen a lockdown for the whole session. Before the mutex: the service sees no UI and keeps protecting meanwhile.
+        var readUntil = Environment.TickCount64 + 30_000;
+        while (Settings.LoadFailed && Environment.TickCount64 < readUntil)
+        {
+            Thread.Sleep(1000);
+            Settings = AppSettings.Load();
+        }
+        if (Settings.LoadFailed)
+            LogError("Settings", new IOException("settings.json could not be read; defaults are used this session and not saved over it."));
+        // Judged above from the first try; the file read now may say otherwise.
+        if (!isStartingMinimized && Settings.StartMinimized && IsLaunchedByTaskScheduler()) isStartingMinimized = true;
+
         bool createdNew = false;
         try { _singleInstanceMutex = new Mutex(true, MutexName, out createdNew); }
         catch (UnauthorizedAccessException) { } // squatted with a DACL that shuts us out
@@ -224,20 +240,6 @@ public partial class App : System.Windows.Application
                 return;
             }
         }
-
-        // A scanner or backup holding the file at logon: up to half a minute before the session falls back to defaults, whose
-        // "Ask" would loosen a lockdown for the whole session. The service, if installed, keeps protecting meanwhile. After the
-        // instance check: a click on the icon while the app runs shows its window at once.
-        var readUntil = Environment.TickCount64 + 30_000;
-        while (Settings.LoadFailed && Environment.TickCount64 < readUntil)
-        {
-            Thread.Sleep(1000);
-            Settings = AppSettings.Load();
-        }
-        if (Settings.LoadFailed)
-            LogError("Settings", new IOException("settings.json could not be read; defaults are used this session and not saved over it."));
-        // Judged above from the first try; the file read now may say otherwise.
-        if (!isStartingMinimized && Settings.StartMinimized && IsLaunchedByTaskScheduler()) isStartingMinimized = true;
 
         Strings.Current = Settings.Language;
         ThemeManager.Apply(Settings.Theme);
@@ -289,6 +291,27 @@ public partial class App : System.Windows.Application
             }
             catch { }
         });
+    }
+
+    /// <summary>An instance already holding the mutex is asked to show its window, and this one ends.</summary>
+    private bool RunningInstanceShown(bool isStartingMinimized)
+    {
+        bool heldByOther;
+        try
+        {
+            if (!Mutex.TryOpenExisting(MutexName, out var running)) return false;
+            using (running)
+            {
+                try { heldByOther = !running.WaitOne(0); }
+                catch (AbandonedMutexException) { heldByOther = false; }
+                if (!heldByOther) running.ReleaseMutex();
+            }
+        }
+        catch { return false; } // squatted under another type or DACL: the check after the wait handles it
+        if (!StartupHelper.IsAnotherInstanceRunning(heldByOther)) return false;
+        if (!isStartingMinimized) PostMessage(HWND_BROADCAST, WM_SHOW_MAIN_WINDOW, IntPtr.Zero, IntPtr.Zero);
+        Shutdown();
+        return true;
     }
 
     private static bool IsLaunchedByTaskScheduler()
