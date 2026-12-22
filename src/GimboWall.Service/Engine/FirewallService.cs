@@ -710,7 +710,15 @@ public sealed class FirewallService : IDisposable
             // The one-time allow may have opened a direction the saved rule keeps closed. A Store app's saved rule may
             // be another program's of its package: the one-time allow was laid for this path.
             if (Store.TryGet(appPath, out var saved) && SavedRuleAfterOnceAllow(saved, Mode) is { } verdicts)
+            {
                 Wfp.ApplyAppRule(appPath, verdicts.In, verdicts.Out);
+                // A block or removal saved meanwhile must not be undone by the rule read before it, as at enable.
+                switch (Recheck(saved, Store.TryGet, Mode == FirewallMode.Killswitch, out var later))
+                {
+                    case RecheckResult.Remove: RemoveFromWfp(appPath); break;
+                    case RecheckResult.Apply: Wfp.ApplyAppRule(appPath, later!.EffectiveInboundVerdict, later.EffectiveOutboundVerdict); break;
+                }
+            }
             else
                 RemoveFromWfp(appPath);
         }
