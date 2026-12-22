@@ -554,7 +554,9 @@ public sealed class FirewallService : IDisposable
         pid = PidIfSameProgram(appPath, pid);
         // The saved direction is kept: an outbound-only allow must not open inbound too, nor close a one-time inbound allow.
         if (Store.TryGet(appPath, out var rule))
-            LayWithOnceAllow(appPath, FollowUpdate(appPath, rule), pid);
+        {
+            if (FollowUpdate(appPath, rule) is { } current) LayWithOnceAllow(appPath, current, pid);
+        }
         // Only Defender's core allow has no rule: a rule removed meanwhile must not come back open both ways.
         else if (RealFirewall.HasCoreAllow(appPath))
             Wfp.AllowApp(appPath, pid);
@@ -791,14 +793,31 @@ public sealed class FirewallService : IDisposable
 
     /// <summary>After an update (Store package, WebView2 or Defender version folder) the rule still names the old folder: a block,
     /// removal or expiry from the list would reach only that, while the allow laid here opens the new one. Moved once the old file is gone.</summary>
-    private AppRule FollowUpdate(string appPath, AppRule rule)
+    /// <returns>Null when the rule was removed meanwhile (here or by the other process): nothing may be laid from the old copy.</returns>
+    internal AppRule? FollowUpdate(string appPath, AppRule rule)
     {
         try
         {
             if (!IsSameFileOfNewerVersion(rule.AppPath, appPath) || File.Exists(rule.AppPath)) return rule;
         }
         catch { return rule; }
-        return Store.MoveTo(rule.AppPath, appPath) ?? rule;
+        if (Store.MoveTo(rule.AppPath, appPath) is { } moved)
+        {
+            // The old path is no longer the rule's: a full sync would remove it as gone, and with it the package rules the
+            // new version's verdict laid.
+            lock (_sessionLock)
+            {
+                _syncedRuleKeys.Remove(SafeKey(rule.AppPath));
+                _syncedRuleKeys[SafeKey(appPath)] = appPath;
+            }
+            return moved;
+        }
+        return Store.TryGet(appPath, out var now) ? now : null;
+    }
+
+    internal bool IsSynced(string appPath)
+    {
+        lock (_sessionLock) return _syncedRuleKeys.ContainsKey(SafeKey(appPath));
     }
 
     /// <summary>A path from a list drawn before <see cref="FollowUpdate"/> moved its rule: the rule's path now. Acting on the
