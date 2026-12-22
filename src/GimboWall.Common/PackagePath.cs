@@ -21,6 +21,19 @@ public static class PackagePath
         return true;
     }
 
+    /// <summary>SystemApps folders carry the family name itself (name_publisherId). Only for removing package rules:
+    /// matching rules by it would merge every program of such a package into one rule.</summary>
+    public static bool TryGetSystemAppsFamilyName(string? path, out string familyName)
+    {
+        familyName = "";
+        if (!TryGetWindowsAppsRootAndFullName(path, out var appsRoot, out var fullName)
+            || !appsRoot.Equals(PackageRoots[1].TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return false;
+        var parts = fullName.Split('_');
+        if (parts.Length != 2 || parts[0].Length == 0 || parts[1].Length == 0) return false;
+        familyName = fullName;
+        return true;
+    }
+
     public static bool TryGetPackageDir(string? path, out string packageDir)
     {
         packageDir = "";

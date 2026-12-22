@@ -35,6 +35,19 @@ public class PackagePathTests
         Assert.Equal("Demo_abcdefghijklmnop", family);
     }
 
+    /// <summary>SystemApps folders are named by the family name; without it a one-time allow left the package rule behind.</summary>
+    [Fact]
+    public void ReadsTheFamilyNameOfASystemAppsFolderForRemoval()
+    {
+        var systemApps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SystemApps");
+        Assert.True(PackagePath.TryGetSystemAppsFamilyName(Path.Combine(systemApps, @"MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe"), out var family));
+        Assert.Equal("MicrosoftWindows.Client.CBS_cw5n1h2txyewy", family);
+        // Only SystemApps: a two-part folder elsewhere is no package.
+        Assert.False(PackagePath.TryGetSystemAppsFamilyName(Path.Combine(WindowsApps, @"Demo_abcdefghijklmnop\Demo.exe"), out _));
+        // Rule matching keeps treating SystemApps programs one by one.
+        Assert.False(PackagePath.TryGetFamilyName(Path.Combine(systemApps, @"MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe"), out _));
+    }
+
     [Fact]
     public void ReturnsFalseForRegularProgramFiles()
     {

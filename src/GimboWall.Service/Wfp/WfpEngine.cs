@@ -54,7 +54,7 @@ public sealed class WfpEngine : IDisposable
     public void BlockApp(string path, int pid = 0) { if (_enabled) RealFirewall.BlockApp(path, pid); }
     public void ApplyAppRule(string path, Verdict inVerdict, Verdict outVerdict, int pid = 0) { if (_enabled) RealFirewall.ApplyAppRule(path, inVerdict, outVerdict, pid); }
     public void HoldApp(string path, int pid = 0) { if (_enabled) RealFirewall.HoldApp(path, pid); }
-    public void RemoveApp(string path, int pid = 0) => RealFirewall.RemoveApp(path, pid);
+    public void RemoveApp(string path, int pid = 0, string? knownPfn = null) => RealFirewall.RemoveApp(path, pid, knownPfn);
     public void SetKillswitch(bool enable) { if (_enabled) RealFirewall.SetKillswitch(enable); }
 
     public void Dispose() => Disable();

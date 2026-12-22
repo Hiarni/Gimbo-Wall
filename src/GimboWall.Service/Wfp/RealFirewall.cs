@@ -890,9 +890,12 @@ public static class RealFirewall
         HostAppResolver.TerminateHelpers(appPath);
     }
 
-    public static void RemoveApp(string appPath, int pid = 0)
+    public static void RemoveApp(string appPath, int pid = 0, string? knownPfn = null)
     {
-        ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
+        // The package rule was laid from the live process; without it a SystemApps app or a Store app on another drive
+        // has no family name in its path, so the saved rule's or the SystemApps folder's name stands in.
+        if (!ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn))
+            pfn = !string.IsNullOrEmpty(knownPfn) ? knownPfn : PackagePath.TryGetSystemAppsFamilyName(appPath, out var sys) ? sys : "";
         var paths = GetCompanionBinaries(appPath);
         lock (_ruleLock)
         {

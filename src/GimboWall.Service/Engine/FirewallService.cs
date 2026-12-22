@@ -851,8 +851,9 @@ public sealed class FirewallService : IDisposable
             _reappliedAllows.Remove(key);
             _syncedRuleKeys.Remove(key);
         }
+        Store.TryGet(appPath, out var removed);
         Store.Remove(appPath);
-        Wfp.RemoveApp(appPath);
+        Wfp.RemoveApp(appPath, knownPfn: removed?.PackageFamilyName);
     }
 
     public void ReplaceAllRules(IEnumerable<AppRule> rules)
