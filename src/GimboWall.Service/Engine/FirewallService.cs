@@ -133,9 +133,10 @@ public sealed class FirewallService : IDisposable
             {
                 // After a crash one-time allow rules are still in place. Those of a program with a saved rule stay: laying that rule
                 // replaces them, and removing them first would cut the program off while the previous owner's default-deny is live.
-                foreach (var path in LeftoversToClear(TakeLeftoverOnceAllows(), allowRules.Concat(blockRules)).Where(p => !RealFirewall.HasCoreAllow(p)))
+                var leftovers = TakeLeftoverOnceAllows();
+                foreach (var path in LeftoversToClear(leftovers.Keys, allowRules.Concat(blockRules)).Where(p => !RealFirewall.HasCoreAllow(p)))
                 {
-                    try { RemoveFromWfp(path); }
+                    try { RemoveFromWfp(path, leftovers[path]); }
                     catch { }
                 }
                 foreach (var rule in allowRules.Concat(blockRules))
@@ -509,8 +510,10 @@ public sealed class FirewallService : IDisposable
         {
             if (first)
             {
-                Wfp.HoldApp(ev.AppPath, PidIfSameProgram(ev.AppPath, ev.ProcessId));
-                RememberOnceAllow(ev.AppPath); // like a one-time allow: the next enable removes the hold if it is still undecided
+                var holdPid = PidIfSameProgram(ev.AppPath, ev.ProcessId);
+                Wfp.HoldApp(ev.AppPath, holdPid);
+                ProcessIdentity.TryGetPackageFamilyName(holdPid, ev.AppPath, out var holdPfn);
+                RememberOnceAllow(ev.AppPath, holdPfn); // like a one-time allow: the next enable removes the hold if it is still undecided
             }
         }
         catch
@@ -692,7 +695,7 @@ public sealed class FirewallService : IDisposable
                     if (Store.TryGet(ev.AppPath, out var now))
                         Wfp.ApplyAppRule(ev.AppPath, now.EffectiveInboundVerdict, now.EffectiveOutboundVerdict, pid);
                     else
-                        RemoveFromWfp(ev.AppPath);
+                        RemoveFromWfp(ev.AppPath, livePfn);
                 }
             }
         }
@@ -700,7 +703,7 @@ public sealed class FirewallService : IDisposable
         {
             lock (_pendingLock) _pendingHolds.Remove(key);
         }
-        RememberOnceAllow(ev.AppPath);
+        RememberOnceAllow(ev.AppPath, livePfn);
         if (pid > 0) EndOnceAllowWhenExited(ev.AppPath, pid);
         // The process that asked is gone (its PID may run another program now), so its one-time allow ends.
         else if (ev.ProcessId > 0) EndOnceAllow(ev.AppPath, 0);
@@ -721,10 +724,12 @@ public sealed class FirewallService : IDisposable
     {
         var (savedIn, savedOut) = rule is null ? (Verdict.Block, Verdict.Block) : (rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict);
         var (inVerdict, outVerdict) = (savedIn, savedOut);
+        string? sessionPfn = null;
         if (Mode != FirewallMode.Killswitch)
             lock (_sessionLock)
                 if (_sessions.TryGetValue(SafeKey(appPath), out var s) && s.Verdict == Verdict.Allow && DateTime.UtcNow <= s.ExpiresUtc)
                 {
+                    sessionPfn = s.Pfn;
                     if (OnceAllowOpens(s.In, rule, Direction.Inbound)) inVerdict = Verdict.Allow;
                     if (OnceAllowOpens(s.Out, rule, Direction.Outbound)) outVerdict = Verdict.Allow;
                 }
@@ -736,7 +741,7 @@ public sealed class FirewallService : IDisposable
             if (Store.TryGet(appPath, out var now))
                 Wfp.ApplyAppRule(appPath, now.EffectiveInboundVerdict, now.EffectiveOutboundVerdict, pid);
             else
-                RemoveFromWfp(appPath);
+                RemoveFromWfp(appPath, sessionPfn);
         }
     }
 
@@ -870,28 +875,28 @@ public sealed class FirewallService : IDisposable
     private static readonly object _onceListLock = new();
 
     /// <summary>Lists the program so a crash cannot leave its one-time allow in place.</summary>
-    private static void RememberOnceAllow(string appPath)
+    /// <param name="pfn">The package name the live process gave: a Store app on another drive cannot be told by its path,
+    /// and without it the next enable would leave its package allow behind.</param>
+    private static void RememberOnceAllow(string appPath, string? pfn)
     {
         try
         {
-            lock (_onceListLock) File.AppendAllText(OnceAllowListPath, appPath + Environment.NewLine);
+            lock (_onceListLock) File.AppendAllText(OnceAllowListPath, appPath + (string.IsNullOrEmpty(pfn) ? "" : "\t" + pfn) + Environment.NewLine);
         }
         catch (Exception ex) { Debug.WriteLine(ex); }
     }
 
-    private static List<string> TakeLeftoverOnceAllows()
+    /// <summary>Path to package name (empty when none was known) of the one-time allows and holds an earlier run left.</summary>
+    internal static Dictionary<string, string> TakeLeftoverOnceAllows()
     {
         try
         {
             lock (_onceListLock)
             {
                 if (!File.Exists(OnceAllowListPath)) return [];
-                var paths = File.ReadAllLines(OnceAllowListPath)
-                    .Where(l => l.Length > 0)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToList();
+                var leftovers = ParseOnceAllowList(File.ReadAllLines(OnceAllowListPath));
                 File.Delete(OnceAllowListPath);
-                return paths;
+                return leftovers;
             }
         }
         catch (Exception ex)
@@ -899,6 +904,19 @@ public sealed class FirewallService : IDisposable
             Debug.WriteLine(ex);
             return [];
         }
+    }
+
+    /// <summary>One line per entry, "path" or "path TAB package name"; a later line with a name fills one without.</summary>
+    internal static Dictionary<string, string> ParseOnceAllowList(IEnumerable<string> lines)
+    {
+        var leftovers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in lines.Where(l => l.Length > 0))
+        {
+            var tab = line.IndexOf('\t');
+            var (path, pfn) = tab < 0 ? (line, "") : (line[..tab], line[(tab + 1)..]);
+            if (!leftovers.TryGetValue(path, out var known) || known.Length == 0) leftovers[path] = pfn;
+        }
+        return leftovers;
     }
 
     /// <summary>Afterwards a saved rule gets its previous verdicts back; without one the rule goes, so the app asks again.</summary>
@@ -1044,17 +1062,23 @@ public sealed class FirewallService : IDisposable
     public void ReplaceAllRules(IEnumerable<AppRule> rules)
     {
         var previous = Store.All.ToList();
+        var incoming = rules.ToList();
+        // The one-time allow of a program without a rule before or after stays: its end removes it, with the package name it keeps.
+        var ruled = previous.Concat(incoming).Select(r => SafeKey(r.AppPath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         lock (_pendingLock) _pendingHolds.Clear();
         lock (_sessionLock)
         {
-            _sessions.Clear(); _onceAllowPids.Clear();
+            foreach (var key in _sessions.Keys.Where(ruled.Contains).ToList())
+            {
+                _sessions.Remove(key); _onceAllowPids.Remove(key);
+            }
             _reappliedAllows.Clear();
             foreach (var r in previous)
             {
                 _syncedRuleKeys[SafeKey(r.AppPath)] = r.AppPath;
             }
         }
-        Store.ReplaceAll(rules);
+        Store.ReplaceAll(incoming);
         SyncStoreToWfp(previous);
     }
 

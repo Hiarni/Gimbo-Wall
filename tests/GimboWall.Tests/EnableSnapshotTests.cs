@@ -20,6 +20,25 @@ public class EnableSnapshotTests
         Assert.Equal(leftovers, FirewallService.LeftoversToClear(leftovers, []));
     }
 
+    /// <summary>A Store app on another drive has no package name in its path: the list keeps the one the process gave, or the
+    /// next enable leaves its package allow behind and "once" becomes "always".</summary>
+    [Fact]
+    public void TheListOfOneTimeAllowsKeepsThePackageName()
+    {
+        var leftovers = FirewallService.ParseOnceAllowList(
+        [
+            @"D:\WindowsApps\Contoso.App_1.0.0.0_x64__8wekyb3d8bbwe\App.exe",
+            @"D:\WindowsApps\Contoso.App_1.0.0.0_x64__8wekyb3d8bbwe\App.exe" + "\tContoso.App_8wekyb3d8bbwe",
+            @"d:\windowsapps\contoso.app_1.0.0.0_x64__8wekyb3d8bbwe\APP.exe",
+            @"C:\Tools\tool.exe",
+            "",
+        ]);
+
+        Assert.Equal(2, leftovers.Count);
+        Assert.Equal("Contoso.App_8wekyb3d8bbwe", leftovers[@"D:\WindowsApps\Contoso.App_1.0.0.0_x64__8wekyb3d8bbwe\App.exe"]);
+        Assert.Equal("", leftovers[@"C:\Tools\tool.exe"]);
+    }
+
     /// <summary>Two programs of one SystemApps package share its package rule: ending one's allow must not take it from
     /// the other, but a sibling that only blocks must not keep it either.</summary>
     [Fact]
