@@ -37,13 +37,13 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 | Bereich | Was es tut |
 |---|---|
 | **Nachfragen** | Karte mit Programm, Pfad, Signatur, Ziel (Name, IP, Land) und Richtung, auch für kurzlebige Befehle wie `git` oder `curl`. Klickschutz gegen versehentliches Erlauben |
-| **Regeln** | Je Programm und Richtung erlauben oder blockieren, auch befristet. Suche, Filter, Store-Apps über ihren Paketnamen. Wechselt ein Programm den Herausgeber, wird die Freigabe zurückgenommen |
+| **Regeln** | Je Programm und Richtung erlauben oder blockieren, auch befristet. Suche, Filter, Store-Apps über ihren Paketnamen. Store-Apps, WebView2 und Defender behalten ihre Regel über Updates. Wechselt ein Programm den Herausgeber, wird die Freigabe zurückgenommen |
 | **Modi** | *Vor dem Verbinden fragen*, *Ohne Nachfrage blockieren*, *Komplettsperre* |
 | **Windows-Dienste** | Schalter für Windows Update und Microsoft-Konto; DNS, DHCP und Zeit nur für die zuständigen Dienste |
 | **Datenverkehr** | Live-Kurve, Spitzenwerte und die Programme mit dem meisten Verkehr |
-| **Verbindungen** | Protokoll der letzten 30 Tage mit Filtern und Details zu jeder Verbindung |
+| **Verbindungen** | Protokoll der letzten 30 Tage mit Filtern, Länderflaggen und Details zu jeder Verbindung |
 | **Statistik** | Verlauf, aktivste Programme, Zielländer, Dienste und neue Programme |
-| **Selbstcheck** | Stellt eine von außen verstellte Firewall wieder her und meldet neue Freigaben anderer Programme |
+| **Selbstcheck** | Stellt eine von außen verstellte Firewall, gelöschte Grundregeln (DNS, DHCP, Zeit) und die Windows-Überwachung wieder her und meldet neue Freigaben anderer Programme |
 | **Sicherungen** | Regeln und Einstellungen automatisch sichern und zurückspielen |
 | **Infobereich** | Abzeichen in der Taskleiste, Schnellmenü, schwebende Anzeige, Tastenkürzel, optional als Windows-Dienst |
 | **Updates** | Signiert und geprüft, Changelog eingebaut |
@@ -59,6 +59,7 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 
 - Kein Treiber: Die Regeln sind normale Windows-Firewall-Regeln (`GimboWall-…`), ein Windows-Update kann nichts zerstören.
 - Stürzt Gimbo Wall ab, setzt eine geplante Aufgabe die Firewall nach spätestens 5 Minuten auf den Windows-Standard zurück. Der PC bleibt nicht ohne Internet.
+- Hält ein Virenscanner beim Start die Regel- oder Einstellungsdatei fest, gehen weder Regeln noch Einstellungen verloren.
 - Deinstallieren entfernt Regeln und Aufgaben und stellt den Windows-Standard wieder her.
 - Updates werden nur mit gültiger Signatur des Gimbo-Schlüssels installiert.
 - Kein Konto, keine Telemetrie. Verbindet sich nur mit GitHub (Updates), jsDelivr bzw. unpkg (Ländertabelle) und Microsoft, Google oder Cloudflare (Prüfung, ob das Internet erreichbar ist). Details in [PRIVACY.md](PRIVACY.md).
@@ -97,4 +98,4 @@ dotnet publish src/GimboWall.UI/GimboWall.UI.csproj -c Release -r win-x64 --self
 dotnet publish src/GimboWall.Service/GimboWall.Service.csproj -c Release -r win-x64 --self-contained true -p:DebugType=none -o publish-win64
 ```
 
-Das Setup baut [Inno Setup 6](https://jrsoftware.org/isinfo.php) aus `GimboWall.iss` (siehe `.github/workflows/build.yml`).
+Das Setup baut [Inno Setup](https://jrsoftware.org/isinfo.php) 6.5.4 aus `GimboWall.iss` (siehe `.github/workflows/build.yml`).

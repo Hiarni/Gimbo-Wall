@@ -6,6 +6,70 @@
 
 # Changelog
 
+## 3.3.0
+
+- Every country shows its real flag (from flag-icons), unknown codes a neutral tile
+- Rules of Store apps, WebView2 and Defender follow their updates, allows of system apps apply only to their package
+- If a virus scanner holds rules.json or settings.json at start, neither rules nor settings are lost
+- Offline network drives and backup folders no longer freeze the window
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-47.svg" alt="47 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | After a crash while turning on, the PC no longer stays offline while protection shows as off |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | The emergency task no longer keeps running, is recreated when missing and no longer overwrites your own firewall profiles |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | When switching between app and service, allowed programs stay online, and open prompts and the latest profiles are kept |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Turning off and quitting no longer freeze the window or wait for a running emergency task, the status shows "off" at once |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Quitting while protection turns on or takes over from the service leaves no orphaned block, and protection starts again next time |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | The self-check restores deleted or disabled core rules (DNS, DHCP, time, loopback), its own allow and Windows auditing |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | A hanging netsh, PowerShell or auditpol call no longer stalls the firewall |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | After an update of a Store app, WebView2 or Defender, its rule, block and countries move to the new version folder |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Allows of Windows system programs and Store apps apply only to their package and are reliably taken back on block, delete or expiry |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | "Allow once" stays limited to its direction, ends cleanly and does not become permanent after a handover, crash or restore |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Blocks, deletions and expiries are no longer undone with the old allow by self-healing, a sync or a simultaneous start |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | A swapped program loses its allow even if it locks or holds its own file open, a partly locked signed program no longer loses it by mistake |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | A WebView2 allow carries to new versions only for the shared runtime under Program Files, Git helpers only from the right Git folder |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | If rules.json is locked at start, no rules are lost and they are loaded once the file is free, a broken entry no longer costs the rules after it |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | "End now", "Make permanent" and "Allow temporarily" act on the current rule and no longer delete a saved decision |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Many inbound blocks no longer hide a program's outbound ones, a reused process ID no longer shows the previous program's data |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | The rule list no longer waits for a disconnected network drive, search ignores trailing spaces |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Cards that jump under the pointer lock their buttons briefly so no click hits "Allow" by accident |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | "Allow once" from an old prompt no longer opens a program blocked meanwhile, "Allow all" counts only fully visible cards |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | "Allow anyway" says when it also allows inbound, a timeout blocks only if the setting is still on then |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | Notices no longer take focus, stack over each other or the update notice, or close under the pointer |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | Deleted or read notifications no longer come back through the service and are not lost when the file is locked |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | With many blocks and simultaneous actions clicks hit the intended card, and opening no longer stalls |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | Auto-blocked and changed programs report only once, without an extra Windows notification |
+| <picture><img src="https://img.shields.io/badge/Log-F59E0B?style=flat-square" alt="Log"></picture> | The context menu and the detail buttons act on the intended program and do what they say |
+| <picture><img src="https://img.shields.io/badge/Log-F59E0B?style=flat-square" alt="Log"></picture> | Large logs scroll, sort and filter smoothly, the selection stays on refresh |
+| <picture><img src="https://img.shields.io/badge/Log-F59E0B?style=flat-square" alt="Log"></picture> | After a crash or power loss there are no ghost programs or torn lines, a cleared log no longer comes back |
+| <picture><img src="https://img.shields.io/badge/Traffic-06B6D4?style=flat-square" alt="Traffic"></picture> | Per-program values stay with a dock, second adapter or VPN and hit the right program after reused process IDs |
+| <picture><img src="https://img.shields.io/badge/Traffic-06B6D4?style=flat-square" alt="Traffic"></picture> | Adapter switches, sleep and clock changes no longer upset chart, totals and lamps, the list does not re-sort under the pointer |
+| <picture><img src="https://img.shields.io/badge/Traffic-06B6D4?style=flat-square" alt="Traffic"></picture> | The widget opens on the right screen at its saved place, also with mixed scaling, and runs smoothly |
+| <picture><img src="https://img.shields.io/badge/Statistics-F97316?style=flat-square" alt="Statistics"></picture> | "New programs" no longer shows long-known programs after the log is trimmed or an update, time ranges move on at the full hour |
+| <picture><img src="https://img.shields.io/badge/Settings-84CC16?style=flat-square" alt="Settings"></picture> | If settings.json is locked at start, Gimbo Wall waits up to 30 seconds while the service keeps protecting, and nothing is overwritten |
+| <picture><img src="https://img.shields.io/badge/Settings-84CC16?style=flat-square" alt="Settings"></picture> | The autostart switch always shows the right state and no longer freezes, a portable copy no longer takes autostart from the installed one |
+| <picture><img src="https://img.shields.io/badge/Settings-84CC16?style=flat-square" alt="Settings"></picture> | The backup folder is checked in the background, only a full path counts, an empty field uses the default folder |
+| <picture><img src="https://img.shields.io/badge/Settings-84CC16?style=flat-square" alt="Settings"></picture> | The Windows Update and Microsoft account switches work and stay set even when saving fails |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | Backing up, restoring and resetting no longer freeze the window with a slow or offline backup folder |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | With a locked rules.json or settings.json no empty backup is made, and real ones are not deleted |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | Restore and reset no longer run at once, apply settings fully and report a save error, quitting meanwhile has no side effects |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | Backups with a wrong time stamp, lower-case names or no usable rules are handled right, pausing "prompts too" no longer pushes backups out |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The window opens maximized after starting in the tray and on the right screen with mixed scaling, size and position are kept |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The tray icon and hotkey bring a covered window forward instead of hiding it, clicking the program icon shows a running instance at once |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Programs on network drives, also offline mapped ones, no longer freeze the window |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | "Check again" without internet shows the new result, "online" appears sooner after reconnecting |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The "FAQ" entry is removed, it led nowhere |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | The update notice accepts clicks only after a short delay, gives way to prompts and also appears after a notice pause |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | An update reliably waits for the service to stop, replaces nothing while it runs and does not leave it off |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Windows restarts the service after a crash, uninstalling no longer hangs and keeps your own inbound setting |
+
+</details>
+
 ## 3.2.3
 
 - Gimbo Wall asks before exiting when the PC would lose its protection without a running service

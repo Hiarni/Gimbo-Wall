@@ -6,6 +6,70 @@
 
 # Änderungen
 
+## 3.3.0
+
+- Jedes Land zeigt seine echte Flagge (aus flag-icons), unbekannte Codes eine neutrale Kachel
+- Regeln von Store-Apps, WebView2 und Defender ziehen bei Updates mit, Freigaben von System-Apps gelten nur noch für ihr Paket
+- Hält ein Virenscanner beim Start rules.json oder settings.json fest, gehen weder Regeln noch Einstellungen verloren
+- Offline Netzlaufwerke und Sicherungsordner frieren das Fenster nicht mehr ein
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-47.svg" alt="47 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Nach einem Absturz mitten im Einschalten bleibt der PC nicht mehr offline, während der Schutz als aus angezeigt wird |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Die Notfall-Aufgabe läuft nicht endlos weiter, wird bei Bedarf neu angelegt und überschreibt keine eigenen Firewall-Profile |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Beim Wechsel zwischen App und Dienst bleiben erlaubte Programme online, offene Abfragen und die zuletzt eingestellten Profile erhalten |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Ausschalten und Beenden frieren das Fenster nicht mehr ein und warten nicht auf eine laufende Notfall-Aufgabe, die Anzeige zeigt sofort „aus“ |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Beenden während des Einschaltens oder der Übernahme vom Dienst lässt keine Sperre ohne Besitzer zurück, der Schutz startet beim nächsten Mal wieder |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Der Selbstcheck stellt gelöschte oder abgeschaltete Grundregeln (DNS, DHCP, Zeit, Loopback), die eigene Freigabe und die Windows-Überwachung wieder her |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Ein hängender netsh-, PowerShell- oder auditpol-Aufruf hält die Firewall nicht mehr an |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Nach dem Update einer Store-App, von WebView2 oder Defender ziehen Regel, Sperre und Länder in den neuen Versionsordner mit |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Freigaben von Windows-Systemprogrammen und Store-Apps gelten nur für ihr Paket und werden beim Sperren, Löschen oder Ablaufen sicher zurückgenommen |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | „Einmal erlauben“ bleibt auf seine Richtung begrenzt, endet sauber und wird auch nach Übergabe, Absturz oder Wiederherstellen nicht dauerhaft |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Sperren, Löschen und Ablaufen werden nicht mehr von der Selbstheilung, einem Abgleich oder einem gleichzeitigen Einschalten mit der alten Freigabe überschrieben |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Ein ausgetauschtes Programm verliert seine Freigabe, auch wenn es die eigene Datei sperrt oder offen hält, ein teilweise gesperrtes signiertes Programm nicht mehr fälschlich |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Eine WebView2-Freigabe gilt für neue Versionen nur bei der gemeinsamen Laufzeit unter Programme, Git-Begleitprogramme nur aus dem richtigen Git-Ordner |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Ist rules.json beim Start gesperrt, gehen keine Regeln verloren und sie werden nachgeladen, sobald die Datei frei ist, ein kaputter Eintrag kostet nicht mehr die Regeln danach |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | „Jetzt beenden“, „Dauerhaft machen“ und „Zeitweise erlauben“ handeln nach dem aktuellen Stand der Regel und löschen keine gespeicherte Entscheidung mehr |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Viele eingehende Sperren verdecken die ausgehenden eines Programms nicht mehr, eine neu vergebene Prozess-ID zeigt keine Daten des vorigen Programms |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Die Regelliste wartet nicht mehr auf ein getrenntes Netzlaufwerk, die Suche ignoriert Leerzeichen am Ende |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Karten, die unter den Mauszeiger springen, sperren ihre Knöpfe kurz, damit kein Klick ungewollt „Erlauben“ trifft |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | „Einmal erlauben“ aus einer alten Abfrage öffnet kein inzwischen gesperrtes Programm, „Alle erlauben“ zählt nur ganz sichtbare Karten |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | „Doch erlauben“ sagt, wenn es auch eingehende Verbindungen erlaubt, Zeitablauf sperrt nur, wenn die Einstellung dann noch an ist |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | Hinweise nehmen nicht mehr den Fokus, legen sich nicht übereinander oder auf den Update-Hinweis und schließen sich nicht unter dem Mauszeiger |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | Gelöschte oder gelesene Meldungen kommen nicht über den Dienst zurück, Meldungen gehen bei gesperrter Datei nicht verloren |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | Bei vielen Sperren und gleichzeitigen Aktionen treffen Klicks die gemeinte Karte, das Öffnen stockt nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | Automatisch gesperrte und geänderte Programme melden sich nur einmal, ohne zusätzliche Windows-Benachrichtigung |
+| <picture><img src="https://img.shields.io/badge/Protokoll-F59E0B?style=flat-square" alt="Protokoll"></picture> | Kontextmenü und Knöpfe in den Details wirken auf das gemeinte Programm und tun, was darauf steht |
+| <picture><img src="https://img.shields.io/badge/Protokoll-F59E0B?style=flat-square" alt="Protokoll"></picture> | Große Protokolle blättern, sortieren und filtern flüssig, die Auswahl bleibt beim Aktualisieren |
+| <picture><img src="https://img.shields.io/badge/Protokoll-F59E0B?style=flat-square" alt="Protokoll"></picture> | Nach Absturz oder Stromausfall gibt es keine Scheinprogramme oder abgerissenen Zeilen, ein geleertes Protokoll kommt nicht zurück |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-06B6D4?style=flat-square" alt="Datenverkehr"></picture> | Werte pro Programm bleiben bei Dock, zweitem Adapter oder VPN und treffen nach neu vergebenen Prozessnummern das richtige Programm |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-06B6D4?style=flat-square" alt="Datenverkehr"></picture> | Adapterwechsel, Ruhezustand und Uhrumstellung bringen Diagramm, Summen und Lampen nicht mehr durcheinander, die Liste sortiert sich unter dem Mauszeiger nicht um |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-06B6D4?style=flat-square" alt="Datenverkehr"></picture> | Das Widget öffnet auf dem richtigen Bildschirm an der gespeicherten Stelle, auch bei verschiedener Skalierung, und läuft gleichmäßig |
+| <picture><img src="https://img.shields.io/badge/Statistik-F97316?style=flat-square" alt="Statistik"></picture> | „Neue Programme“ zeigt nach dem Kürzen des Protokolls oder einem Update keine lange bekannten Programme mehr, Zeiträume rücken zur vollen Stunde weiter |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-84CC16?style=flat-square" alt="Einstellungen"></picture> | Ist settings.json beim Start gesperrt, wartet Gimbo Wall bis zu 30 Sekunden, der Dienst schützt solange weiter, und nichts wird überschrieben |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-84CC16?style=flat-square" alt="Einstellungen"></picture> | Der Autostart-Schalter zeigt immer den richtigen Stand und friert nicht ein, eine portable Kopie nimmt der installierten den Autostart nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-84CC16?style=flat-square" alt="Einstellungen"></picture> | Der Sicherungsordner wird im Hintergrund geprüft, nur ein vollständiger Pfad gilt, ein leeres Feld nimmt den Standardordner |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-84CC16?style=flat-square" alt="Einstellungen"></picture> | Die Schalter für Windows Update und Microsoft-Konto wirken und bleiben stehen, auch wenn das Speichern scheitert |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Sichern, Wiederherstellen und Zurücksetzen frieren bei langsamem oder offline Sicherungsordner das Fenster nicht mehr ein |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Bei gesperrter rules.json oder settings.json entsteht keine leere Sicherung, und echte werden nicht gelöscht |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Wiederherstellen und Zurücksetzen laufen nicht gleichzeitig, wenden Einstellungen ganz an und melden einen Speicherfehler, Beenden währenddessen bleibt folgenlos |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Sicherungen mit falschem Zeitstempel, klein geschriebenem Namen oder ohne brauchbare Regeln werden richtig behandelt, „Auch Abfragen“ pausieren verdrängt keine Sicherungen |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Das Fenster öffnet nach dem Start im Infobereich maximiert und bei verschiedener Skalierung auf dem richtigen Bildschirm, Größe und Lage bleiben gespeichert |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Infobereich-Symbol und Tastenkürzel holen ein verdecktes Fenster nach vorn, statt es auszublenden, ein Klick auf das Programmsymbol zeigt eine laufende Instanz sofort |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Programme auf Netzlaufwerken, auch offline verbundenen, lassen das Fenster nicht mehr hängen |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | „Erneut prüfen“ bei fehlendem Internet zeigt das neue Ergebnis, nach dem Wiederverbinden erscheint „online“ schneller |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Der Eintrag „Häufige Fragen“ ist entfernt, er führte ins Leere |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Der Update-Hinweis nimmt Klicks erst nach einer kurzen Wartezeit an, weicht Abfragen aus und erscheint auch nach einer Pause der Hinweise |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Ein Update wartet zuverlässig auf das Stoppen des Dienstes, ersetzt nichts, solange er läuft, und lässt ihn nicht abgeschaltet zurück |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Windows startet den Dienst nach einem Absturz neu, die Deinstallation hängt nicht und lässt die eigene Einstellung für eingehende Verbindungen stehen |
+
+</details>
+
 ## 3.2.3
 
 - Beim Beenden fragt Gimbo Wall nach, wenn ohne laufenden Dienst der Schutz wegfallen würde

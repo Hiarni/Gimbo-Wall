@@ -37,13 +37,13 @@ Prompt for every new program · rules per program and direction · live traffic 
 | Area | What it does |
 |---|---|
 | **Prompts** | Card with program, path, signature, destination (name, IP, country) and direction, also for short-lived commands like `git` or `curl`. Click guard against allowing by mistake |
-| **Rules** | Allow or block per program and direction, also for a limited time. Search, filters, Store apps by their package name. If a program changes its publisher, the allow is withdrawn |
+| **Rules** | Allow or block per program and direction, also for a limited time. Search, filters, Store apps by their package name. Store apps, WebView2 and Defender keep their rule across updates. If a program changes its publisher, the allow is withdrawn |
 | **Modes** | *Ask to connect*, *Block without asking*, *Lockdown* |
 | **Windows services** | Switches for Windows Update and Microsoft account; DNS, DHCP and time only for the services in charge |
 | **Traffic** | Live graph, peaks and the programs with the most traffic |
-| **Connections** | Log of the last 30 days with filters and details for every connection |
+| **Connections** | Log of the last 30 days with filters, country flags and details for every connection |
 | **Statistics** | Timeline, most active programs, destination countries, services and new programs |
-| **Self-check** | Restores a firewall changed from outside and reports new allow rules of other programs |
+| **Self-check** | Restores a firewall changed from outside, deleted core rules (DNS, DHCP, time) and Windows auditing, and reports new allow rules of other programs |
 | **Backups** | Back up and restore rules and settings automatically |
 | **Tray** | Taskbar badge, quick menu, floating widget, keyboard shortcuts, optionally as a Windows service |
 | **Updates** | Signed and verified, changelog built in |
@@ -59,6 +59,7 @@ Prompt for every new program · rules per program and direction · live traffic 
 
 - No driver: the rules are ordinary Windows Firewall rules (`GimboWall-…`), a Windows update can't break anything.
 - If Gimbo Wall crashes, a scheduled task resets the firewall to the Windows default within 5 minutes. The PC is not left offline.
+- If a virus scanner holds the rules or settings file at start, neither rules nor settings are lost.
 - Uninstalling removes rules and tasks and restores the Windows default.
 - Updates are installed only with a valid signature of the Gimbo key.
 - No account, no telemetry. Connects only to GitHub (updates), jsDelivr or unpkg (country table) and Microsoft, Google or Cloudflare (checking whether the internet is reachable). Details in [PRIVACY.en.md](PRIVACY.en.md).
@@ -97,4 +98,4 @@ dotnet publish src/GimboWall.UI/GimboWall.UI.csproj -c Release -r win-x64 --self
 dotnet publish src/GimboWall.Service/GimboWall.Service.csproj -c Release -r win-x64 --self-contained true -p:DebugType=none -o publish-win64
 ```
 
-The setup is built by [Inno Setup 6](https://jrsoftware.org/isinfo.php) from `GimboWall.iss` (see `.github/workflows/build.yml`).
+The setup is built by [Inno Setup](https://jrsoftware.org/isinfo.php) 6.5.4 from `GimboWall.iss` (see `.github/workflows/build.yml`).
