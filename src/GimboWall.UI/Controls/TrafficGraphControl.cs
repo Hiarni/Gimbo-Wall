@@ -169,8 +169,6 @@ public class TrafficGraphControl : AnimatedHistoryGraph
         set => SetValue(ShowUploadProperty, value);
     }
 
-    public double? ExternalMaxScale { get; set; }
-
     public bool IsPaused
     {
         get => _isPaused;
@@ -302,20 +300,13 @@ public class TrafficGraphControl : AnimatedHistoryGraph
         up[capacity - 1] = (float)snapshot.UploadBps;
 
         // Auto-scale with 15% headroom and a 32 KB/s minimum ceiling
-        if (ExternalMaxScale.HasValue)
+        double maxRate = 32.0 * 1024.0;
+        for (int i = 0; i < capacity; i++)
         {
-            _targetMax = Math.Max(32.0 * 1024.0, ExternalMaxScale.Value);
+            if (ShowDownload && down[i] > maxRate) maxRate = down[i];
+            if (ShowUpload && up[i] > maxRate) maxRate = up[i];
         }
-        else
-        {
-            double maxRate = 32.0 * 1024.0;
-            for (int i = 0; i < capacity; i++)
-            {
-                if (ShowDownload && down[i] > maxRate) maxRate = down[i];
-                if (ShowUpload && up[i] > maxRate) maxRate = up[i];
-            }
-            _targetMax = maxRate * 1.15;
-        }
+        _targetMax = maxRate * 1.15;
 
         _downSeries = down;
         _upSeries = up;

@@ -42,31 +42,7 @@ public sealed class BackupCoordinator : IDisposable
             PeriodicCheckInterval);
     }
 
-    public BackupCreateResult CreateManualBackup()
-    {
-        BackupCreateResult result;
-        lock (_gate)
-        {
-            if (_disposed)
-            {
-                return new BackupCreateResult { Success = false, ErrorMessage = "Coordinator disposed." };
-            }
-            if (Unread() is { } unread) return unread;
-
-            result = BackupService.CreateBackup(
-                _fw.Store.All,
-                _settings,
-                BackupReason.Manual,
-                _versionProvider());
-        }
-
-        if (result.Success && !result.SkippedUnchanged)
-        {
-            BackupCompleted?.Invoke(result);
-        }
-
-        return result;
-    }
+    public BackupCreateResult CreateManualBackup() => CreateSafetyBackup(BackupReason.Manual);
 
     /// <summary>rules.json unread since the start (held by a scanner): the list is empty, not the user's. Saved as a backup it
     /// would push out a real one, and a restore after it would leave nothing to go back to.</summary>
