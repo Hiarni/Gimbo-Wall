@@ -42,11 +42,8 @@ internal static class WindowLayoutPersistence
 
             if (settings.MainWindowMaximized)
             {
-                window.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
-                {
-                    if (window.IsVisible)
-                        WorkAreaMaximize.Fill(window);
-                }));
+                // Also on a window still hidden in the tray: it has its handle, and a skipped fill would be saved as not maximized.
+                window.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => WorkAreaMaximize.Fill(window)));
             }
         }
         catch
