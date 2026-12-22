@@ -2205,7 +2205,7 @@ public partial class MainWindow : Window
     private bool _disabling;
 
     /// <summary>Off the UI thread like the enable: netsh and one COM call per rule would freeze the window for seconds.
-    /// Meanwhile the status already reads off; the engine reports on until the restore is done. False when it failed.</summary>
+    /// The status reads off at once: the engine reports off only when the disable has left the queue of rule work. False when it failed.</summary>
     private async Task<bool> DisableInBackgroundAsync()
     {
         _disabling = true;
