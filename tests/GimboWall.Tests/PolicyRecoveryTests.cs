@@ -196,9 +196,14 @@ public class PolicyRecoveryTests
         // In PowerShell, so the setup window stays responsive, and until the process is gone.
         Assert.Contains("if Result = SERVICE_STOP_PENDING then", setup);
         Assert.Contains("WaitForStatus(''Stopped'', ''00:03:30'')", setup);
-        Assert.Contains("Wait-Process -Name ''GimboWall.Service''", setup);
-        // Past both waits a still running process stops the setup before any file is replaced.
-        Assert.Contains("if (Get-Process -Name ''GimboWall.Service'' -ErrorAction SilentlyContinue) { exit 1 }", setup);
+        // Past both waits a still running process stops the setup before any file is replaced; only the installed one, as any
+        // user can start a program of that name.
+        Assert.Contains("ExpandConstant('{app}\\GimboWall.Service.exe')", setup);
+        Assert.Contains("Where-Object { -not $_.Path -or $_.Path -eq $x }", setup);
+        Assert.Contains("$p | Wait-Process -Timeout 60", setup);
+        Assert.Contains("{ exit 1 }", setup);
+        // Uninstall goes on once the service manager says stopped: the Services app could not help the user anyway.
+        Assert.Contains("if (ServiceState = SERVICE_STOPPED) or (GimboWallServiceState = SERVICE_STOPPED) then", setup);
         Assert.Contains("if ResultCode <> 0 then\n      Result := SERVICE_STOP_PENDING", setup.Replace("\r\n", "\n"));
         Assert.Contains("o.ShutdownTimeout = TimeSpan.FromMinutes(3)",
             File.ReadAllText(Path.Combine(root, "src", "GimboWall.Service", "Program.cs")));

@@ -54,7 +54,7 @@ german.OptionsGroup=Optionen:
 german.RunAtStartup=Gimbo Wall mit Windows starten
 german.CloseBeforeUninstall=Gimbo Wall läuft noch. Im Infobereich über das Symbol von Gimbo Wall „Beenden“ wählen und dann „Wiederholen“ klicken.
 german.StopServiceBeforeUninstall=Der Dienst „Gimbo Wall Firewall“ läuft noch. Ihn in der Windows-App „Dienste“ beenden und dann „Wiederholen“ klicken.
-german.ServiceDidNotStop=Der Dienst „Gimbo Wall Firewall“ hat nicht angehalten, daher wurde nichts geändert. Ihn in der Windows-App „Dienste“ beenden und das Setup erneut starten.
+german.ServiceDidNotStop=Der Dienst „Gimbo Wall Firewall“ hat nicht angehalten, daher wurde nichts geändert. Ihn in der Windows-App „Dienste“ beenden oder ein paar Minuten warten und das Setup erneut starten. Hilft das nicht, Windows neu starten.
 german.ServiceStatusUnknownBeforeUninstall=Das Deinstallationsprogramm konnte nicht prüfen, ob der Dienst „Gimbo Wall Firewall“ beendet ist. Den Status in der Windows-App „Dienste“ prüfen und dann „Wiederholen“ klicken.
 
 english.CreateShortcutGroup=Create shortcuts:
@@ -63,7 +63,7 @@ english.OptionsGroup=Options:
 english.RunAtStartup=Run Gimbo Wall when Windows starts
 english.CloseBeforeUninstall=Gimbo Wall is still running. Choose Exit from the Gimbo Wall icon menu in the notification area, then click Retry.
 english.StopServiceBeforeUninstall=The Gimbo Wall Firewall service is still running. Stop it in the Windows Services app, then click Retry.
-english.ServiceDidNotStop=The Gimbo Wall Firewall service did not stop, so nothing was changed. Stop it in the Windows Services app and run the setup again.
+english.ServiceDidNotStop=The Gimbo Wall Firewall service did not stop, so nothing was changed. Stop it in the Windows Services app, or wait a few minutes, and run the setup again. If that does not help, restart Windows.
 english.ServiceStatusUnknownBeforeUninstall=The uninstaller could not verify that the Gimbo Wall Firewall service has stopped. Check its status in the Windows Services app, then click Retry.
 
 [Tasks]
@@ -191,6 +191,7 @@ end;
 function StopGimboWallService: Cardinal;
 var
   ResultCode, I: Integer;
+  ServiceExe: String;
 begin
   Exec(ExpandConstant('{sys}\sc.exe'), 'stop GimboWall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := GimboWallServiceState;
@@ -205,11 +206,17 @@ begin
   // own limit the host reports "stopped" while the cleanup still runs and its files are in use.
   if Result = SERVICE_STOP_PENDING then
   begin
+    // Only the installed service counts: any user can start a program of that name. A path the setup cannot read is the
+    // service's (it runs as SYSTEM). Apostrophes doubled for the quoted PowerShell string.
+    ServiceExe := ExpandConstant('{app}\GimboWall.Service.exe');
+    StringChangeEx(ServiceExe, '''', '''''', True);
     Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
       '-NoProfile -NonInteractive -WindowStyle Hidden -Command "$env:PSModulePath=$env:SystemRoot+''\System32\WindowsPowerShell\v1.0\Modules''; ' +
       'try { (Get-Service -Name ''GimboWall'' -ErrorAction Stop).WaitForStatus(''Stopped'', ''00:03:30'') } catch { }; ' +
-      'Wait-Process -Name ''GimboWall.Service'' -Timeout 60 -ErrorAction SilentlyContinue; ' +
-      'if (Get-Process -Name ''GimboWall.Service'' -ErrorAction SilentlyContinue) { exit 1 }"',
+      '$x = ''' + ServiceExe + '''; ' +
+      '$p = @(Get-Process -Name ''GimboWall.Service'' -ErrorAction SilentlyContinue | Where-Object { -not $_.Path -or $_.Path -eq $x }); ' +
+      'if ($p) { $p | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue; ' +
+      'if ($p | Where-Object { Get-Process -Id $_.Id -ErrorAction SilentlyContinue }) { exit 1 } }"',
       '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     // A process still running counts as not stopped, even when the service manager already says so: its files are in use.
     if ResultCode <> 0 then
@@ -315,7 +322,9 @@ begin
       ServiceState := GimboWallServiceState;
       if ServiceState <> SERVICE_STOPPED then
         ServiceState := StopGimboWallService;
-      if ServiceState = SERVICE_STOPPED then
+      // Stopped for the service manager is enough here: files its process still holds are removed at the next restart, and
+      // asking the user to stop a service the Services app already shows as stopped would lead nowhere.
+      if (ServiceState = SERVICE_STOPPED) or (GimboWallServiceState = SERVICE_STOPPED) then
         Break;
       if ServiceState = 0 then
         BlockMessage := CustomMessage('ServiceStatusUnknownBeforeUninstall')
