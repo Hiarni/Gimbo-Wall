@@ -1658,16 +1658,12 @@ public partial class MainWindow : Window
     {
         if (grid?.ItemsSource is IEnumerable<AppRuleRow> rows)
         {
-            var key = CountryKey(appPath);
-            foreach (var r in rows)
-            {
-                if (string.Equals(r.AppPath, appPath, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(CountryKey(r.AppPath), key, StringComparison.OrdinalIgnoreCase))
-                {
-                    r.UpdateGeo(geo, recent);
-                    break;
-                }
-            }
+            // The program's own row first; another program of the same package (its rule kept the old version folder) only without it.
+            var norm = AppRule.Normalize(appPath);
+            var key = LogStats.ProgramKey(norm);
+            var row = rows.FirstOrDefault(r => string.Equals(AppRule.Normalize(r.AppPath), norm, StringComparison.OrdinalIgnoreCase))
+                ?? rows.FirstOrDefault(r => string.Equals(CountryKey(r.AppPath), key, StringComparison.OrdinalIgnoreCase));
+            row?.UpdateGeo(geo, recent);
         }
     }
 
