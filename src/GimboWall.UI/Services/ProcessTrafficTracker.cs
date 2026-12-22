@@ -63,7 +63,7 @@ public sealed class ProcessTrafficTracker : IDisposable
     private int _pollLock;
     private readonly ConcurrentDictionary<string, ProcessActivityState> _activities = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, GeoResult> _appGeoCache = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<int, string?> _pidPathCache = new();
+    private readonly ConcurrentDictionary<int, (string? Path, long Start)> _pidPathCache = new();
     private int[] _activePidsSnapshot = Array.Empty<int>();
     private bool _seeded;
 
@@ -444,16 +444,22 @@ public sealed class ProcessTrafficTracker : IDisposable
             var active = _activePidsSnapshot.ToHashSet();
             foreach (var pid in _pidPathCache.Keys)
                 if (!active.Contains(pid)) _pidPathCache.TryRemove(pid, out _);
+            // The start time once per PID and poll: a PID that ended and went to another program between two polls keeps
+            // its connections, so only the start time tells the old path from the new.
+            var starts = new Dictionary<int, long>();
             foreach (var conn in connections)
             {
-                if (!_pidPathCache.TryGetValue(conn.Pid, out var path))
+                if (!starts.TryGetValue(conn.Pid, out var start)) starts[conn.Pid] = start = ProcessIdentity.GetStartTime(conn.Pid);
+                string? path;
+                if (_pidPathCache.TryGetValue(conn.Pid, out var cached) && cached.Start == start) path = cached.Path;
+                else
                 {
                     path = ProcessIdentity.GetImagePath(conn.Pid);
                     if (path != null && HostAppResolver.TryResolveHost(conn.Pid, path, out var hostPath, out _))
                     {
                         path = hostPath;
                     }
-                    _pidPathCache[conn.Pid] = path;
+                    _pidPathCache[conn.Pid] = (path, start);
                 }
 
                 if (string.IsNullOrWhiteSpace(path)) continue;

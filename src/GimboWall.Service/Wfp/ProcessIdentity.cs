@@ -33,6 +33,17 @@ public static class ProcessIdentity
         return FallbackMainModule(pid);
     }
 
+    /// <summary>When the process started (file time), 0 if it is gone or refuses; with the PID it names one process, as
+    /// Windows hands a freed PID to the next program.</summary>
+    public static long GetStartTime(int pid)
+    {
+        if (pid <= 0) return 0;
+        var h = OpenProcess(ProcessQueryLimitedInformation, false, pid);
+        if (h == 0) return 0;
+        try { return GetProcessTimes(h, out var created, out _, out _, out _) ? created : 0; }
+        finally { CloseHandle(h); }
+    }
+
     public static bool TryGetPackageFamilyName(int pid, string? path, out string familyName)
     {
         familyName = "";
@@ -301,6 +312,9 @@ public static class ProcessIdentity
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CloseHandle(nint hObject);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetProcessTimes(nint hProcess, out long creation, out long exit, out long kernel, out long user);
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern bool QueryFullProcessImageName(nint hProcess, int dwFlags, StringBuilder lpExeName, ref int lpdwSize);

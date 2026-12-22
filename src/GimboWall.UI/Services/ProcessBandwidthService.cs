@@ -36,7 +36,7 @@ public sealed class ProcessBandwidthService : IDisposable
     public static ProcessBandwidthService Instance => _instance.Value;
 
     private readonly ConcurrentDictionary<string, ProcessBandwidthUsage> _appBandwidths = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<int, (string? Path, DateTime CachedAt)> _pidPathCache = new();
+    private readonly ConcurrentDictionary<int, (string? Path, DateTime CachedAt, long Start)> _pidPathCache = new();
     private static readonly TimeSpan PidPathCacheTtl = TimeSpan.FromSeconds(45);
     private readonly ConcurrentDictionary<int, (ulong ReadTransfer, ulong WriteTransfer)> _lastIoCounters = new();
 
@@ -363,7 +363,9 @@ public sealed class ProcessBandwidthService : IDisposable
 
     private string? ResolvePidToPath(int pid)
     {
-        if (_pidPathCache.TryGetValue(pid, out var cached) && DateTime.UtcNow - cached.CachedAt <= PidPathCacheTtl)
+        // The start time tells a reused PID from the program the path was cached for.
+        var start = ProcessIdentity.GetStartTime(pid);
+        if (_pidPathCache.TryGetValue(pid, out var cached) && cached.Start == start && DateTime.UtcNow - cached.CachedAt <= PidPathCacheTtl)
         {
             return cached.Path;
         }
@@ -379,7 +381,7 @@ public sealed class ProcessBandwidthService : IDisposable
         }
         catch { }
 
-        _pidPathCache[pid] = (path, DateTime.UtcNow);
+        _pidPathCache[pid] = (path, DateTime.UtcNow, start);
         return path;
     }
 
