@@ -139,4 +139,17 @@ public class AppSettingsTests
         Assert.False(on.AllowWindowsUpdate);
         Assert.False(on.AllowMicrosoftAccount);
     }
+
+    /// <summary>Restoring a backup made with 3 copies while 7 were set let the next automatic backup delete 4 older ones.</summary>
+    [Fact]
+    public void ARestoreMayRaiseTheNumberOfBackupsButNeverLowerIt()
+    {
+        var live = new AppSettings { BackupRetentionCount = 7 };
+        live.ApplyRestoredPreferences(new AppSettings { BackupRetentionCount = 3 });
+        Assert.Equal(7, live.BackupRetentionCount);
+
+        live.BackupRetentionCount = 2;
+        live.ApplyRestoredPreferences(new AppSettings { BackupRetentionCount = 5 });
+        Assert.Equal(5, live.BackupRetentionCount);
+    }
 }

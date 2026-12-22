@@ -258,7 +258,8 @@ public sealed class AppSettings
         TrafficWidgetShowSession = restored.TrafficWidgetShowSession;
         AutoBackupEnabled = restored.AutoBackupEnabled;
         AutoBackupFrequency = restored.AutoBackupFrequency;
-        BackupRetentionCount = restored.BackupRetentionCount;
+        // Raised, never lowered: fewer copies would let the next automatic backup delete the older ones restored from.
+        BackupRetentionCount = Math.Max(BackupRetentionCount, restored.BackupRetentionCount);
         AutoCleanupEnabled = restored.AutoCleanupEnabled;
         PreferredNetworkAdapterId = restored.PreferredNetworkAdapterId ?? "";
         PreferredNetworkAdapterName = restored.PreferredNetworkAdapterName ?? "";
