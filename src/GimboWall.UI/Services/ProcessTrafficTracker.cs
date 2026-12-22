@@ -245,8 +245,9 @@ public sealed class ProcessTrafficTracker : IDisposable
             ProcessActivityLevel level;
             if (verdict == Verdict.Block)
             {
-                // In Block list: Orange LED if WFP intercepted connection attempts in the last 4 seconds
-                bool hasRecentBlocked = (DateTime.UtcNow - state.LastBlockedUtc).TotalSeconds < 4.0;
+                // In Block list: Orange LED if WFP intercepted connection attempts in the last 6 seconds. Longer than the
+                // watcher's 5-second throttle, or a program blocked non-stop flickers to Idle between its events.
+                bool hasRecentBlocked = (DateTime.UtcNow - state.LastBlockedUtc).TotalSeconds < 6.0;
                 level = hasRecentBlocked ? ProcessActivityLevel.BlockedAttempts : ProcessActivityLevel.Idle;
             }
             else
