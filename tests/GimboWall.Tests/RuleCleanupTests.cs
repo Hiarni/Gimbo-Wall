@@ -65,8 +65,11 @@ public sealed class RuleCleanupTests : IDisposable
     [Fact]
     public void VersionedWebViewAndDefenderAnchorsStay()
     {
-        // RuleStore lets a rule on an old version folder cover the updated program.
-        Assert.Equal(ProgramState.Unverifiable, RuleCleanup.Classify(Path.Combine(_dir, @"EdgeWebView\Application\131.0.0.0\msedgewebview2.exe")));
+        // RuleStore lets a rule on an old version folder cover the updated program, for the shared runtime only.
+        var shared = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+        Assert.Equal(ProgramState.Unverifiable, RuleCleanup.Classify(Path.Combine(shared, @"Microsoft\EdgeWebView\Application\1.0.0.0-gimbowall-gone\msedgewebview2.exe")));
+        // A per-user runtime asks again after its update, so its old version folder being gone does mean gone.
+        Assert.Equal(ProgramState.Missing, RuleCleanup.Classify(Path.Combine(_dir, @"EdgeWebView\Application\131.0.0.0\msedgewebview2.exe")));
         Assert.Equal(ProgramState.Unverifiable, RuleCleanup.Classify(Path.Combine(RuleStore.DefenderPlatformRoot, @"4.18.0-gimbowall-gone\MsMpEng.exe")));
     }
 

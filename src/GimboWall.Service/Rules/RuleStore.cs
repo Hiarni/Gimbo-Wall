@@ -281,6 +281,8 @@ public sealed class RuleStore
 
     public static string? StableWebViewPath(string path)
     {
+        // Version folders below %LOCALAPPDATA% are user-writable: any program could take a newer version's name there.
+        if (!Wfp.HostAppResolver.IsSharedRuntime(path)) return null;
         try
         {
             var fileName = Path.GetFileName(path);
