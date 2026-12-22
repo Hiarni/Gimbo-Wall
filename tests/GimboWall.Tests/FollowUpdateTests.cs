@@ -39,6 +39,23 @@ public sealed class FollowUpdateTests : IDisposable
         Assert.True(svc.IsSynced(Now));
     }
 
+    /// <summary>A verdict for another program of the package was laid on that one alone: the list showed the first as blocked, its allow stayed.</summary>
+    [Fact]
+    public void AVerdictForAnotherProgramOfThePackageGoesToTheRulesProgram()
+    {
+        var svc = Service();
+        var sibling = Path.Combine(Path.GetDirectoryName(Old)!, @"tools\helper.exe");
+
+        svc.SetVerdict(sibling, Verdict.Block);
+        Assert.False(svc.IsSynced(sibling));
+        Assert.Equal(Verdict.Block, svc.Store.All.Single().Verdict);
+        Assert.Equal(Old, svc.Store.All.Single().AppPath);
+
+        svc.UpdateRule(sibling, Verdict.Block, Verdict.Allow);
+        Assert.False(svc.IsSynced(sibling));
+        Assert.Equal(Verdict.Allow, svc.Store.All.Single().OutboundVerdict);
+    }
+
     /// <summary>Removed just before the move: the old copy's allow was laid on the new version and never taken away.</summary>
     [Fact]
     public void ARuleRemovedMeanwhileLaysNothing()

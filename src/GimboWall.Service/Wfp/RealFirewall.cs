@@ -1288,6 +1288,10 @@ public static class RealFirewall
         return null;
     }
 
+    private static bool HasRule(string exe) =>
+        RuleIsOn(RuleName("Allow", exe, inbound: false)) || RuleIsOn(RuleName("Allow", exe, inbound: true))
+        || RuleIsOn(RuleName("Block", exe, inbound: false)) || RuleIsOn(RuleName("Block", exe, inbound: true));
+
     private static List<string> GetCompanionBinaries(string appPath)
     {
         var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { appPath };
@@ -1312,6 +1316,10 @@ public static class RealFirewall
             {
                 foreach (var exe in Directory.GetFiles(packageDir, "*.exe", SearchOption.TopDirectoryOnly))
                     result.Add(exe);
+                // Deeper ones get a rule only when they connect (ReenforceAllow): such a rule must follow the package's verdict,
+                // or a block would leave its allow. Not all of them: a package can hold over a hundred programs.
+                foreach (var exe in Directory.EnumerateFiles(packageDir, "*.exe", new EnumerationOptions { RecurseSubdirectories = true }))
+                    if (!result.Contains(exe) && HasRule(exe)) result.Add(exe);
             }
             catch { }
         }

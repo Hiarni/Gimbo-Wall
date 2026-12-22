@@ -642,12 +642,14 @@ public sealed class FirewallService : IDisposable
     /// <param name="decision">Who decided, logged with <paramref name="ev"/>.</param>
     public void SetVerdict(string appPath, Verdict verdict, ConnectionEvent? ev = null, LogDecision decision = LogDecision.Unknown)
     {
-        appPath = CurrentPath(appPath);
+        var asked = SafeKey(appPath);
+        appPath = FamilyRulePath(appPath);
         if (verdict == Verdict.Allow)
         {
             // Allowing from the rule list or a notification opens outbound only; an inbound allow set before stays.
             if (ev != null) BlockedLog.Append(ev, verdict, decision);
             var keepInbound = Store.TryGet(appPath, out var saved) && saved.InboundVerdict == Verdict.Allow;
+            lock (_sessionLock) { _sessions.Remove(asked); _onceAllowPids.Remove(asked); }
             UpdateRule(appPath, keepInbound ? Verdict.Allow : Verdict.Block, Verdict.Allow, ev?.ProcessId ?? 0,
                 inboundUndecided: !keepInbound);
             return;
@@ -665,6 +667,7 @@ public sealed class FirewallService : IDisposable
             if (verdict == Verdict.Block) Wfp.BlockApp(appPath, pid, knownPfn);
             lock (_sessionLock)
             {
+                _sessions.Remove(asked); _onceAllowPids.Remove(asked);
                 _sessions.Remove(key); _onceAllowPids.Remove(key);
                 _syncedRuleKeys[key] = appPath;
             }
@@ -869,6 +872,24 @@ public sealed class FirewallService : IDisposable
             return Store.TryGet(appPath, out var rule) && IsSameFileOfNewerVersion(appPath, rule.AppPath) && !File.Exists(appPath)
                 ? rule.AppPath
                 : appPath;
+        }
+        catch { return appPath; }
+    }
+
+    /// <summary>The path a verdict for this program is laid and saved on: a Store package has one rule, so a verdict for another
+    /// of its programs goes to the rule's program. Laid on that other one alone, the list showed a block that left the first open.</summary>
+    private string FamilyRulePath(string appPath)
+    {
+        appPath = CurrentPath(appPath);
+        try
+        {
+            if (!Store.TryGet(appPath, out var rule) || SafeKey(rule.AppPath) == SafeKey(appPath)
+                || !PackagePath.TryGetPackageDir(appPath, out var dir) || !PackagePath.TryGetPackageDir(rule.AppPath, out var ruleDir)
+                || IsSameFileOfNewerVersion(rule.AppPath, appPath)) return appPath;
+            if (dir.Equals(ruleDir, StringComparison.OrdinalIgnoreCase)) return rule.AppPath;
+            // The rule still names the version before an update: moved along first, as its old path covers nothing any more.
+            var updated = Path.Combine(dir, Path.GetRelativePath(ruleDir, rule.AppPath));
+            return File.Exists(updated) && FollowUpdate(updated, rule) is { } moved && SafeKey(moved.AppPath) == SafeKey(updated) ? updated : appPath;
         }
         catch { return appPath; }
     }
@@ -1136,7 +1157,8 @@ public sealed class FirewallService : IDisposable
     public bool UpdateRule(string appPath, Verdict inVerdict, Verdict outVerdict, int pid = 0, DateTime? expiresUtc = null,
         bool inboundUndecided = false, bool outboundUndecided = false)
     {
-        appPath = CurrentPath(appPath);
+        var asked = SafeKey(appPath);
+        appPath = FamilyRulePath(appPath);
         pid = PidIfSameProgram(appPath, pid);
         var key = SafeKey(appPath);
         // Counts as pending until the rule is saved: a block event in between finds neither rule nor session and must not hold the app.
@@ -1147,6 +1169,7 @@ public sealed class FirewallService : IDisposable
             var knownPfn = KnownPfn(appPath);
             lock (_sessionLock)
             {
+                _sessions.Remove(asked); _onceAllowPids.Remove(asked);
                 _sessions.Remove(key); _onceAllowPids.Remove(key);
                 _syncedRuleKeys[key] = appPath;
                 if (inVerdict == Verdict.Allow || outVerdict == Verdict.Allow)
