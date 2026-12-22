@@ -123,6 +123,18 @@ public sealed class RuleStore
 
     public void ReplaceAll(IEnumerable<AppRule> rules)
     {
+        var next = Usable(rules);
+        lock (_lock)
+        {
+            _rules.Clear();
+            foreach (var kv in next) _rules[kv.Key] = kv.Value;
+        }
+        Save();
+    }
+
+    /// <summary>The rules by key, without entries whose path is empty or unusable (hand-edited or foreign files).</summary>
+    private static Dictionary<string, AppRule> Usable(IEnumerable<AppRule?> rules)
+    {
         var next = new Dictionary<string, AppRule>(StringComparer.OrdinalIgnoreCase);
         foreach (var r in rules)
         {
@@ -130,12 +142,7 @@ public sealed class RuleStore
             try { next[AppRule.Normalize(r.AppPath)] = r; }
             catch (Exception ex) { Debug.WriteLine($"RuleStore: skipped unusable rule path: {ex.Message}"); }
         }
-        lock (_lock)
-        {
-            _rules.Clear();
-            foreach (var kv in next) _rules[kv.Key] = kv.Value;
-        }
-        Save();
+        return next;
     }
 
     private void Load()
@@ -146,7 +153,8 @@ public sealed class RuleStore
             var json = AtomicFile.ReadAllTextRetrying(_path);
             var list = JsonSerializer.Deserialize<List<AppRule>>(json);
             if (list == null) return;
-            lock (_lock) foreach (var r in list) _rules[AppRule.Normalize(r.AppPath)] = r;
+            var next = Usable(list);
+            lock (_lock) foreach (var kv in next) _rules[kv.Key] = kv.Value;
             _lastWriteUtc = new FileInfo(_path).LastWriteTimeUtc;
         }
         catch (Exception ex)
@@ -171,11 +179,12 @@ public sealed class RuleStore
             }
 
             var json = File.ReadAllText(_path);
-            var list = JsonSerializer.Deserialize<List<AppRule>>(json);
+            // Parsed apart and swapped in whole: a failure halfway left a partial list, which the next save wrote over the rest.
+            var next = Usable(JsonSerializer.Deserialize<List<AppRule>>(json) ?? []);
             lock (_lock)
             {
                 _rules.Clear();
-                if (list != null) foreach (var r in list) _rules[AppRule.Normalize(r.AppPath)] = r;
+                foreach (var kv in next) _rules[kv.Key] = kv.Value;
                 _lastWriteUtc = stamp;
             }
             return true;

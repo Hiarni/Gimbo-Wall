@@ -257,6 +257,26 @@ public class RuleStoreTests : IDisposable
         Assert.Equal([@"C:\Apps\Done.exe"], expired);
     }
 
+    /// <summary>One entry with an empty path stopped the load halfway: the rules after it were missing, and the next save
+    /// wrote the partial list over the file.</summary>
+    [Fact]
+    public void AnUnusableEntryDoesNotCostTheRulesAfterIt()
+    {
+        const string Json = "[{\"AppPath\":\"C:\\\\Apps\\\\A.exe\"},{\"AppPath\":\"\"},null,{\"AppPath\":\"C:\\\\Apps\\\\B.exe\"}]";
+        File.WriteAllText(_path, Json);
+
+        var store = new RuleStore(_path);
+        Assert.Equal(2, store.All.Count);
+        store.Upsert(new AppRule { AppPath = @"C:\Apps\C.exe" });
+        Assert.Equal(3, new RuleStore(_path).All.Count);
+
+        // The service picks up the app's file the same way.
+        File.WriteAllText(_path, Json);
+        File.SetLastWriteTimeUtc(_path, DateTime.UtcNow.AddMinutes(1));
+        Assert.True(store.ReloadIfChanged());
+        Assert.Equal(2, store.All.Count);
+    }
+
     private static readonly string Apps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps");
 
     /// <summary>After a Store update the allow was laid on 2.0 while the rule kept 1.0: blocking from the list reached only 1.0.</summary>
