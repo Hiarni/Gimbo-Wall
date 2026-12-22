@@ -89,4 +89,13 @@ public class StartupAuditFixesTests
             win.Close();
         });
     }
+
+    /// <summary>A missing task (autostart off) started schtasks.exe on every app start, which heuristic scanners flag.</summary>
+    [Fact]
+    public void AMissingTaskIsAnsweredWithoutSchtasks()
+    {
+        Assert.True(ScheduledTask.IsMissing(new System.Runtime.InteropServices.COMException("", unchecked((int)0x80070002))));
+        Assert.False(ScheduledTask.IsMissing(new System.Runtime.InteropServices.COMException("", unchecked((int)0x80070005))));
+        Assert.False(ScheduledTask.Exists("GimboWall-NoSuchTask-" + Guid.NewGuid().ToString("N")));
+    }
 }

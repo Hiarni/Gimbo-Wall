@@ -57,6 +57,7 @@ public static class ScheduledTask
                 return;
             }
         }
+        catch (Exception ex) when (IsMissing(ex)) { return; }
         catch { }
 
         RunSchtasks(["/Delete", "/TN", name, "/F"]);
@@ -80,10 +81,16 @@ public static class ScheduledTask
         {
             if (GetRootFolder()?.GetTask(name) != null) return true;
         }
+        catch (Exception ex) when (IsMissing(ex)) { return false; }
         catch { }
 
         return RunSchtasks(["/Query", "/TN", name]);
     }
+
+    /// <summary>The scheduler answered "no such task": schtasks.exe is only the fallback when it cannot be asked, starting it
+    /// on every app start (autostart off) looks suspicious to heuristic scanners.</summary>
+    internal static bool IsMissing(Exception ex) =>
+        ex.HResult is unchecked((int)0x80070002) or unchecked((int)0x80070003);
 
     /// <summary>Admin-only data folder, not %TEMP%: a user could swap the definition of a task that runs elevated.</summary>
     internal static string NewXmlFile() =>
