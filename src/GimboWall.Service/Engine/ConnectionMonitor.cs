@@ -233,8 +233,9 @@ public sealed class ConnectionMonitor : IDisposable
         }
         if (_svc.Store.TryGet(path, out var existing))
         {
-            // Allowed one way, never asked about this way: ask instead of blocking silently.
-            if (direction is { } dir && existing.AsksFor(dir)) return false;
+            // Allowed one way, never asked about this way: ask instead of blocking silently. Unless a one-time allow of this
+            // direction runs (its rule was laid over by its package's rule): then the caller lays it again.
+            if (direction is { } dir && existing.AsksFor(dir)) return _svc.OnceAllowCovers(path, pid, dir);
             if (existing.Verdict == Verdict.Block)
                 _svc.ReenforceBlock(path, pid);
             // Only a block event shows a lost allow; an open connection proves it works and would only rewrite the rules.

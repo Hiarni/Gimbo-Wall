@@ -181,6 +181,24 @@ public class FirewallRules202Tests : IDisposable
         Assert.False(FirewallService.OtherAllowsPackage(textInput, null, inbound: true, open));
     }
 
+    /// <summary>A one-time inbound allow laid over by its package's rule asked again (the rule asks inbound), the card was
+    /// dropped (a session runs), so the program stayed blocked; now the block event lays the allow again.</summary>
+    [Fact]
+    public void ABlockInADirectionOfARunningOneTimeAllowIsNotAskedAgain()
+    {
+        var self = Environment.ProcessPath!;
+        _svc.Store.Upsert(new AppRule { AppPath = self, Verdict = Verdict.Block, OutboundVerdict = Verdict.Allow });
+        const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        // Start would watch the event log; only the link to the service is needed.
+        typeof(ConnectionMonitor).GetField("_svc", priv)!.SetValue(_svc.Monitor, _svc);
+        var skip = typeof(ConnectionMonitor).GetMethod("ShouldSkipPrompt", priv)!;
+        bool Skips() => (bool)skip.Invoke(_svc.Monitor, [self, Environment.ProcessId, (Direction?)Direction.Inbound])!;
+
+        Assert.False(Skips());
+        _svc.AllowRequest(Event(self, Environment.ProcessId) with { Direction = Direction.Inbound }, alsoInbound: false, permanent: false);
+        Assert.True(Skips());
+    }
+
     private static ConnectionEvent Event(string app, int pid) => new()
     {
         AppPath = app,
