@@ -271,6 +271,19 @@ public class ViewsSmokeTests
         });
     }
 
+    /// <summary>Shown activated, a notice took the focus from the field being typed in and closed the tray menu.</summary>
+    [Fact]
+    public void NoticesAppearWithoutTakingTheFocus()
+    {
+        PromptStackWindowTests.RunInSta(() =>
+        {
+            var settingsProp = typeof(GimboWall.UI.App).GetProperty("Settings")!;
+            if (settingsProp.GetValue(null) == null) settingsProp.SetValue(null, new AppSettings());
+            Assert.False(new GimboWall.UI.Popup.AppInfoToast().ShowActivated);
+            Assert.False(new GimboWall.UI.Popup.AutoBlockToast(new ConnectionEvent { AppPath = @"C:\A\a.exe", RemoteAddress = "93.184.216.34", RemotePort = 443, Protocol = "TCP" }, null).ShowActivated);
+        });
+    }
+
     [Fact]
     public void UpdateNotice_OpenedUnaskedHoldsClicksOffForAMoment()
     {

@@ -66,12 +66,6 @@ public partial class AppInfoToast : Window
 
         SourceInitialized += (_, _) => PopupWindowHelper.ApplyNoActivateChrome(this);
         Loaded += (_, _) => RecalculateLayoutAndPosition();
-        PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key != Key.Escape) return;
-            e.Handled = true;
-            CloseToast();
-        };
 
         TopBar.MouseLeftButtonDown += (_, e) =>
         {
