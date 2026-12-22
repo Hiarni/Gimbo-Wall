@@ -249,10 +249,12 @@ public partial class TrafficMonitorView : UserControl
             }
         }
 
-        // Re-sorted every second: never under the pointer (a row moving there would take the click meant for another program,
-        // "Block" asked about the wrong one), nor mid-press. Like the flyout.
-        if (!ConsumersList.IsMouseOver && !ConsumersList.IsMouseCaptureWithin)
+        // Re-sorted every second, but never under the pointer (a row moving there would take the click meant for another
+        // program, "Block" asked about the wrong one): there the rows keep their places and only the values move. Not mid-press.
+        if (!ConsumersList.IsMouseCaptureWithin)
         {
+            if (ConsumersList.IsMouseOver && ConsumersList.ItemsSource is IReadOnlyList<ProcessBandwidthUsage> shown)
+                top = KeepOrder(shown, top);
             ConsumersList.ItemsSource = top;
             bool hasConsumers = top.Count > 0;
             ConsumersList.Visibility = hasConsumers ? Visibility.Visible : Visibility.Collapsed;
@@ -266,6 +268,15 @@ public partial class TrafficMonitorView : UserControl
             LiveTrafficGraph?.UpdateData(history, snapshot);
         }
         UpdateScaleText();
+    }
+
+    /// <summary>The fresh values in the order shown: a program that went quiet stays in its row at 0, a new one is added below.</summary>
+    internal static IReadOnlyList<ProcessBandwidthUsage> KeepOrder(IReadOnlyList<ProcessBandwidthUsage> shown, IReadOnlyList<ProcessBandwidthUsage> fresh)
+    {
+        var byPath = fresh.ToDictionary(f => f.AppPath, StringComparer.OrdinalIgnoreCase);
+        var kept = shown.Select(s => byPath.Remove(s.AppPath, out var now) ? now : s with { DownloadBps = 0, UploadBps = 0, UsagePercent = 0 }).ToList();
+        kept.AddRange(fresh.Where(f => byPath.ContainsKey(f.AppPath)));
+        return kept;
     }
 
     private void UpdateScaleText()
