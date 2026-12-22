@@ -23,12 +23,21 @@ public class StartupAuditFixesTests
         {
             Exe, @"C:\Program Files\Gimbo Wall\unins000.exe", portable, olderPortable, oldInstall, @"D:\Apps\Gimbo Wall\unins000.exe",
         };
-        Assert.True(StartupHelper.KeepsInstalledCopy(Exe, portable, files.Contains));
-        Assert.False(StartupHelper.KeepsInstalledCopy(olderPortable, portable, files.Contains)); // an older portable copy gives it up
-        Assert.False(StartupHelper.KeepsInstalledCopy(oldInstall, Exe, files.Contains));        // installed copy takes it from an old install
-        Assert.False(StartupHelper.KeepsInstalledCopy(Exe, portable, _ => false));              // installed copy deleted: take over
-        Assert.False(StartupHelper.KeepsInstalledCopy(Exe.ToUpperInvariant(), Exe, files.Contains)); // its own task
-        Assert.False(StartupHelper.KeepsInstalledCopy(null, portable, files.Contains));        // no task yet
+        var versions = new Dictionary<string, Version>(StringComparer.OrdinalIgnoreCase)
+        {
+            [Exe] = new(3, 2, 4), [portable] = new(3, 2, 4), [olderPortable] = new(3, 2, 3), [oldInstall] = new(3, 2, 3),
+        };
+        bool Keeps(string? task, string self, Func<string, bool>? exists = null) =>
+            StartupHelper.KeepsOtherCopy(task, self, exists ?? files.Contains, p => versions.GetValueOrDefault(p));
+
+        Assert.True(Keeps(Exe, portable));                         // installed copy keeps it from a portable one
+        Assert.False(Keeps(portable, Exe));                        // and takes it from one
+        Assert.False(Keeps(olderPortable, portable));              // an older portable copy gives it up
+        Assert.True(Keeps(portable, olderPortable));               // a look at an old portable copy does not take it
+        Assert.False(Keeps(oldInstall, Exe));                      // installed copy takes it from an older install
+        Assert.False(Keeps(Exe, portable, _ => false));            // installed copy deleted: take over
+        Assert.False(Keeps(Exe.ToUpperInvariant(), Exe));          // its own task
+        Assert.False(Keeps(null, portable));                       // no task yet
     }
 
     [Fact]

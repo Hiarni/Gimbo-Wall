@@ -94,20 +94,29 @@ public static class StartupHelper
             var exePath = ResolveStartupExecutable();
             if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath)) return;
             // Starting a portable copy once must not take the logon start from the installed one; the settings switch still moves it.
-            if (KeepsInstalledCopy(GetScheduledTaskCommand(), exePath, File.Exists)) return;
+            if (KeepsOtherCopy(GetScheduledTaskCommand(), exePath, File.Exists, FileVersionOf)) return;
 
             CreateScheduledTask(exePath, startMinimized);
         }
         catch { }
     }
 
-    /// <summary>Only an installed copy (its uninstaller beside it) keeps the task from a portable one; an older portable or
-    /// installed copy gives it up, or logon would keep starting an outdated version.</summary>
-    internal static bool KeepsInstalledCopy(string? taskCommand, string exePath, Func<string, bool> fileExists)
+    /// <summary>An installed copy (its uninstaller beside it) keeps the task from a portable one and takes it from one.
+    /// Between two of the same kind the newer keeps it, or logon would start an outdated version after a look at an old one.</summary>
+    internal static bool KeepsOtherCopy(string? taskCommand, string exePath, Func<string, bool> fileExists, Func<string, Version?> versionOf)
     {
+        if (string.IsNullOrEmpty(taskCommand) || string.Equals(taskCommand, exePath, StringComparison.OrdinalIgnoreCase) || !fileExists(taskCommand))
+            return false;
         static string Uninstaller(string exe) => Path.Combine(Path.GetDirectoryName(exe) ?? "", "unins000.exe");
-        return !string.IsNullOrEmpty(taskCommand) && !string.Equals(taskCommand, exePath, StringComparison.OrdinalIgnoreCase)
-            && fileExists(taskCommand) && fileExists(Uninstaller(taskCommand)) && !fileExists(Uninstaller(exePath));
+        bool otherInstalled = fileExists(Uninstaller(taskCommand)), selfInstalled = fileExists(Uninstaller(exePath));
+        if (otherInstalled != selfInstalled) return otherInstalled;
+        return versionOf(taskCommand) is { } other && versionOf(exePath) is { } own && other > own;
+    }
+
+    private static Version? FileVersionOf(string exe)
+    {
+        try { return Version.TryParse(FileVersionInfo.GetVersionInfo(exe).FileVersion, out var v) ? v : null; }
+        catch { return null; }
     }
 
     /// <summary>
