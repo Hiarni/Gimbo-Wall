@@ -265,9 +265,10 @@ public partial class MainWindow : Window
             {
                 App.Settings.AllowedRulesExpanded = AllowedExpander.IsExpanded;
                 App.Settings.BlockedRulesExpanded = BlockedExpander.IsExpanded;
-                App.Settings.Save();
             }
+            // Before the save: Closed saves again only while this app owns the engine (not beside the service).
             WindowLayoutPersistence.Save(this, App.Settings);
+            App.Settings.Save();
         };
         _tray = new TrayService(this, _svc);
         System.Windows.Application.Current.SessionEnding += (_, _) => _sessionEnding = true;
@@ -368,6 +369,8 @@ public partial class MainWindow : Window
                 WindowLayoutPersistence.Restore(this, App.Settings);
                 _layoutRestored = true;
             }
+            // After the restored fill (queued at Loaded priority): a filled window stays WindowState.Normal, no state change sets it.
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, UpdateMaximizeButtonIcon);
             UpdateFirewallTelemetry();
             // Cheap when the log did not grow: the reader hands back the same snapshot.
             var todayTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(5) };
