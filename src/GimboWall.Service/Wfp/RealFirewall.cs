@@ -94,9 +94,51 @@ public static class RealFirewall
     /// <summary>Core and app allow rules go in while outbound is still open, then the policy switches; blocking first would cut every program whose rule is not back yet.</summary>
     public static bool TryEnableBlockAll(Action? provisionRules = null)
     {
-        lock (_ruleLock) _active = true;
+        lock (_ruleLock) { _active = true; _laidRuleNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase); }
         try { return EnableDefaultDeny(PrepareDefaultDenyRules, provisionRules ?? (() => { }), ApplyDefaultDenyPolicy); }
-        finally { SetKnownRuleNames(null); }
+        finally { SetKnownRuleNames(null); lock (_ruleLock) _laidRuleNames = null; }
+    }
+
+    /// <summary>Every rule laid since the enable began; under <see cref="_ruleLock"/>.</summary>
+    private static HashSet<string>? _laidRuleNames;
+
+    /// <summary>Own rules this enable did not lay again: allows left by a crash while the list was cleared, and rules of
+    /// programs that are gone (every update of a Store app leaves some). A block of an existing program stays: it only holds.</summary>
+    /// <param name="allowedFamilies">Packages with a saved allow: their package rule comes from the live process and is not laid at an enable.</param>
+    public static void RemoveOrphanedRules(IReadOnlySet<string> allowedFamilies)
+    {
+        if (!IsAdmin || GetFwPolicy() is not { } policy || _knownRuleNames is not { } known) return;
+        List<string> names;
+        lock (known) names = known.Where(n => n.StartsWith(RulePrefix, StringComparison.OrdinalIgnoreCase)).ToList();
+        foreach (var name in names)
+        {
+            try
+            {
+                lock (_ruleLock)
+                    if (_laidRuleNames is { } laid && !laid.Contains(name)
+                        && IsOrphan(name, () => (string?)policy.Rules.Item(name).ApplicationName, allowedFamilies, File.Exists))
+                        RemoveRule(name);
+            }
+            catch { }
+        }
+    }
+
+    internal static bool IsOrphan(string name, Func<string?> program, IReadOnlySet<string> allowedFamilies, Func<string, bool> exists)
+    {
+        const string packageAllow = RulePrefix + "Allow-Pkg-";
+        var allow = name.StartsWith(RulePrefix + "Allow-", StringComparison.OrdinalIgnoreCase);
+        if (!allow && !name.StartsWith(RulePrefix + "Block-", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!name.Contains(RuleTagSeparator))
+        {
+            if (!name.StartsWith(packageAllow, StringComparison.OrdinalIgnoreCase)) return false;
+            var family = name[packageAllow.Length..];
+            return !allowedFamilies.Contains(family.EndsWith("-in", StringComparison.OrdinalIgnoreCase) ? family[..^3] : family);
+        }
+        if (program() is not { Length: > 0 } raw) return false;
+        var path = Environment.ExpandEnvironmentVariables(raw);
+        if (!exists(path)) return true;
+        // Defender runs on its old version until it restarts; another copy of this app keeps its own way out.
+        return allow && !HasCoreAllow(path) && Path.GetFileName(path).ToLowerInvariant() is not ("gimbowall.exe" or "gimbowall.service.exe");
     }
 
     // Rule names present during the enable: each remove costs ~20 ms even for a missing rule, so skipping absent ones makes the enable ~3x faster.
@@ -1145,6 +1187,7 @@ public static class RealFirewall
                 rule.Enabled = true;
                 policy.Rules.Add(rule);
                 Remember(name);
+                lock (_ruleLock) _laidRuleNames?.Add(name);
                 return true;
             }
         }

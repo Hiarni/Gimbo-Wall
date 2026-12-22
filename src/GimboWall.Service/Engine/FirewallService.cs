@@ -168,6 +168,10 @@ public sealed class FirewallService : IDisposable
                     }
                     catch { }
                 }
+                // The killswitch lays no allows, so it cannot tell which ones are left over.
+                if (!killswitch)
+                    RealFirewall.RemoveOrphanedRules(Store.All.Where(AllowsAny).Select(r => FamilyOf(r.AppPath, r.PackageFamilyName))
+                        .OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase));
             });
 
             if (ok)
@@ -1034,12 +1038,12 @@ public sealed class FirewallService : IDisposable
         lock (_ruleWriteLock)
         try
         {
+            // The program restarted and was allowed once more meanwhile: that allow has its own end.
+            if (HasAllowOnceFor(appPath)) return;
             // The one-time allow may have opened a direction the saved rule keeps closed. A Store app's saved rule may
             // be another program's of its package: the one-time allow was laid for this path.
             if (Store.TryGet(appPath, out var saved) && SavedRuleAfterOnceAllow(saved, Mode) is { } verdicts)
             {
-            // The program restarted and was allowed once more meanwhile: that allow has its own end.
-            if (HasAllowOnceFor(appPath)) return;
                 var knownPfn = !string.IsNullOrEmpty(saved.PackageFamilyName) ? saved.PackageFamilyName : pfn;
                 Wfp.ApplyAppRule(appPath, verdicts.In, verdicts.Out, knownPfn: knownPfn);
                 // A block or removal saved meanwhile must not be undone by the rule read before it, as at enable.
@@ -1201,15 +1205,17 @@ public sealed class FirewallService : IDisposable
         var now = DateTime.UtcNow;
         foreach (var expired in Store.All.Where(r => r.IsExpired(now)).ToList())
         {
+            // Read again in turn with the rule changes: a block or "permanent" given while the ones before were laid stays.
+            lock (_ruleWriteLock)
             try
             {
+                if (!Store.TryGet(expired.AppPath, out var rule) || !rule.IsExpired(now)) continue;
                 if (rule is { PreviousInboundVerdict: { } previousIn, PreviousOutboundVerdict: { } previousOut })
                     UpdateRule(rule.AppPath,
                         previousIn == Verdict.Ask ? Verdict.Block : previousIn,
                         previousOut == Verdict.Ask ? Verdict.Block : previousOut,
                         inboundUndecided: previousIn == Verdict.Ask, outboundUndecided: previousOut == Verdict.Ask);
                 else
-                if (!Store.TryGet(expired.AppPath, out var rule) || !rule.IsExpired(now)) continue;
                     RemoveRule(rule.AppPath);
             }
             catch { }
