@@ -71,6 +71,17 @@ public class ConnectionAttributionTests
         Assert.True(watcher.PassesThrottle(@"C:\A\a.exe", GimboWall.Common.Models.Direction.Inbound, t.AddSeconds(6)));
     }
 
+    /// <summary>After the clock was set back every further block event was dropped: nobody was asked until it caught up.</summary>
+    [Fact]
+    public void AClockSetBackDoesNotMuteTheBlockEvents()
+    {
+        using var watcher = new WfpBlockWatcher();
+        var t = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc);
+        Assert.True(watcher.PassesThrottle(@"C:\A\a.exe", GimboWall.Common.Models.Direction.Outbound, t));
+        Assert.True(watcher.PassesThrottle(@"C:\A\a.exe", GimboWall.Common.Models.Direction.Outbound, t.AddHours(-1)));
+        Assert.False(watcher.PassesThrottle(@"C:\A\a.exe", GimboWall.Common.Models.Direction.Outbound, t.AddHours(-1).AddSeconds(2)));
+    }
+
     /// <summary>All WebView2 apps share one runtime path: a blocked app's helper took the slot of an allowed app's.</summary>
     [Fact]
     public void WebView2HelpersOfTwoAppsAreThrottledApart()

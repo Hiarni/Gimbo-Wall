@@ -32,7 +32,7 @@ public sealed class TrayService : IDisposable
     private bool _exit;
     private bool _warnedAboutTray;
     private TrayContextMenuWindow? _activeMenu;
-    private DateTime _activeMenuClosedAtUtc = DateTime.MinValue;
+    private long _activeMenuClosedAt; // uptime: a clock set back would keep the menu shut
     private bool _suppressNextRightMenuClick;
 
     public TrayService(MainWindow win, FirewallService svc)
@@ -56,7 +56,7 @@ public sealed class TrayService : IDisposable
             }
 
             if (_activeMenu is { IsVisible: true } ||
-                (DateTime.UtcNow - _activeMenuClosedAtUtc) < TimeSpan.FromMilliseconds(250))
+                Environment.TickCount64 - _activeMenuClosedAt < 250)
             {
                 _suppressNextRightMenuClick = true;
             }
@@ -141,14 +141,14 @@ public sealed class TrayService : IDisposable
 
         if (_activeMenu is { IsVisible: true } openMenu)
         {
-            _activeMenuClosedAtUtc = DateTime.MinValue;
+            _activeMenuClosedAt = 0;
             try { openMenu.Close(); } catch { }
             return;
         }
 
-        if (suppressReopen || (DateTime.UtcNow - _activeMenuClosedAtUtc) < TimeSpan.FromMilliseconds(350))
+        if (suppressReopen || Environment.TickCount64 - _activeMenuClosedAt < 350)
         {
-            _activeMenuClosedAtUtc = DateTime.MinValue;
+            _activeMenuClosedAt = 0;
             return;
         }
 
@@ -160,7 +160,7 @@ public sealed class TrayService : IDisposable
             if (ReferenceEquals(_activeMenu, menu))
             {
                 _activeMenu = null;
-                _activeMenuClosedAtUtc = DateTime.UtcNow;
+                _activeMenuClosedAt = Environment.TickCount64;
             }
         };
         menu.Show();

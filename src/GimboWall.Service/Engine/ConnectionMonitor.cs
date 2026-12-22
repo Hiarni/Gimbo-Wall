@@ -203,7 +203,7 @@ public sealed class ConnectionMonitor : IDisposable
         lock (_seenLock)
         {
             var now = DateTime.UtcNow;
-            if (_seen.TryGetValue(key, out var seenAt) && (now - seenAt) < SeenTtl)
+            if (_seen.TryGetValue(key, out var seenAt) && now >= seenAt && (now - seenAt) < SeenTtl)
                 return false;
 
             _seen[key] = now;
@@ -253,7 +253,7 @@ public sealed class ConnectionMonitor : IDisposable
 
         if (_lastAllowedLogged.TryGetValue(key, out var lastTime))
         {
-            if ((now - lastTime).TotalSeconds < 60.0)
+            if (now >= lastTime && (now - lastTime).TotalSeconds < 60.0)
                 return;
         }
 

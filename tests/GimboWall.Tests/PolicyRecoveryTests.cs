@@ -150,6 +150,8 @@ public class PolicyRecoveryTests
         // A failed read (errors are silenced) or an owner that just started must not remove it.
         Assert.Contains("$read.Count -ge 3", script);
         Assert.Contains("-and -not $fresh) {", script);
+        // A heartbeat from the future (clock set back) is no live owner: the task would run every 2 minutes on.
+        Assert.Contains("$fresh = (Test-Path $heartbeat) -and $age.TotalMinutes -ge 0 -and", script);
     }
 
     [Fact]

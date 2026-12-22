@@ -23,7 +23,9 @@ public sealed class WfpBlockWatcher : IDisposable
         // One WebView2 runtime serves every app: a blocked app's helper retrying kept the slot from an allowed app's, whose healing
         // waited. Each helper process stands for its own app.
         if (pid > 0 && HostAppResolver.IsSharedRuntime(path)) key += "|" + pid;
-        if (_recentEvents.TryGetValue(key, out var lastTime) && (nowUtc - lastTime).TotalSeconds < 5) return false;
+        if (_recentEvents.TryGetValue(key, out var lastTime)
+            // A clock set back counts as due, else the program would not be asked about until the clock catches up.
+            && nowUtc >= lastTime && (nowUtc - lastTime).TotalSeconds < 5) return false;
         _recentEvents[key] = nowUtc;
 
         if (_recentEvents.Count > 100)
@@ -43,7 +45,9 @@ public sealed class WfpBlockWatcher : IDisposable
     private readonly ConcurrentDictionary<string, DateTime> _recentEvents = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _deviceMap = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _mapLock = new();
-    private DateTime _lastMapRefresh = DateTime.MinValue;
+    private long _lastMapRefresh;
+    /// <summary>The watcher did not start or lost its subscription (the event log service restarted): it never subscribes again by itself.</summary>
+    private volatile bool _watcherLost;
     private bool _isDisposed;
 
     private const string WfpConnectionSubcategoryGuid = "{0CCE9226-69AE-11D9-BED3-505054503030}";
@@ -65,7 +69,20 @@ public sealed class WfpBlockWatcher : IDisposable
         {
             EnableAuditPolicy();
             RefreshDeviceMap();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"WfpBlockWatcher: Error starting watcher: {ex.Message}");
+        }
+        Subscribe();
+    }
 
+    private void Subscribe()
+    {
+        _watcherLost = false;
+        try
+        {
+            _watcher?.Dispose();
             var query = new EventLogQuery("Security", PathType.LogName, "*[System[(EventID=5157)]]");
             _watcher = new EventLogWatcher(query);
             _watcher.EventRecordWritten += OnEventRecordWritten;
@@ -74,6 +91,7 @@ public sealed class WfpBlockWatcher : IDisposable
         }
         catch (Exception ex)
         {
+            _watcherLost = true;
             Debug.WriteLine($"WfpBlockWatcher: Error starting watcher: {ex.Message}");
         }
     }
@@ -95,6 +113,7 @@ public sealed class WfpBlockWatcher : IDisposable
         {
             Debug.WriteLine($"WfpBlockWatcher: Error stopping watcher: {ex.Message}");
         }
+        _watcherLost = false;
         if (restoreAudit) RestoreAuditPolicy();
         else _auditWasEnabled = null;
     }
@@ -124,9 +143,10 @@ public sealed class WfpBlockWatcher : IDisposable
     }
 
     /// <summary>Switched off from outside while running (a policy refresh, a tuning tool): without event 5157 nothing is asked and
-    /// nothing heals, silently. Turned on again; what Stop restores stays what was found at the start.</summary>
+    /// nothing heals, silently. Turned on again; what Stop restores stays what was found at the start. A lost watcher is set up anew.</summary>
     public void KeepAuditing()
     {
+        if (_watcherLost) Subscribe();
         if (_watcher == null || QueryFailureAuditing() != false) return;
         try { RunAuditPol($"/set /subcategory:\"{WfpConnectionSubcategoryGuid}\" /failure:enable"); }
         catch (Exception ex) { Debug.WriteLine($"WfpBlockWatcher: Could not turn auditing on again: {ex.Message}"); }
@@ -136,24 +156,13 @@ public sealed class WfpBlockWatcher : IDisposable
     private static void RestoreAuditPolicy()
     {
         // Never changed it, or it was already enabled: the marker, if any, belongs to the process that did (the service beside this app).
-        if (_auditWasEnabled != false)
-        {
-            _auditWasEnabled = null;
-            return;
-        }
-        try
-        {
-            RunAuditPol($"/set /subcategory:\"{WfpConnectionSubcategoryGuid}\" /failure:disable");
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"WfpBlockWatcher: Could not restore audit policy: {ex.Message}");
-        }
-        finally
-        {
-            _auditWasEnabled = null;
-            PolicyRecovery.ClearSystemChange("restore-audit");
-        }
+        var turnedOn = _auditWasEnabled == false;
+        _auditWasEnabled = null;
+        if (!turnedOn) return;
+        RunAuditPol($"/set /subcategory:\"{WfpConnectionSubcategoryGuid}\" /failure:disable");
+        // Failed (auditpol timed out, Windows shutting down): the marker stays, or the next start takes the auditing for the
+        // user's own setting and never turns it off.
+        if (QueryFailureAuditing() == false) PolicyRecovery.ClearSystemChange("restore-audit");
     }
 
     /// <summary>Null when unreadable. Via the API, not auditpol: its text is localized ("Failure", "Fehler") without a fixed layout.</summary>
@@ -200,6 +209,7 @@ public sealed class WfpBlockWatcher : IDisposable
 
     private void OnEventRecordWritten(object? sender, EventRecordWrittenEventArgs e)
     {
+        if (e.EventException != null) _watcherLost = true;
         if (e.EventRecord == null || _isDisposed) return;
 
         try
@@ -325,7 +335,7 @@ public sealed class WfpBlockWatcher : IDisposable
     {
         lock (_mapLock)
         {
-            if (DateTime.UtcNow - _lastMapRefresh < (afterMiss ? TimeSpan.FromSeconds(10) : TimeSpan.FromMinutes(5)) && _deviceMap.Count > 0)
+            if (Environment.TickCount64 - _lastMapRefresh < (afterMiss ? 10_000 : 300_000) && _deviceMap.Count > 0)
                 return;
 
             _deviceMap.Clear();
@@ -344,7 +354,7 @@ public sealed class WfpBlockWatcher : IDisposable
                     }
                 }
             }
-            _lastMapRefresh = DateTime.UtcNow;
+            _lastMapRefresh = Environment.TickCount64;
         }
     }
 

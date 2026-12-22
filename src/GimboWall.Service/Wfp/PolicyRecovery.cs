@@ -160,7 +160,8 @@ public static class PolicyRecovery
             // Only on proof: errors are silenced, so a failed read must not count as open, and an owner starting meanwhile
             // has armed the task again and writes a fresh heartbeat.
             "$read = @(Get-NetFirewallProfile)",
-            "$fresh = (Test-Path $heartbeat) -and ([DateTime]::UtcNow - (Get-Item $heartbeat).LastWriteTimeUtc).TotalMinutes -lt " + $"{HeartbeatMaxAge.TotalMinutes:0.##}",
+            "$age = [DateTime]::UtcNow - (Get-Item $heartbeat).LastWriteTimeUtc",
+            $"$fresh = (Test-Path $heartbeat) -and $age.TotalMinutes -ge 0 -and $age.TotalMinutes -lt {HeartbeatMaxAge.TotalMinutes:0.##}",
             "if ($read.Count -ge 3 -and -not ($read | Where-Object { $_.DefaultOutboundAction -eq 'Block' }) -and -not $fresh) {",
             $"    & \"$env:SystemRoot\\System32\\schtasks.exe\" /Delete /TN '{TaskName}' /F | Out-Null",
             "}",

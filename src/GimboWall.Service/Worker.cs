@@ -18,7 +18,7 @@ public sealed class Worker : BackgroundService
     private static readonly TimeSpan SignerCheckInterval = TimeSpan.FromSeconds(60);
 
     private readonly FirewallService _fw = new();
-    private DateTime _nextSignerCheck;
+    private long _nextSignerCheck;
     private volatile bool _stopping;
     // Notices whose file was held when they came: saved again each tick, else the reason for a withdrawn allow was lost.
     private readonly List<NotificationStore> _unsaved = [];
@@ -109,8 +109,9 @@ public sealed class Worker : BackgroundService
             _fw.ReapplyAllowRules();
         }
 
-        if (DateTime.UtcNow < _nextSignerCheck) return;
-        _nextSignerCheck = DateTime.UtcNow + SignerCheckInterval;
+        // Uptime, not the clock: set back, it would pause the check until it catches up.
+        if (Environment.TickCount64 < _nextSignerCheck) return;
+        _nextSignerCheck = Environment.TickCount64 + (long)SignerCheckInterval.TotalMilliseconds;
         // With the app closed nobody else notices a swapped program; the app shows the notice on its next start.
         var notifications = new NotificationStore();
         foreach (var rule in _fw.Store.All)
