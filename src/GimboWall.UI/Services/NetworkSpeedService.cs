@@ -101,7 +101,7 @@ public sealed class NetworkSpeedService
         }
     }
 
-    /// <param name="sampleNow">False while the main window is built: the timer samples within a second, off the UI thread.</param>
+    /// <param name="sampleNow">False while the main window is built, before the service starts: Start takes the first sample off the UI thread.</param>
     public void SetPreferredAdapter(string? adapterId, string? fallbackDisplayName = null, bool sampleNow = true)
     {
         var normalizedId = string.IsNullOrWhiteSpace(adapterId) ? string.Empty : adapterId.Trim();
