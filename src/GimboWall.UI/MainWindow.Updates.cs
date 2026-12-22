@@ -169,10 +169,33 @@ public partial class MainWindow
         AboutTabContent.ApplyCheckResult(result);
     }
 
+    // A notice the prompts closed or kept from showing comes back once they are answered.
+    private bool _updateNoticeHeld;
+
+    /// <summary>It sits in the corner the prompts use: the second click of a double click on a card would hit its "Restart".</summary>
+    internal void HoldUpdateNoticeForPrompts()
+    {
+        if (_updateNotice is null) return;
+        _updateNotice.Close();
+        _updateNoticeHeld = true;
+    }
+
+    internal void ShowHeldUpdateNotice()
+    {
+        if (!_updateNoticeHeld) return;
+        _updateNoticeHeld = false;
+        ShowUpdateNotice(activate: false);
+    }
+
     private void ShowUpdateNotice(bool activate)
     {
         if (_updatesClosed || _activeUpdateResult is null) return;
-        if (!activate && PopupWindowHelper.HasOpenPermissionPopup()) return;
+        if (!activate && PopupWindowHelper.HasOpenPermissionPopup())
+        {
+            _updateNoticeHeld = true;
+            return;
+        }
+        _updateNoticeHeld = false;
 
         if (_updateNotice is null)
         {
