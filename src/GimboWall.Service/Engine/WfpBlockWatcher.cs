@@ -75,7 +75,9 @@ public sealed class WfpBlockWatcher : IDisposable
         }
     }
 
-    public void Stop()
+    /// <param name="restoreAudit">False on a handover: the next owner may have turned the auditing on already and depends on it.
+    /// The marker stays, so that owner's stop restores it, or the recovery task if none takes over.</param>
+    public void Stop(bool restoreAudit = true)
     {
         try
         {
@@ -90,7 +92,8 @@ public sealed class WfpBlockWatcher : IDisposable
         {
             Debug.WriteLine($"WfpBlockWatcher: Error stopping watcher: {ex.Message}");
         }
-        RestoreAuditPolicy();
+        if (restoreAudit) RestoreAuditPolicy();
+        else _auditWasEnabled = null;
     }
 
     /// <summary>Event 5157 needs the "Filtering Platform Connection" failure audit; the old state is restored on stop, or the Security log fills forever.</summary>

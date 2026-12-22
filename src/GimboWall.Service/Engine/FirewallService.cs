@@ -182,7 +182,8 @@ public sealed class FirewallService : IDisposable
         {
             if (!_ownsEngine) return;
             _ownsEngine = false;
-            Monitor.Stop();
+            // The taker enables the auditing on its own start, maybe before this: turning it off here would silence its prompts.
+            Monitor.Stop(restoreAudit: false);
             StopHeartbeatTimer();
             Wfp.Release();
             EngineOwnership.Release();

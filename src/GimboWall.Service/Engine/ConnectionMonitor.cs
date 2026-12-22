@@ -39,11 +39,11 @@ public sealed class ConnectionMonitor : IDisposable
         _timer = new Timer(_ => Poll(), null, 500, 1000);
     }
 
-    public void Stop()
+    public void Stop(bool restoreAudit = true)
     {
         _timer?.Dispose();
         _timer = null;
-        _blockWatcher.Stop();
+        _blockWatcher.Stop(restoreAudit);
     }
 
     private void HandleBlockedConnection(ConnectionEvent ev)
