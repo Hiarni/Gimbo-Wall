@@ -223,10 +223,13 @@ public partial class TrafficMonitorView : UserControl
         }
 
         var top = ProcessBandwidthService.Instance.GetTopConsumers(12);
+        AppsActiveCountVal.Text = Strings.T("TrafficActiveAppsCount", top.Count);
 
         if (_activeContextMenu != null && _activeContextMenu.IsOpen && !string.IsNullOrEmpty(_activeMenuAppPath))
         {
-            bool itemStillPresent = top.Any(x => string.Equals(x.AppPath, _activeMenuAppPath, StringComparison.OrdinalIgnoreCase));
+            // Judged by the rows on screen: under the pointer a program that went quiet keeps its row at 0, and its menu with it.
+            var shownRows = ConsumersList.ItemsSource as IEnumerable<ProcessBandwidthUsage> ?? top;
+            bool itemStillPresent = shownRows.Any(x => string.Equals(x.AppPath, _activeMenuAppPath, StringComparison.OrdinalIgnoreCase));
             if (!itemStillPresent)
             {
                 // Item disappeared from active traffic: close the context menu immediately
@@ -261,7 +264,6 @@ public partial class TrafficMonitorView : UserControl
             ConsumersList.Visibility = hasConsumers ? Visibility.Visible : Visibility.Collapsed;
             EmptyStateBorder.Visibility = hasConsumers ? Visibility.Collapsed : Visibility.Visible;
         }
-        AppsActiveCountVal.Text = Strings.T("TrafficActiveAppsCount", top.Count);
         TotalThroughputText.Text = $"↓ {NetworkSpeedService.FormatSpeed(snapshot.DownloadBps)}  ↑ {NetworkSpeedService.FormatSpeed(snapshot.UploadBps)}";
 
         if (!_isChartPaused)
