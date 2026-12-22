@@ -681,7 +681,17 @@ public sealed class FirewallService : IDisposable
                 }
             }
             if (!joined && (inVerdict, outVerdict) != (ownInVerdict, ownOutVerdict))
+            {
                 Wfp.ApplyAppRule(ev.AppPath, ownInVerdict, ownOutVerdict, pid);
+                // A decision taken since (a block from the list or the tray) ended this one-time allow: it must not be undone.
+                if (!HasAllowOnceFor(ev.AppPath))
+                {
+                    if (Store.TryGet(ev.AppPath, out var now))
+                        Wfp.ApplyAppRule(ev.AppPath, now.EffectiveInboundVerdict, now.EffectiveOutboundVerdict, pid);
+                    else
+                        RemoveFromWfp(ev.AppPath);
+                }
+            }
         }
         finally
         {
