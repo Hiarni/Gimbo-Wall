@@ -80,6 +80,8 @@ public partial class FloatingTrafficWidget : Window
         MenuToggleHelper.Attach(MoreButton, WidgetMenu);
 
         ConnectivityService.Instance.ConnectivityChanged += OnConnectivityChanged;
+        // The event only reports changes: opened while offline, it would show "connected".
+        _online = ConnectivityService.Instance.IsOnline;
         RenderStabilityManager.Instance.RenderPausedChanged += OnRenderPausedChanged;
         NetworkSpeedService.Instance.PreferredAdapterChanged += OnPreferredAdapterChanged;
 
