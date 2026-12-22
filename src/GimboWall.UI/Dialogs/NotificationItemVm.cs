@@ -180,12 +180,12 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
             AppNotificationKind.ForeignRule => (
                 Strings.T("NotifForeignRuleTitle"),
                 Strings.T("NotifForeignRuleDesc",
-                    string.IsNullOrWhiteSpace(n.AppPath) ? Strings.T("NotifAnyProgram") : System.IO.Path.GetFileName(n.AppPath),
+                    RuleTarget(System.IO.Path.GetFileName(n.AppPath), n.AppName),
                     RuleLabel(n.AppName))),
             AppNotificationKind.ForeignRuleKeptOff => (
                 Strings.T("NotifForeignRuleKeptOffTitle"),
                 Strings.T("NotifForeignRuleKeptOffDesc",
-                    string.IsNullOrWhiteSpace(n.AppPath) ? Strings.T("NotifAnyProgram") : System.IO.Path.GetFileName(n.AppPath),
+                    RuleTarget(System.IO.Path.GetFileName(n.AppPath), n.AppName),
                     RuleLabel(n.AppName))),
             AppNotificationKind.RulesNotSaved => (
                 Strings.T("NotifRulesNotSavedTitle"),
@@ -237,6 +237,12 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
         var end = name.IndexOfAny(['_', '?', '}'], 2);
         return end > 2 ? name[2..end] : name;
     }
+
+    /// <summary>What a foreign rule opens. Without a program that is a Store app when the name is a package resource: Windows ties
+    /// such a rule to the package, but reports it like one for all programs.</summary>
+    internal static string RuleTarget(string? program, string? ruleName) =>
+        !string.IsNullOrWhiteSpace(program) ? program
+        : Strings.T(ruleName?.StartsWith("@{", StringComparison.Ordinal) == true ? "NotifStoreApp" : "NotifAnyProgram");
 
     private static string FormatRelative(DateTime timestamp)
     {

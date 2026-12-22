@@ -121,6 +121,13 @@ public class SelfCheckTests
     public void StoreRuleNamesAreShownAsPackageName(string? name, string expected)
         => Assert.Equal(expected, GimboWall.UI.Dialogs.NotificationItemVm.RuleLabel(name));
 
+    /// <summary>Windows ties a Store app's own rule to its package, which its interface does not show: it was reported as open to all programs.</summary>
+    [Theory]
+    [InlineData(null, "@{Pub.App_1.0.0.0_x64__8wekyb3d8bbwe?ms-resource://Pub.App/Name}", "NotifStoreApp")]
+    [InlineData(null, "Open to all", "NotifAnyProgram")]
+    public void AStoreRuleIsNotReportedAsOpenToAllPrograms(string? path, string name, string key)
+        => Assert.Equal(GimboWall.Common.I18n.Strings.T(key), GimboWall.UI.Dialogs.NotificationItemVm.RuleTarget(path, name));
+
     [Theory]
     [InlineData("Contoso Ltd", "Contoso Ltd", Change.None)]
     [InlineData(null, null, Change.None)]                      // unsigned stays unsigned

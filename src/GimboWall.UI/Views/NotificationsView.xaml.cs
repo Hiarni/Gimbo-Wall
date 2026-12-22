@@ -230,7 +230,7 @@ public partial class NotificationsView : UserControl
         if (_store == null || vm.AppName is not { Length: > 0 } ruleName) return;
         // Like every one-click allow: the card shows only names, which the rule's creator chose.
         if (!keepOff && (Window.GetWindow(this) is not MainWindow main || !ConfirmWhileBusy(() => main.ConfirmAllowProgram(NotificationItemVm.RuleLabel(ruleName),
-                string.IsNullOrWhiteSpace(vm.AppPath) ? Strings.T("NotifAnyProgram") : vm.AppPath)))) return;
+                NotificationItemVm.RuleTarget(vm.AppPath, ruleName))))) return;
         // Without admin rights or once the rule is gone this fails; the button stays for another try.
         await RunResolveAsync(vm, null,
             () => Task.Run(() => keepOff ? ForeignRuleWatch.Disable(ruleName, vm.AppPath) : ForeignRuleWatch.AllowAgain(ruleName, vm.AppPath)),

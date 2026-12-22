@@ -52,6 +52,7 @@ public static class Strings
         ["NotifForeignRuleTitle"] = ("New allow rule outside Gimbo Wall", "Neue Freigabe außerhalb von Gimbo Wall"),
         ["NotifForeignRuleDesc"] = ("New allow rule outside Gimbo Wall: {0} (rule \"{1}\"). It bypasses your decisions.", "Neue Freigabe außerhalb von Gimbo Wall: {0} (Regel „{1}“). Sie umgeht deine Entscheidungen."),
         ["NotifAnyProgram"] = ("all programs", "alle Programme"),
+        ["NotifStoreApp"] = ("Store app", "Store-App"),
         ["NotifDisableRule"] = ("Disable rule", "Regel deaktivieren"),
         ["NotifRuleDisabled"] = ("Rule disabled", "Regel deaktiviert"),
         ["NotifForeignRuleKeptOffTitle"] = ("Allow rule switched off again", "Freigabe erneut abgeschaltet"),
