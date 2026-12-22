@@ -89,8 +89,19 @@ public static class PopupWindowHelper
         return true;
     }
 
-    /// <summary>A window of another program lies over it. Topmost ones (taskbar, tray overflow, always-on-top tools) do not count.</summary>
-    internal static bool IsCoveredByNormalWindow(Window window) => CoveringProgram(window, skipTopmost: true) != null;
+    /// <summary>A window of another program lies over it. Topmost ones (taskbar, tray overflow, always-on-top tools) do not count.
+    /// On another virtual desktop it counts as covered: it is not in front of the user.</summary>
+    internal static bool IsCoveredByNormalWindow(Window window)
+    {
+        var own = new WindowInteropHelper(window).Handle;
+        return own != IntPtr.Zero && DwmGetWindowAttribute(own, DwmwaCloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0
+            || CoveringProgram(window, skipTopmost: true) != null;
+    }
+
+    /// <summary>The visible frame: a normal window's rect includes invisible resize borders of about 8 px, which reach onto the
+    /// next screen when maximized or onto the neighbour when snapped.</summary>
+    private static bool VisibleBounds(IntPtr h, out RECT r)
+        => DwmGetWindowAttribute(h, DwmwaExtendedFrameBounds, out r, Marshal.SizeOf<RECT>()) == 0 || GetWindowRect(h, out r);
 
     private static string? CoveringProgram(Window window, bool skipTopmost = false)
     {
@@ -99,10 +110,10 @@ public static class PopupWindowHelper
         var h = own;
         for (var i = 0; i < 1000 && (h = GetWindow(h, GwHwndPrev)) != IntPtr.Zero; i++)
         {
-            if (!IsWindowVisible(h) || !GetWindowRect(h, out var r)) continue;
+            if (!IsWindowVisible(h) || !VisibleBounds(h, out var r)) continue;
             if (skipTopmost && (GetWindowLongPtr(h, GwlExStyle).ToInt64() & WsExTopmost) != 0) continue;
             if (r.Right <= mine.Left || r.Left >= mine.Right || r.Bottom <= mine.Top || r.Top >= mine.Bottom) continue;
-            if (DwmGetWindowAttribute(h, DwmwaCloaked, out var cloaked, sizeof(int)) == 0 && cloaked != 0) continue; // another desktop
+            if (DwmGetWindowAttribute(h, DwmwaCloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0) continue; // another desktop
             GetWindowThreadProcessId(h, out var pid);
             if (pid == Environment.ProcessId) continue;
             try { using var p = System.Diagnostics.Process.GetProcessById((int)pid); return p.ProcessName; } catch { return pid.ToString(); }
@@ -115,10 +126,12 @@ public static class PopupWindowHelper
     private const long WsExTopmost = 0x8;
     [DllImport("user32.dll")] private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
     private const int DwmwaCloaked = 14;
+    private const int DwmwaExtendedFrameBounds = 9;
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out int value, int size);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out RECT value, int size);
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromPoint(System.Drawing.Point pt, uint dwFlags);
