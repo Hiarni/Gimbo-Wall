@@ -746,23 +746,39 @@ public partial class MainWindow : Window
         _backupCoordinator.TriggerAutoCheckSoon();
     }
 
-    public Task<bool> RestoreFromBackupAsync(BackupDocument doc, bool restoreRules, bool restoreSettings) =>
-        doc == null ? Task.FromResult(false) : RestoreAfterBackupAsync(() => doc, restoreRules, restoreSettings);
+    /// <returns>True when restored, null when applied but the settings could not be saved, false when nothing was restored.</returns>
+    public Task<bool?> RestoreFromBackupAsync(BackupDocument doc, bool restoreRules, bool restoreSettings) =>
+        doc == null ? Task.FromResult<bool?>(false) : RestoreAfterBackupAsync(() => doc, restoreRules, restoreSettings);
+
+    private bool _restoring;
 
     /// <param name="takeDocument">Read once the safety backup is done: a reset keeps what the user changed while it ran.</param>
-    private async Task<bool> RestoreAfterBackupAsync(Func<BackupDocument> takeDocument, bool restoreRules, bool restoreSettings)
+    private async Task<bool?> RestoreAfterBackupAsync(Func<BackupDocument> takeDocument, bool restoreRules, bool restoreSettings)
+    {
+        // A reset during a restore (or the other way round): whichever finished last would decide the settings.
+        if (_restoring) return false;
+        _restoring = true;
+        try { return await RestoreCoreAsync(takeDocument, restoreRules, restoreSettings); }
+        finally { _restoring = false; }
+    }
+
+    private async Task<bool?> RestoreCoreAsync(Func<BackupDocument> takeDocument, bool restoreRules, bool restoreSettings)
     {
         if (!await TryCreateSafetyBackupAsync(BackupReason.PreRestore)) return false;
         var doc = takeDocument();
 
-        if (restoreRules && doc.Payload.Rules is { } rules
-            && !await RunRuleWorkAsync("Restore", () => _svc.ReplaceAllRules(rules)))
+        var rulesRestored = !(restoreRules && doc.Payload.Rules is { } rules)
+            || await RunRuleWorkAsync("Restore", () => _svc.ReplaceAllRules(rules));
+        // Closed meanwhile: the hotkeys, the engine and the window are gone; applying on would save empty shortcuts.
+        if (_closed) return false;
+        if (!rulesRestored)
         {
             ConfirmDialog.Show(this, "Gimbo Wall", Strings.T("RestoreRulesFailed"), Strings.T("Ok"), string.Empty, ConfirmIconType.Warning);
             RefreshRules(SearchBox.Text); // some rules may already be replaced
             return false;
         }
 
+        var saved = true;
         if (restoreSettings && doc.Payload.Settings != null)
         {
             // Off the UI thread: another folder's permissions are read up its whole path, on a network drive until the timeout.
@@ -770,9 +786,11 @@ public partial class MainWindow : Window
             var folderProtected = restoredFolder.Length > 0 && !AppSettings.IsUntrustedPath(restoredFolder)
                 && !string.Equals(restoredFolder, App.Settings.BackupDirectory?.Trim(), StringComparison.OrdinalIgnoreCase)
                 && await Task.Run(() => BackupService.IsProtectedFolder(restoredFolder));
+            if (_closed) return false;
             App.Settings.ApplyRestoredPreferences(doc.Payload.Settings, _ => folderProtected);
             // The values are live already: applied on, so the page, theme and shortcuts show what is in effect.
-            if (!App.Settings.TrySave())
+            saved = App.Settings.TrySave();
+            if (!saved)
                 ConfirmDialog.Show(this, "Gimbo Wall", Strings.T("RestoreSettingsNotSaved"), Strings.T("Ok"), string.Empty, ConfirmIconType.Warning);
             UiScale.Set(App.Settings.UiScale);
             if (_trafficWidget != null)
@@ -821,12 +839,13 @@ public partial class MainWindow : Window
             }
         }
 
+        if (_closed) return false;
         RefreshRules(SearchBox.Text);
         RefreshLanguage();
         UpdateStatus();
         UpdateCloseButtonTooltip();
         UpdateNotifPauseIndicator();
-        return true;
+        return saved ? true : null;
     }
 
     /// <summary>Re-reads the protection state; UpdateStatus also refreshes the tray icon and an open tray menu.</summary>
@@ -2039,10 +2058,10 @@ public partial class MainWindow : Window
     /// </summary>
     public async Task<bool> ResetSettingsAsync()
     {
-        if (!await RestoreAfterBackupAsync(() => new BackupDocument
+        if (await RestoreAfterBackupAsync(() => new BackupDocument
             {
                 Payload = new BackupPayload { Rules = null, Settings = AppSettings.DefaultsKeeping(App.Settings) }
-            }, restoreRules: false, restoreSettings: true)) return false;
+            }, restoreRules: false, restoreSettings: true) == false) return false;
         // A pause and the quiet mode are not in a backup, but a reset promises prompts and notices as by default.
         App.Settings.PausePromptsToo = false;
         App.Settings.Save();

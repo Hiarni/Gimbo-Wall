@@ -1494,15 +1494,19 @@ public partial class SettingsView : UserControl
         if (dlg.ShowDialog() == true && dlg.SelectedDocument != null)
         {
             BackupRestoreBtn.IsEnabled = false;
+            bool? restored;
             try
             {
-                if (!await mw.RestoreFromBackupAsync(dlg.SelectedDocument, dlg.RestoreRules, dlg.RestoreSettings)) return;
+                restored = await mw.RestoreFromBackupAsync(dlg.SelectedDocument, dlg.RestoreRules, dlg.RestoreSettings);
+                if (restored == false) return;
             }
             finally
             {
                 BackupRestoreBtn.IsEnabled = true;
             }
             LoadCurrentSettings();
+            // Applied but not saved: the warning said so, a green "restored" would contradict it.
+            if (restored == null) return;
             BackupFeedbackLbl.SetResourceReference(TextBlock.ForegroundProperty, "BadgeAllowFgBrush");
             BackupFeedbackLbl.Text = Strings.T("BackupRestoredSuccess");
             BackupFeedbackLbl.Visibility = Visibility.Visible;
