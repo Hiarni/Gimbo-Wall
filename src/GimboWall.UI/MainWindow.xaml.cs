@@ -308,6 +308,8 @@ public partial class MainWindow : Window
             MenuToggleHelper.Attach(SearchIconBtn, RecentSearchesMenu, beforeOpen: () => PopulateRecentSearchesMenu(RecentSearchesMenu));
         Closed += (_, _) =>
         {
+            // Not while Windows ends or the setup replaces this version.
+            if (!_sessionEnding && !UpdateService.InstallerStarted) App.ReopenWhenAskedWhileClosing();
             // A safety backup still running ends after the engine is released: nothing destructive may follow it.
             _closed = true;
             // A rule rewrite cut off by the exit leaves old Windows allow rules behind; the work never needs the UI thread.

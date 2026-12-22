@@ -394,6 +394,8 @@ public static class UpdateService
         }
     }
 
+    internal static bool InstallerStarted { get; private set; }
+
     public static void LaunchInstallerAndExit(string installerPath)
     {
         if (!File.Exists(installerPath) || !Path.GetExtension(installerPath).Equals(".exe", StringComparison.OrdinalIgnoreCase))
@@ -407,6 +409,7 @@ public static class UpdateService
             // Already elevated, so the setup starts directly; ShellExecute would look up a per-user handler for .exe.
             UseShellExecute = false
         }) ?? throw new InvalidOperationException("The update installer did not start.");
+        InstallerStarted = true;
 
         // A plain Shutdown runs the close-to-tray path (hide, balloon, leftover icon); the tray's exit does not.
         if (System.Windows.Application.Current.MainWindow is MainWindow main) main.ExitApplication();

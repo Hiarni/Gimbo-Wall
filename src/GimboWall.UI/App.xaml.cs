@@ -366,6 +366,15 @@ public partial class App : System.Windows.Application
         }
     }
 
+    /// <summary>Set as the main window closes: taking the rules back can take a while, and a click on the icon meanwhile starts the app again after it.</summary>
+    private static bool _reopenWhenAsked;
+
+    internal static void ReopenWhenAskedWhileClosing()
+    {
+        // Earlier clicks only showed the window.
+        try { _showRequested?.Reset(); _reopenWhenAsked = true; } catch { }
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         RenderStabilityManager.Instance.Detach();
@@ -373,6 +382,12 @@ public partial class App : System.Windows.Application
         {
             _singleInstanceMutex?.ReleaseMutex();
             _singleInstanceMutex?.Dispose();
+        }
+        catch { }
+        try
+        {
+            if (_reopenWhenAsked && _showRequested?.WaitOne(0) == true && Environment.ProcessPath is { } exe)
+                Process.Start(exe)?.Dispose();
         }
         catch { }
         base.OnExit(e);
