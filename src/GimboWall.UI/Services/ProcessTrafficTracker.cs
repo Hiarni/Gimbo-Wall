@@ -247,14 +247,14 @@ public sealed class ProcessTrafficTracker : IDisposable
             {
                 // In Block list: Orange LED if WFP intercepted connection attempts in the last 6 seconds. Longer than the
                 // watcher's 5-second throttle, or a program blocked non-stop flickers to Idle between its events.
-                bool hasRecentBlocked = (DateTime.UtcNow - state.LastBlockedUtc).TotalSeconds < 6.0;
+                bool hasRecentBlocked = IsRecent(state.LastBlockedUtc, 6.0);
                 level = hasRecentBlocked ? ProcessActivityLevel.BlockedAttempts : ProcessActivityLevel.Idle;
             }
             else
             {
                 // In Allow list: Green LED if active established sockets, recent permitted data flow, or active throughput
                 bool hasActiveSockets = state.ActiveSockets > 0;
-                bool hasRecentAllowed = (DateTime.UtcNow - state.LastActivityUtc).TotalSeconds < 3.5;
+                bool hasRecentAllowed = IsRecent(state.LastActivityUtc, 3.5);
                 level = (hasActiveSockets || hasRecentAllowed || hasActiveBandwidth) ? ProcessActivityLevel.ActiveAllowed : ProcessActivityLevel.Idle;
             }
 
@@ -427,6 +427,14 @@ public sealed class ProcessTrafficTracker : IDisposable
             ActivityUpdated?.Invoke();
         }
         catch { }
+    }
+
+    /// <summary>Within the last <paramref name="seconds"/>; a time in the future (clock set back) is not recent, or the LED
+    /// stays lit until the clock catches up.</summary>
+    internal static bool IsRecent(DateTime whenUtc, double seconds)
+    {
+        var age = (DateTime.UtcNow - whenUtc).TotalSeconds;
+        return age >= 0 && age < seconds;
     }
 
     private void Poll()
