@@ -224,9 +224,10 @@ public static class AppIdentity
                 if (!CryptCATAdminAcquireContext2(out admin, IntPtr.Zero, algorithm, IntPtr.Zero, 0)) { uncertain = true; continue; }
                 uint size = 0;
                 CryptCATAdminCalcHashFromFileHandle2(admin, handle, ref size, null, 0);
-                if (size == 0) continue;
+                // An unhashable file (a byte-range lock, a read error) is not proven unsigned: a signed program read as unsigned lost its allow.
+                if (size == 0) { uncertain = true; continue; }
                 var hash = new byte[size];
-                if (!CryptCATAdminCalcHashFromFileHandle2(admin, handle, ref size, hash, 0)) continue;
+                if (!CryptCATAdminCalcHashFromFileHandle2(admin, handle, ref size, hash, 0)) { uncertain = true; continue; }
 
                 var prev = IntPtr.Zero;
                 catInfo = CryptCATAdminEnumCatalogFromHash(admin, hash, size, 0, ref prev);

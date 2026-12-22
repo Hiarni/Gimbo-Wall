@@ -42,9 +42,8 @@ public static class SignerCheck
         }
 
         // The signature cache is keyed on the file's USN, so this hashes the file only after it changed.
-        var writable = !SecureLocation.IsSecure(rule.AppPath);
         var sig = AppIdentity.TryGetSignature(rule.AppPath);
-        if (sig is not { } s) return WhileUnreadable(rule, writable, svc, notifications, nowUtc ?? DateTime.UtcNow);
+        if (sig is not { } s) return WhileUnreadable(rule, svc, notifications, nowUtc ?? DateTime.UtcNow);
         // Signed without a readable signer: no verdict either way.
         if (s.Signed && string.IsNullOrEmpty(s.Publisher))
         {
@@ -54,9 +53,10 @@ public static class SignerCheck
         var current = s.Signed ? s.Publisher : null;
 
         // shortcut: the first hash is taken at the first check after the allow (up to a minute later), not at the click; pinning it there needs every allow path to hash.
-        if (rule.LastKnownSigner == null && writable)
+        // The folder's permissions are read only here: a signed program needs no content pin.
+        if (rule.LastKnownSigner == null && !SecureLocation.IsSecure(rule.AppPath))
         {
-            if (AppIdentity.TryGetFileHash(rule.AppPath) is not { } hash) return WhileUnreadable(rule, writable, svc, notifications, nowUtc ?? DateTime.UtcNow);
+            if (AppIdentity.TryGetFileHash(rule.AppPath) is not { } hash) return WhileUnreadable(rule, svc, notifications, nowUtc ?? DateTime.UtcNow);
             UnreadableSince.TryRemove(rule.AppPath, out _);
             switch (EvaluateContent(rule.LastKnownHash, hash))
             {
@@ -91,11 +91,11 @@ public static class SignerCheck
 
     /// <summary>No verdict while the file cannot be read, unless a checked file in a writable folder stays locked past
     /// <see cref="UnreadableLimit"/>: then the allow goes as for a swapped file.</summary>
-    private static string? WhileUnreadable(AppRule rule, bool writable, FirewallService svc, NotificationStore notifications, DateTime nowUtc)
+    private static string? WhileUnreadable(AppRule rule, FirewallService svc, NotificationStore notifications, DateTime nowUtc)
     {
         // A missing file is an uninstalled program, not a swap; a never-checked one has nothing to compare against. Only a lock
         // or a denied read counts: an encrypted file, a cloud placeholder offline or a broken catalog service is no swap.
-        if (!writable || (rule.LastKnownSigner == null && rule.LastKnownHash == null) || !IsLockedAgainstReading(rule.AppPath))
+        if ((rule.LastKnownSigner == null && rule.LastKnownHash == null) || SecureLocation.IsSecure(rule.AppPath) || !IsLockedAgainstReading(rule.AppPath))
         {
             UnreadableSince.TryRemove(rule.AppPath, out _);
             return null;
@@ -116,7 +116,8 @@ public static class SignerCheck
     {
         try
         {
-            using var probe = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            // The share mode of the real checks (AppIdentity): a handle that writes or deletes shuts them out, so it counts too.
+            using var probe = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             probe.CopyTo(Stream.Null);
             return false;
         }

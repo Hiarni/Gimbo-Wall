@@ -132,6 +132,46 @@ public class SignerCheck203Tests : IDisposable
         locker.Unlock(0, locker.Length);
     }
 
+    /// <summary>A handle that may write or delete shuts out the checks (they share reading only), but the probe shared
+    /// everything and found the file readable: a swapped program holding such a handle kept its allow.</summary>
+    [Fact]
+    public void AWriteOrDeleteHandleCounts()
+    {
+        var tool = Path.Combine(_dir, "tool.exe");
+        File.WriteAllBytes(tool, Enumerable.Range(0, 4096).Select(i => (byte)i).ToArray());
+        var svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
+        var notifications = new NotificationStore(Path.Combine(_dir, "notifications.json"));
+        svc.Store.Upsert(new AppRule { AppPath = tool, Verdict = Verdict.Allow });
+        Assert.True(svc.Store.TryGet(tool, out var rule));
+        var start = DateTime.UtcNow;
+        Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start));
+
+        File.WriteAllBytes(tool, Enumerable.Range(0, 4096).Select(i => (byte)(255 - i)).ToArray());
+        using var holder = new FileStream(tool, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+        Assert.Equal((int)SignerCheck.UnreadableLimit.TotalMinutes, RevokedAtMinute(ref rule, svc, notifications, start));
+    }
+
+    /// <summary>A byte-range lock made the catalog hash fail, and a signed program read as unsigned lost its allow at once
+    /// with a "signer changed" notice. It is a lock like any other now.</summary>
+    [Fact]
+    public void AByteRangeLockOnASignedProgramIsNoSignerChange()
+    {
+        var svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
+        var notifications = new NotificationStore(Path.Combine(_dir, "notifications.json"));
+        svc.Store.Upsert(new AppRule { AppPath = _exe, Verdict = Verdict.Allow });
+        Assert.True(svc.Store.TryGet(_exe, out var rule));
+        var start = DateTime.UtcNow;
+        Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start));
+        Assert.NotNull(rule.LastKnownSigner);
+
+        AppIdentity.Invalidate(_exe);
+        using var locker = new FileStream(_exe, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        locker.Lock(0, locker.Length);
+        Assert.Equal((int)SignerCheck.UnreadableLimit.TotalMinutes, RevokedAtMinute(ref rule, svc, notifications, start));
+        Assert.DoesNotContain(notifications.All, n => n.Detail?.Contains("Microsoft Windows") == true);
+        locker.Unlock(0, locker.Length);
+    }
+
     /// <summary>A swapped file can deny reading in its own permissions; only an encrypted file is excused.</summary>
     [Fact]
     public void ADeniedReadCounts()
@@ -194,14 +234,20 @@ public class SignerCheck203Tests : IDisposable
         var start = DateTime.UtcNow;
         Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start));
 
-        // Without the cached signer the locked file is really read, as after an update.
-        AppIdentity.Invalidate(_exe);
-        using (new FileStream(_exe, FileMode.Open, FileAccess.Read, FileShare.None))
-            Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start + TimeSpan.FromMinutes(1)));
-        Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start + TimeSpan.FromMinutes(2)));
-        AppIdentity.Invalidate(_exe);
-        using (new FileStream(_exe, FileMode.Open, FileAccess.Read, FileShare.None))
-            Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start + SignerCheck.UnreadableLimit + TimeSpan.FromMinutes(1)));
+        // Checked every minute, as the service does: locked for minutes 1-5, readable at 6, locked again for 7-12. Only the
+        // readable check at minute 6 keeps the wait from reaching the limit at minute 11. Without the cached signer the
+        // locked file is really read, as after an update.
+        for (var minute = 1; minute <= 12; minute++)
+        {
+            if (minute == 6)
+            {
+                Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start + TimeSpan.FromMinutes(minute)));
+                continue;
+            }
+            AppIdentity.Invalidate(_exe);
+            using (new FileStream(_exe, FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start + TimeSpan.FromMinutes(minute)));
+        }
         Assert.True(svc.Store.TryGet(_exe, out _));
     }
 }
