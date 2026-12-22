@@ -1416,11 +1416,14 @@ public partial class SettingsView : UserControl
         ApplyBackupFolder(BackupService.DefaultBackupDirectory);
     }
 
-    private void BackupNowBtn_Click(object sender, RoutedEventArgs e)
+    private async void BackupNowBtn_Click(object sender, RoutedEventArgs e)
     {
         if (Window.GetWindow(this) is not MainWindow mw) return;
 
-        var result = mw.CreateManualBackupFromSettings();
+        BackupNowBtn.IsEnabled = false;
+        BackupCreateResult result;
+        try { result = await mw.CreateManualBackupFromSettingsAsync(); }
+        finally { BackupNowBtn.IsEnabled = true; }
         if (result.Success && !string.IsNullOrWhiteSpace(result.FilePath))
         {
             BackupFeedbackLbl.SetResourceReference(TextBlock.ForegroundProperty, "BadgeAllowFgBrush");

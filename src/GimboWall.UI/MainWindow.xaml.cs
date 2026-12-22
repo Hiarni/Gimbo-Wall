@@ -662,7 +662,7 @@ public partial class MainWindow : Window
 
     public async Task ClearAllRulesFromSettingsAsync()
     {
-        if (!TryCreateSafetyBackup(BackupReason.PreClear)) return;
+        if (!await TryCreateSafetyBackupAsync(BackupReason.PreClear)) return;
         await RunRuleWorkAsync("ClearAllRules", _svc.ClearAllRules);
         RefreshRules(SearchBox.Text);
     }
@@ -702,10 +702,13 @@ public partial class MainWindow : Window
     /// Snapshots the live state before a destructive change. Without that snapshot the
     /// change could not be undone, so the caller aborts and the user is told why.
     /// </summary>
-    private bool TryCreateSafetyBackup(BackupReason reason)
+    private async Task<bool> TryCreateSafetyBackupAsync(BackupReason reason)
     {
-        var result = _backupCoordinator?.CreateSafetyBackup(reason)
-            ?? BackupService.CreateBackup(_svc.Store.All, App.Settings, reason, UpdateService.GetCurrentVersionLabel());
+        // Off the UI thread: a backup folder on a sleeping NAS would freeze the window for the network timeout.
+        var backups = _backupCoordinator;
+        var rules = _svc.Store.All;
+        var result = await Task.Run(() => backups?.CreateSafetyBackup(reason)
+            ?? BackupService.CreateBackup(rules, App.Settings, reason, UpdateService.GetCurrentVersionLabel()));
         if (result.Success) return true;
 
         ConfirmDialog.Show(
@@ -718,10 +721,12 @@ public partial class MainWindow : Window
         return false;
     }
 
-    public BackupCreateResult CreateManualBackupFromSettings()
+    public Task<BackupCreateResult> CreateManualBackupFromSettingsAsync()
     {
-        return _backupCoordinator?.CreateManualBackup()
-            ?? BackupService.CreateBackup(_svc.Store.All, App.Settings, BackupReason.Manual, UpdateService.GetCurrentVersionLabel());
+        var backups = _backupCoordinator;
+        var rules = _svc.Store.All;
+        return Task.Run(() => backups?.CreateManualBackup()
+            ?? BackupService.CreateBackup(rules, App.Settings, BackupReason.Manual, UpdateService.GetCurrentVersionLabel()));
     }
 
     public void TriggerAutoBackupSoon()
@@ -733,7 +738,7 @@ public partial class MainWindow : Window
     {
         if (doc == null) return false;
 
-        if (!TryCreateSafetyBackup(BackupReason.PreRestore)) return false;
+        if (!await TryCreateSafetyBackupAsync(BackupReason.PreRestore)) return false;
 
         if (restoreRules && doc.Payload.Rules is { } rules
             && !await RunRuleWorkAsync("Restore", () => _svc.ReplaceAllRules(rules)))
@@ -2592,7 +2597,7 @@ public partial class MainWindow : Window
             if (missing.Count > 3) names = Strings.T("CleanupAndMore", names, missing.Count - 3);
             if (!ConfirmDialog.Show(this, Strings.T("CleanupRulesTitle"), Strings.T("CleanupConfirm", names), Strings.T("CleanupRemove"), Strings.T("Cancel"), ConfirmIconType.Trash))
                 return;
-            if (!TryCreateSafetyBackup(BackupReason.PreCleanup)) return;
+            if (!await TryCreateSafetyBackupAsync(BackupReason.PreCleanup)) return;
             await RemoveRulesAsync(missing);
         }
         finally { _cleanupBusy = false; }
