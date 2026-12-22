@@ -133,6 +133,22 @@ public class FirewallRules202Tests : IDisposable
         Assert.True(_svc.HasAllowOnceFor(self));
     }
 
+    /// <summary>The session knew no direction: laying the saved rule again closed a one-time inbound allow, and a second
+    /// one-time allow outbound closed the first one's inbound.</summary>
+    [Fact]
+    public void AOneTimeAllowKeepsTheDirectionsItOpened()
+    {
+        var self = Environment.ProcessPath!;
+        _svc.AllowRequest(Event(self, Environment.ProcessId) with { Direction = Direction.Inbound }, alsoInbound: false, permanent: false);
+
+        Assert.True(_svc.OnceAllowCovers(self, Environment.ProcessId, Direction.Inbound));
+        Assert.False(_svc.OnceAllowCovers(self, Environment.ProcessId, Direction.Outbound));
+
+        _svc.AllowRequest(Event(self, Environment.ProcessId), alsoInbound: false, permanent: false);
+        Assert.True(_svc.OnceAllowCovers(self, Environment.ProcessId, Direction.Inbound));
+        Assert.True(_svc.OnceAllowCovers(self, Environment.ProcessId, Direction.Outbound));
+    }
+
     private static ConnectionEvent Event(string app, int pid) => new()
     {
         AppPath = app,

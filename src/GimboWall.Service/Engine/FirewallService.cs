@@ -24,7 +24,8 @@ public sealed class FirewallService : IDisposable
     public event Action? OnProtectionStateChanged;
     private readonly HashSet<string> _pendingHolds = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _pendingLock = new();
-    private readonly Dictionary<string, (Verdict Verdict, int Pid, DateTime ExpiresUtc)> _sessions = new(StringComparer.OrdinalIgnoreCase);
+    // In/Out: the directions a one-time allow opened beyond the saved rule.
+    private readonly Dictionary<string, (Verdict Verdict, int Pid, DateTime ExpiresUtc, bool In, bool Out)> _sessions = new(StringComparer.OrdinalIgnoreCase);
     // Every live instance a one-time allow was given to (Electron helpers, a second window): the rule goes with the last one.
     private readonly Dictionary<string, HashSet<int>> _onceAllowPids = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _sessionLock = new();
@@ -257,6 +258,12 @@ public sealed class FirewallService : IDisposable
         return RecheckResult.Apply;
     }
 
+    private void ApplyWithOnceAllow(AppRule rule)
+    {
+        var (inVerdict, outVerdict) = WithOnceAllow(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict);
+        Wfp.ApplyAppRule(rule.AppPath, inVerdict, outVerdict);
+    }
+
     /// <summary>Removes the Windows rules of deleted apps and applies changed verdicts in place.</summary>
     public void SyncStoreToWfp()
     {
@@ -292,14 +299,14 @@ public sealed class FirewallService : IDisposable
         {
             foreach (var rule in current.Where(r => r.EffectiveOutboundVerdict == Verdict.Allow || r.EffectiveInboundVerdict == Verdict.Allow))
             {
-                try { Wfp.ApplyAppRule(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict); }
+                try { ApplyWithOnceAllow(rule); }
                 catch { }
             }
         }
 
         foreach (var rule in current.Where(r => r.EffectiveOutboundVerdict != Verdict.Allow && r.EffectiveInboundVerdict != Verdict.Allow))
         {
-            try { Wfp.ApplyAppRule(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict); }
+            try { ApplyWithOnceAllow(rule); }
             catch { }
         }
 
@@ -512,9 +519,12 @@ public sealed class FirewallService : IDisposable
         lock (_sessionLock)
             if (!ReapplyDue(_reappliedAllows, key, DateTime.UtcNow)) return;
         pid = PidIfSameProgram(appPath, pid);
-        // The saved direction is kept: an outbound-only allow must not open inbound too.
+        // The saved direction is kept: an outbound-only allow must not open inbound too, nor close a one-time inbound allow.
         if (Store.TryGet(appPath, out var rule))
-            Wfp.ApplyAppRule(appPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict, pid);
+        {
+            var (inVerdict, outVerdict) = WithOnceAllow(appPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict);
+            Wfp.ApplyAppRule(appPath, inVerdict, outVerdict, pid);
+        }
         else
             Wfp.AllowApp(appPath, pid);
     }
@@ -631,6 +641,12 @@ public sealed class FirewallService : IDisposable
         }
 
         var key = SafeKey(ev.AppPath);
+        // Joining a running one-time allow keeps the directions it opened.
+        var (onceIn, onceOut) = (inbound || alsoInbound, !inbound);
+        lock (_sessionLock)
+            if (RunningOnceAllow(key) is { } running) (onceIn, onceOut) = (onceIn || running.In, onceOut || running.Out);
+        if (onceIn) inVerdict = Verdict.Allow;
+        if (onceOut) outVerdict = Verdict.Allow;
         lock (_pendingLock) _pendingHolds.Add(key);
         // Released also when the rule write throws, like in UpdateRule.
         try
@@ -639,16 +655,17 @@ public sealed class FirewallService : IDisposable
             lock (_sessionLock)
             {
                 _reappliedAllows[key] = DateTime.UtcNow;
-                if (_sessions.TryGetValue(key, out var current) && current.Verdict == Verdict.Allow
-                    && _onceAllowPids.TryGetValue(key, out var live) && live.Count > 0)
+                if (RunningOnceAllow(key) != null)
                 {
                     // Another instance already runs on a one-time allow: this one joins it instead of taking the rule over.
-                    if (pid > 0) live.Add(pid);
+                    var current = _sessions[key];
+                    if (pid > 0) _onceAllowPids[key].Add(pid);
+                    _sessions[key] = (current.Verdict, current.Pid, current.ExpiresUtc, onceIn || current.In, onceOut || current.Out);
                 }
                 else
                 {
                     // Without a process to watch, the time limit ends the session.
-                    _sessions[key] = (Verdict.Allow, pid, pid > 0 ? DateTime.MaxValue : DateTime.UtcNow.Add(SessionTtl));
+                    _sessions[key] = (Verdict.Allow, pid, pid > 0 ? DateTime.MaxValue : DateTime.UtcNow.Add(SessionTtl), onceIn, onceOut);
                     _onceAllowPids[key] = pid > 0 ? new HashSet<int> { pid } : new HashSet<int>();
                 }
             }
@@ -661,6 +678,43 @@ public sealed class FirewallService : IDisposable
         if (pid > 0) EndOnceAllowWhenExited(ev.AppPath, pid);
         // The process that asked is gone (its PID may run another program now), so its one-time allow ends.
         else if (ev.ProcessId > 0) EndOnceAllow(ev.AppPath, 0);
+    }
+
+    /// <summary>The directions of a one-time allow an instance still runs on; under <see cref="_sessionLock"/>.</summary>
+    private (bool In, bool Out)? RunningOnceAllow(string key) =>
+        _sessions.TryGetValue(key, out var s) && s.Verdict == Verdict.Allow && _onceAllowPids.TryGetValue(key, out var live) && live.Count > 0
+            ? (s.In, s.Out) : null;
+
+    /// <summary>Adds the directions a running one-time allow opened, so laying the saved rule again does not close them.</summary>
+    private (Verdict In, Verdict Out) WithOnceAllow(string appPath, Verdict inVerdict, Verdict outVerdict)
+    {
+        if (Mode == FirewallMode.Killswitch) return (inVerdict, outVerdict);
+        lock (_sessionLock)
+            return _sessions.TryGetValue(SafeKey(appPath), out var s) && s.Verdict == Verdict.Allow && DateTime.UtcNow <= s.ExpiresUtc
+                ? (s.In ? Verdict.Allow : inVerdict, s.Out ? Verdict.Allow : outVerdict)
+                : (inVerdict, outVerdict);
+    }
+
+    /// <summary>True while a one-time allow of this process covers the direction.</summary>
+    public bool OnceAllowCovers(string appPath, int pid, Direction direction)
+    {
+        if (!TryGetSession(appPath, pid, out var verdict) || verdict != Verdict.Allow) return false;
+        lock (_sessionLock)
+            return _sessions.TryGetValue(SafeKey(appPath), out var s) && (direction == Direction.Inbound ? s.In : s.Out);
+    }
+
+    /// <summary>A one-time allow blocked in its own direction lost its Windows rule (a reset of the Windows Firewall, which the
+    /// self-check does not restore without a saved rule): lays the saved rule with the one-time directions again.</summary>
+    public void ReenforceOnceAllow(string appPath, int pid)
+    {
+        if (!IsEnabled || Mode == FirewallMode.Killswitch) return;
+        var key = SafeKey(appPath);
+        lock (_sessionLock)
+            if (!ReapplyDue(_reappliedAllows, key, DateTime.UtcNow)) return;
+        var (inVerdict, outVerdict) = Store.TryGet(appPath, out var rule)
+            ? (rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict) : (Verdict.Block, Verdict.Block);
+        (inVerdict, outVerdict) = WithOnceAllow(appPath, inVerdict, outVerdict);
+        Wfp.ApplyAppRule(appPath, inVerdict, outVerdict, PidIfSameProgram(appPath, pid));
     }
 
     private void EndOnceAllowWhenExited(string appPath, int pid)

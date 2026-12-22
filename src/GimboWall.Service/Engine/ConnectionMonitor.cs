@@ -87,6 +87,11 @@ public sealed class ConnectionMonitor : IDisposable
             {
                 _svc.Wfp.ApplyAppRule(rawPath, Verdict.Block, Verdict.Allow, FirewallService.PidIfSameProgram(rawPath, rawPid));
             }
+            // Blocked in a direction its one-time allow opened: the rule is gone (firewall reset), lay it again.
+            else if (!isHelper && _svc.OnceAllowCovers(ev.AppPath, ev.ProcessId, ev.Direction))
+            {
+                _svc.ReenforceOnceAllow(ev.AppPath, ev.ProcessId);
+            }
             return;
         }
 
