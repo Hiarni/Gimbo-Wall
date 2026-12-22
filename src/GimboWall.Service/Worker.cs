@@ -103,6 +103,9 @@ public sealed class Worker : BackgroundService
             return;
         }
 
+        // A portable copy beside this service saves a restored mode only to the settings.
+        if (settings.FirewallMode != FirewallMode.Disabled && settings.FirewallMode != _fw.Mode) _fw.SetMode(settings.FirewallMode);
+
         // The desktop application may have changed the rules while it was running.
         if (_fw.Store.ReloadIfChanged())
         {
