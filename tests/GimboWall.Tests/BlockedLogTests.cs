@@ -106,6 +106,22 @@ public class BlockedLogTests : IDisposable
         Assert.Equal(3 + "garbage\r\n".Length, BlockedLog.TrimStart(data, now.AddDays(-30), long.MaxValue));
     }
 
+    /// <summary>After a crash the file ended mid-line or in zeros: the next line stuck to it and showed a made-up program or the time "now".</summary>
+    [Theory]
+    [InlineData("2026-12-22 10:00:00|Block|Outbound|C:\\Program Files\\Fire")]
+    [InlineData("2026-12-22 10:00:00|Block|Outbound|C:\\Fire\0\0\0\0")]
+    [InlineData("\0\0\0\0\0\0")]
+    public void ALineTornByACrashDoesNotSpoilTheNextOne(string torn)
+    {
+        File.WriteAllText(_path, torn);
+        BlockedLog.Append(Event(), Verdict.Block, LogDecision.Rule);
+
+        var entries = ConnectionLogReader.Refresh();
+        Assert.All(entries, e => Assert.DoesNotContain("Fire", e.AppPath));
+        Assert.Equal(App, entries[^1].AppPath);
+        Assert.Equal("93.184.216.34", entries[^1].RemoteAddress);
+    }
+
     [Fact]
     public void AppendingTrimsLinesOlderThanThirtyDays()
     {

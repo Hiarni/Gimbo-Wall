@@ -254,12 +254,14 @@ public static class ConnectionLogReader
     private static bool TryParse(string? line, out ConnectionLogEntry? entry)
     {
         entry = null;
-        if (string.IsNullOrWhiteSpace(line)) return false;
+        // Zeros are what a crash leaves in place of unwritten bytes: such a line is torn.
+        if (string.IsNullOrWhiteSpace(line) || line.Contains('\0')) return false;
 
         var parts = line.Split('|', StringSplitOptions.TrimEntries);
         if (parts.Length < 5) return false;
 
         var timestampText = parts[0];
+        if (ParseTimestamp(timestampText) is not { } timestamp) return false;
         var endpoint = parts[4];
 
         // The port follows the last colon. New lines bracket IPv6 ("[::1]:53"), old ones did not ("::1:53").
@@ -277,7 +279,7 @@ public static class ConnectionLogReader
 
         entry = new ConnectionLogEntry
         {
-            Timestamp = ParseTimestamp(timestampText),
+            Timestamp = timestamp,
             TimestampText = timestampText,
             Verdict = parts[1].Equals("Block", StringComparison.OrdinalIgnoreCase) ? Verdict.Block : Verdict.Allow,
             Direction = parts[2].Equals("Inbound", StringComparison.OrdinalIgnoreCase) ? Direction.Inbound : Direction.Outbound,
@@ -307,7 +309,7 @@ public static class ConnectionLogReader
         DisplayNames.Clear();
     }
 
-    private static DateTime ParseTimestamp(string text)
+    private static DateTime? ParseTimestamp(string text)
     {
         if (DateTime.TryParseExact(text, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var exact))
             return exact;
@@ -315,6 +317,6 @@ public static class ConnectionLogReader
             return invariant;
         if (DateTime.TryParse(text, CultureInfo.CurrentCulture, DateTimeStyles.None, out var current))
             return current;
-        return DateTime.Now;
+        return null;
     }
 }

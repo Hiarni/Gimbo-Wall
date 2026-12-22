@@ -26,6 +26,8 @@ public static class BlockedLog
     private const int TrimEveryAppends = 64;
     private const string StampFormat = "yyyy-MM-dd HH:mm:ss";
     private static int _appendCounter = 0;
+    // A crash can leave the file ending mid-line or in zeros: checked on the first append, so the new line does not stick to it.
+    private static string? _tailCheckedFor;
 
     public static void Append(ConnectionEvent ev, Verdict verdict, LogDecision decision)
     {
@@ -38,6 +40,11 @@ public static class BlockedLog
             var line = FormatLine(DateTime.Now, ev, verdict, decision) + Environment.NewLine;
             lock (Lock)
             {
+                if (_tailCheckedFor != Path)
+                {
+                    _tailCheckedFor = Path;
+                    if (!EndsWithNewLine()) line = Environment.NewLine + line;
+                }
                 // The handle is closed before the trim, so the file can be replaced.
                 using (var fs = new FileStream(Path, FileMode.Append, FileAccess.Write, FileShare.Read))
                 using (var sw = new StreamWriter(fs, Utf8NoBom))
@@ -55,6 +62,14 @@ public static class BlockedLog
         {
             Debug.WriteLine($"BlockedLog: could not append to the log: {ex.Message}");
         }
+    }
+
+    private static bool EndsWithNewLine()
+    {
+        using var fs = new FileStream(Path, FileMode.OpenOrCreate, FileAccess.Read, FileShare.ReadWrite);
+        if (fs.Length == 0) return true;
+        fs.Seek(-1, SeekOrigin.End);
+        return fs.ReadByte() == '\n';
     }
 
     /// <summary>The last three fields came later and stay at the end so older lines line up; IPv6 is bracketed for an unambiguous port split.</summary>
