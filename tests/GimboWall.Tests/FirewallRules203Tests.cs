@@ -59,10 +59,10 @@ public class FirewallRules203Tests
         Assert.False(RealFirewall.IsUnderProgramFiles(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"gitkraken\Git")));
     }
 
-    /// <summary>libexec\git-core sits in mingw64 and made it the root, so git-remote-https.exe lost ssh.exe and curl.exe;
-    /// and a side program such as gpg.exe dragged all of Git's network programs along.</summary>
+    /// <summary>libexec\git-core sits in mingw64 and made it the root; a side program such as gpg.exe dragged all of Git's
+    /// network programs along; and allowing ssh.exe alone opened git-remote-https.exe of a blocked Git.</summary>
     [Fact]
-    public void GitCompanionsComeFromTheGitRootAndOnlyForItsNetworkPrograms()
+    public void GitCompanionsComeFromTheGitRootAndOnlyForItsGitExe()
     {
         var git = Path.Combine(Path.GetTempPath(), "GimboWallTests", Guid.NewGuid().ToString("N"), "Git");
         try
@@ -70,10 +70,15 @@ public class FirewallRules203Tests
             Directory.CreateDirectory(Path.Combine(git, "cmd"));
             Directory.CreateDirectory(Path.Combine(git, "mingw64", "libexec", "git-core"));
 
-            var https = RealFirewall.GitCompanions(Path.Combine(git, @"mingw64\libexec\git-core\git-remote-https.exe"));
-            Assert.NotNull(https);
-            Assert.Contains(Path.Combine(git, @"usr\bin\ssh.exe"), https);
-            Assert.Contains(Path.Combine(git, @"cmd\git.exe"), https);
+            var group = RealFirewall.GitCompanions(Path.Combine(git, @"mingw64\bin\git.exe"));
+            Assert.NotNull(group);
+            Assert.Contains(Path.Combine(git, @"usr\bin\ssh.exe"), group);
+            Assert.Contains(Path.Combine(git, @"mingw64\libexec\git-core\git-remote-https.exe"), group);
+            Assert.NotNull(RealFirewall.GitCompanions(Path.Combine(git, @"cmd\git.exe")));
+
+            Assert.Null(RealFirewall.GitCompanions(Path.Combine(git, @"mingw64\libexec\git-core\git-remote-https.exe")));
+            Assert.Null(RealFirewall.GitCompanions(Path.Combine(git, @"usr\bin\ssh.exe")));
+            Assert.Null(RealFirewall.GitCompanions(Path.Combine(git, @"mingw64\bin\curl.exe")));
 
             Assert.Null(RealFirewall.GitCompanions(Path.Combine(git, @"usr\bin\gpg.exe")));
             Assert.Null(RealFirewall.GitCompanions(@"C:\Tools\demo.exe"));

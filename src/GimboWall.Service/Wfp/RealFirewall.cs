@@ -1250,7 +1250,8 @@ public static class RealFirewall
         => $"advfirewall firewall add rule name=\"{name}\" dir=out action=allow program=\"{SvchostPath}\"{(service != null ? $" service={service}" : "")} " +
            $"protocol={(isUdp ? "UDP" : "TCP")} remoteport={ports} enable=yes profile=any";
 
-    /// <summary>Git's network programs when <paramref name="appPath"/> is one of them; a side program such as gpg.exe drags none along.</summary>
+    /// <summary>Git's network programs when <paramref name="appPath"/> is one of its git.exe. Only those lead: allowing ssh.exe,
+    /// curl.exe or git-remote-https.exe alone must not open a blocked Git, nor blocking one of them block an allowed Git.</summary>
     internal static string[]? GitCompanions(string appPath)
     {
         if (!appPath.Contains(@"\Git\", StringComparison.OrdinalIgnoreCase) && !appPath.Contains(@"/Git/", StringComparison.OrdinalIgnoreCase))
@@ -1278,7 +1279,7 @@ public static class RealFirewall
                     Path.Combine(root, "usr", "bin", "ssh.exe"),
                     Path.Combine(root, "usr", "bin", "curl.exe"),
                 ];
-                return candidates.Contains(full, StringComparer.OrdinalIgnoreCase) ? candidates : null;
+                return candidates.Take(3).Contains(full, StringComparer.OrdinalIgnoreCase) ? candidates : null;
             }
             cur = cur.Parent;
         }
