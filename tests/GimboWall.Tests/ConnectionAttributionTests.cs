@@ -58,4 +58,16 @@ public class ConnectionAttributionTests
         Assert.False(ProcessIdentity.IsSameApp(@"C:\Program Files\WindowsApps\B_1.0_x64__xyz\app.exe", "B_xyz",
             @"C:\Program Files\WindowsApps\A_2.0_x64__abc\app.exe", "A_abc"));
     }
+
+    /// <summary>Inbound drops every second kept the 5-second slot, so the outbound block that heals a lost allow came late.</summary>
+    [Fact]
+    public void TheBlockThrottleKeepsTheDirectionsApart()
+    {
+        using var watcher = new WfpBlockWatcher();
+        var t = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc);
+        Assert.True(watcher.PassesThrottle(@"C:\A\a.exe", GimboWall.Common.Models.Direction.Inbound, t));
+        Assert.True(watcher.PassesThrottle(@"C:\A\a.exe", GimboWall.Common.Models.Direction.Outbound, t.AddSeconds(1)));
+        Assert.False(watcher.PassesThrottle(@"C:\A\a.exe", GimboWall.Common.Models.Direction.Inbound, t.AddSeconds(2)));
+        Assert.True(watcher.PassesThrottle(@"C:\A\a.exe", GimboWall.Common.Models.Direction.Inbound, t.AddSeconds(6)));
+    }
 }

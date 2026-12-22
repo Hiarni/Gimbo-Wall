@@ -15,6 +15,25 @@ namespace GimboWall.Service.Engine;
 /// <summary>Watches WFP drop events (5157) live, which also catches short-lived processes like git or curl.</summary>
 public sealed class WfpBlockWatcher : IDisposable
 {
+    /// <summary>One event per executable and direction within 5 seconds: chatty inbound drops (mDNS) must not hide the
+    /// outbound block that shows a lost allow or asks.</summary>
+    internal bool PassesThrottle(string path, Direction direction, DateTime nowUtc)
+    {
+        var key = path + "|" + direction;
+        if (_recentEvents.TryGetValue(key, out var lastTime) && (nowUtc - lastTime).TotalSeconds < 5) return false;
+        _recentEvents[key] = nowUtc;
+
+        if (_recentEvents.Count > 100)
+        {
+            foreach (var kvp in _recentEvents.ToArray())
+            {
+                if ((nowUtc - kvp.Value).TotalSeconds > 30)
+                    _recentEvents.TryRemove(kvp.Key, out _);
+            }
+        }
+        return true;
+    }
+
     public event Action<ConnectionEvent>? OnBlockedConnection;
 
     private EventLogWatcher? _watcher;
@@ -185,22 +204,8 @@ public sealed class WfpBlockWatcher : IDisposable
 
             if (EngineOwnership.IsOwnExe(resolvedPath)) return;
 
-            // One event per executable within 5 seconds.
             var now = DateTime.UtcNow;
-            if (_recentEvents.TryGetValue(resolvedPath, out var lastTime) && (now - lastTime).TotalSeconds < 5)
-            {
-                return;
-            }
-            _recentEvents[resolvedPath] = now;
-
-            if (_recentEvents.Count > 100)
-            {
-                foreach (var kvp in _recentEvents.ToArray())
-                {
-                    if ((now - kvp.Value).TotalSeconds > 30)
-                        _recentEvents.TryRemove(kvp.Key, out _);
-                }
-            }
+            if (!PassesThrottle(resolvedPath, parsed.Direction, now)) return;
 
             var ev = new ConnectionEvent
             {
