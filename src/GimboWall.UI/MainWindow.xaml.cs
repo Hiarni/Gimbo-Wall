@@ -162,7 +162,11 @@ public partial class MainWindow : Window
     private readonly NotificationStore _notifications = new();
     private List<AppRule> _all = new();
     private bool _loading;
-    private bool _isEnabling;
+    private volatile bool _isEnabling;
+    /// <summary>An ownership-retry enable is running; it does not show as enabling in the window.</summary>
+    private volatile bool _retryEnabling;
+    /// <summary>Read before IsMasterOn: both flags drop only after the engine is on, so the pair cannot miss a finishing enable.</summary>
+    private bool EnableRunning => _isEnabling || _retryEnabling;
     private bool _updatingStatus;
     private bool _layoutRestored;
     private readonly Dictionary<string, string> _lastRemoteByApp = new(StringComparer.OrdinalIgnoreCase);
@@ -328,7 +332,7 @@ public partial class MainWindow : Window
                 // The mode is not taken from the engine: it stays Ask until an enable has
                 // run, the setting is the source of truth (the mode selector saves it).
                 // An enable still running (it can wait minutes for a recovery run) counts as on: off would start the next run unprotected.
-                App.Settings.FirewallEnabled = _svc.IsMasterOn || _isEnabling;
+                App.Settings.FirewallEnabled = EnableRunning || _svc.IsMasterOn;
                 App.Settings.Save();
             }
             if (!ReleaseEngine())
@@ -387,9 +391,10 @@ public partial class MainWindow : Window
     /// <summary>On exit and on a fatal crash: false when the firewall policy could not be restored.</summary>
     private bool ReleaseEngine()
     {
-        if (_svc.IsMasterOn && IsServiceRunning())
+        if ((EnableRunning || _svc.IsMasterOn) && IsServiceRunning())
         {
             // Keep the default-deny and rules for the service's next poll instead of opening the machine for up to 5 s.
+            // A running enable counts as on: HandOver waits for it.
             _svc.HandOver();
             return true;
         }
@@ -831,7 +836,7 @@ public partial class MainWindow : Window
 
     /// <summary>Without a running service, exiting lifts the protection: asked first, except while Windows shuts down.</summary>
     internal bool ConfirmExit() =>
-        _sessionEnding || (!_svc.IsMasterOn && !_isEnabling) || IsServiceRunning()
+        _sessionEnding || (!EnableRunning && !_svc.IsMasterOn) || IsServiceRunning()
         || ConfirmDialog.Show(IsVisible ? this : null, Strings.T("ExitUnprotectedTitle"), Strings.T("ExitUnprotectedDesc"),
             Strings.T("ExitUnprotectedOk"), Strings.T("Cancel"), ConfirmIconType.Warning);
 
@@ -1865,7 +1870,11 @@ public partial class MainWindow : Window
 
                 // After Closed the engine is released for good: taking it now would leave a default-deny nobody owns.
                 if (_closed || !App.Settings.FirewallEnabled || _svc.IsEnabled) return;
-                if (_svc.Enable(App.Settings.FirewallMode))
+                bool enabled;
+                _retryEnabling = true;
+                try { enabled = _svc.Enable(App.Settings.FirewallMode); }
+                finally { _retryEnabling = false; }
+                if (enabled)
                 {
                     _ = Dispatcher.BeginInvoke(() =>
                     {
