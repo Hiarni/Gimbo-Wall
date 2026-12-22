@@ -138,11 +138,8 @@ public sealed class AppInfoMonitorService
 
         // A package's rule answers for every program in it, but its version, size and icon are those of its own program:
         // measured against another one they read as "changed" and were overwritten.
-        if (AppRule.Normalize(rule.AppPath) != key)
-        {
-            _sessionCache[key] = (cleanCurrent, currentSize, currentWriteTime);
-            return;
-        }
+        // Not remembered: after an update this can be the new version before the rule moves to it, and the scan has to report that.
+        if (AppRule.Normalize(rule.AppPath) != key) return;
 
         if (!inCache)
         {
