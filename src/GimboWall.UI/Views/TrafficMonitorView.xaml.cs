@@ -227,29 +227,14 @@ public partial class TrafficMonitorView : UserControl
 
         if (_activeContextMenu != null && _activeContextMenu.IsOpen && !string.IsNullOrEmpty(_activeMenuAppPath))
         {
-            // Judged by the rows on screen: under the pointer a program that went quiet keeps its row at 0, and its menu with it.
-            var shownRows = ConsumersList.ItemsSource as IEnumerable<ProcessBandwidthUsage> ?? top;
-            bool itemStillPresent = shownRows.Any(x => string.Equals(x.AppPath, _activeMenuAppPath, StringComparison.OrdinalIgnoreCase));
-            if (!itemStillPresent)
+            // The list stays as it is while its menu is open, a program gone quiet keeps its row at 0: the menu acts on that row.
+            TotalThroughputText.Text = $"↓ {NetworkSpeedService.FormatSpeed(snapshot.DownloadBps)}  ↑ {NetworkSpeedService.FormatSpeed(snapshot.UploadBps)}";
+            if (!_isChartPaused)
             {
-                // Item disappeared from active traffic: close the context menu immediately
-                _activeContextMenu.IsOpen = false;
-                ClearActiveMenuHighlight();
-                _activeContextMenu = null;
-                _activeMenuAppPath = null;
+                LiveTrafficGraph?.UpdateData(history, snapshot);
             }
-            else
-            {
-                // Process is still active: freeze list re-ordering so the row does not shift
-                // or jump from under the user's cursor while they interact with the menu.
-                TotalThroughputText.Text = $"↓ {NetworkSpeedService.FormatSpeed(snapshot.DownloadBps)}  ↑ {NetworkSpeedService.FormatSpeed(snapshot.UploadBps)}";
-                if (!_isChartPaused)
-                {
-                    LiveTrafficGraph?.UpdateData(history, snapshot);
-                }
-                UpdateScaleText();
-                return;
-            }
+            UpdateScaleText();
+            return;
         }
 
         // Re-sorted every second, but never under the pointer (a row moving there would take the click meant for another

@@ -211,8 +211,7 @@ public partial class FloatingTrafficWidget : Window
         if (RenderStabilityManager.Instance.IsRenderPaused) return;
 
         var service = NetworkSpeedService.Instance;
-        // Keep the shared sampler alive even when the main window is hidden in the tray and
-        // its indicator has stopped it. Start() is a no-op while it is already running.
+        // The shared sampler runs for the whole session; Start() is a no-op while it already runs.
         service.Start();
         _snapshot = service.CurrentSnapshot;
 

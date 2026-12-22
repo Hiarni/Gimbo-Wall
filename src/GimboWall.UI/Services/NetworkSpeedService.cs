@@ -168,13 +168,6 @@ public sealed class NetworkSpeedService
         }
     }
 
-    public void Stop()
-    {
-        _running = false;
-        _timer.Change(Timeout.Infinite, Timeout.Infinite);
-        _stopwatch.Stop();
-    }
-
     private void Sample(bool isInitial = false)
     {
         if (!_running && !isInitial) return;
