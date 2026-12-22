@@ -777,6 +777,14 @@ public sealed class FirewallService : IDisposable
         BlockedLog.Append(ev, Verdict.Allow, permanent ? LogDecision.Prompt : LogDecision.Temporary);
         if (permanent)
         {
+            // A time-limited allow of the other direction ends here: saved along, it would stay open for good.
+            if (existing?.ExpiresUtc != null)
+            {
+                var (previousIn, previousOut) = (existing.PreviousInboundVerdict ?? Verdict.Ask, existing.PreviousOutboundVerdict ?? Verdict.Ask);
+                existing = existing with { InboundVerdict = previousIn == Verdict.Ask ? null : previousIn, OutboundVerdict = previousOut == Verdict.Ask ? null : previousOut };
+                if (!inbound && !alsoInbound) inVerdict = previousIn == Verdict.Allow ? Verdict.Allow : Verdict.Block;
+                if (inbound) outVerdict = previousOut == Verdict.Allow ? Verdict.Allow : Verdict.Block;
+            }
             UpdateRule(ev.AppPath, inVerdict, outVerdict, pid,
                 inboundUndecided: inVerdict == Verdict.Block && existing?.InboundVerdict == null,
                 outboundUndecided: outVerdict == Verdict.Block && existing?.OutboundVerdict == null);
@@ -1250,9 +1258,10 @@ public sealed class FirewallService : IDisposable
         else SetVerdict(appPath, Verdict.Allow);
     }
 
-    /// <summary>The direction has a verdict: a saved rule that does not ask about it, or a running one-time allow.</summary>
+    /// <summary>The direction has a verdict: a saved rule that does not ask about it. A running one-time allow settles both, as the
+    /// monitor does not ask during it: a verdict on the other direction would end it.</summary>
     public bool IsDecided(string appPath, Direction direction) =>
-        Store.TryGet(appPath, out var rule) && !rule.AsksFor(direction) || OnceAllowCovers(appPath, 0, direction);
+        Store.TryGet(appPath, out var rule) && !rule.AsksFor(direction) || HasAllowOnceFor(appPath);
 
     /// <returns>False when the rule could not be saved: it works until the next start and is lost then.</returns>
     public bool UpdateRule(string appPath, Verdict inVerdict, Verdict outVerdict, int pid = 0, DateTime? expiresUtc = null,

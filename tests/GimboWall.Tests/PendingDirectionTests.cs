@@ -56,6 +56,39 @@ public class PendingDirectionTests : IDisposable
         Assert.True(_svc.IsDecided(App, Direction.Inbound));
     }
 
+    /// <summary>An answer for the other direction would end the running one-time allow.</summary>
+    [Fact]
+    public void ARunningOneTimeAllowSettlesBothDirections()
+    {
+        _svc.AllowRequest(new ConnectionEvent { AppPath = App, RemoteAddress = "1.2.3.4" }, alsoInbound: false, permanent: false);
+        Assert.True(_svc.IsDecided(App, Direction.Inbound));
+    }
+
+    /// <summary>Allowing the other direction for good saved the hour-long outbound allow along, without its end.</summary>
+    [Fact]
+    public void AnInboundAllowDoesNotMakeATimedOutboundAllowPermanent()
+    {
+        _svc.SetVerdict(App, Verdict.Block);
+        _svc.AllowUntil(App, Direction.Outbound, DateTime.UtcNow.AddHours(1));
+        _svc.DecideLater(App, inbound: true, allow: true);
+        Assert.Equal(Verdict.Allow, Rule().EffectiveInboundVerdict);
+        Assert.Equal(Verdict.Block, Rule().EffectiveOutboundVerdict);
+        Assert.False(Rule().AsksFor(Direction.Outbound));
+        Assert.Null(Rule().ExpiresUtc);
+    }
+
+    [Fact]
+    public void AListTheFileIsAheadOfIsNotCurrent()
+    {
+        _svc.SetVerdict(App, Verdict.Allow);
+        Assert.True(_svc.Store.IsCurrent());
+        var file = Path.Combine(_dir, "rules.json");
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(1));
+        Assert.False(_svc.Store.IsCurrent());
+        using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.False(new RuleStore(file).IsCurrent());
+    }
+
     [Fact]
     public void BothDirectionsKeepTheirOwnEntry()
     {
