@@ -519,7 +519,6 @@ public static class Strings
         ["StatsCountryOne"] = ("{0} country", "{0} Land"),
         ["StatsScopeDetail"] = ("{0} apps · {1} IPs", "{0} Programme · {1} IPs"),
         ["Help"] = ("Help", "Hilfe"),
-        ["Faq"] = ("Frequently Asked Questions", "Häufige Fragen"),
         ["Changelog"] = ("Changelog", "Changelog"),
         ["CheckForUpdates"] = ("Check for updates…", "Nach Updates suchen …"),
         ["CopyPath"] = ("Copy path", "Pfad kopieren"),

@@ -1139,17 +1139,6 @@
                                             </MenuItem.Icon>
                                         </MenuItem>
 
-                                        <MenuItem x:Name="MoreFaqItem" Header="Frequently Asked Questions" Style="{StaticResource ModernMenuItem}" Click="MoreFaq_Click">
-                                            <MenuItem.Icon>
-                                                <Viewbox Width="13" Height="13" Stretch="Uniform">
-                                                    <Canvas Width="24" Height="24">
-                                                        <Path Data="M 21 15 A 2 2 0 0 1 19 17 H 7 L 3 21 V 5 A 2 2 0 0 1 5 3 H 19 A 2 2 0 0 1 21 5 Z"
-                                                              Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Fill="Transparent"/>
-                                                    </Canvas>
-                                                </Viewbox>
-                                            </MenuItem.Icon>
-                                        </MenuItem>
-
                                         <MenuItem x:Name="MoreChangelogItem" Header="Changelog" Style="{StaticResource ModernMenuItem}" Click="MoreChangelog_Click">
                                             <MenuItem.Icon>
                                                 <Viewbox Width="13" Height="13" Stretch="Uniform">

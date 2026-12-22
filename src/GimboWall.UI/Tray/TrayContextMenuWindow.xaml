@@ -677,15 +677,6 @@
                                 </StackPanel>
                             </Button>
 
-                            <Button x:Name="SubFaqBtn" Style="{StaticResource MenuActionButtonStyle}" Padding="8,6" Click="SubFaq_Click">
-                                <StackPanel Orientation="Horizontal">
-                                    <ContentControl Style="{StaticResource MenuRowIcon}">
-                                        <Path Data="M 21 15 A 2 2 0 0 1 19 17 H 7 L 3 21 V 5 A 2 2 0 0 1 5 3 H 19 A 2 2 0 0 1 21 5 Z" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="13" Height="13" Stretch="Uniform" Fill="Transparent"/>
-                                    </ContentControl>
-                                    <TextBlock x:Name="SubFaqText" Text="Frequently Asked Questions" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
-
                             <Button x:Name="SubChangelogBtn" Style="{StaticResource MenuActionButtonStyle}" Padding="8,6" Click="SubChangelog_Click">
                                 <StackPanel Orientation="Horizontal">
                                     <ContentControl Style="{StaticResource MenuRowIcon}">

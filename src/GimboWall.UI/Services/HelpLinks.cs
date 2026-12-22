@@ -9,7 +9,6 @@ internal static class HelpLinks
 
     private static bool German => Strings.Current == Lang.De;
     public static string Docs => Repo + (German ? "/blob/main/README.md" : "/blob/main/README.en.md");
-    public static string Faq => Docs + (German ? "#h%C3%A4ufige-fragen" : "#faq");
     // Only the newest release is kept, so the full history lives in the changelog.
     public static string Changelog => Repo + (German ? "/blob/main/CHANGELOG.md" : "/blob/main/CHANGELOG.en.md");
 }

@@ -543,7 +543,6 @@ public partial class MainWindow : Window
         {
             MoreHelpItem.Header = Strings.T("Help");
             MoreDocsItem.Header = Strings.T("DocumentationWiki");
-            MoreFaqItem.Header = Strings.T("Faq");
             MoreChangelogItem.Header = Strings.T("Changelog");
             MoreCheckUpdatesItem.Header = Strings.T("CheckForUpdates");
             MoreAboutItem.Header = Strings.T("WindowAbout");
@@ -2902,9 +2901,6 @@ public partial class MainWindow : Window
 
     private void MoreDocs_Click(object sender, RoutedEventArgs e)
         => OpenExternalUrl(HelpLinks.Docs);
-
-    private void MoreFaq_Click(object sender, RoutedEventArgs e)
-        => OpenExternalUrl(HelpLinks.Faq);
 
     private void MoreChangelog_Click(object sender, RoutedEventArgs e)
         => OpenExternalUrl(HelpLinks.Changelog);

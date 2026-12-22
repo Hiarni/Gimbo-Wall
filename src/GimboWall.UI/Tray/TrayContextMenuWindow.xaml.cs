@@ -359,7 +359,6 @@ public partial class TrayContextMenuWindow : Window
         HelpText.Text = Strings.T("Help");
         HelpSubTitleText.Text = Strings.T("Help");
         SubHelpText.Text = Strings.T("TrayGuide");
-        SubFaqText.Text = Strings.T("Faq");
         SubChangelogText.Text = Strings.T("Changelog");
         SubAboutText.Text = Strings.T("AboutGimboWall");
         SubCheckUpdateText.Text = Strings.T("CheckForUpdates");
@@ -842,12 +841,6 @@ public partial class TrayContextMenuWindow : Window
     {
         CloseMenu();
         OpenUrl(HelpLinks.Docs);
-    }
-
-    private void SubFaq_Click(object sender, RoutedEventArgs e)
-    {
-        CloseMenu();
-        OpenUrl(HelpLinks.Faq);
     }
 
     private void SubChangelog_Click(object sender, RoutedEventArgs e)
