@@ -376,11 +376,16 @@ public sealed class NetworkSpeedService
     }
 
     /// <summary>One point per sample, offline ones too: the graph lays the history out as one slot per second.</summary>
+    private static readonly TimeSpan HistoryGap = TimeSpan.FromSeconds(5);
+
     private void AddHistoryPoint(double downBps, double upBps)
     {
         lock (_historyLock)
         {
-            _history.Add(new TrafficHistoryPoint(DateTime.UtcNow, downBps, upBps));
+            var now = DateTime.UtcNow;
+            // After sleep (or a clock set back) the old points are not the last minutes: their peaks scaled the chart for good.
+            if (_history.Count > 0 && (now - _history[^1].Timestamp).Duration() > HistoryGap) _history.Clear();
+            _history.Add(new TrafficHistoryPoint(now, downBps, upBps));
             if (_history.Count > 720)
             {
                 _history.RemoveRange(0, _history.Count - 720);
