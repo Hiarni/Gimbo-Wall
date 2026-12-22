@@ -309,8 +309,8 @@ public partial class PromptStackWindow : Window
         {
             // Timed out: auto-block when the user opted in, otherwise close without a
             // verdict so the prompt is shown again on the next connection attempt.
-            // Read now, not at open: the setting may have been switched off (or restored) while the stack stayed open.
-            var autoBlock = AutoBlocksAtTimeout(App.Settings, IsPreview);
+            // Read again now: switched off meanwhile, it no longer blocks. Switched on, it still only closes, as the bar showed.
+            var autoBlock = _autoBlockEnabled && AutoBlocksAtTimeout(App.Settings, IsPreview);
             var decision = autoBlock ? PopupDecision.BlockAlways : PopupDecision.Dismiss;
             ResolveAllCards(decision, timedOut: autoBlock, closeWindow: true);
             return;

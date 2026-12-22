@@ -103,6 +103,17 @@ public class PromptStackWindowTests
                 typeof(PromptStackWindow).GetMethod("TickCountdown", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(win, null);
 
                 Assert.Equal([(PopupDecision.Dismiss, false)], decisions);
+
+                // Opened without auto-block, the bar said "closes": switching it on meanwhile must not block for good.
+                var quiet = new PromptStackWindow { Topmost = false, Opacity = 0 };
+                var quietDecisions = new List<(PopupDecision Decision, bool TimedOut)>();
+                quiet.CardResolved += (_, d, t) => quietDecisions.Add((d, t));
+                quiet.AddCard(MakeEvent(@"C:\Tests\Quiet.exe"));
+                GimboWall.UI.App.Settings.PopupAutoBlockEnabled = true;
+                typeof(PromptStackWindow).GetField("_remaining", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(quiet, 1);
+                typeof(PromptStackWindow).GetMethod("TickCountdown", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(quiet, null);
+
+                Assert.Equal([(PopupDecision.Dismiss, false)], quietDecisions);
             });
         }
         finally { RunInSta(() => settingsProperty.SetValue(null, before)); }
