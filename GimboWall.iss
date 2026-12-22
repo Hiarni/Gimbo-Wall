@@ -97,8 +97,9 @@ Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; F
 ; The optional service (installer\install.ps1) would otherwise keep running from a deleted folder.
 Filename: "{sys}\sc.exe"; Parameters: "stop GimboWall"; Flags: runhidden; RunOnceId: "StopService"
 Filename: "{sys}\sc.exe"; Parameters: "delete GimboWall"; Flags: runhidden; RunOnceId: "DeleteService"
-; Restore the firewall policy first: the app may have left the machine in default-deny.
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall set allprofiles firewallpolicy blockinbound,allowoutbound"; Flags: runhidden; RunOnceId: "RestoreFirewallPolicy"
+; Restore the firewall policy first: the app may have left the machine in default-deny. Outbound only: netsh's
+; firewallpolicy would also set every profile to block inbound, over the user's own setting.
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -Command ""$env:PSModulePath=$env:SystemRoot+'\System32\WindowsPowerShell\v1.0\Modules'; Set-NetFirewallProfile -All -DefaultOutboundAction Allow"""; Flags: runhidden; RunOnceId: "RestoreFirewallPolicy"
 Filename: "{sys}\schtasks.exe"; Parameters: "delete /tn ""GimboWall"" /f"; Flags: runhidden; RunOnceId: "RemoveStartupTask"
 Filename: "{sys}\schtasks.exe"; Parameters: "delete /tn ""GimboWall Recovery"" /f"; Flags: runhidden; RunOnceId: "RemoveRecoveryTask"
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -WindowStyle Hidden -Command ""$env:PSModulePath=$env:SystemRoot+'\System32\WindowsPowerShell\v1.0\Modules'; Get-NetFirewallRule -DisplayName 'GimboWall-*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue"""; Flags: runhidden; RunOnceId: "RemoveFirewallRules"

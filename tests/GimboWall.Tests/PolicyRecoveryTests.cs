@@ -171,4 +171,16 @@ public class PolicyRecoveryTests
         Assert.Contains("if (Test-Path $auditMarker) {", script);
         Assert.Contains("auditpol.exe\" /set", script);
     }
+
+    /// <summary>Uninstall set every profile to block inbound, over a user's "allow inbound" (home network services stopped).</summary>
+    [Fact]
+    public void UninstallOpensOutboundOnlyAndLeavesTheInboundSetting()
+    {
+        var iss = File.ReadAllText(Path.Combine(StringsTests.RepositoryRoot(), "GimboWall.iss"));
+        var uninstall = iss[iss.IndexOf("[UninstallRun]", StringComparison.Ordinal)..];
+        uninstall = uninstall[..uninstall.IndexOf("\n[", 1, StringComparison.Ordinal)];
+
+        Assert.Contains("Set-NetFirewallProfile -All -DefaultOutboundAction Allow", uninstall);
+        Assert.DoesNotContain("blockinbound", uninstall, StringComparison.OrdinalIgnoreCase);
+    }
 }
