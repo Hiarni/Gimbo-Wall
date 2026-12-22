@@ -766,25 +766,33 @@ public sealed class FirewallService : IDisposable
     // so the details stay right and a later swap of the program is still caught.
     private AppRule Rewrite(string appPath) => Store.TryGet(appPath, out var old) ? old : new AppRule { AppPath = appPath };
 
+    /// <summary>The rule a time-limited allow goes back to. A lasting decision about one direction ends it: saved along, the
+    /// other direction would stay open for good.</summary>
+    private static AppRule WithoutTimedAllow(AppRule rule)
+    {
+        if (rule.ExpiresUtc == null) return rule;
+        static Verdict? Decided(Verdict? v) => v == Verdict.Ask ? null : v;
+        return rule with
+        {
+            Verdict = Verdict.Block,
+            Direction = Direction.Both,
+            InboundVerdict = Decided(rule.PreviousInboundVerdict),
+            OutboundVerdict = Decided(rule.PreviousOutboundVerdict),
+            ExpiresUtc = null
+        };
+    }
+
     /// <summary>Allows only the requested direction; the other keeps a saved rule's value or is blocked, unless <paramref name="alsoInbound"/>. A one-time allow lasts until the process ends.</summary>
     public void AllowRequest(ConnectionEvent ev, bool alsoInbound, bool permanent)
     {
         var pid = PidIfSameProgram(ev.AppPath, ev.ProcessId);
-        var existing = Store.TryGet(ev.AppPath, out var saved) ? saved : null;
+        var existing = Store.TryGet(ev.AppPath, out var saved) ? permanent ? WithoutTimedAllow(saved) : saved : null;
         var inbound = ev.Direction == Direction.Inbound;
         var inVerdict = inbound || alsoInbound ? Verdict.Allow : existing?.EffectiveInboundVerdict ?? Verdict.Block;
         var outVerdict = inbound ? existing?.EffectiveOutboundVerdict ?? Verdict.Block : Verdict.Allow;
         BlockedLog.Append(ev, Verdict.Allow, permanent ? LogDecision.Prompt : LogDecision.Temporary);
         if (permanent)
         {
-            // A time-limited allow of the other direction ends here: saved along, it would stay open for good.
-            if (existing?.ExpiresUtc != null)
-            {
-                var (previousIn, previousOut) = (existing.PreviousInboundVerdict ?? Verdict.Ask, existing.PreviousOutboundVerdict ?? Verdict.Ask);
-                existing = existing with { InboundVerdict = previousIn == Verdict.Ask ? null : previousIn, OutboundVerdict = previousOut == Verdict.Ask ? null : previousOut };
-                if (!inbound && !alsoInbound) inVerdict = previousIn == Verdict.Allow ? Verdict.Allow : Verdict.Block;
-                if (inbound) outVerdict = previousOut == Verdict.Allow ? Verdict.Allow : Verdict.Block;
-            }
             UpdateRule(ev.AppPath, inVerdict, outVerdict, pid,
                 inboundUndecided: inVerdict == Verdict.Block && existing?.InboundVerdict == null,
                 outboundUndecided: outVerdict == Verdict.Block && existing?.OutboundVerdict == null);
@@ -1238,7 +1246,7 @@ public sealed class FirewallService : IDisposable
     {
         var decision = timedOut ? LogDecision.Timeout : LogDecision.Prompt;
         var inbound = ev.Direction == Direction.Inbound;
-        if (Store.TryGet(ev.AppPath, out var r)
+        if (Store.TryGet(ev.AppPath, out var saved) && WithoutTimedAllow(saved) is var r
             && (inbound ? r.EffectiveOutboundVerdict : r.EffectiveInboundVerdict) == Verdict.Allow)
         {
             BlockedLog.Append(ev, Verdict.Block, decision);

@@ -77,6 +77,19 @@ public class PendingDirectionTests : IDisposable
         Assert.Null(Rule().ExpiresUtc);
     }
 
+    [Theory]
+    [InlineData(Verdict.Block, Verdict.Block)]
+    [InlineData(Verdict.Allow, Verdict.Allow)]
+    public void AnInboundBlockDoesNotMakeATimedOutboundAllowPermanent(Verdict before, Verdict after)
+    {
+        _svc.UpdateRule(App, Verdict.Block, before);
+        _svc.AllowUntil(App, Direction.Outbound, DateTime.UtcNow.AddHours(1));
+        _svc.DecideLater(App, inbound: true, allow: false);
+        Assert.Equal(Verdict.Block, Rule().EffectiveInboundVerdict);
+        Assert.Equal(after, Rule().EffectiveOutboundVerdict);
+        Assert.Null(Rule().ExpiresUtc);
+    }
+
     [Fact]
     public void AListTheFileIsAheadOfIsNotCurrent()
     {
