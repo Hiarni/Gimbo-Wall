@@ -64,7 +64,6 @@ public sealed class ProcessTrafficTracker : IDisposable
     private readonly ConcurrentDictionary<string, ProcessActivityState> _activities = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, GeoResult> _appGeoCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<int, string?> _pidPathCache = new();
-    private DateTime _lastCacheCleanup = DateTime.UtcNow;
     private int[] _activePidsSnapshot = Array.Empty<int>();
     private bool _seeded;
 
@@ -436,16 +435,14 @@ public sealed class ProcessTrafficTracker : IDisposable
 
         try
         {
-            if ((DateTime.UtcNow - _lastCacheCleanup).TotalSeconds > 30)
-            {
-                _pidPathCache.Clear();
-                _lastCacheCleanup = DateTime.UtcNow;
-            }
-
             var activeByPath = new Dictionary<string, (int Established, string? Endpoint)>(StringComparer.OrdinalIgnoreCase);
 
             var connections = GetActiveTcpConnections();
             _activePidsSnapshot = connections.Select(c => c.Pid).Distinct().ToArray();
+            // A PID without connections may belong to another program by the next poll (Windows reuses them).
+            var active = _activePidsSnapshot.ToHashSet();
+            foreach (var pid in _pidPathCache.Keys)
+                if (!active.Contains(pid)) _pidPathCache.TryRemove(pid, out _);
             foreach (var conn in connections)
             {
                 if (!_pidPathCache.TryGetValue(conn.Pid, out var path))
