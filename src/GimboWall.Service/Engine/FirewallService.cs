@@ -715,18 +715,23 @@ public sealed class FirewallService : IDisposable
         return mode == FirewallMode.Killswitch && (inVerdict == Verdict.Allow || outVerdict == Verdict.Allow) ? null : (inVerdict, outVerdict);
     }
 
-    /// <summary>Programs in one SystemApps package keep rules of their own but share one package rule: removing one must
-    /// leave it while another of them still has a saved rule.</summary>
+    /// <summary>Programs of one package that keep rules of their own (SystemApps, a Store app on another drive) share one
+    /// package rule: removing one must leave it while another of them still has a saved rule.</summary>
     private void RemoveFromWfp(string appPath, string? knownPfn = null)
     {
         var key = SafeKey(appPath);
-        var keepPackage = PackagePath.TryGetSystemAppsFamilyName(appPath, out var family)
-            && SharesSystemAppsPackage(family, Store.All.Where(r => !SafeKey(r.AppPath).Equals(key, StringComparison.OrdinalIgnoreCase)));
+        var keepPackage = SharesPackage(appPath, knownPfn, Store.All.Where(r => !SafeKey(r.AppPath).Equals(key, StringComparison.OrdinalIgnoreCase)));
         Wfp.RemoveApp(appPath, knownPfn: knownPfn, keepPackage: keepPackage);
     }
 
-    internal static bool SharesSystemAppsPackage(string family, IEnumerable<AppRule> otherRules) =>
-        otherRules.Any(r => PackagePath.TryGetSystemAppsFamilyName(r.AppPath, out var f) && f.Equals(family, StringComparison.OrdinalIgnoreCase));
+    internal static bool SharesPackage(string appPath, string? knownPfn, IEnumerable<AppRule> otherRules)
+    {
+        var family = FamilyOf(appPath, knownPfn);
+        return family != null && otherRules.Any(r => family.Equals(FamilyOf(r.AppPath, r.PackageFamilyName), StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string? FamilyOf(string appPath, string? knownPfn) =>
+        !string.IsNullOrEmpty(knownPfn) ? knownPfn : PackagePath.TryGetSystemAppsFamilyName(appPath, out var family) ? family : null;
 
     private static readonly string OnceAllowListPath = Path.Combine(DataFolderSecurity.DataDirectory, "once-allow.txt");
     private static readonly object _onceListLock = new();

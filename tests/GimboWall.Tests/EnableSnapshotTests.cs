@@ -26,11 +26,26 @@ public class EnableSnapshotTests
     {
         var systemApps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SystemApps");
         const string family = "MicrosoftWindows.Client.CBS_cw5n1h2txyewy";
+        var searchHost = Path.Combine(systemApps, family, "SearchHost.exe");
         var sibling = Rule(Path.Combine(systemApps, family, "TextInputHost.exe"), Verdict.Allow);
 
-        Assert.True(FirewallService.SharesSystemAppsPackage(family, [sibling]));
-        Assert.False(FirewallService.SharesSystemAppsPackage(family, [Rule(@"C:\A\a.exe", Verdict.Allow)]));
-        Assert.False(FirewallService.SharesSystemAppsPackage(family, []));
+        Assert.True(FirewallService.SharesPackage(searchHost, null, [sibling]));
+        Assert.False(FirewallService.SharesPackage(searchHost, null, [Rule(@"C:\A\a.exe", Verdict.Allow)]));
+        Assert.False(FirewallService.SharesPackage(searchHost, null, []));
+        Assert.False(FirewallService.SharesPackage(@"C:\A\a.exe", null, [sibling]));
+    }
+
+    /// <summary>A Store app on another drive has no family name in its path: deleting one of its two programs' rules
+    /// took the package rule from the other.</summary>
+    [Fact]
+    public void AStoreAppPackageRuleStaysByItsSavedFamilyName()
+    {
+        const string family = "Contoso.App_8wekyb3d8bbwe";
+        var other = new AppRule { AppPath = @"D:\WindowsApps\Contoso.App_1.0.0.0_x64__8wekyb3d8bbwe\Helper.exe", PackageFamilyName = family };
+
+        Assert.True(FirewallService.SharesPackage(@"D:\WindowsApps\Contoso.App_1.0.0.0_x64__8wekyb3d8bbwe\App.exe", family, [other]));
+        Assert.False(FirewallService.SharesPackage(@"D:\WindowsApps\Contoso.App_1.0.0.0_x64__8wekyb3d8bbwe\App.exe", family,
+            [new AppRule { AppPath = @"D:\Other\x.exe", PackageFamilyName = "Fabrikam.Other_8wekyb3d8bbwe" }]));
     }
 
     /// <summary>A prompt for the touch keyboard laid a package block that cut Search, which shares its package.</summary>
