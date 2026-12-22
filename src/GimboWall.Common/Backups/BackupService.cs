@@ -26,7 +26,9 @@ public static partial class BackupService
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        WriteIndented = true
+        WriteIndented = true,
+        // Like the outer names: "rules" read as nothing showed 0 rules, and the restore replaced all rules with none.
+        PropertyNameCaseInsensitive = true
     };
 
     private static readonly JsonSerializerOptions CompactJsonOptions = new()
@@ -334,6 +336,9 @@ public static partial class BackupService
             else doc.Payload.Rules = (doc.Payload.Rules ?? new List<AppRule>())
                 .Where(r => r != null && !string.IsNullOrWhiteSpace(r.AppPath))
                 .ToList();
+            // Entries none of which has a usable path (other names): restoring would wipe every rule.
+            if (doc.Payload.Rules is { Count: 0 } && rulesEl.ValueKind == JsonValueKind.Array && rulesEl.GetArrayLength() > 0)
+                return new BackupLoadResult { Success = false, ErrorKey = "BackupErrInvalidFormat" };
 
             // The stored summary is outside the checksum, so it is rebuilt from the verified payload.
             doc.Summary = BuildSummary(doc.Payload);

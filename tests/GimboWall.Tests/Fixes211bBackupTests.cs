@@ -88,6 +88,27 @@ public sealed class Fixes211bBackupTests : IDisposable
         Assert.Equal(hash, load.Document.ContentSha256);
     }
 
+    /// <summary>Lower-case names inside the payload were read as nothing: 0 rules, and the restore replaced all rules with none.</summary>
+    [Theory]
+    [InlineData("{\"rules\":[{\"appPath\":\"C:\\\\Apps\\\\Lower.exe\",\"verdict\":0}]}", true)]
+    [InlineData("{\"Rules\":[{\"Path\":\"C:\\\\Apps\\\\Other.exe\"}]}", false)]
+    public void PayloadNamesAreReadInAnyCaseAndRulesWithoutAPathAreRefused(string payload, bool readable)
+    {
+        var hash = BackupService.ComputeCanonicalElementSha256(System.Text.Json.JsonDocument.Parse(payload).RootElement);
+        var file = Path.Combine(_dir, "case" + BackupService.FileExtension);
+        File.WriteAllText(file, "{\"schemaVersion\":1,\"contentSha256\":\"" + hash + "\",\"payload\":" + payload + "}");
+
+        var load = BackupService.LoadAndVerify(file);
+
+        Assert.Equal(readable, load.Success);
+        if (readable)
+        {
+            var rule = Assert.Single(load.Document!.Payload.Rules!);
+            Assert.Equal(@"C:\Apps\Lower.exe", rule.AppPath);
+            Assert.Equal(Verdict.Allow, rule.Verdict);
+        }
+    }
+
     [Fact]
     public void RestoreSnapshotsHaveOwnSlots_AndNeverPushOutThePreClearSnapshot()
     {
