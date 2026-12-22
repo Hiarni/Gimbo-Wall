@@ -53,6 +53,8 @@ public partial class TrayContextMenuWindow : Window
     public TrayContextMenuWindow(MainWindow mainWindow, FirewallService svc, DrawingPoint clickPoint)
     {
         _mainWindow = mainWindow;
+        // Judged as the menu opens: by the click on "Hide" the menu has had the focus for a while.
+        _mainInFront = mainWindow.IsInFront;
         _svc = svc;
         _clickPoint = clickPoint;
 
@@ -403,8 +405,9 @@ public partial class TrayContextMenuWindow : Window
         }
     }
 
-    private bool IsMainWindowCurrentlyVisible()
-        => _mainWindow.IsVisible && _mainWindow.WindowState != WindowState.Minimized;
+    private readonly bool _mainInFront;
+
+    private bool IsMainWindowCurrentlyVisible() => _mainInFront && _mainWindow.IsVisible && _mainWindow.WindowState != WindowState.Minimized;
 
     private void UpdateOpenAppState()
     {

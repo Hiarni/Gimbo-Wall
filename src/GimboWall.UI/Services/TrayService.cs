@@ -122,7 +122,7 @@ public sealed class TrayService : IDisposable
 
     public void ToggleVisibility()
     {
-        if (_win.IsVisible && _win.WindowState != WindowState.Minimized)
+        if (_win.IsInFront)
         {
             _win.Hide();
         }
