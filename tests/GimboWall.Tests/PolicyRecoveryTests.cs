@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using GimboWall.Service.Wfp;
+using GimboWall.Common;
 
 namespace GimboWall.Tests;
 
@@ -123,6 +124,19 @@ public class PolicyRecoveryTests
         Assert.True(guard > script.IndexOf("$owner = $null", StringComparison.Ordinal));
         var app = script.IndexOf("Get-Process -Name 'GimboWall'", StringComparison.Ordinal);
         Assert.True(script.IndexOf("\n}", app, StringComparison.Ordinal) < script.IndexOf("netsh.exe\" advfirewall", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ANewOwnerWaitsForARecoveryRunButNotForever()
+    {
+        var calls = 0;
+        PolicyRecovery.WaitWhile(() => ++calls < 3, TimeSpan.FromSeconds(10));
+        Assert.Equal(3, calls);
+
+        var started = Environment.TickCount64;
+        PolicyRecovery.WaitWhile(() => true, TimeSpan.FromMilliseconds(300));
+        Assert.InRange(Environment.TickCount64 - started, 250, 2000);
+        Assert.False(ScheduledTask.IsRunning("GimboWall Test Task That Does Not Exist"));
     }
 
     [Fact]

@@ -92,6 +92,16 @@ public static class PolicyRecovery
 
     public static void Disarm() => ScheduledTask.Delete(TaskName);
 
+    /// <summary>A run that passed its checks before this owner took over restores for seconds more (outbound open, profiles
+    /// back, their file deleted): a capture meanwhile would save its half-reset policy as the user's. At most its time limit.</summary>
+    public static void WaitWhileRecovering() => WaitWhile(() => ScheduledTask.IsRunning(TaskName), TimeSpan.FromMinutes(2));
+
+    internal static void WaitWhile(Func<bool> running, TimeSpan max)
+    {
+        var until = Environment.TickCount64 + (long)max.TotalMilliseconds;
+        while (running() && Environment.TickCount64 < until) Thread.Sleep(250);
+    }
+
     internal static string BuildRecoveryScript()
     {
         return string.Join(Environment.NewLine, new[]

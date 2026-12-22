@@ -74,6 +74,8 @@ public sealed class FirewallService : IDisposable
 
             OwnedByAnotherHost = false;
             _ownsEngine = true;
+            // Holding ownership now, no new recovery run gets past its check; one already past it is waited for.
+            PolicyRecovery.WaitWhileRecovering();
             // The other host may have changed or withdrawn rules (signer check) while it owned the engine.
             Store.ReloadIfChanged();
 

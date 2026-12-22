@@ -62,6 +62,18 @@ public static class ScheduledTask
         RunSchtasks(["/Delete", "/TN", name, "/F"]);
     }
 
+    /// <summary>True while an instance of the task runs (state 4); false when it cannot be read.</summary>
+    public static bool IsRunning(string name)
+    {
+        try
+        {
+            if (GetRootFolder() is not { } root) return false;
+            object? task = root.GetTask(name);
+            return task is not null && (int)((dynamic)task).State == 4;
+        }
+        catch { return false; }
+    }
+
     public static bool Exists(string name)
     {
         try
