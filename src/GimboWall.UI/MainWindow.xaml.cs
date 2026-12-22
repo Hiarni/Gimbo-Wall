@@ -1016,7 +1016,8 @@ public partial class MainWindow : Window
             AutoBlockToast.ShowToast(ev, () =>
             {
                 // An inbound event, or a ticked "reachable from outside", opens it to other computers: said before the click.
-                if (!ConfirmAllowProgram(ev.DisplayName, ev.AppPath, ev.Direction == Direction.Inbound || alsoInbound)) return;
+                var note = ev.Direction == Direction.Inbound ? Strings.T("InboundWarning") : alsoInbound ? Strings.T("AllowAlsoInboundNote") : null;
+                if (!ConfirmAllowProgram(ev.DisplayName, ev.AppPath, note)) return;
                 _svc.AllowRequest(ev, alsoInbound, permanent: true);
                 _notifications.MarkRelatedRead(AppNotificationKind.AutoBlocked, ev.AppPath);
                 RefreshRules(SearchBox.Text);
@@ -2838,10 +2839,10 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Asked before any one-click allow: the name alone can be borrowed by any file; the path tells which one is meant.</summary>
-    internal bool ConfirmAllowProgram(string name, string appPath, bool inbound = false)
+    internal bool ConfirmAllowProgram(string name, string appPath, string? note = null)
     {
         var text = Strings.T("HomeAllowAnywayConfirm", name, AppIdentity.ShowPath(appPath));
-        if (inbound) text += "\n\n" + Strings.T("InboundWarning");
+        if (note != null) text += "\n\n" + note;
         var dlg = new ConfirmDialog(Strings.T("HomeAllowAnywayTitle"), text, Strings.T("Allow"), Strings.T("Cancel"), ConfirmIconType.Warning);
         // An Enter meant for another window must not allow unread: only a click on "Allow" does.
         dlg.OkBtn.IsDefault = false;

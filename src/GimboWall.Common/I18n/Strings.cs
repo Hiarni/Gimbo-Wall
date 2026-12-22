@@ -91,6 +91,7 @@ public static class Strings
         ["PromptRowInbound"] = ("Inbound", "Eingehend"),
         ["PromptRowKnown"] = ("Known", "Bekannt"),
         ["PromptRowPath"] = ("Path", "Pfad"),
+        ["AllowAlsoInboundNote"] = ("Other computers can then reach this program too.", "Andere Computer können dieses Programm dann auch erreichen."),
         ["InboundWarning"] = ("Incoming connection: another computer is trying to reach this program.", "Eingehende Verbindung: Ein anderer Computer versucht, dieses Programm zu erreichen."),
         ["DecisionAppliesToProgram"] = ("This decision applies to the whole program, not just this address.", "Diese Entscheidung gilt für das ganze Programm, nicht nur für diese Adresse."),
         ["SearchProcessWeb"] = ("Search the web for this process", "Prozess im Web suchen"),
