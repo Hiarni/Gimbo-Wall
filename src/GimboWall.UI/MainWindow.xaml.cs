@@ -366,7 +366,6 @@ public partial class MainWindow : Window
             RefreshUiVisibilityFlags();
             UpdateStatusDotState();
         };
-        Deactivated += (_, _) => _deactivatedAt = Environment.TickCount64;
         UpdateMaximizeButtonIcon();
         Loaded += (_, _) =>
         {
@@ -2917,11 +2916,9 @@ public partial class MainWindow : Window
         ToggleWindowFromHotkey();
     }
 
-    private long _deactivatedAt = long.MinValue / 2;
-
-    /// <summary>Open and in front, or was until the click that asks: a click on the tray icon or its menu takes the focus first.
-    /// Open but behind other windows, a toggle brings it forward instead of hiding it.</summary>
-    internal bool IsInFront => IsVisible && WindowState != WindowState.Minimized && (IsActive || Environment.TickCount64 - _deactivatedAt < 700);
+    /// <summary>Open and not covered by another program: a click on the tray icon, its overflow or its menu takes the focus first,
+    /// so the focus alone does not tell. Open but behind other windows, a toggle brings it forward instead of hiding it.</summary>
+    internal bool IsInFront => IsVisible && WindowState != WindowState.Minimized && (IsActive || !PopupWindowHelper.IsCoveredByNormalWindow(this));
 
     private void ToggleWindowFromHotkey()
     {

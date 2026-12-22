@@ -89,7 +89,10 @@ public static class PopupWindowHelper
         return true;
     }
 
-    private static string? CoveringProgram(Window window)
+    /// <summary>A window of another program lies over it. Topmost ones (taskbar, tray overflow, always-on-top tools) do not count.</summary>
+    internal static bool IsCoveredByNormalWindow(Window window) => CoveringProgram(window, skipTopmost: true) != null;
+
+    private static string? CoveringProgram(Window window, bool skipTopmost = false)
     {
         var own = new WindowInteropHelper(window).Handle;
         if (own == IntPtr.Zero || !GetWindowRect(own, out var mine)) return null;
@@ -97,6 +100,7 @@ public static class PopupWindowHelper
         for (var i = 0; i < 1000 && (h = GetWindow(h, GwHwndPrev)) != IntPtr.Zero; i++)
         {
             if (!IsWindowVisible(h) || !GetWindowRect(h, out var r)) continue;
+            if (skipTopmost && (GetWindowLongPtr(h, GwlExStyle).ToInt64() & WsExTopmost) != 0) continue;
             if (r.Right <= mine.Left || r.Left >= mine.Right || r.Bottom <= mine.Top || r.Top >= mine.Bottom) continue;
             if (DwmGetWindowAttribute(h, DwmwaCloaked, out var cloaked, sizeof(int)) == 0 && cloaked != 0) continue; // another desktop
             GetWindowThreadProcessId(h, out var pid);
@@ -107,6 +111,9 @@ public static class PopupWindowHelper
     }
 
     private const uint GwHwndPrev = 3;
+    private const int GwlExStyle = -20;
+    private const long WsExTopmost = 0x8;
+    [DllImport("user32.dll")] private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
     private const int DwmwaCloaked = 14;
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
