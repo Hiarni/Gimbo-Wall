@@ -197,6 +197,8 @@ public sealed class ConnectivityService
                 }
             }
 
+            // The country table could not load at an offline start; does nothing once it is there.
+            if (online) Common.Geo.GeoCountry.Warm();
             ConnectivityChanged?.Invoke(online);
         }
     }
