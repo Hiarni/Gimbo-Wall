@@ -791,7 +791,11 @@ public partial class MainWindow : Window
             // The values are live already: applied on, so the page, theme and shortcuts show what is in effect.
             saved = App.Settings.TrySave();
             if (!saved)
+            {
                 ConfirmDialog.Show(this, "Gimbo Wall", Strings.T("RestoreSettingsNotSaved"), Strings.T("Ok"), string.Empty, ConfirmIconType.Warning);
+                // The dialog runs its own message loop: an exit from the tray or a logoff may have closed the window meanwhile.
+                if (_closed) return false;
+            }
             UiScale.Set(App.Settings.UiScale);
             if (_trafficWidget != null)
             {

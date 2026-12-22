@@ -722,17 +722,20 @@ public partial class SettingsView : UserControl
         }
     }
 
+    private void SetRestoreButtonsEnabled(bool on) => BackupRestoreBtn.IsEnabled = ResetSettingsBtn.IsEnabled = on;
+
     private async void ResetSettings_Click(object sender, RoutedEventArgs e)
     {
         if (Window.GetWindow(this) is not MainWindow mw) return;
         var dlg = new ConfirmDialog(Strings.T("ResetSettingsConfirmTitle"), Strings.T("ResetSettingsConfirm"), Strings.T("ResetSettingsBtn"), Strings.T("Cancel"), ConfirmIconType.Warning) { Owner = mw };
         if (dlg.ShowDialog() != true) return;
-        ResetSettingsBtn.IsEnabled = false;
+        // Both: a restore started during the reset (or the other way round) would be turned away without a word.
+        SetRestoreButtonsEnabled(false);
         try
         {
             if (!await mw.ResetSettingsAsync()) return;
         }
-        finally { ResetSettingsBtn.IsEnabled = true; }
+        finally { SetRestoreButtonsEnabled(true); }
         LoadCurrentSettings();
     }
 
@@ -1493,7 +1496,7 @@ public partial class SettingsView : UserControl
         var dlg = new BackupRestoreDialog(_s) { Owner = mw };
         if (dlg.ShowDialog() == true && dlg.SelectedDocument != null)
         {
-            BackupRestoreBtn.IsEnabled = false;
+            SetRestoreButtonsEnabled(false);
             bool? restored;
             try
             {
@@ -1502,7 +1505,7 @@ public partial class SettingsView : UserControl
             }
             finally
             {
-                BackupRestoreBtn.IsEnabled = true;
+                SetRestoreButtonsEnabled(true);
             }
             LoadCurrentSettings();
             // Applied but not saved: the warning said so, a green "restored" would contradict it.
