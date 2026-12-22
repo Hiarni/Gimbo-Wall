@@ -28,10 +28,15 @@ public static class HostAppResolver
         string full;
         try { full = Path.GetFullPath(path); }
         catch { return false; }
-        return new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles }
-            .Select(Environment.GetFolderPath)
-            .Any(dir => dir.Length > 0 && full.StartsWith(Path.Combine(dir, "Microsoft") + "\\", StringComparison.OrdinalIgnoreCase));
+        return MicrosoftRoots.Any(root => full.StartsWith(root, StringComparison.OrdinalIgnoreCase));
     }
+
+    // Read once: asked per log row (LogStats.ProgramKey), each folder lookup costs a shell call.
+    private static readonly string[] MicrosoftRoots = new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles }
+        .Select(Environment.GetFolderPath)
+        .Where(dir => dir.Length > 0)
+        .Select(dir => Path.Combine(dir, "Microsoft") + "\\")
+        .ToArray();
 
     /// <summary>Maps a WebView2/Edge helper PID back to the host app that launched it.</summary>
     public static bool TryResolveHost(int pid, string? path, out string hostPath, out int hostPid)
