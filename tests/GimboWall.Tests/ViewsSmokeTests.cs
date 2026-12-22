@@ -221,6 +221,43 @@ public class ViewsSmokeTests
     }
 
     [Fact]
+    public void UpdateNotice_OpenedUnaskedHoldsClicksOffForAMoment()
+    {
+        PromptStackWindowTests.RunInSta(() =>
+        {
+            var release = new UpdateCheckResult(new Version(1, 0), new Version(2, 0), "v2.0",
+                "https://github.com/Hiarni/Gimbo-Wall/releases/tag/v2.0",
+                "https://github.com/Hiarni/Gimbo-Wall/releases/download/v2.0/Gimbo-Wall-Setup-v2.0.exe",
+                "Gimbo-Wall-Setup-v2.0.exe", new string('a', 64), null, true, null, "");
+            var unasked = new UpdateNoticeWindow { Topmost = false };
+            var asked = new UpdateNoticeWindow { Topmost = false };
+            try
+            {
+                unasked.Render(release, UpdatePhase.Ready, default, false, false, null);
+                unasked.Present(-1, PopupPosition.BottomRight, activate: false);
+                Assert.False(((UIElement)unasked.Content).IsHitTestVisible);
+                Assert.True(unasked.PrimaryButton.IsEnabled);
+
+                asked.Render(release, UpdatePhase.Ready, default, false, false, null);
+                asked.Present(-1, PopupPosition.BottomRight, activate: true);
+                Assert.True(((UIElement)asked.Content).IsHitTestVisible);
+
+                var frame = new System.Windows.Threading.DispatcherFrame();
+                var wait = new System.Windows.Threading.DispatcherTimer { Interval = PopupWindowHelper.AllowClickDelay + TimeSpan.FromMilliseconds(300) };
+                wait.Tick += (_, _) => { wait.Stop(); frame.Continue = false; };
+                wait.Start();
+                System.Windows.Threading.Dispatcher.PushFrame(frame);
+                Assert.True(((UIElement)unasked.Content).IsHitTestVisible);
+            }
+            finally
+            {
+                unasked.Close();
+                asked.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void UpdateNotice_ShowsLocalizedStagesAndReleaseNotesInEveryTheme()
     {
         PromptStackWindowTests.RunInSta(() =>

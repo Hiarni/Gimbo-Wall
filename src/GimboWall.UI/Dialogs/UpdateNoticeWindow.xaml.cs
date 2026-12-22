@@ -29,10 +29,14 @@ public partial class UpdateNoticeWindow : Window
     internal event Action? CancelDownloadRequested;
     internal event Func<Task>? PrimaryRequested;
 
+    private readonly Action _guardClicks;
+
     public UpdateNoticeWindow()
     {
         InitializeComponent();
         SizeChanged += (_, _) => PositionAtMonitorEdge();
+        // Hit testing, not IsEnabled: RefreshLocalization owns the buttons' enabled state.
+        _guardClicks = PopupWindowHelper.CreateClickGuard(enabled => ((UIElement)Content).IsHitTestVisible = enabled);
     }
 
     internal void Present(int monitorIndex, PopupPosition position, bool activate)
@@ -53,6 +57,8 @@ public partial class UpdateNoticeWindow : Window
         {
             Opacity = 0;
             PopupWindowHelper.PositionWindow(this, _position, _monitorIndex);
+            // Unasked it opens in the prompts' corner, its "Restart" where a card's "Allow" was: a click meant for that is held off.
+            if (!activate) _guardClicks();
             Show();
         }
         UpdateLayout();
