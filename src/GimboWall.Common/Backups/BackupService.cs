@@ -587,6 +587,7 @@ public static partial class BackupService
             clone.MainWindowMonitor = "";
             clone.MainWindowLeft = 0;
             clone.MainWindowTop = 0;
+            clone.MainWindowInPixels = false;
             clone.MainWindowWidth = 0;
             clone.MainWindowHeight = 0;
             clone.MainWindowMaximized = false;

@@ -173,6 +173,8 @@ public sealed class AppSettings
     public bool TrafficWidgetInPixels { get; set; }
     public double MainWindowLeft { get; set; }
     public double MainWindowTop { get; set; }
+    /// <summary>Left/Top are screen pixels, like the widget's: the window opens on the primary monitor, whose scaling would misread DIPs.</summary>
+    public bool MainWindowInPixels { get; set; }
     public double MainWindowWidth { get; set; }
     public double MainWindowHeight { get; set; }
     public bool MainWindowMaximized { get; set; }

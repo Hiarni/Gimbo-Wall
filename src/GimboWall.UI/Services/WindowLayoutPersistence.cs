@@ -27,8 +27,18 @@ internal static class WindowLayoutPersistence
 
             if (IsValid(savedBounds) && HasMonitor(settings.MainWindowMonitor))
             {
-                window.Left = savedBounds.Left;
-                window.Top = savedBounds.Top;
+                var hwnd = new WindowInteropHelper(window).Handle;
+                if (settings.MainWindowInPixels && hwnd != IntPtr.Zero)
+                {
+                    // Moved in pixels first, as the widget: the size in DIPs then follows the saved monitor's scaling.
+                    PopupWindowHelper.MoveWindowPhysical(hwnd, (int)Math.Round(savedBounds.Left), (int)Math.Round(savedBounds.Top));
+                }
+                else
+                {
+                    // Saved by an older version, in DIPs of its monitor.
+                    window.Left = savedBounds.Left;
+                    window.Top = savedBounds.Top;
+                }
                 window.Width = savedBounds.Width;
                 window.Height = savedBounds.Height;
             }
@@ -67,10 +77,13 @@ internal static class WindowLayoutPersistence
             if (screen == null)
                 return;
 
+            // DIPs of this monitor turned into its pixels, so the next start, on the primary, reads them right.
+            var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(window);
             settings.MainWindowBoundsSaved = true;
             settings.MainWindowMonitor = screen.DeviceName;
-            settings.MainWindowLeft = bounds.Left;
-            settings.MainWindowTop = bounds.Top;
+            settings.MainWindowLeft = bounds.Left * dpi.DpiScaleX;
+            settings.MainWindowTop = bounds.Top * dpi.DpiScaleY;
+            settings.MainWindowInPixels = true;
             settings.MainWindowWidth = bounds.Width;
             settings.MainWindowHeight = bounds.Height;
             settings.MainWindowMaximized =
