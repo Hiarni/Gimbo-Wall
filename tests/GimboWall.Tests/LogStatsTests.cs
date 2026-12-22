@@ -131,6 +131,22 @@ public class LogStatsTests
     }
 
     [Fact]
+    public void TheFirstDayOfATrimmedLogLastsADayEvenWhenItStartsLate()
+    {
+        var start = Now.Date.AddDays(-5).AddHours(23).AddMinutes(30);
+        var entries = new[]
+        {
+            E(start, @"C:\first.exe", "1.1.1.1", 443),
+            E(start.AddHours(3), @"C:\Windows\System32\CompatTelRunner.exe", "1.1.1.1", 443),
+            E(start.AddDays(2), @"C:\fresh.exe", "1.1.1.1", 443),
+        };
+
+        var s = LogStats.Compute(entries, StatPeriod.Last7Days, StatVerdictFilter.All, Now);
+
+        Assert.Equal(new[] { @"C:\fresh.exe" }, s.NewApps.Select(r => r.AppPath));
+    }
+
+    [Fact]
     public void TodayDoesNotCountProgramsOfALogTrimmedToStartToday()
     {
         var entries = new[]
