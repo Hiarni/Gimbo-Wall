@@ -319,7 +319,11 @@ public partial class FloatingTrafficWidget : Window
 
         if (App.Settings.TrafficWidgetBoundsSaved)
         {
-            MoveOnScreen(App.Settings.TrafficWidgetLeft, App.Settings.TrafficWidgetTop);
+            // Windows opens the window on the primary monitor: moved there first, the clamp takes the saved monitor's work area,
+            // or the nearest one's when it was removed.
+            Left = App.Settings.TrafficWidgetLeft;
+            Top = App.Settings.TrafficWidgetTop;
+            MoveOnScreen(Left, Top);
             return;
         }
 
