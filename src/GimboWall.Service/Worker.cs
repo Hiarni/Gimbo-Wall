@@ -103,14 +103,15 @@ public sealed class Worker : BackgroundService
             return;
         }
 
-        // A portable copy beside this service saves a restored mode only to the settings.
-        if (settings.FirewallMode != FirewallMode.Disabled && settings.FirewallMode != _fw.Mode) _fw.SetMode(settings.FirewallMode);
-
         // The desktop application may have changed the rules while it was running.
         if (_fw.Store.ReloadIfChanged())
         {
             _fw.ReapplyAllowRules();
         }
+
+        // A portable copy beside this service saves a restored mode only to the settings. After the rules: lifting the
+        // killswitch lays them, and an old list would open what the restored one blocks.
+        if (settings.FirewallMode != FirewallMode.Disabled && settings.FirewallMode != _fw.Mode) _fw.SetMode(settings.FirewallMode);
 
         // Uptime, not the clock: set back, it would pause the check until it catches up.
         if (Environment.TickCount64 < _nextSignerCheck) return;
