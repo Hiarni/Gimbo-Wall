@@ -168,7 +168,7 @@ public static class PopupWindowHelper
     public static void PositionWindow(Window window, PopupPosition position, int monitorIndex = -1, int? explicitStackIndex = null)
     {
         var screens = GetSortedScreens();
-        var stays = !Placed.TryAdd(window, window) && window.IsVisible;
+        var stays = window.IsVisible && Placed.TryGetValue(window, out _);
         var screen = (monitorIndex >= 0 && monitorIndex < screens.Length)
             ? screens[monitorIndex]
             : ((stays ? Screen.FromHandle(new WindowInteropHelper(window).Handle) : Screen.FromPoint(Cursor.Position)) ?? screens.FirstOrDefault());
@@ -189,6 +189,8 @@ public static class PopupWindowHelper
             var (leftPx, topPx) = ComputeTargetPhysicalOrigin(phys, physW, physH, scaleX, scaleY, position, stackOffsetPx);
 
             MoveWindowPhysical(hwnd, leftPx, topPx);
+            // Only now: where WPF opened the window before the first move is not always the screen meant (mixed scaling).
+            Placed.TryAdd(window, window);
             return;
         }
 
