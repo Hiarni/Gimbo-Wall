@@ -96,10 +96,14 @@ public sealed class NotificationStore
     }
 
     /// <summary>Saves the refreshes that <see cref="Add"/> kept in memory only; call it on exit.</summary>
-    public void Flush()
+    /// <returns>False while something is still unsaved (the file was held or could not be written).</returns>
+    public bool Flush()
     {
         lock (_lock)
+        {
             if (_dirty) Save();
+            return !_dirty;
+        }
     }
 
     public void MarkAllRead()
@@ -295,6 +299,8 @@ public sealed class NotificationStore
         }
         catch (Exception ex)
         {
+            // Saved again by the next change or the flush on exit.
+            lock (_lock) _dirty = true;
             Debug.WriteLine($"NotificationStore: could not save notifications: {ex.Message}");
         }
     }

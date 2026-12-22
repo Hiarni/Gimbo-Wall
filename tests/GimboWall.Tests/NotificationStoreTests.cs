@@ -35,6 +35,30 @@ public class NotificationStoreTests
         }
     }
 
+    /// <summary>A write that failed cleared the unsaved mark first: the read marks were not saved on exit and came back unread.</summary>
+    [Fact]
+    public void AFailedWriteIsSavedByTheFlush()
+    {
+        var path = TempPath();
+        try
+        {
+            var store = new NotificationStore(path);
+            store.Add(AppNotificationKind.AutoBlocked, @"C:\Apps\Seen.exe", "Seen");
+            File.SetAttributes(path, FileAttributes.ReadOnly);
+            store.MarkAllRead();
+            Assert.False(new NotificationStore(path).All.Single().Read);
+
+            File.SetAttributes(path, FileAttributes.Normal);
+            Assert.True(store.Flush());
+
+            Assert.True(new NotificationStore(path).All.Single().Read);
+        }
+        finally
+        {
+            if (File.Exists(path)) { File.SetAttributes(path, FileAttributes.Normal); File.Delete(path); }
+        }
+    }
+
     /// <summary>A file held by a scanner was overwritten with this copy only: the service's warning in it was gone.</summary>
     [Fact]
     public void AHeldFileIsNotWrittenOverWhatTheOtherProcessAdded()
