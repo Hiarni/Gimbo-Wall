@@ -697,10 +697,22 @@ public sealed class FirewallService : IDisposable
             _sessions.Remove(key); _onceAllowPids.Remove(key);
             _reappliedAllows.Remove(key);
         }
-        // A saved rule is never touched.
-        if (Store.TryGet(appPath, out _)) return;
-        try { RemoveFromWfp(appPath); }
+        try
+        {
+            // The one-time allow may have opened a direction the saved rule keeps closed.
+            if (Store.TryGet(appPath, out var saved) && SavedRuleAfterOnceAllow(saved, Mode) is { } verdicts)
+                Wfp.ApplyAppRule(saved.AppPath, verdicts.In, verdicts.Out);
+            else
+                RemoveFromWfp(appPath);
+        }
         catch (Exception ex) { Debug.WriteLine(ex); }
+    }
+
+    /// <summary>The verdicts to lay again for a saved rule; null under the killswitch for a rule with an allow, which then has no Windows rule.</summary>
+    internal static (Verdict In, Verdict Out)? SavedRuleAfterOnceAllow(AppRule saved, FirewallMode mode)
+    {
+        var (inVerdict, outVerdict) = (saved.EffectiveInboundVerdict, saved.EffectiveOutboundVerdict);
+        return mode == FirewallMode.Killswitch && (inVerdict == Verdict.Allow || outVerdict == Verdict.Allow) ? null : (inVerdict, outVerdict);
     }
 
     /// <summary>Programs in one SystemApps package keep rules of their own but share one package rule: removing one must

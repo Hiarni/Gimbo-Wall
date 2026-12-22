@@ -33,6 +33,19 @@ public class EnableSnapshotTests
         Assert.False(FirewallService.SharesSystemAppsPackage(family, []));
     }
 
+    /// <summary>"Allow once" inbound for a program allowed outbound only opened inbound; its end must close it again.</summary>
+    [Fact]
+    public void TheSavedRuleIsLaidAgainWhenAOneTimeAllowEnds()
+    {
+        var outboundOnly = new AppRule { AppPath = @"C:\A\a.exe", Verdict = Verdict.Allow, Direction = Direction.Outbound, OutboundVerdict = Verdict.Allow };
+        var blocked = Rule(@"C:\B\b.exe", Verdict.Block);
+
+        Assert.Equal((Verdict.Block, Verdict.Allow), FirewallService.SavedRuleAfterOnceAllow(outboundOnly, FirewallMode.Ask));
+        Assert.Equal((Verdict.Block, Verdict.Block), FirewallService.SavedRuleAfterOnceAllow(blocked, FirewallMode.Killswitch));
+        // The killswitch lays no allows: the rule's Windows rules go instead.
+        Assert.Null(FirewallService.SavedRuleAfterOnceAllow(outboundOnly, FirewallMode.Killswitch));
+    }
+
     [Fact]
     public void AnEnableAppliesTheRulesAsTheyAreNotAsTheyWereAtItsStart()
     {
