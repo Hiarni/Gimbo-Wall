@@ -933,6 +933,8 @@ public sealed class FirewallService : IDisposable
     /// <summary>Lays the saved rule again over an ended one-time allow, or removes the program's rules without one.</summary>
     private void CloseOnceAllow(string appPath, string? pfn)
     {
+        // In turn with the rule changes: a block given as the program exits would be removed right after it was laid.
+        lock (_ruleWriteLock)
         try
         {
             // The one-time allow may have opened a direction the saved rule keeps closed. A Store app's saved rule may
