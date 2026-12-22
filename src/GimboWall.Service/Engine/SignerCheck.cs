@@ -66,8 +66,8 @@ public static class SignerCheck
                     svc.Store.UpdateMetadata(rule);
                     return null;
                 case Change.Revoke:
+                    if (!svc.RevokeAllow(rule.AppPath)) return null;
                     var swapped = Strings.T("NotifAppFileSwappedDesc", rule.DisplayName);
-                    svc.RemoveRule(rule.AppPath);
                     notifications.Add(AppNotificationKind.AppExecutableChanged, rule.AppPath, rule.DisplayName, swapped);
                     return swapped;
             }
@@ -92,8 +92,8 @@ public static class SignerCheck
         if (rule.LastKnownHash != null && keyBefore is { Usn: not 0 }
             && string.Equals(rule.LastKnownHash, AppIdentity.TryGetFileHash(rule.AppPath), StringComparison.OrdinalIgnoreCase)
             && AppIdentity.TryGetChangeKey(rule.AppPath) == keyBefore) return null;
+        if (!svc.RevokeAllow(rule.AppPath)) return null;
         var msg = Strings.T("NotifAppSignerChangedDesc", rule.DisplayName, rule.LastKnownSigner!, current ?? Strings.T("Unsigned"));
-        svc.RemoveRule(rule.AppPath);
         notifications.Add(AppNotificationKind.AppExecutableChanged, rule.AppPath, rule.DisplayName, msg);
         return msg;
     }
@@ -113,8 +113,8 @@ public static class SignerCheck
             (_, s) => nowUtc - s.Last > UnreadableGap ? (nowUtc, nowUtc) : (s.First, nowUtc));
         if (nowUtc - span.First < UnreadableLimit) return null;
         UnreadableSince.TryRemove(rule.AppPath, out _);
+        if (!svc.RevokeAllow(rule.AppPath)) return null;
         var swapped = Strings.T("NotifAppFileSwappedDesc", rule.DisplayName);
-        svc.RemoveRule(rule.AppPath);
         notifications.Add(AppNotificationKind.AppExecutableChanged, rule.AppPath, rule.DisplayName, swapped);
         return swapped;
     }

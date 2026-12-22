@@ -1038,6 +1038,8 @@ public sealed class FirewallService : IDisposable
             // be another program's of its package: the one-time allow was laid for this path.
             if (Store.TryGet(appPath, out var saved) && SavedRuleAfterOnceAllow(saved, Mode) is { } verdicts)
             {
+            // The program restarted and was allowed once more meanwhile: that allow has its own end.
+            if (HasAllowOnceFor(appPath)) return;
                 var knownPfn = !string.IsNullOrEmpty(saved.PackageFamilyName) ? saved.PackageFamilyName : pfn;
                 Wfp.ApplyAppRule(appPath, verdicts.In, verdicts.Out, knownPfn: knownPfn);
                 // A block or removal saved meanwhile must not be undone by the rule read before it, as at enable.
@@ -1197,7 +1199,7 @@ public sealed class FirewallService : IDisposable
     private void RemoveExpiredRulesLocked()
     {
         var now = DateTime.UtcNow;
-        foreach (var rule in Store.All.Where(r => r.IsExpired(now)).ToList())
+        foreach (var expired in Store.All.Where(r => r.IsExpired(now)).ToList())
         {
             try
             {
@@ -1207,6 +1209,7 @@ public sealed class FirewallService : IDisposable
                         previousOut == Verdict.Ask ? Verdict.Block : previousOut,
                         inboundUndecided: previousIn == Verdict.Ask, outboundUndecided: previousOut == Verdict.Ask);
                 else
+                if (!Store.TryGet(expired.AppPath, out var rule) || !rule.IsExpired(now)) continue;
                     RemoveRule(rule.AppPath);
             }
             catch { }
@@ -1322,7 +1325,21 @@ public sealed class FirewallService : IDisposable
             _syncedRuleKeys.Remove(key);
         }
         Store.Remove(appPath);
-        RemoveFromWfp(appPath, knownPfn);
+        // An older version could save two rules in one Store package: the other one covers this program now, and a removal
+        // would take its package block along.
+        if (TryGetLaidRule(appPath, out var family)) LayWithOnceAllow(appPath, family);
+        else RemoveFromWfp(appPath, knownPfn);
+    }
+
+    /// <summary>Withdraws an allow found wrong by a check that takes seconds; false when the user blocked or removed the program meanwhile.</summary>
+    public bool RevokeAllow(string appPath)
+    {
+        lock (_ruleWriteLock)
+        {
+            if (!Store.TryGet(appPath, out var now) || !AllowsAny(now) || SafeKey(now.AppPath) != SafeKey(appPath)) return false;
+            RemoveRuleInTurn(appPath);
+            return true;
+        }
     }
 
     public void ReplaceAllRules(IEnumerable<AppRule> rules)
