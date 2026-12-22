@@ -147,10 +147,10 @@ public sealed class FirewallService : IDisposable
                         Wfp.ApplyAppRule(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict);
                         // The list lays the Windows rule before it saves: a block or removal that came in while this one went in
                         // would be undone by it, so the rule is read once more.
-                        foreach (var later in StillCurrent([rule], Store.TryGet, killswitch: false).DefaultIfEmpty())
+                        switch (Recheck(rule, Store.TryGet, killswitch, out var later))
                         {
-                            if (later is null) Wfp.RemoveApp(rule.AppPath);
-                            else if (later != rule && !(killswitch && AllowsAny(later))) Wfp.ApplyAppRule(later.AppPath, later.EffectiveInboundVerdict, later.EffectiveOutboundVerdict);
+                            case RecheckResult.Remove: Wfp.RemoveApp(rule.AppPath); break;
+                            case RecheckResult.Apply: Wfp.ApplyAppRule(later!.AppPath, later.EffectiveInboundVerdict, later.EffectiveOutboundVerdict); break;
                         }
                     }
                     catch { }
@@ -247,6 +247,18 @@ public sealed class FirewallService : IDisposable
     }
 
     private static bool AllowsAny(AppRule rule) => rule.EffectiveOutboundVerdict == Verdict.Allow || rule.EffectiveInboundVerdict == Verdict.Allow;
+
+    internal enum RecheckResult { Keep, Remove, Apply }
+
+    /// <summary>What the enable does after laying <paramref name="applied"/>: the store may have changed or dropped it meanwhile.
+    /// A newer allow is not laid under the killswitch; the block just laid stays.</summary>
+    internal static RecheckResult Recheck(AppRule applied, TryGetRule tryGet, bool killswitch, out AppRule? later)
+    {
+        later = tryGet(applied.AppPath, out var now) ? now : null;
+        if (later is null) return RecheckResult.Remove;
+        if (later == applied || (killswitch && AllowsAny(later))) return RecheckResult.Keep;
+        return RecheckResult.Apply;
+    }
 
     /// <summary>Removes the Windows rules of deleted apps and applies changed verdicts in place.</summary>
     public void SyncStoreToWfp()

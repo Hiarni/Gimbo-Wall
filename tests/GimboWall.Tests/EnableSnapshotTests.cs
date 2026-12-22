@@ -28,4 +28,27 @@ public class EnableSnapshotTests
         now[@"C:\C\c.exe"] = Rule(@"C:\C\c.exe", Verdict.Allow);
         Assert.Equal([@"C:\A\a.exe"], FirewallService.StillCurrent(snapshot, TryGet, killswitch: true).Select(r => r.AppPath));
     }
+
+    [Fact]
+    public void AChangeWhileARuleWentInIsLaidRightAfterIt()
+    {
+        var applied = Rule(@"C:\A\a.exe", Verdict.Allow);
+        var now = new Dictionary<string, AppRule>(StringComparer.OrdinalIgnoreCase) { [applied.AppPath] = applied };
+        bool TryGet(string path, out AppRule rule) => now.TryGetValue(path, out rule!);
+
+        Assert.Equal(FirewallService.RecheckResult.Keep, FirewallService.Recheck(applied, TryGet, killswitch: false, out _));
+
+        now[applied.AppPath] = Rule(applied.AppPath, Verdict.Block);
+        Assert.Equal(FirewallService.RecheckResult.Apply, FirewallService.Recheck(applied, TryGet, killswitch: false, out var later));
+        Assert.Equal(Verdict.Block, later!.EffectiveOutboundVerdict);
+
+        // A block turned into an allow: under the killswitch the block stays.
+        var block = Rule(@"C:\B\b.exe", Verdict.Block);
+        now[block.AppPath] = Rule(block.AppPath, Verdict.Allow);
+        Assert.Equal(FirewallService.RecheckResult.Keep, FirewallService.Recheck(block, TryGet, killswitch: true, out _));
+        Assert.Equal(FirewallService.RecheckResult.Apply, FirewallService.Recheck(block, TryGet, killswitch: false, out _));
+
+        now.Remove(applied.AppPath);
+        Assert.Equal(FirewallService.RecheckResult.Remove, FirewallService.Recheck(applied, TryGet, killswitch: false, out _));
+    }
 }
