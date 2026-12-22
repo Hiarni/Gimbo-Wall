@@ -2525,9 +2525,20 @@ public partial class MainWindow : Window
             SetVerdictFor(row.AppPath, verdict == "Allow");
     }
 
+    /// <summary>The row's rule as it is now, or null (with a note) when it changed while the menu was open: a signer check
+    /// may have withdrawn the allow, or it expired, and acting on the old row would bring it back.</summary>
+    private AppRule? UnchangedRule(AppRule opened)
+    {
+        if (_svc.Store.TryGet(opened.AppPath, out var cur) && !ChangedSinceOpened(opened, cur)) return cur;
+        ShowCopyFeedback(Strings.T("EditRuleChangedMeanwhile"));
+        RefreshRules(SearchBox.Text);
+        return null;
+    }
+
     private void ContextTempAllow_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuItem item || RowFrom(sender)?.Rule is not { } r || !VerdictTakes(r.AppPath, Verdict.Allow)) return;
+        if (sender is not MenuItem item || RowFrom(sender)?.Rule is not { } opened || UnchangedRule(opened) is not { } r
+            || !VerdictTakes(r.AppPath, Verdict.Allow)) return;
 
         var expiresUtc = item.Tag as string == "midnight"
             ? DateTime.Today.AddDays(1).ToUniversalTime()
@@ -2542,7 +2553,7 @@ public partial class MainWindow : Window
 
     private void ContextMakePermanent_Click(object sender, RoutedEventArgs e)
     {
-        if (RowFrom(sender)?.Rule is not { } r) return;
+        if (RowFrom(sender)?.Rule is not { } opened || UnchangedRule(opened) is not { } r) return;
         _svc.UpdateRule(r.AppPath, r.EffectiveInboundVerdict, r.EffectiveOutboundVerdict);
         RefreshRules(SearchBox.Text);
     }
