@@ -277,6 +277,30 @@ public class RuleStoreTests : IDisposable
         Assert.Equal(2, store.All.Count);
     }
 
+    /// <summary>The service withdrew an allow (signer check); the app, holding its old copy, saved any other change and
+    /// brought the allow back.</summary>
+    [Fact]
+    public void AWriteTakesInWhatTheOtherProcessWroteFirst()
+    {
+        var app = new RuleStore(_path);
+        app.Upsert(new AppRule { AppPath = @"C:\Apps\Swapped.exe", Verdict = Verdict.Allow });
+        var service = new RuleStore(_path);
+
+        service.Remove(@"C:\Apps\Swapped.exe");
+        File.SetLastWriteTimeUtc(_path, DateTime.UtcNow.AddMinutes(1));
+        app.Upsert(new AppRule { AppPath = @"C:\Apps\Other.exe" });
+
+        var saved = new RuleStore(_path).All.Select(r => r.AppPath).ToList();
+        Assert.Equal([@"C:\Apps\Other.exe"], saved);
+
+        // Taken in by that write, the change is still reported once: the owner lays the rules on it.
+        service.Upsert(new AppRule { AppPath = @"C:\Apps\Third.exe" });
+        File.SetLastWriteTimeUtc(_path, DateTime.UtcNow.AddMinutes(2));
+        app.Upsert(new AppRule { AppPath = @"C:\Apps\Fourth.exe" });
+        Assert.True(app.ReloadIfChanged());
+        Assert.False(app.ReloadIfChanged());
+    }
+
     private static readonly string Apps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps");
 
     /// <summary>After a Store update the allow was laid on 2.0 while the rule kept 1.0: blocking from the list reached only 1.0.</summary>

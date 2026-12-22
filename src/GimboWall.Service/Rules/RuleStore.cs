@@ -66,6 +66,9 @@ public sealed class RuleStore
     /// <returns>False when the file could not be written: the rule only lasts until the next start.</returns>
     public bool Upsert(AppRule rule)
     {
+        // Every write saves the whole list: what the other process (app or service) wrote since is taken in first, or a
+        // withdrawn allow would come back from this copy.
+        TakeInOthers();
         lock (_lock)
         {
             var key = AppRule.Normalize(rule.AppPath);
@@ -82,6 +85,7 @@ public sealed class RuleStore
     /// <summary>Copies only file metadata (version, size, time, icon hash, signer); verdicts stay and a rule removed meanwhile is not brought back.</summary>
     public void UpdateMetadata(AppRule metadata)
     {
+        TakeInOthers();
         lock (_lock)
         {
             var key = AppRule.Normalize(metadata.AppPath);
@@ -102,6 +106,7 @@ public sealed class RuleStore
     /// <summary>Moves a rule to the same program in a newer version folder; null when it is gone or the new path has its own.</summary>
     public AppRule? MoveTo(string fromPath, string toPath)
     {
+        TakeInOthers();
         AppRule moved;
         lock (_lock)
         {
@@ -117,6 +122,7 @@ public sealed class RuleStore
 
     public void Remove(string appPath)
     {
+        TakeInOthers();
         lock (_lock) _rules.Remove(AppRule.Normalize(appPath));
         Save();
     }
@@ -165,8 +171,18 @@ public sealed class RuleStore
         }
     }
 
-    /// <summary>Lets the service pick up the rules the desktop app stores while both run.</summary>
-    public bool ReloadIfChanged()
+    /// <summary>Lets the service pick up the rules the desktop app stores while both run. Also true when a write took them
+    /// in first: the owner must still lay them.</summary>
+    public bool ReloadIfChanged() => Reload() | Interlocked.Exchange(ref _takenInByWrite, 0) == 1;
+
+    private int _takenInByWrite;
+
+    private void TakeInOthers()
+    {
+        if (Reload()) Interlocked.Exchange(ref _takenInByWrite, 1);
+    }
+
+    private bool Reload()
     {
         try
         {

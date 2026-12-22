@@ -1902,6 +1902,8 @@ public partial class MainWindow : Window
 
                 // After Closed the engine is released for good: taking it now would leave a default-deny nobody owns.
                 if (_closed || !App.Settings.FirewallEnabled || _svc.IsEnabled) return;
+                // The owner (the service) may withdraw allows meanwhile (signer check): the list shows its rules, not an old copy.
+                if (_svc.Store.ReloadIfChanged()) _ = Dispatcher.BeginInvoke(() => RefreshRules(SearchBox.Text));
                 bool enabled;
                 _retryEnabling = true;
                 try { enabled = _svc.Enable(App.Settings.FirewallMode); }
