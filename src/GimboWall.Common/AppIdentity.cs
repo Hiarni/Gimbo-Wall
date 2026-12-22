@@ -117,7 +117,7 @@ public static class AppIdentity
     {
         try
         {
-            using var handle = CreateFileW(path, FILE_READ_ATTRIBUTES, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, 0, IntPtr.Zero);
+            using var handle = CreateFileW(Win32Path(path), FILE_READ_ATTRIBUTES, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, 0, IntPtr.Zero);
             return handle.IsInvalid ? null : GetChangeKey(handle);
         }
         catch { return null; }
@@ -315,6 +315,16 @@ public static class AppIdentity
         }
     }
 
+    /// <summary>The path for a direct Windows call: from 260 characters with the long-path prefix, which .NET adds itself but a
+    /// P/Invoke does not. Without it the signer of a deep program (node_modules) stayed unknown and nothing was cached.</summary>
+    internal static string Win32Path(string path)
+    {
+        if (path.Length < 260 || path.StartsWith(@"\\?\", StringComparison.Ordinal)) return path;
+        // The prefix turns off Windows' own clean-up (".." and "/"), so the path is made full first.
+        var full = Path.GetFullPath(path);
+        return full.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + full[2..] : @"\\?\" + full;
+    }
+
     private static string? TryExtractSigner(string path)
     {
         IntPtr hCertStore = IntPtr.Zero;
@@ -326,7 +336,7 @@ public static class AppIdentity
         {
             bool ok = CryptQueryObject(
                 CERT_QUERY_OBJECT_FILE,
-                path,
+                Win32Path(path),
                 CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED | CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED | CERT_QUERY_CONTENT_FLAG_CTL,
                 CERT_QUERY_FORMAT_FLAG_ALL,
                 0,
