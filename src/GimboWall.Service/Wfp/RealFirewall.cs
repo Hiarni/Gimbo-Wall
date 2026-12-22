@@ -711,6 +711,10 @@ public static class RealFirewall
     {
         if (!IsAdmin) return;
         ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
+        var shared = SharesPackageRule(appPath);
+        // Without a live process a SystemApps program's family name is its folder's.
+        if (string.IsNullOrEmpty(pfn) && shared) PackagePath.TryGetSystemAppsFamilyName(appPath, out pfn);
+        var (othersIn, othersOut) = shared ? OthersAllow(appPath, pfn) : (false, false);
         var paths = GetCompanionBinaries(appPath);
         lock (_ruleLock)
         {
@@ -719,7 +723,7 @@ public static class RealFirewall
             {
                 ApplySingleCustomRule(p, inVerdict, outVerdict);
             }
-            if (!string.IsNullOrEmpty(pfn)) ApplyPackageRuleWithDirection(pfn, inVerdict, outVerdict, SharesPackageRule(appPath));
+            if (!string.IsNullOrEmpty(pfn)) ApplyPackageRuleWithDirection(pfn, inVerdict, outVerdict, shared, othersIn, othersOut);
         }
 
         if (inVerdict != Verdict.Allow && outVerdict != Verdict.Allow)
@@ -840,8 +844,16 @@ public static class RealFirewall
     /// a block of one must not cut the others. Each one's path rule blocks it; the package rule only ever allows.</summary>
     internal static bool SharesPackageRule(string appPath) => PackagePath.TryGetSystemAppsFamilyName(appPath, out _);
 
-    /// <param name="onlyAllow">Lays the allowed directions only and leaves the package rule of the others as it is.</param>
-    private static void ApplyPackageRuleWithDirection(string pfn, Verdict inVerdict, Verdict outVerdict, bool onlyAllow = false)
+    /// <summary>Whether another saved rule of the package allows a direction (program, family name, inbound): set by the engine.</summary>
+    internal static Func<string, string, bool, bool>? OtherAllowsPackage { get; set; }
+
+    private static (bool In, bool Out) OthersAllow(string appPath, string pfn) => string.IsNullOrEmpty(pfn) || OtherAllowsPackage is not { } others
+        ? (false, false)
+        : (others(appPath, pfn, true), others(appPath, pfn, false));
+
+    /// <param name="onlyAllow">Lays no package block; a direction that is not allowed keeps the package allow only while
+    /// another program of the package allows it (<paramref name="othersIn"/>, <paramref name="othersOut"/>).</param>
+    private static void ApplyPackageRuleWithDirection(string pfn, Verdict inVerdict, Verdict outVerdict, bool onlyAllow = false, bool othersIn = false, bool othersOut = false)
     {
         var allow = PackageRuleName("Allow", pfn);
         var block = PackageRuleName("Block", pfn);
@@ -861,6 +873,10 @@ public static class RealFirewall
             RemoveRule(allow);
             AddPackageRule(block, sid, userSid, outbound: true, allow: false);
         }
+        else if (!othersOut)
+        {
+            RemoveRule(allow);
+        }
 
         if (inVerdict == Verdict.Allow)
         {
@@ -871,6 +887,10 @@ public static class RealFirewall
         {
             RemoveRule(allow + "-in");
             AddPackageRule(block + "-in", sid, userSid, outbound: false, allow: false);
+        }
+        else if (!othersIn)
+        {
+            RemoveRule(allow + "-in");
         }
     }
 
@@ -917,13 +937,14 @@ public static class RealFirewall
         }
     }
 
-    /// <param name="keepPackage">Another program of the same package still has a rule of its own that needs the package rule.</param>
-    public static void RemoveApp(string appPath, int pid = 0, string? knownPfn = null, bool keepPackage = false)
+    /// <summary>The package allow of a direction stays while another program of the package allows it.</summary>
+    public static void RemoveApp(string appPath, int pid = 0, string? knownPfn = null)
     {
         // The package rule was laid from the live process; without it a SystemApps app or a Store app on another drive
         // has no family name in its path, so the saved rule's or the SystemApps folder's name stands in.
         if (!ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn))
             pfn = !string.IsNullOrEmpty(knownPfn) ? knownPfn : PackagePath.TryGetSystemAppsFamilyName(appPath, out var sys) ? sys : "";
+        var (othersIn, othersOut) = OthersAllow(appPath, pfn);
         var paths = GetCompanionBinaries(appPath);
         lock (_ruleLock)
         {
@@ -938,7 +959,7 @@ public static class RealFirewall
                 }
                 catch { }
             }
-            if (!keepPackage && !string.IsNullOrEmpty(pfn)) RemovePackageRules(pfn);
+            if (!string.IsNullOrEmpty(pfn)) RemovePackageRules(pfn, othersIn, othersOut);
         }
     }
 
@@ -1314,12 +1335,12 @@ public static class RealFirewall
         }
     }
 
-    private static void RemovePackageRules(string pfn)
+    private static void RemovePackageRules(string pfn, bool keepAllowIn = false, bool keepAllowOut = false)
     {
         var allow = PackageRuleName("Allow", pfn);
         var block = PackageRuleName("Block", pfn);
-        RemoveRule(allow);
-        RemoveRule(allow + "-in");
+        if (!keepAllowOut) RemoveRule(allow);
+        if (!keepAllowIn) RemoveRule(allow + "-in");
         RemoveRule(block);
         RemoveRule(block + "-in");
     }

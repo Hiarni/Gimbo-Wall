@@ -53,6 +53,8 @@ public sealed class FirewallService : IDisposable
         Store = store;
         // Exact path only: TryGet also matches siblings of a Store package, which must keep following the app.
         RealFirewall.HasOwnRule = p => Store.TryGet(p, out var r) && SafeKey(r.AppPath) == SafeKey(p);
+        RealFirewall.OtherAllowsPackage = (p, pfn, inbound) =>
+            OtherAllowsPackage(p, pfn, inbound, Store.All.Where(r => !SafeKey(r.AppPath).Equals(SafeKey(p), StringComparison.OrdinalIgnoreCase)));
         Store.SaveFailed += () => OnSelfCheckNotice?.Invoke(new AppNotification { Kind = AppNotificationKind.RulesNotSaved });
         Monitor.OnNewConnection += ev => OnAskConnection?.Invoke(ev);
     }
@@ -721,19 +723,15 @@ public sealed class FirewallService : IDisposable
         return mode == FirewallMode.Killswitch && (inVerdict == Verdict.Allow || outVerdict == Verdict.Allow) ? null : (inVerdict, outVerdict);
     }
 
-    /// <summary>Programs of one package that keep rules of their own (SystemApps, a Store app on another drive) share one
-    /// package rule: removing one must leave it while another of them still has a saved rule.</summary>
-    private void RemoveFromWfp(string appPath, string? knownPfn = null)
-    {
-        var key = SafeKey(appPath);
-        var keepPackage = SharesPackage(appPath, knownPfn, Store.All.Where(r => !SafeKey(r.AppPath).Equals(key, StringComparison.OrdinalIgnoreCase)));
-        Wfp.RemoveApp(appPath, knownPfn: knownPfn, keepPackage: keepPackage);
-    }
+    private void RemoveFromWfp(string appPath, string? knownPfn = null) => Wfp.RemoveApp(appPath, knownPfn: knownPfn);
 
-    internal static bool SharesPackage(string appPath, string? knownPfn, IEnumerable<AppRule> otherRules)
+    /// <summary>Programs of one package that keep rules of their own (SystemApps, a Store app on another drive) share one
+    /// package rule: its allow of a direction stays only while another of them allows that direction.</summary>
+    internal static bool OtherAllowsPackage(string appPath, string? knownPfn, bool inbound, IEnumerable<AppRule> otherRules)
     {
         var family = FamilyOf(appPath, knownPfn);
-        return family != null && otherRules.Any(r => family.Equals(FamilyOf(r.AppPath, r.PackageFamilyName), StringComparison.OrdinalIgnoreCase));
+        return family != null && otherRules.Any(r => (inbound ? r.EffectiveInboundVerdict : r.EffectiveOutboundVerdict) == Verdict.Allow
+            && family.Equals(FamilyOf(r.AppPath, r.PackageFamilyName), StringComparison.OrdinalIgnoreCase));
     }
 
     private static string? FamilyOf(string appPath, string? knownPfn) =>
