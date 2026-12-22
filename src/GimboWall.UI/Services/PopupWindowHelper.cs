@@ -286,6 +286,13 @@ public static class PopupWindowHelper
         return (width, height);
     }
 
+    /// <summary>Physical screen point inside the window's frame; false before it has a handle.</summary>
+    internal static bool ContainsScreenPoint(Window window, int x, int y)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        return hwnd != IntPtr.Zero && GetWindowRect(hwnd, out var rc) && x >= rc.Left && x < rc.Right && y >= rc.Top && y < rc.Bottom;
+    }
+
     internal static (int WidthPx, int HeightPx) GetPhysicalWindowSize(Window window, IntPtr hwnd, double scaleX, double scaleY, double defaultHeight = 280)
     {
         if (hwnd != IntPtr.Zero && GetWindowRect(hwnd, out var rc) && rc.Right > rc.Left && rc.Bottom > rc.Top)

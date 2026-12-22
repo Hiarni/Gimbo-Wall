@@ -268,10 +268,15 @@ public partial class PromptStackWindow : Window
 
         // Every add, removal or move shifts the cards under the pointer: hold the allow
         // and bulk buttons off for a moment. Block too, but only under the pointer, where another card's Block can slide in.
-        if (!guard) return;
+        // A dragged stack snaps back to the corner here when a card grows: it can land under a pointer that was elsewhere,
+        // which IsMouseOver only learns at the next mouse event.
+        var underPointer = CursorOverWindow();
+        if (!guard && !underPointer) return;
         _guardAllowButtons();
-        if (IsPointerOver()) _guardBlockButtons();
+        if (IsPointerOver() || underPointer) _guardBlockButtons();
     }
+
+    private bool CursorOverWindow() => GetCursorPos(out var p) && PopupWindowHelper.ContainsScreenPoint(this, p.X, p.Y);
 
     private void SetBlockButtonsEnabled(bool enabled)
     {
