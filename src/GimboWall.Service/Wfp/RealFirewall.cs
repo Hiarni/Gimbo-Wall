@@ -1175,52 +1175,53 @@ public static class RealFirewall
         => $"advfirewall firewall add rule name=\"{name}\" dir=out action=allow program=\"{SvchostPath}\"{(service != null ? $" service={service}" : "")} " +
            $"protocol={(isUdp ? "UDP" : "TCP")} remoteport={ports} enable=yes profile=any";
 
+    /// <summary>Git's network programs when <paramref name="appPath"/> is one of them; a side program such as gpg.exe drags none along.</summary>
+    internal static string[]? GitCompanions(string appPath)
+    {
+        if (!appPath.Contains(@"\Git\", StringComparison.OrdinalIgnoreCase) && !appPath.Contains(@"/Git/", StringComparison.OrdinalIgnoreCase))
+            return null;
+        var full = Path.GetFullPath(appPath);
+        var dir = Path.GetDirectoryName(full);
+        var cur = dir != null ? new DirectoryInfo(dir) : null;
+        while (cur != null && cur.Parent != null)
+        {
+            // Not libexec\git-core: that also sits in mingw64, which would make mingw64 the root.
+            if (cur.Name.Equals("Git", StringComparison.OrdinalIgnoreCase) ||
+                Directory.Exists(Path.Combine(cur.FullName, "cmd")) && Directory.Exists(Path.Combine(cur.FullName, "mingw64")))
+            {
+                var root = cur.FullName;
+                string[] candidates =
+                [
+                    Path.Combine(root, "cmd", "git.exe"),
+                    Path.Combine(root, "bin", "git.exe"),
+                    Path.Combine(root, "mingw64", "bin", "git.exe"),
+                    Path.Combine(root, "mingw64", "bin", "curl.exe"),
+                    Path.Combine(root, "mingw64", "libexec", "git-core", "git-remote-https.exe"),
+                    Path.Combine(root, "mingw64", "libexec", "git-core", "git-remote-http.exe"),
+                    Path.Combine(root, "mingw64", "libexec", "git-core", "git-remote-ftp.exe"),
+                    Path.Combine(root, "mingw64", "libexec", "git-core", "git-remote-ftps.exe"),
+                    Path.Combine(root, "usr", "bin", "ssh.exe"),
+                    Path.Combine(root, "usr", "bin", "curl.exe"),
+                ];
+                return candidates.Contains(full, StringComparer.OrdinalIgnoreCase) ? candidates : null;
+            }
+            cur = cur.Parent;
+        }
+        return null;
+    }
+
     private static List<string> GetCompanionBinaries(string appPath)
     {
         var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { appPath };
         try
         {
-            if (appPath.Contains(@"\Git\", StringComparison.OrdinalIgnoreCase) ||
-                appPath.Contains(@"/Git/", StringComparison.OrdinalIgnoreCase))
+            // Only an installed Git: in a user-writable folder anyone could drop an ssh.exe or curl.exe to ride along.
+            // shortcut: a per-user Git (%LocalAppData%\Programs\Git) gets no companions, they ask on their own.
+            if (GitCompanions(appPath) is { } companions && IsUnderProgramFiles(Path.GetDirectoryName(Path.GetDirectoryName(companions[0]))!))
             {
-                var dir = Path.GetDirectoryName(appPath);
-                var cur = dir != null ? new DirectoryInfo(dir) : null;
-                DirectoryInfo? gitRoot = null;
-
-                while (cur != null && cur.Parent != null)
+                foreach (var c in companions)
                 {
-                    if (cur.Name.Equals("Git", StringComparison.OrdinalIgnoreCase) ||
-                        Directory.Exists(Path.Combine(cur.FullName, "cmd")) && Directory.Exists(Path.Combine(cur.FullName, "mingw64")) ||
-                        Directory.Exists(Path.Combine(cur.FullName, "libexec", "git-core")))
-                    {
-                        gitRoot = cur;
-                        break;
-                    }
-                    cur = cur.Parent;
-                }
-
-                // Only an installed Git: in a user-writable folder anyone could drop an ssh.exe or curl.exe to ride along.
-                // shortcut: a per-user Git (%LocalAppData%\Programs\Git) gets no companions, they ask on their own.
-                if (gitRoot != null && IsUnderProgramFiles(gitRoot.FullName))
-                {
-                    var candidates = new[]
-                    {
-                        Path.Combine(gitRoot.FullName, "cmd", "git.exe"),
-                        Path.Combine(gitRoot.FullName, "bin", "git.exe"),
-                        Path.Combine(gitRoot.FullName, "mingw64", "bin", "git.exe"),
-                        Path.Combine(gitRoot.FullName, "mingw64", "bin", "curl.exe"),
-                        Path.Combine(gitRoot.FullName, "mingw64", "libexec", "git-core", "git-remote-https.exe"),
-                        Path.Combine(gitRoot.FullName, "mingw64", "libexec", "git-core", "git-remote-http.exe"),
-                        Path.Combine(gitRoot.FullName, "mingw64", "libexec", "git-core", "git-remote-ftp.exe"),
-                        Path.Combine(gitRoot.FullName, "mingw64", "libexec", "git-core", "git-remote-ftps.exe"),
-                        Path.Combine(gitRoot.FullName, "usr", "bin", "ssh.exe"),
-                        Path.Combine(gitRoot.FullName, "usr", "bin", "curl.exe"),
-                    };
-
-                    foreach (var c in candidates)
-                    {
-                        if (File.Exists(c)) result.Add(c);
-                    }
+                    if (File.Exists(c)) result.Add(c);
                 }
             }
             // The shared WebView2 runtime is no companion: a block or removal would hit every host app.

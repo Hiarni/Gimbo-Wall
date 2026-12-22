@@ -59,6 +59,31 @@ public class FirewallRules203Tests
         Assert.False(RealFirewall.IsUnderProgramFiles(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"gitkraken\Git")));
     }
 
+    /// <summary>libexec\git-core sits in mingw64 and made it the root, so git-remote-https.exe lost ssh.exe and curl.exe;
+    /// and a side program such as gpg.exe dragged all of Git's network programs along.</summary>
+    [Fact]
+    public void GitCompanionsComeFromTheGitRootAndOnlyForItsNetworkPrograms()
+    {
+        var git = Path.Combine(Path.GetTempPath(), "GimboWallTests", Guid.NewGuid().ToString("N"), "Git");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(git, "cmd"));
+            Directory.CreateDirectory(Path.Combine(git, "mingw64", "libexec", "git-core"));
+
+            var https = RealFirewall.GitCompanions(Path.Combine(git, @"mingw64\libexec\git-core\git-remote-https.exe"));
+            Assert.NotNull(https);
+            Assert.Contains(Path.Combine(git, @"usr\bin\ssh.exe"), https);
+            Assert.Contains(Path.Combine(git, @"cmd\git.exe"), https);
+
+            Assert.Null(RealFirewall.GitCompanions(Path.Combine(git, @"usr\bin\gpg.exe")));
+            Assert.Null(RealFirewall.GitCompanions(@"C:\Tools\demo.exe"));
+        }
+        finally
+        {
+            try { Directory.Delete(Path.GetDirectoryName(git)!, recursive: true); } catch { }
+        }
+    }
+
     [Fact]
     public void UnderAGroupPolicyOverrideNoProfileIsSwitchedOff()
     {
