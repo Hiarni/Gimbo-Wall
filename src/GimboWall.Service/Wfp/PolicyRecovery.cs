@@ -140,7 +140,8 @@ public static class PolicyRecovery
             $"$auditMarker = '{AuditMarkerPath}'",
             "if (Test-Path $auditMarker) {",
             "    & \"$env:SystemRoot\\System32\\auditpol.exe\" /set /subcategory:\"{0CCE9226-69AE-11D9-BED3-505054503030}\" /failure:disable | Out-Null",
-            "    Remove-Item $auditMarker -Force",
+            // Kept after a failure: the next enable then knows the auditing is ours and turns it off with the protection.
+            "    if ($LASTEXITCODE -eq 0) { Remove-Item $auditMarker -Force }",
             "}",
             // Bring back the user's profile state and Windows' "blocked some features" notice, or the next enable captures ours as the user's.
             $"$profiles = '{RealFirewall.OriginalProfilesPath}'",

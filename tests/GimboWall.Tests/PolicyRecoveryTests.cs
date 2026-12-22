@@ -172,6 +172,7 @@ public class PolicyRecoveryTests
         var script = PolicyRecovery.BuildRecoveryScript();
         Assert.Contains("if (Test-Path $auditMarker) {", script);
         Assert.Contains("auditpol.exe\" /set", script);
+        Assert.Contains("if ($LASTEXITCODE -eq 0) { Remove-Item $auditMarker -Force }", script);
     }
 
     /// <summary>A crash between the default-deny and saving "on" left a heartbeat: the recovery task waited for the running
