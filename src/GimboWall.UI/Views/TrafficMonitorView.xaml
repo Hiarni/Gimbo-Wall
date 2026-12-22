@@ -231,10 +231,10 @@
                         <Path Data="M 5 0 L 9.5 4.5 H 6.5 V 10 H 3.5 V 4.5 H 0.5 Z" Fill="#22C55E" Width="9" Height="10" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,4,0"/>
                         <TextBlock x:Name="UpTotalVal" Text="0 B" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
-                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,2,0,0">
-                        <TextBlock x:Name="DownAvgLbl" Text="Average: " FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
-                        <TextBlock x:Name="DownAvgVal" Text="0.0 B/s" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
-                    </StackPanel>
+                    <WrapPanel Grid.Row="2" Margin="0,2,0,0">
+                        <TextBlock x:Name="AvgLbl" Text="Average: " FontSize="10.5" Foreground="{DynamicResource SubTextBrush}"/>
+                        <TextBlock x:Name="AvgVal" Text="0.0 B/s" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                    </WrapPanel>
                 </Grid>
             </Border>
         </Grid>

@@ -148,10 +148,8 @@ public partial class TrafficMonitorView : UserControl
         PauseChartBtn.ToolTip = _isChartPaused ? Strings.T("ChartResumeTooltip") : Strings.T("ChartPauseTooltip");
 
         UpdateWindowLabels();
-        var avgText = Strings.T("AvgSpeed");
         var sessionText = Strings.T("StatsSessionData");
 
-        DownAvgLbl.Text = $"{avgText}: ";
         SessionTitleLbl.Text = sessionText;
 
         AdapterHeaderLbl.Text = Strings.T("TrafficActiveAdapter").Replace(":", "");
@@ -178,7 +176,10 @@ public partial class TrafficMonitorView : UserControl
         var rangeLabel = RangeLabel(_timeWindowSeconds);
         ChartTitleText.Text = $"{Strings.T("TrafficTelemetryTitle")} ({rangeLabel})";
         DownPeakLbl.Text = UpPeakLbl.Text = $"{Strings.T("PeakSpeed")} ({rangeLabel}): ";
+        AvgLbl.Text = $"{Strings.T("AvgSpeed")} ({rangeLabel}): ";
     }
+
+    private static string Rates(double down, double up) => $"↓ {NetworkSpeedService.FormatSpeed(down)}  ↑ {NetworkSpeedService.FormatSpeed(up)}";
 
     public void UpdateData()
     {
@@ -201,7 +202,7 @@ public partial class TrafficMonitorView : UserControl
 
         double peakDown = 0;
         double peakUp = 0;
-        double sumDown = 0;
+        double sumDown = 0, sumUp = 0;
 
         if (history.Count > 0)
         {
@@ -210,20 +211,21 @@ public partial class TrafficMonitorView : UserControl
                 if (pt.DownloadBps > peakDown) peakDown = pt.DownloadBps;
                 if (pt.UploadBps > peakUp) peakUp = pt.UploadBps;
                 sumDown += pt.DownloadBps;
+                sumUp += pt.UploadBps;
             }
             DownPeakVal.Text = NetworkSpeedService.FormatSpeed(peakDown);
             UpPeakVal.Text = NetworkSpeedService.FormatSpeed(peakUp);
-            DownAvgVal.Text = NetworkSpeedService.FormatSpeed(sumDown / history.Count);
+            AvgVal.Text = Rates(sumDown / history.Count, sumUp / history.Count);
         }
         else
         {
             DownPeakVal.Text = NetworkSpeedService.FormatSpeed(snapshot.DownloadBps);
             UpPeakVal.Text = NetworkSpeedService.FormatSpeed(snapshot.UploadBps);
-            DownAvgVal.Text = NetworkSpeedService.FormatSpeed(snapshot.DownloadBps);
+            AvgVal.Text = Rates(snapshot.DownloadBps, snapshot.UploadBps);
         }
 
         var top = ProcessBandwidthService.Instance.GetTopConsumers(12);
-        AppsActiveCountVal.Text = Strings.T("TrafficActiveAppsCount", top.Count);
+        AppsActiveCountVal.Text = Strings.T("TrafficActiveAppsCount", ProcessBandwidthService.Instance.ActiveCount);
 
         if (_activeContextMenu != null && _activeContextMenu.IsOpen && !string.IsNullOrEmpty(_activeMenuAppPath))
         {

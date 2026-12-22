@@ -89,10 +89,15 @@ public sealed class ProcessBandwidthService : IDisposable
         return null;
     }
 
+    private static bool IsActive(ProcessBandwidthUsage usage) => usage.TotalBps > 100; // the rest is idle noise
+
+    /// <summary>All programs moving data right now, also those past the end of the list.</summary>
+    public int ActiveCount => _appBandwidths.Values.Count(IsActive);
+
     public IReadOnlyList<ProcessBandwidthUsage> GetTopConsumers(int maxCount = 6)
     {
         var items = _appBandwidths.Values
-            .Where(b => b.TotalBps > 100) // Filter out negligible/idle noise
+            .Where(IsActive)
             .OrderByDescending(b => b.TotalBps)
             .Take(maxCount)
             .ToList();
