@@ -251,8 +251,9 @@ public partial class MainWindow : Window
         {
             EnableInBackground(App.Settings.FirewallMode, ok =>
             {
+                // Also after a failed takeover: the last redraw was still "starting", and the retry only redraws once it succeeds.
+                UpdateStatus();
                 if (!ok && _svc.OwnedByAnotherHost) StartOwnershipRetry();
-                else UpdateStatus();
             });
         }
         UpdateStatus();
