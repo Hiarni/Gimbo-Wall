@@ -2989,6 +2989,16 @@ public partial class MainWindow : Window
     /// <summary>Web access for Windows Update or the Microsoft account services; home page, tray and settings all switch it here.</summary>
     public void SetWindowsServiceAccess(bool? windowsUpdate = null, bool? account = null)
     {
+        // Unreadable settings: the rules stay as the file has them, so a switch here would move only on screen.
+        if (App.Settings.LoadFailed && (windowsUpdate is not null || account is not null))
+        {
+            UpdateWinUpdateToggle();
+            SettingsTabContent.WinUpdateSettingToggle.IsChecked = App.Settings.AllowWindowsUpdate;
+            SettingsTabContent.MsAccountToggle.IsChecked = App.Settings.AllowMicrosoftAccount;
+            ConfirmDialog.Show(IsVisible ? this : null, Strings.T("SettingsUnreadableTitle"), Strings.T("SettingsUnreadable"),
+                Strings.T("Ok"), string.Empty, ConfirmIconType.Warning);
+            return;
+        }
         if (windowsUpdate is { } wu) App.Settings.AllowWindowsUpdate = wu;
         if (account is { } acc) App.Settings.AllowMicrosoftAccount = acc;
         App.Settings.Save();
