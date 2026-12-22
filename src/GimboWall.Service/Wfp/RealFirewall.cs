@@ -1183,19 +1183,26 @@ public static class RealFirewall
     private static readonly object WindowsServiceRuleLock = new();
 
     /// <summary>Web access (TCP 80/443) per service, all of svchost with the Windows Update switch; <paramref name="missingOnly"/>: the self-check only restores deleted rules.</summary>
-    public static void ApplyWindowsServiceRules(bool missingOnly = false)
+    /// <param name="switches">The app passes its live switches: after a failed save the file still holds the old ones.</param>
+    public static void ApplyWindowsServiceRules(bool missingOnly = false, Func<(bool WindowsUpdate, bool Account)>? switches = null)
     {
         if (!IsAdmin) return;
         // Read inside the lock: of two quick clicks, or a click during the enable, the last run applies the latest switch.
         lock (WindowsServiceRuleLock)
         {
-            var settings = GimboWall.Common.Settings.AppSettings.Load();
-            foreach (var (name, service, on) in WindowsServiceRulePlan(settings.AllowWindowsUpdate, settings.AllowMicrosoftAccount))
+            var (windowsUpdate, account) = switches?.Invoke() ?? FromFile();
+            foreach (var (name, service, on) in WindowsServiceRulePlan(windowsUpdate, account))
             {
                 if (!on) RemoveRule(name);
                 else if (!missingOnly || !RuleIsOn(name)) AddFwServicePortRule(name, "80,443", isUdp: false, service);
             }
         }
+    }
+
+    private static (bool, bool) FromFile()
+    {
+        var settings = GimboWall.Common.Settings.AppSettings.Load();
+        return (settings.AllowWindowsUpdate, settings.AllowMicrosoftAccount);
     }
 
     /// <summary>Every Windows service web rule, with its service (null: all of svchost) and whether the switches want it.</summary>

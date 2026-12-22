@@ -2975,7 +2975,8 @@ public partial class MainWindow : Window
         // Only the two switches: reloading the whole page would drop a folder path typed but not yet applied.
         SettingsTabContent.WinUpdateSettingToggle.IsChecked = App.Settings.AllowWindowsUpdate;
         SettingsTabContent.MsAccountToggle.IsChecked = App.Settings.AllowMicrosoftAccount;
-        _ = Task.Run(() => GimboWall.Service.Wfp.RealFirewall.ApplyWindowsServiceRules());
+        _ = Task.Run(() => GimboWall.Service.Wfp.RealFirewall.ApplyWindowsServiceRules(
+            switches: () => (App.Settings.AllowWindowsUpdate, App.Settings.AllowMicrosoftAccount)));
     }
 
     private void UpdateWinUpdateToggle()
