@@ -39,7 +39,7 @@ public partial class NotificationsView : UserControl
         MenuToggleHelper.Attach(SortBtn, SortMenu, beforeOpen: UpdateSortUi);
         Unloaded += (_, _) => Unsubscribe();
         // The "time ago" labels are computed when the list is built: refresh them when the view is shown again (e.g. from the tray).
-        IsVisibleChanged += (_, e) => { if (e.NewValue is true && _subscribed) BindList(); };
+        IsVisibleChanged += (_, e) => { if (e.NewValue is true && _subscribed) Rebind(); };
     }
 
     public void Initialize(
@@ -79,7 +79,7 @@ public partial class NotificationsView : UserControl
         Subscribe();
         RefreshLanguage();
         UpdatePausedBanner();
-        BindList();
+        Rebind();
     }
 
     public void Deactivate()
@@ -106,7 +106,7 @@ public partial class NotificationsView : UserControl
         UpdatePausedBanner();
         if (_store != null)
         {
-            BindList();
+            Rebind();
         }
     }
 
@@ -155,6 +155,12 @@ public partial class NotificationsView : UserControl
     {
         if (_busyCount > 0) return;
         Dispatcher.BeginInvoke(BindList);
+    }
+
+    /// <summary>While an action runs its card keeps its state; the last one to finish rebuilds the list.</summary>
+    private void Rebind()
+    {
+        if (_busyCount == 0) BindList();
     }
 
     private void BindList()
@@ -271,10 +277,10 @@ public partial class NotificationsView : UserControl
 
     internal bool DismissNotification(Guid id)
     {
-        if (_store == null || _busyCount > 0) return false;
+        if (_store == null) return false;
         _store.Remove(id);
         _openedUnread.Remove(id);
-        BindList();
+        Rebind();
         return true;
     }
 
@@ -298,7 +304,7 @@ public partial class NotificationsView : UserControl
         if (_store == null || _onEnableProtection == null) return;
         // The main window removes the notification once protection is really on; a failed or refused enable keeps it.
         _onEnableProtection();
-        BindList();
+        Rebind();
     }
 
     private async Task CheckInternetAsync(NotificationItemVm vm)
@@ -337,7 +343,7 @@ public partial class NotificationsView : UserControl
         if (_store == null) return;
         _openedUnread.Clear();
         _store.MarkAllRead();
-        BindList();
+        Rebind();
     }
 
     private void Clear_Click(object sender, RoutedEventArgs e)
@@ -349,7 +355,7 @@ public partial class NotificationsView : UserControl
 
         _openedUnread.Clear();
         _store.Clear();
-        BindList();
+        Rebind();
     }
 
     internal static IReadOnlyList<AppNotification> SortNotifications(IEnumerable<AppNotification> items, NotificationSortBy sortBy)
@@ -444,7 +450,7 @@ public partial class NotificationsView : UserControl
         }
 
         UpdateSortUi();
-        BindList();
+        Rebind();
     }
 
     private void BackBtn_Click(object sender, RoutedEventArgs e) => BackRequested?.Invoke(this, EventArgs.Empty);

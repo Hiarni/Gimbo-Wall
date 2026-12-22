@@ -114,6 +114,14 @@ public class ViewsSmokeTests
                 var afterDismiss = Assert.IsAssignableFrom<IReadOnlyList<NotificationItemVm>>(view.NotifList.ItemsSource);
                 Assert.Equal(2, afterDismiss.Count);
 
+                // While another card's action runs, X still removes its entry; the list keeps that card until the action ends.
+                var busy = typeof(NotificationsView).GetField("_busyCount", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+                busy.SetValue(view, 1);
+                Assert.True(view.DismissNotification(afterDismiss[1].Id));
+                Assert.Single(store.All);
+                Assert.Same(afterDismiss, view.NotifList.ItemsSource);
+                busy.SetValue(view, 0);
+
                 view.Deactivate();
                 Assert.Equal(Visibility.Visible, view.NotifList.Visibility);
             });
