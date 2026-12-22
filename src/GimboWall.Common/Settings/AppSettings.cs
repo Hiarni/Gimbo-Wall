@@ -270,7 +270,9 @@ public sealed class AppSettings
         }
         else if (!string.IsNullOrWhiteSpace(restored.BackupDirectory))
         {
-            if (Backups.BackupService.IsProtectedFolder(restored.BackupDirectory.Trim()))
+            // The same folder needs no check (every reset): on an unreachable drive it waits for the network timeout.
+            if (string.Equals(restored.BackupDirectory.Trim(), BackupDirectory?.Trim(), StringComparison.OrdinalIgnoreCase)) { }
+            else if (Backups.BackupService.IsProtectedFolder(restored.BackupDirectory.Trim()))
             {
                 BackupDirectory = restored.BackupDirectory.Trim();
             }
