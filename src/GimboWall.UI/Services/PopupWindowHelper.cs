@@ -162,12 +162,16 @@ public static class PopupWindowHelper
         catch { }
     }
 
+    /// <summary>Windows placed once: on "automatic" they open on the screen with the pointer and stay on theirs when they grow.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Window, object> Placed = [];
+
     public static void PositionWindow(Window window, PopupPosition position, int monitorIndex = -1, int? explicitStackIndex = null)
     {
         var screens = GetSortedScreens();
+        var stays = !Placed.TryAdd(window, window) && window.IsVisible;
         var screen = (monitorIndex >= 0 && monitorIndex < screens.Length)
             ? screens[monitorIndex]
-            : (Screen.FromPoint(Cursor.Position) ?? screens.FirstOrDefault());
+            : ((stays ? Screen.FromHandle(new WindowInteropHelper(window).Handle) : Screen.FromPoint(Cursor.Position)) ?? screens.FirstOrDefault());
         if (screen == null) return;
 
         var phys = screen.WorkingArea;
