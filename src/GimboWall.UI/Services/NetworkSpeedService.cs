@@ -37,6 +37,8 @@ public sealed class NetworkSpeedService
     private readonly System.Threading.Timer _timer;
     private volatile bool _running;
     private int _samplingLock;
+    /// <summary>Raised with every adapter switch: a sample that started before it publishes nothing and samples again.</summary>
+    private int _adapterConfigVersion;
     private readonly object _adapterConfigLock = new();
     private string? _preferredAdapterId;
     private string? _preferredAdapterName;
@@ -112,6 +114,7 @@ public sealed class NetworkSpeedService
             changed = !string.Equals(_preferredAdapterId ?? string.Empty, normalizedId, StringComparison.OrdinalIgnoreCase);
             _preferredAdapterId = string.IsNullOrEmpty(normalizedId) ? null : normalizedId;
             _preferredAdapterName = string.IsNullOrEmpty(normalizedName) ? null : normalizedName;
+            if (changed) _adapterConfigVersion++;
         }
 
         if (!changed) return;
@@ -176,11 +179,9 @@ public sealed class NetworkSpeedService
     private void Sample(bool isInitial = false)
     {
         if (!_running && !isInitial) return;
-        // A first sample after an adapter switch must not be dropped for a timer sample in flight: that one would leave the old
-        // adapter showing. It waits briefly instead; a timer sample just skips a busy round.
-        if (isInitial ? !SpinWait.SpinUntil(() => Interlocked.Exchange(ref _samplingLock, 1) == 0, 500)
-                      : Interlocked.Exchange(ref _samplingLock, 1) == 1) return;
+        if (Interlocked.Exchange(ref _samplingLock, 1) == 1) return;
 
+        int version;
         try
         {
             string? preferredId;
@@ -189,6 +190,7 @@ public sealed class NetworkSpeedService
             {
                 preferredId = _preferredAdapterId;
                 preferredName = _preferredAdapterName;
+                version = _adapterConfigVersion;
             }
 
             if (TrySampleFastPath(
@@ -205,13 +207,11 @@ public sealed class NetworkSpeedService
                     _lastAdapterId = null;
                     _lastBytesReceived = -1;
                     _lastBytesSent = -1;
-                    CurrentSnapshot = fastOfflineSnapshot with
+                    Publish(fastOfflineSnapshot with
                     {
                         TotalBytesReceived = _sessionTotalBytesReceived,
                         TotalBytesSent = _sessionTotalBytesSent
-                    };
-                    AddHistoryPoint(0, 0);
-                    SpeedUpdated?.Invoke(CurrentSnapshot);
+                    }, version);
                     return;
                 }
             }
@@ -255,9 +255,7 @@ public sealed class NetworkSpeedService
                     );
                     _cachedPinnedOffline = !string.IsNullOrWhiteSpace(preferredId);
                     _cachedOfflineSnapshot = _cachedPinnedOffline ? offlineSnap : null;
-                    CurrentSnapshot = offlineSnap;
-                    AddHistoryPoint(0, 0);
-                    SpeedUpdated?.Invoke(CurrentSnapshot);
+                    Publish(offlineSnap, version);
                     return;
                 }
 
@@ -291,7 +289,7 @@ public sealed class NetworkSpeedService
             {
                 lock (_adapterConfigLock)
                 {
-                    _preferredAdapterName = adapterName;
+                    if (version == _adapterConfigVersion) _preferredAdapterName = adapterName;
                 }
             }
 
@@ -329,26 +327,36 @@ public sealed class NetworkSpeedService
                 _lastBytesSent = currentBytesOut;
             }
 
-            CurrentSnapshot = new NetworkSpeedSnapshot(
+            Publish(new NetworkSpeedSnapshot(
                 downBps,
                 upBps,
                 _sessionTotalBytesReceived,
                 _sessionTotalBytesSent,
                 adapterName,
                 true
-            );
-
-            AddHistoryPoint(downBps, upBps);
-            SpeedUpdated?.Invoke(CurrentSnapshot);
+            ), version);
         }
         catch
         {
             // Ignore transient network stack queries
+            return;
         }
         finally
         {
             Interlocked.Exchange(ref _samplingLock, 0);
         }
+
+        // The adapter was switched while this ran: its own first sample was dropped for this one, so it is taken now.
+        if (version != Volatile.Read(ref _adapterConfigVersion)) Sample(isInitial: true);
+    }
+
+    /// <summary>Not for a sample of an adapter that was switched away meanwhile: it would put the old one back on screen and in the graph.</summary>
+    private void Publish(NetworkSpeedSnapshot snapshot, int version)
+    {
+        if (version != Volatile.Read(ref _adapterConfigVersion)) return;
+        CurrentSnapshot = snapshot;
+        AddHistoryPoint(snapshot.DownloadBps, snapshot.UploadBps);
+        SpeedUpdated?.Invoke(snapshot);
     }
 
     /// <summary>One point per sample, offline ones too: the graph lays the history out as one slot per second.</summary>
