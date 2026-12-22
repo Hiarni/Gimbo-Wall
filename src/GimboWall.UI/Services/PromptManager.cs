@@ -201,8 +201,10 @@ public class PromptManager
     }
 
     /// <summary>Answers a decision made elsewhere meanwhile beats: the auto-block of a timed-out card must not overrule an allow,
-    /// nor a stale "Allow once" a block (it would open a program the list shows as blocked), a mode or a protection change.</summary>
-    internal static bool Overruled(bool timedOut, PopupDecision decision) => timedOut || decision == PopupDecision.AllowOnce;
+    /// nor a stale "Allow once" a block (it would open a program the list shows as blocked), a mode or a protection change;
+    /// "Later" would only note an open decision that is made.</summary>
+    internal static bool Overruled(bool timedOut, PopupDecision decision) =>
+        timedOut || decision is PopupDecision.AllowOnce or PopupDecision.Dismiss;
 
     private static bool IsDecided(FirewallService svc, ConnectionEvent ev) =>
         IsDecided(svc.IsMasterOn, svc.Mode, svc.Store.TryGet(ev.AppPath, out var rule) ? rule : null, ev.Direction,

@@ -54,6 +54,8 @@ public class MainWindowFixes201Tests
         var blocked = new AppRule { AppPath = Exe, Verdict = Verdict.Block, Direction = Direction.Both };
         Assert.True(PromptManager.Overruled(timedOut: false, PopupDecision.AllowOnce)
             && PromptManager.IsDecided(true, FirewallMode.Ask, blocked, Direction.Outbound, hasSession: false));
+        // "Later" on a decided program noted an open decision in the bell.
+        Assert.True(PromptManager.Overruled(timedOut: false, PopupDecision.Dismiss));
         // A deliberate "Always" still wins: the user chose it over what the list says.
         Assert.False(PromptManager.Overruled(timedOut: false, PopupDecision.AllowAlways));
         Assert.False(PromptManager.Overruled(timedOut: false, PopupDecision.BlockAlways));
