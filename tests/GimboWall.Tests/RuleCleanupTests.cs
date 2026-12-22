@@ -85,8 +85,13 @@ public sealed class RuleCleanupTests : IDisposable
         // mklink /J needs no admin rights and accepts a target that does not exist.
         using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{Path.Combine(_dir, "unplugged")}\"") { CreateNoWindow = true, UseShellExecute = false })!)
             p.WaitForExit();
-        Assert.True(File.GetAttributes(link).HasFlag(FileAttributes.ReparsePoint));
-        Assert.Equal(ProgramState.Unverifiable, RuleCleanup.Classify(Path.Combine(link, @"common\game.exe")));
+        try
+        {
+            Assert.True(File.GetAttributes(link).HasFlag(FileAttributes.ReparsePoint));
+            Assert.Equal(ProgramState.Unverifiable, RuleCleanup.Classify(Path.Combine(link, @"common\game.exe")));
+        }
+        // The recursive delete in Dispose fails on a junction to a missing target and left the folder in %TEMP% each run.
+        finally { Directory.Delete(link); }
     }
 
     /// <summary>An ownership retry reaching Enable after the app released the engine on exit would leave a default-deny nobody owns.</summary>
