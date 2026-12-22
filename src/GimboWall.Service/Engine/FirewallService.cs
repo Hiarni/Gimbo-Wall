@@ -543,7 +543,8 @@ public sealed class FirewallService : IDisposable
         // The saved direction is kept: an outbound-only allow must not open inbound too, nor close a one-time inbound allow.
         if (Store.TryGet(appPath, out var rule))
             LayWithOnceAllow(appPath, rule, pid);
-        else
+        // Only Defender's core allow has no rule: a rule removed meanwhile must not come back open both ways.
+        else if (RealFirewall.HasCoreAllow(appPath))
             Wfp.AllowApp(appPath, pid);
     }
 
@@ -611,7 +612,8 @@ public sealed class FirewallService : IDisposable
         try
         {
             var pid = PidIfSameProgram(appPath, ev?.ProcessId ?? 0);
-            if (verdict == Verdict.Block) Wfp.BlockApp(appPath, pid, KnownPfn(appPath));
+            var knownPfn = KnownPfn(appPath);
+            if (verdict == Verdict.Block) Wfp.BlockApp(appPath, pid, knownPfn);
             lock (_sessionLock)
             {
                 _sessions.Remove(key); _onceAllowPids.Remove(key);
@@ -625,7 +627,8 @@ public sealed class FirewallService : IDisposable
                 Direction = Direction.Both,
                 InboundVerdict = verdict,
                 OutboundVerdict = verdict,
-                PackageFamilyName = string.IsNullOrEmpty(pfn) ? old.PackageFamilyName : pfn,
+                // Without a live process the name of a running one-time allow stands in: removing the rule later needs it.
+                PackageFamilyName = !string.IsNullOrEmpty(pfn) ? pfn : !string.IsNullOrEmpty(old.PackageFamilyName) ? old.PackageFamilyName : knownPfn ?? "",
                 ExpiresUtc = null,
                 PreviousInboundVerdict = null,
                 PreviousOutboundVerdict = null
@@ -1058,7 +1061,8 @@ public sealed class FirewallService : IDisposable
                 // null = never decided: the direction stays blocked but asks on its first attempt (AppRule.AsksFor).
                 InboundVerdict = inboundUndecided ? null : inVerdict,
                 OutboundVerdict = outboundUndecided ? null : outVerdict,
-                PackageFamilyName = string.IsNullOrEmpty(pfn) ? old.PackageFamilyName : pfn,
+                // Without a live process the name of a running one-time allow stands in: removing the rule later needs it.
+                PackageFamilyName = !string.IsNullOrEmpty(pfn) ? pfn : !string.IsNullOrEmpty(old.PackageFamilyName) ? old.PackageFamilyName : knownPfn ?? "",
                 ExpiresUtc = expiresUtc,
                 // A temporary allow edited before it expires must still bring back what it replaced.
                 PreviousInboundVerdict = expiresUtc != null ? previous?.PreviousInboundVerdict : null,
@@ -1074,6 +1078,8 @@ public sealed class FirewallService : IDisposable
     public void RemoveRule(string appPath)
     {
         var key = SafeKey(appPath);
+        // Before the session goes: its name removes the package allow a one-time allow laid.
+        var knownPfn = KnownPfn(appPath);
         lock (_pendingLock) _pendingHolds.Remove(key);
         lock (_sessionLock)
         {
@@ -1081,9 +1087,8 @@ public sealed class FirewallService : IDisposable
             _reappliedAllows.Remove(key);
             _syncedRuleKeys.Remove(key);
         }
-        Store.TryGet(appPath, out var removed);
         Store.Remove(appPath);
-        RemoveFromWfp(appPath, removed?.PackageFamilyName);
+        RemoveFromWfp(appPath, knownPfn);
     }
 
     public void ReplaceAllRules(IEnumerable<AppRule> rules)
@@ -1097,10 +1102,11 @@ public sealed class FirewallService : IDisposable
         // A rule may cover a program by its package or version folder (WebView2, Defender): nothing lays that path, so its
         // one-time allow is closed here, once the new rules are in.
         var covered = sessions.Where(s => !ruled.Contains(s.Key) && Store.TryGet(s.Key, out _)).ToList();
+        var dropped = sessions.Where(s => ruled.Contains(s.Key) || covered.Contains(s)).ToList();
         lock (_pendingLock) _pendingHolds.Clear();
         lock (_sessionLock)
         {
-            foreach (var key in sessions.Select(s => s.Key).Where(k => ruled.Contains(k) || covered.Any(c => c.Key == k)))
+            foreach (var (key, _) in dropped)
             {
                 _sessions.Remove(key); _onceAllowPids.Remove(key);
             }
@@ -1118,7 +1124,8 @@ public sealed class FirewallService : IDisposable
                 _sessions.Remove(key); _onceAllowPids.Remove(key);
             }
         SyncStoreToWfp(previous);
-        foreach (var (key, pfn) in covered.Concat(coveredNow)) CloseOnceAllow(key, pfn);
+        // Also a program with a rule: a rule without a package name cannot take back the package allow its one-time allow laid.
+        foreach (var (key, pfn) in dropped.Concat(coveredNow)) CloseOnceAllow(key, pfn);
     }
 
     /// <summary>An svchost allow never becomes a Windows rule (it would open every hosted service); one from an older version or backup would only look allowed.</summary>
@@ -1140,11 +1147,13 @@ public sealed class FirewallService : IDisposable
         var removed = all.Where(r => keys.Contains(SafeKey(r.AppPath))).ToList();
         if (removed.Count == 0) return;
         lock (_pendingLock) foreach (var r in removed) _pendingHolds.Remove(SafeKey(r.AppPath));
+        var dropped = new List<(string Key, string? Pfn)>();
         lock (_sessionLock)
         {
             foreach (var r in removed)
             {
                 var key = SafeKey(r.AppPath);
+                if (_sessions.TryGetValue(key, out var s)) dropped.Add((key, s.Pfn));
                 _sessions.Remove(key); _onceAllowPids.Remove(key);
                 _syncedRuleKeys[key] = r.AppPath;
             }
@@ -1152,6 +1161,8 @@ public sealed class FirewallService : IDisposable
         Store.ReplaceAll(all.Where(r => !keys.Contains(SafeKey(r.AppPath))));
         // Removes the Windows rules of every entry that was synced before.
         SyncStoreToWfp(removed);
+        // A rule without a package name cannot take back the package allow a running one-time allow laid; its session can.
+        foreach (var (key, pfn) in dropped) CloseOnceAllow(key, pfn);
     }
 
     /// <summary>The PID while it still runs <paramref name="appPath"/>, else 0: a decision can come minutes later, and a reused PID would hand the allow to another app.</summary>
