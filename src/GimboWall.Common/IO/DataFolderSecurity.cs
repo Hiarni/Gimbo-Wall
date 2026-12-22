@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Text;
 
 namespace GimboWall.Common.IO;
 
@@ -53,19 +55,20 @@ public static class DataFolderSecurity
                 dacl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null), FileSystemRights.ReadAndExecute, inherit, PropagationFlags.None, AccessControlType.Allow));
 
             var info = new DirectoryInfo(root);
+            string? movedTo = null;
             // A planted junction would redirect the changes below to its target.
             if (IsReparsePoint(info)) info.Delete();
             // Another account's folder may hold write handles that survive any ACL change: move it aside (never delete) and start fresh.
             if (info.Exists && !HasTrustedOwner(info))
             {
                 // Held open, it is not used at all: reset in place it would look trusted to the next start while the planter's handle can still write.
-                if (!TryMoveAside(root)) return false;
+                if (!TryMoveAside(root, out movedTo)) return false;
                 info = new DirectoryInfo(root);
             }
             // A plain file under the folder's name (any user may create one in ProgramData) would make every save fail.
             if (File.Exists(root))
             {
-                if (!TryMoveAside(root)) return false;
+                if (!TryMoveAside(root, out movedTo)) return false;
                 info = new DirectoryInfo(root);
             }
             // Created with its final permissions, so no other account can open it in between.
@@ -98,6 +101,9 @@ public static class DataFolderSecurity
             ResetChildren(info);
             if (!daclSet) info.SetAccessControl(dacl);
             if (!usersMayRead) IsHardened = true;
+            // Rules and settings seem gone otherwise (e.g. a folder copied back from a backup without admin rights): say where they are.
+            if (movedTo != null && !usersMayRead)
+                NoteMovedAside(root, movedTo);
             return true;
         }
         catch (Exception ex)
@@ -108,10 +114,23 @@ public static class DataFolderSecurity
         }
     }
 
-    /// <summary>Moves a planted folder aside; false when another program holds it (or an entry in it) open.</summary>
-    internal static bool TryMoveAside(string root)
+    internal static void NoteMovedAside(string root, string movedTo)
     {
-        var aside = $"{root}.untrusted-{Guid.NewGuid():N}";
+        try
+        {
+            File.AppendAllText(Path.Combine(root, "error.log"),
+                $"{DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture)} [DataFolderSecurity] The data folder belonged to another account and was moved to {movedTo}; Gimbo Wall started with a fresh one.{Environment.NewLine}",
+                Encoding.UTF8);
+        }
+        catch (Exception ex) { Debug.WriteLine($"DataFolderSecurity: could not note the moved folder: {ex.Message}"); }
+    }
+
+    internal static bool TryMoveAside(string root) => TryMoveAside(root, out _);
+
+    /// <summary>Moves a planted folder aside; false when another program holds it (or an entry in it) open.</summary>
+    internal static bool TryMoveAside(string root, out string? aside)
+    {
+        aside = $"{root}.untrusted-{Guid.NewGuid():N}";
         try
         {
             Directory.Move(root, aside);

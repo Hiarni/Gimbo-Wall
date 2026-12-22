@@ -84,4 +84,18 @@ public class Fixes211RulesTests : IDisposable
         Assert.True(DataFolderSecurity.TryMoveAside(root));
         Assert.False(Directory.Exists(root));
     }
+
+    /// <summary>A folder moved aside left no trace: rules and settings seemed lost.</summary>
+    [Fact]
+    public void AFolderMovedAsideIsNamedInTheErrorLog()
+    {
+        var root = Path.Combine(_dir, "data");
+        Directory.CreateDirectory(root);
+        Assert.True(DataFolderSecurity.TryMoveAside(root, out var aside));
+        Directory.CreateDirectory(root);
+
+        DataFolderSecurity.NoteMovedAside(root, aside!);
+        Assert.Contains(aside!, File.ReadAllText(Path.Combine(root, "error.log")));
+        Assert.True(Directory.Exists(aside));
+    }
 }
