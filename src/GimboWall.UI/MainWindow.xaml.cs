@@ -1290,6 +1290,8 @@ public partial class MainWindow : Window
 
     private async Task ExecuteRefreshRulesAsync(string? filter = null)
     {
+        // "chrome " found nothing while the empty state named "chrome": the ranking and that text use the trimmed search.
+        filter = filter?.Trim();
         int gen = Interlocked.Increment(ref _refreshGeneration);
 
         bool isInitialLoad = (BlockedGrid.ItemsSource == null && AllowedGrid.ItemsSource == null);
@@ -1459,9 +1461,9 @@ public partial class MainWindow : Window
             if (gen != _refreshGeneration) return;
             if (missingFilter && missing.Count == 0)
             {
-                // Nothing left to show under the filter (all removed): back to the full list.
+                // Nothing left to show under the filter (all removed): back to the full list, with what the search box says now.
                 _missingFilter = false;
-                RefreshRules(filter);
+                RefreshRules();
             }
             MissingFilterChip.Visibility = missing.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             MissingFilterChipText.Text = $"{Strings.T("ProgramMissing")} {missing.Count}";
@@ -1470,7 +1472,7 @@ public partial class MainWindow : Window
             if (newFilter && newCount == 0)
             {
                 _newFilter = false;
-                RefreshRules(filter);
+                RefreshRules();
             }
             NewFilterChip.Visibility = newCount > 0 ? Visibility.Visible : Visibility.Collapsed;
             NewFilterChipText.Text = $"{Strings.T("RulesNewChip")} {newCount}";
