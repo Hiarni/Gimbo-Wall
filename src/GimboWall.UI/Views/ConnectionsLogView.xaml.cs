@@ -81,6 +81,7 @@ public partial class ConnectionsLogView : UserControl
     private bool _selectNewest;
     private DataGridLength[] _columnWidths = Array.Empty<DataGridLength>();
     private LogItem? _detail;
+    private bool _detailAllow;
     private int _detailVersion;
     private bool _suppressFilter;
     private int _loadVersion;
@@ -637,7 +638,9 @@ public partial class ConnectionsLogView : UserControl
         }
         TodayVal.Text = Strings.T("LogTodaySummary", count, blocked, LogStats.Ago(last, DateTime.Now));
 
-        DetailVerdictBtn.Content = Strings.T(IsAllowedNow(item) ? "Block" : "Allow");
+        // The click does what the label says, even when a prompt or the rule list changed the program meanwhile.
+        _detailAllow = !IsAllowedNow(item);
+        DetailVerdictBtn.Content = Strings.T(_detailAllow ? "Allow" : "Block");
         DetailVerdictBtn.Visibility = CanToggleVerdict(item) ? Visibility.Visible : Visibility.Collapsed;
 
         SignatureVal.Text = Strings.T("PromptCheckingSignature");
@@ -683,13 +686,12 @@ public partial class ConnectionsLogView : UserControl
 
     private void DetailVerdict_Click(object sender, RoutedEventArgs e)
     {
-        if (_detail != null) SetVerdict(_detail);
+        if (_detail != null) SetVerdict(_detail, _detailAllow);
     }
 
-    private void SetVerdict(LogItem item)
+    private void SetVerdict(LogItem item, bool allow)
     {
         if (Main is not { } main) return;
-        var allow = !IsAllowedNow(item);
         // The name in the log is chosen by the program itself: same check as "Allow anyway" on the start page.
         if (allow && !main.ConfirmAllowProgram(MainWindow.BlockedName(item.Entry), item.AppPath)) return;
         main.SetVerdictFor(item.AppPath, allow);
@@ -709,9 +711,12 @@ public partial class ConnectionsLogView : UserControl
     {
         if (sender is not ContextMenu menu || menu.DataContext is not LogItem item) return;
         var items = menu.Items.OfType<MenuItem>().ToList();
+        // Kept on the item: the click does what the header says, even when the rule changed while the menu was open.
+        var allow = !IsAllowedNow(item);
+        if (items.Count > 1) items[1].Tag = allow;
         var keys = new[]
         {
-            "LogOpenRule", IsAllowedNow(item) ? "LogBlockApp" : "LogAllowApp", "LogOnlyThisApp", "LogOnlyThisAddress",
+            "LogOpenRule", allow ? "LogAllowApp" : "LogBlockApp", "LogOnlyThisApp", "LogOnlyThisAddress",
             "LogCopyAddress", "LogCopyPath", "LogShowInFolder", "LogLookupAddress"
         };
         for (int i = 0; i < items.Count && i < keys.Length; i++) items[i].Header = Strings.T(keys[i]);
@@ -727,7 +732,7 @@ public partial class ConnectionsLogView : UserControl
 
     private void MenuVerdict_Click(object sender, RoutedEventArgs e)
     {
-        if (ItemOf(sender) is { } item) SetVerdict(item);
+        if (ItemOf(sender) is { } item && sender is MenuItem { Tag: bool allow }) SetVerdict(item, allow);
     }
 
     private void MenuOnlyApp_Click(object sender, RoutedEventArgs e)
