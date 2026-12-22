@@ -139,7 +139,8 @@ public sealed class FirewallService : IDisposable
                 }
                 foreach (var rule in allowRules.Concat(blockRules))
                 {
-                    try { RealFirewall.RemoveSystemAppsFolderRules(rule.AppPath); }
+                    // A block laid meanwhile is pending until its rule is saved: it stays.
+                    try { RealFirewall.RemoveSystemAppsFolderRules(rule.AppPath, p => RealFirewall.HasOwnRule?.Invoke(p) == true || IsPendingHold(p)); }
                     catch { }
                 }
                 var killswitch = Mode == FirewallMode.Killswitch;
@@ -259,6 +260,11 @@ public sealed class FirewallService : IDisposable
     }
 
     private void ApplyWithOnceAllow(AppRule rule) => LayWithOnceAllow(rule.AppPath, rule);
+
+    private bool IsPendingHold(string appPath)
+    {
+        lock (_pendingLock) return _pendingHolds.Contains(SafeKey(appPath));
+    }
 
     /// <summary>Removes the Windows rules of deleted apps and applies changed verdicts in place.</summary>
     public void SyncStoreToWfp()

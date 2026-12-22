@@ -916,7 +916,8 @@ public static class RealFirewall
     }
 
     /// <summary>Up to 3.2.3 a SystemApps program's rule also went to every program of its folder: those without a rule of their own lose it.</summary>
-    public static void RemoveSystemAppsFolderRules(string appPath)
+    /// <param name="keep">Programs whose rules stay: their own rule, or one being laid right now.</param>
+    public static void RemoveSystemAppsFolderRules(string appPath, Func<string, bool> keep)
     {
         if (!IsAdmin || !PackagePath.TryGetSystemAppsFamilyName(appPath, out var family)) return;
         var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SystemApps", family);
@@ -927,7 +928,7 @@ public static class RealFirewall
         {
             foreach (var exe in exes)
             {
-                if (exe.Equals(Path.GetFullPath(appPath), StringComparison.OrdinalIgnoreCase) || HasOwnRule?.Invoke(exe) == true) continue;
+                if (exe.Equals(Path.GetFullPath(appPath), StringComparison.OrdinalIgnoreCase) || keep(exe)) continue;
                 foreach (var kind in new[] { "Allow", "Block" })
                 {
                     RemoveRule(RuleName(kind, exe, inbound: false));
