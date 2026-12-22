@@ -53,7 +53,7 @@ public class FirewallRuleNameTests
         var present = new HashSet<string>(RealFirewall.CoreRuleNames);
         Assert.False(RealFirewall.AnyCoreRuleMissing(present.Contains));
 
-        foreach (var name in new[] { "GimboWall-Allow-Core-DNS-UDP", "GimboWall-Allow-Core-DHCP-Out", "GimboWall-Allow-Core-Loopback4-Out" })
+        foreach (var name in new[] { "GimboWall-Allow-Core-DNS-UDP", "GimboWall-Allow-Core-DNS-DoH", "GimboWall-Allow-Core-DHCP-Out", "GimboWall-Allow-Core-Loopback4-Out" })
         {
             present.Remove(name);
             Assert.True(RealFirewall.AnyCoreRuleMissing(present.Contains), name);

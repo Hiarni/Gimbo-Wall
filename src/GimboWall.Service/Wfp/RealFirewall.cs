@@ -579,7 +579,7 @@ public static class RealFirewall
     // Shortcut: the Defender and SmartScreen rules are not watched, a deleted one comes back at the next enable.
     internal static readonly string[] CoreRuleNames =
     [
-        "GimboWall-Allow-Core-DNS-UDP", "GimboWall-Allow-Core-DNS-TCP", "GimboWall-Allow-Core-DHCP-Out", "GimboWall-Allow-Core-DHCPv6-Out",
+        "GimboWall-Allow-Core-DNS-UDP", "GimboWall-Allow-Core-DNS-TCP", "GimboWall-Allow-Core-DNS-DoH", "GimboWall-Allow-Core-DHCP-Out", "GimboWall-Allow-Core-DHCPv6-Out",
         "GimboWall-Allow-Core-NTP-Out", "GimboWall-Allow-Core-Loopback4-Out", "GimboWall-Allow-Core-Loopback4-In",
         "GimboWall-Allow-Core-Loopback6-Out", "GimboWall-Allow-Core-Loopback6-In",
     ];
@@ -606,6 +606,8 @@ public static class RealFirewall
             // Bound to the services, so no program can tunnel data via DNS or NTP; the names stay so an update replaces the old open rules.
             AddFwServicePortRule("GimboWall-Allow-Core-DNS-UDP", "53", isUdp: true, "Dnscache");
             AddFwServicePortRule("GimboWall-Allow-Core-DNS-TCP", "53", isUdp: false, "Dnscache");
+            // Encrypted DNS (DoH 443, DoT 853): with "encrypted only" and the Windows Update switch off, no name resolved at all.
+            AddFwServicePortRule("GimboWall-Allow-Core-DNS-DoH", "443,853", isUdp: false, "Dnscache");
             AddFwServicePortRule("GimboWall-Allow-Core-DHCP-Out", "67", isUdp: true, "Dhcp");
             AddFwServicePortRule("GimboWall-Allow-Core-DHCPv6-Out", "547", isUdp: true, "Dhcp");
             AddFwServicePortRule("GimboWall-Allow-Core-NTP-Out", "123", isUdp: true, "W32Time");
