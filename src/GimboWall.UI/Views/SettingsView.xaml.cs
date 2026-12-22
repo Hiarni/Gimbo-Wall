@@ -1320,9 +1320,27 @@ public partial class SettingsView : UserControl
         }
     }
 
-    private void ApplyBackupFolder(string candidatePath)
+    private bool _applyingFolder;
+
+    /// <summary>The check reads the rights of every parent and writes a test file: on a sleeping share that waits for the
+    /// network timeout, so it runs off the UI thread with the box locked meanwhile.</summary>
+    private async Task ApplyBackupFolder(string candidatePath)
     {
-        if (!BackupService.ValidateWritableDirectory(candidatePath, out var err))
+        if (_applyingFolder) return;
+        _applyingFolder = true;
+        BackupFolderBox.IsEnabled = false;
+        bool valid;
+        string? err;
+        try
+        {
+            (valid, err) = await Task.Run(() => (BackupService.ValidateWritableDirectory(candidatePath, out var e), e));
+        }
+        finally
+        {
+            BackupFolderBox.IsEnabled = true;
+            _applyingFolder = false;
+        }
+        if (!valid)
         {
             BackupFolderErrorLbl.Text = string.Format(Strings.T("BackupFolderInvalid"), err ?? "");
             BackupFolderErrorLbl.Visibility = Visibility.Visible;
@@ -1349,24 +1367,25 @@ public partial class SettingsView : UserControl
     private string ConfiguredBackupFolder() =>
         string.IsNullOrWhiteSpace(_s.BackupDirectory) ? BackupService.DefaultBackupDirectory : _s.BackupDirectory.Trim();
 
-    private void BackupFolderBox_LostFocus(object sender, RoutedEventArgs e)
+    private async void BackupFolderBox_LostFocus(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
         var current = ConfiguredBackupFolder();
         var entered = BackupFolderBox.Text?.Trim() ?? "";
         if (!string.Equals(entered, current, StringComparison.OrdinalIgnoreCase))
         {
-            ApplyBackupFolder(entered);
+            await ApplyBackupFolder(entered);
         }
     }
 
-    private void BackupFolderBox_KeyDown(object sender, KeyEventArgs e)
+    private async void BackupFolderBox_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)
         {
-            ApplyBackupFolder(BackupFolderBox.Text ?? "");
-            Keyboard.ClearFocus();
             e.Handled = true;
+            var entered = BackupFolderBox.Text ?? "";
+            Keyboard.ClearFocus();
+            await ApplyBackupFolder(entered);
         }
         else if (e.Key == Key.Escape)
         {
@@ -1391,7 +1410,7 @@ public partial class SettingsView : UserControl
 
         if (dlg.ShowDialog(Window.GetWindow(this)) == true && !string.IsNullOrWhiteSpace(dlg.FolderName))
         {
-            ApplyBackupFolder(dlg.FolderName);
+            await ApplyBackupFolder(dlg.FolderName);
         }
     }
 
@@ -1418,9 +1437,9 @@ public partial class SettingsView : UserControl
         }
     }
 
-    private void BackupFolderResetBtn_Click(object sender, RoutedEventArgs e)
+    private async void BackupFolderResetBtn_Click(object sender, RoutedEventArgs e)
     {
-        ApplyBackupFolder(BackupService.DefaultBackupDirectory);
+        await ApplyBackupFolder(BackupService.DefaultBackupDirectory);
     }
 
     private async void BackupNowBtn_Click(object sender, RoutedEventArgs e)
