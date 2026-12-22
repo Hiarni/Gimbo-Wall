@@ -37,6 +37,7 @@ public class StatItem
 public partial class StatisticsView : UserControl
 {
     private IReadOnlyList<ConnectionLogEntry> _entries = Array.Empty<ConnectionLogEntry>();
+    private DateTime _computedHour;
     private bool _isInitializing = true;
     private bool _isActive;
     private StatVerdictFilter _verdictFilter = StatVerdictFilter.All;
@@ -102,7 +103,9 @@ public partial class StatisticsView : UserControl
             // The reader returns the same snapshot when nothing was appended, so the
             // dashboard is only recomputed when there is something new.
             var entries = await Task.Run(ConnectionLogReader.Refresh);
-            if (ReferenceEquals(entries, _entries)) return;
+            // Periods are counted back from now: a new hour moves them even when nothing was logged (protection off overnight).
+            var hour = DateTime.Now.Date.AddHours(DateTime.Now.Hour);
+            if (ReferenceEquals(entries, _entries) && hour == _computedHour) return;
             _entries = entries;
             ComputeDashboard();
         }
@@ -207,6 +210,7 @@ public partial class StatisticsView : UserControl
         var filter = _verdictFilter;
         var rules = Main?.RulesSnapshot;
         var version = ++_computeVersion;
+        _computedHour = DateTime.Now.Date.AddHours(DateTime.Now.Hour);
         LogSummary summary;
         try
         {
