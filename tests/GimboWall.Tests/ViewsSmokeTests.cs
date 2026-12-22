@@ -220,6 +220,29 @@ public class ViewsSmokeTests
         });
     }
 
+    /// <summary>Made-up stripes for an unpainted country gave Belarus the look of Ghana's or Bolivia's flag.</summary>
+    [Fact]
+    public void ACountryWithoutAPaintedFlagShowsItsCodeNotMadeUpColors()
+    {
+        PromptStackWindowTests.RunInSta(() =>
+        {
+            var mark = new GimboWall.UI.Controls.CountryFlagMark { HasCountry = true, CountryCode = "by" };
+            Assert.Equal(Visibility.Visible, mark.CodeFlagBorder.Visibility);
+            Assert.Equal("BY", mark.CodeFlagText.Text);
+            Assert.Equal(Visibility.Collapsed, mark.FlagImage.Visibility);
+            Assert.Equal(Visibility.Collapsed, mark.UnknownFlagBorder.Visibility);
+
+            mark.CountryCode = "DE";
+            Assert.Equal(Visibility.Visible, mark.FlagImage.Visibility);
+            Assert.Equal(Visibility.Collapsed, mark.CodeFlagBorder.Visibility);
+
+            mark.HasCountry = false;
+            Assert.Equal(Visibility.Visible, mark.UnknownFlagBorder.Visibility);
+            Assert.Equal(Visibility.Collapsed, mark.CodeFlagBorder.Visibility);
+            Assert.Equal(Visibility.Collapsed, mark.FlagImage.Visibility);
+        });
+    }
+
     [Fact]
     public void UpdateNotice_OpenedUnaskedHoldsClicksOffForAMoment()
     {

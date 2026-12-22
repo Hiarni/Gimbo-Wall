@@ -85,19 +85,14 @@ public partial class CountryFlagMark : System.Windows.Controls.UserControl
     {
         RefreshBadge();
         RefreshFilterActive();
-        if (FlagImage == null || UnknownFlagBorder == null) return;
+        if (FlagImage == null || UnknownFlagBorder == null || CodeFlagBorder == null) return;
         var src = HasCountry ? FlagPainter.Create(CountryCode) : null;
-        if (src != null)
-        {
-            FlagImage.Source = src;
-            FlagImage.Visibility = Visibility.Visible;
-            UnknownFlagBorder.Visibility = Visibility.Collapsed;
-        }
-        else
-        {
-            FlagImage.Source = null;
-            FlagImage.Visibility = Visibility.Collapsed;
-            UnknownFlagBorder.Visibility = Visibility.Visible;
-        }
+        var code = src == null && HasCountry && CountryCode?.Trim() is { Length: 2 } c && char.IsAsciiLetter(c[0]) && char.IsAsciiLetter(c[1])
+            ? c.ToUpperInvariant() : null;
+        FlagImage.Source = src;
+        FlagImage.Visibility = src != null ? Visibility.Visible : Visibility.Collapsed;
+        CodeFlagText.Text = code ?? "";
+        CodeFlagBorder.Visibility = code != null ? Visibility.Visible : Visibility.Collapsed;
+        UnknownFlagBorder.Visibility = src == null && code == null ? Visibility.Visible : Visibility.Collapsed;
     }
 }

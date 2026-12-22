@@ -20,6 +20,16 @@
                     </Canvas>
                 </Viewbox>
             </Border>
+            <!-- A country without a painted flag: its code on a neutral tile, never made-up colors that could pass for another flag -->
+            <Border x:Name="CodeFlagBorder" Width="20" Height="13" CornerRadius="2.5"
+                    Background="{DynamicResource CardSecondaryBrush}"
+                    BorderBrush="{DynamicResource BorderLightBrush}" BorderThickness="0.7"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    SnapsToDevicePixels="True" Visibility="Collapsed">
+                <TextBlock x:Name="CodeFlagText" FontSize="7.5" FontWeight="Bold"
+                           Foreground="{DynamicResource TextBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
             <Border x:Name="ActiveFilterRing" Width="22" Height="15" CornerRadius="3"
                     BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.2"
                     HorizontalAlignment="Center" VerticalAlignment="Center"

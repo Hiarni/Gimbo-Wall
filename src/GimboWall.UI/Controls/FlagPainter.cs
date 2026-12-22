@@ -11,7 +11,7 @@ namespace GimboWall.UI.Controls;
 
 internal static class FlagPainter
 {
-    private static readonly Dictionary<string, ImageSource> Cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, ImageSource?> Cache = new(StringComparer.OrdinalIgnoreCase);
     private const double W = 60;
     private const double H = 40;
 
@@ -23,21 +23,25 @@ internal static class FlagPainter
         lock (Cache)
         {
             if (Cache.TryGetValue(iso, out var hit)) return hit;
-            var img = new DrawingImage(Draw(iso));
-            img.Freeze();
+            DrawingImage? img = null;
+            if (Draw(iso) is { } drawing)
+            {
+                img = new DrawingImage(drawing);
+                img.Freeze();
+            }
             Cache[iso] = img;
             return img;
         }
     }
 
-    private static Drawing Draw(string iso)
+    private static Drawing? Draw(string iso)
     {
         var dg = new DrawingGroup();
         using (var ctx = dg.Open())
         {
             var clip = new RectangleGeometry(new Rect(0, 0, W, H), 3, 3);
             ctx.PushClip(clip);
-            Paint(ctx, iso);
+            if (!Paint(ctx, iso)) return null;
             ctx.Pop();
             ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(90, 0, 0, 0)), 1), clip);
         }
@@ -45,82 +49,83 @@ internal static class FlagPainter
         return dg;
     }
 
-    private static void Paint(DrawingContext dc, string iso)
+    /// <summary>False for a country without a painted flag: made-up colors could pass for another country's flag.</summary>
+    private static bool Paint(DrawingContext dc, string iso)
     {
         switch (iso)
         {
-            case "US": DrawUs(dc); return;
+            case "US": DrawUs(dc); return true;
             case "GB":
-            case "UK": DrawGb(dc); return;
-            case "JP": DrawJp(dc); return;
-            case "CH": DrawCh(dc); return;
-            case "CN": DrawCn(dc); return;
-            case "KR": DrawKr(dc); return;
-            case "TR": DrawTr(dc); return;
-            case "BR": DrawBr(dc); return;
-            case "IN": DrawIn(dc); return;
-            case "ZA": DrawZa(dc); return;
-            case "GR": DrawGr(dc); return;
-            case "AU": DrawAu(dc); return;
-            case "NZ": DrawNz(dc); return;
-            case "IL": DrawIl(dc); return;
-            case "AE": DrawBandedWithHoist(dc, ["#00732F", "#FFFFFF", "#000000"], "#FF0000"); return;
-            case "KW": DrawKw(dc); return;
+            case "UK": DrawGb(dc); return true;
+            case "JP": DrawJp(dc); return true;
+            case "CH": DrawCh(dc); return true;
+            case "CN": DrawCn(dc); return true;
+            case "KR": DrawKr(dc); return true;
+            case "TR": DrawTr(dc); return true;
+            case "BR": DrawBr(dc); return true;
+            case "IN": DrawIn(dc); return true;
+            case "ZA": DrawZa(dc); return true;
+            case "GR": DrawGr(dc); return true;
+            case "AU": DrawAu(dc); return true;
+            case "NZ": DrawNz(dc); return true;
+            case "IL": DrawIl(dc); return true;
+            case "AE": DrawBandedWithHoist(dc, ["#00732F", "#FFFFFF", "#000000"], "#FF0000"); return true;
+            case "KW": DrawKw(dc); return true;
             case "QA":
                 dc.DrawRectangle(Br("#8A1538"), null, new Rect(0, 0, W, H));
                 dc.DrawRectangle(Br("#FFFFFF"), null, new Rect(0, 0, W * 0.28, H));
-                return;
+                return true;
             case "SA":
                 dc.DrawRectangle(Br("#006C35"), null, new Rect(0, 0, W, H));
-                return;
+                return true;
             case "PK":
                 dc.DrawRectangle(Br("#01411C"), null, new Rect(0, 0, W, H));
                 dc.DrawRectangle(Br("#FFFFFF"), null, new Rect(0, 0, W * 0.22, H));
                 dc.DrawEllipse(Br("#FFFFFF"), null, new Point(W * 0.62, H / 2), H * 0.18, H * 0.18);
-                return;
+                return true;
             case "BD":
                 dc.DrawRectangle(Br("#006A4E"), null, new Rect(0, 0, W, H));
                 dc.DrawEllipse(Br("#F42A41"), null, new Point(W * 0.42, H / 2), H * 0.28, H * 0.28);
-                return;
+                return true;
             case "VN":
                 dc.DrawRectangle(Br("#DA251D"), null, new Rect(0, 0, W, H));
                 Star(dc, W / 2, H / 2, H * 0.22, Br("#FFDE00"));
-                return;
-            case "TW": DrawTw(dc); return;
+                return true;
+            case "TW": DrawTw(dc); return true;
             case "HK":
                 dc.DrawRectangle(Br("#DE2910"), null, new Rect(0, 0, W, H));
-                return;
-            case "EU": DrawEu(dc); return;
-            case "ES": DrawEs(dc); return;
-            case "PT": DrawPt(dc); return;
-            case "CL": DrawCl(dc); return;
-            case "UY": DrawUy(dc); return;
-            case "CU": DrawCu(dc, "#002A8F", "#CF142B"); return;
-            case "PR": DrawCu(dc, "#ED0000", "#0050F0"); return;
-            case "PH": DrawPh(dc); return;
-            case "MY": DrawMy(dc); return;
-            case "SG": DrawSg(dc); return;
-            case "GE": DrawGe(dc); return;
-            case "DK": DrawNordic(dc, "#C8102E", "#FFFFFF", null); return;
-            case "FI": DrawNordic(dc, "#FFFFFF", "#003580", null); return;
-            case "SE": DrawNordic(dc, "#006AA7", "#FECC00", null); return;
-            case "NO": DrawNordic(dc, "#BA0C2F", "#FFFFFF", "#00205B"); return;
-            case "IS": DrawNordic(dc, "#02529C", "#FFFFFF", "#DC1E35"); return;
-            case "FO": DrawNordic(dc, "#FFFFFF", "#0065BD", "#ED2939"); return;
+                return true;
+            case "EU": DrawEu(dc); return true;
+            case "ES": DrawEs(dc); return true;
+            case "PT": DrawPt(dc); return true;
+            case "CL": DrawCl(dc); return true;
+            case "UY": DrawUy(dc); return true;
+            case "CU": DrawCu(dc, "#002A8F", "#CF142B"); return true;
+            case "PR": DrawCu(dc, "#ED0000", "#0050F0"); return true;
+            case "PH": DrawPh(dc); return true;
+            case "MY": DrawMy(dc); return true;
+            case "SG": DrawSg(dc); return true;
+            case "GE": DrawGe(dc); return true;
+            case "DK": DrawNordic(dc, "#C8102E", "#FFFFFF", null); return true;
+            case "FI": DrawNordic(dc, "#FFFFFF", "#003580", null); return true;
+            case "SE": DrawNordic(dc, "#006AA7", "#FECC00", null); return true;
+            case "NO": DrawNordic(dc, "#BA0C2F", "#FFFFFF", "#00205B"); return true;
+            case "IS": DrawNordic(dc, "#02529C", "#FFFFFF", "#DC1E35"); return true;
+            case "FO": DrawNordic(dc, "#FFFFFF", "#0065BD", "#ED2939"); return true;
         }
 
         if (Vertical.TryGetValue(iso, out var v))
         {
             Stripes(dc, v, vertical: true);
-            return;
+            return true;
         }
         if (Horizontal.TryGetValue(iso, out var h))
         {
             Stripes(dc, h, vertical: false);
-            return;
+            return true;
         }
 
-        Stripes(dc, [Shade(iso, 0), Shade(iso, 1), Shade(iso, 2)], vertical: false);
+        return false;
     }
 
     private static readonly Dictionary<string, string[]> Horizontal = new(StringComparer.OrdinalIgnoreCase)
@@ -516,27 +521,5 @@ internal static class FlagPainter
         var b = new SolidColorBrush(c);
         b.Freeze();
         return b;
-    }
-
-    private static string Shade(string iso, int band)
-    {
-        int h = (iso[0] * 37 + iso[1] * 17 + band * 53) % 360;
-        var color = ColorFromHsv(h, 0.72, band == 1 ? 0.95 : 0.62);
-        return $"#{color.R:X2}{color.G:X2}{color.B:X2}";
-    }
-
-    private static Color ColorFromHsv(int h, double s, double v)
-    {
-        double c = v * s;
-        double x = c * (1 - Math.Abs((h / 60.0) % 2 - 1));
-        double m = v - c;
-        double r = 0, g = 0, b = 0;
-        if (h < 60) { r = c; g = x; }
-        else if (h < 120) { r = x; g = c; }
-        else if (h < 180) { g = c; b = x; }
-        else if (h < 240) { g = x; b = c; }
-        else if (h < 300) { r = x; b = c; }
-        else { r = c; b = x; }
-        return Color.FromRgb((byte)((r + m) * 255), (byte)((g + m) * 255), (byte)((b + m) * 255));
     }
 }
