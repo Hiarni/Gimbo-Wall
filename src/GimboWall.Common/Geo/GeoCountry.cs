@@ -96,8 +96,8 @@ public static class GeoCountry
         }
 
         var found = ip.AddressFamily == AddressFamily.InterNetwork
-            ? FindV4(ip)
-            : FindV6(ip);
+            ? FindV4(Volatile.Read(ref _v4), ip)
+            : FindV6(Volatile.Read(ref _v6), ip);
 
         if (found.Kind == GeoKind.Unknown && WellKnownAnycast.TryGetValue(key, out var anycastIso))
         {
@@ -134,10 +134,8 @@ public static class GeoCountry
             || (b[0] == 255 && b[1] == 255 && b[2] == 255 && b[3] == 255);
     }
 
-    private static GeoResult FindV4(IPAddress ip)
+    internal static GeoResult FindV4(V4Range[] table, IPAddress ip)
     {
-        var table = Volatile.Read(ref _v4);
-        if (table.Length == 0) return GeoResult.Unknown;
         var value = BinaryPrimitives.ReadUInt32BigEndian(ip.GetAddressBytes());
         int lo = 0, hi = table.Length - 1;
         while (lo <= hi)
@@ -151,10 +149,8 @@ public static class GeoCountry
         return GeoResult.Unknown;
     }
 
-    private static GeoResult FindV6(IPAddress ip)
+    internal static GeoResult FindV6(V6Range[] table, IPAddress ip)
     {
-        var table = Volatile.Read(ref _v6);
-        if (table.Length == 0) return GeoResult.Unknown;
         var value = BinaryPrimitives.ReadUInt128BigEndian(ip.GetAddressBytes());
         int lo = 0, hi = table.Length - 1;
         while (lo <= hi)
@@ -259,7 +255,7 @@ public static class GeoCountry
         catch { return true; }
     }
 
-    private static V4Range[] ParseV4(string csv)
+    internal static V4Range[] ParseV4(string csv)
     {
         var list = new List<V4Range>(200_000);
         using var reader = new StringReader(csv);
@@ -278,7 +274,7 @@ public static class GeoCountry
         return list.ToArray();
     }
 
-    private static V6Range[] ParseV6(string csv)
+    internal static V6Range[] ParseV6(string csv)
     {
         var list = new List<V6Range>(80_000);
         using var reader = new StringReader(csv);
@@ -306,7 +302,7 @@ public static class GeoCountry
         return iso;
     }
 
-    private static bool TryLoadV4(string path, out V4Range[] table)
+    internal static bool TryLoadV4(string path, out V4Range[] table)
     {
         table = [];
         try
@@ -334,7 +330,7 @@ public static class GeoCountry
         }
     }
 
-    private static bool TryLoadV6(string path, out V6Range[] table)
+    internal static bool TryLoadV6(string path, out V6Range[] table)
     {
         table = [];
         try
@@ -362,7 +358,7 @@ public static class GeoCountry
         }
     }
 
-    private static void WriteV4(string path, V4Range[] table)
+    internal static void WriteV4(string path, V4Range[] table)
     {
         using var ms = new MemoryStream();
         using (var bw = new BinaryWriter(ms))
@@ -380,7 +376,7 @@ public static class GeoCountry
         AtomicFile.WriteAllBytes(path, ms.ToArray());
     }
 
-    private static void WriteV6(string path, V6Range[] table)
+    internal static void WriteV6(string path, V6Range[] table)
     {
         using var ms = new MemoryStream();
         using (var bw = new BinaryWriter(ms))
@@ -408,6 +404,6 @@ public static class GeoCountry
         return UInt128.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
     }
 
-    private readonly record struct V4Range(uint Start, uint End, string Iso);
-    private readonly record struct V6Range(UInt128 Start, UInt128 End, string Iso);
+    internal readonly record struct V4Range(uint Start, uint End, string Iso);
+    internal readonly record struct V6Range(UInt128 Start, UInt128 End, string Iso);
 }
