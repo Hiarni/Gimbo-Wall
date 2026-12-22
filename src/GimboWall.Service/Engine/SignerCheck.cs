@@ -88,8 +88,10 @@ public static class SignerCheck
             return null;
         }
         // Signed without a timestamp, the unchanged file reads as unsigned once the certificate ran out: no swap.
-        if (rule.LastKnownHash != null
-            && string.Equals(rule.LastKnownHash, AppIdentity.TryGetFileHash(rule.AppPath), StringComparison.OrdinalIgnoreCase)) return null;
+        // The same file around both reads: else a swapped one judged unsigned could be put back for the hash alone.
+        if (rule.LastKnownHash != null && keyBefore is { Usn: not 0 }
+            && string.Equals(rule.LastKnownHash, AppIdentity.TryGetFileHash(rule.AppPath), StringComparison.OrdinalIgnoreCase)
+            && AppIdentity.TryGetChangeKey(rule.AppPath) == keyBefore) return null;
         var msg = Strings.T("NotifAppSignerChangedDesc", rule.DisplayName, rule.LastKnownSigner!, current ?? Strings.T("Unsigned"));
         svc.RemoveRule(rule.AppPath);
         notifications.Add(AppNotificationKind.AppExecutableChanged, rule.AppPath, rule.DisplayName, msg);

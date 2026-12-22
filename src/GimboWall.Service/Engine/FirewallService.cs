@@ -292,7 +292,7 @@ public sealed class FirewallService : IDisposable
         catch { }
     }
 
-    private bool IsPendingHold(string appPath)
+    internal bool IsPendingHold(string appPath)
     {
         lock (_pendingLock) return _pendingHolds.Contains(SafeKey(appPath));
     }
@@ -642,29 +642,33 @@ public sealed class FirewallService : IDisposable
     /// <param name="decision">Who decided, logged with <paramref name="ev"/>.</param>
     public void SetVerdict(string appPath, Verdict verdict, ConnectionEvent? ev = null, LogDecision decision = LogDecision.Unknown)
     {
-        var asked = SafeKey(appPath);
-        appPath = FamilyRulePath(appPath);
+        var program = CurrentPath(appPath);
+        var asked = SafeKey(program);
+        appPath = FamilyRulePath(program);
         if (verdict == Verdict.Allow)
         {
             // Allowing from the rule list or a notification opens outbound only; an inbound allow set before stays.
             if (ev != null) BlockedLog.Append(ev, verdict, decision);
             var keepInbound = Store.TryGet(appPath, out var saved) && saved.InboundVerdict == Verdict.Allow;
-            lock (_sessionLock) { _sessions.Remove(asked); _onceAllowPids.Remove(asked); }
-            UpdateRule(appPath, keepInbound ? Verdict.Allow : Verdict.Block, Verdict.Allow, ev?.ProcessId ?? 0,
+            UpdateRule(program, keepInbound ? Verdict.Allow : Verdict.Block, Verdict.Allow, ev?.ProcessId ?? 0,
                 inboundUndecided: !keepInbound);
             return;
         }
         if (ev != null) BlockedLog.Append(ev, verdict, decision);
         var key = SafeKey(appPath);
         // Pending until the session or rule is in place, so a block event meanwhile does not hold the app (see UpdateRule).
-        lock (_pendingLock) _pendingHolds.Add(key);
+        lock (_pendingLock) { _pendingHolds.Add(key); _pendingHolds.Add(asked); }
         // Released also when a rule write throws: a key left behind would never let the app be held again.
         lock (_ruleWriteLock)
         try
         {
             var pid = PidIfSameProgram(appPath, ev?.ProcessId ?? 0);
             var knownPfn = KnownPfn(appPath);
-            if (verdict == Verdict.Block) Wfp.BlockApp(appPath, pid, knownPfn);
+            if (verdict == Verdict.Block)
+            {
+                Wfp.BlockApp(appPath, pid, knownPfn);
+                if (asked != key) Wfp.BlockApp(program, PidIfSameProgram(program, ev?.ProcessId ?? 0), knownPfn);
+            }
             lock (_sessionLock)
             {
                 _sessions.Remove(asked); _onceAllowPids.Remove(asked);
@@ -688,7 +692,7 @@ public sealed class FirewallService : IDisposable
         }
         finally
         {
-            lock (_pendingLock) _pendingHolds.Remove(key);
+            lock (_pendingLock) { _pendingHolds.Remove(key); _pendingHolds.Remove(asked); }
         }
     }
 
@@ -877,19 +881,20 @@ public sealed class FirewallService : IDisposable
     }
 
     /// <summary>The path a verdict for this program is laid and saved on: a Store package has one rule, so a verdict for another
-    /// of its programs goes to the rule's program. Laid on that other one alone, the list showed a block that left the first open.</summary>
+    /// of its programs goes to the rule's program. Laid on that other one alone, the list showed a block that left the first open.
+    /// The caller lays it on the other one too: one deeper in the package is no companion of the rule's program.</summary>
     private string FamilyRulePath(string appPath)
     {
-        appPath = CurrentPath(appPath);
         try
         {
-            if (!Store.TryGet(appPath, out var rule) || SafeKey(rule.AppPath) == SafeKey(appPath)
-                || !PackagePath.TryGetPackageDir(appPath, out var dir) || !PackagePath.TryGetPackageDir(rule.AppPath, out var ruleDir)
-                || IsSameFileOfNewerVersion(rule.AppPath, appPath)) return appPath;
+            if (!Store.TryGet(appPath, out var rule) || SafeKey(rule.AppPath) == SafeKey(appPath)) return appPath;
+            // The rule still names the version before an update: moved along first, or the verdict is saved on a path that is gone.
+            // While the old version is still there, the rule stays with it and the verdict is laid on both.
+            if (IsSameFileOfNewerVersion(rule.AppPath, appPath)) return FollowUpdate(appPath, rule)?.AppPath ?? appPath;
+            if (!PackagePath.TryGetPackageDir(appPath, out var dir) || !PackagePath.TryGetPackageDir(rule.AppPath, out var ruleDir)) return appPath;
             if (dir.Equals(ruleDir, StringComparison.OrdinalIgnoreCase)) return rule.AppPath;
-            // The rule still names the version before an update: moved along first, as its old path covers nothing any more.
             var updated = Path.Combine(dir, Path.GetRelativePath(ruleDir, rule.AppPath));
-            return File.Exists(updated) && FollowUpdate(updated, rule) is { } moved && SafeKey(moved.AppPath) == SafeKey(updated) ? updated : appPath;
+            return File.Exists(updated) && FollowUpdate(updated, rule) is { } moved ? moved.AppPath : appPath;
         }
         catch { return appPath; }
     }
@@ -1157,12 +1162,14 @@ public sealed class FirewallService : IDisposable
     public bool UpdateRule(string appPath, Verdict inVerdict, Verdict outVerdict, int pid = 0, DateTime? expiresUtc = null,
         bool inboundUndecided = false, bool outboundUndecided = false)
     {
-        var asked = SafeKey(appPath);
-        appPath = FamilyRulePath(appPath);
+        var program = CurrentPath(appPath);
+        var asked = SafeKey(program);
+        appPath = FamilyRulePath(program);
+        var askedPid = PidIfSameProgram(program, pid);
         pid = PidIfSameProgram(appPath, pid);
         var key = SafeKey(appPath);
         // Counts as pending until the rule is saved: a block event in between finds neither rule nor session and must not hold the app.
-        lock (_pendingLock) _pendingHolds.Add(key);
+        lock (_pendingLock) { _pendingHolds.Add(key); _pendingHolds.Add(asked); }
         lock (_ruleWriteLock)
         try
         {
@@ -1179,6 +1186,7 @@ public sealed class FirewallService : IDisposable
             }
 
             Wfp.ApplyAppRule(appPath, inVerdict, outVerdict, pid, knownPfn);
+            if (asked != key) Wfp.ApplyAppRule(program, inVerdict, outVerdict, askedPid, knownPfn);
 
             ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
             var overallVerdict = (inVerdict == Verdict.Allow || outVerdict == Verdict.Allow) ? Verdict.Allow : Verdict.Block;
@@ -1205,7 +1213,7 @@ public sealed class FirewallService : IDisposable
         }
         finally
         {
-            lock (_pendingLock) _pendingHolds.Remove(key);
+            lock (_pendingLock) { _pendingHolds.Remove(key); _pendingHolds.Remove(asked); }
         }
     }
 

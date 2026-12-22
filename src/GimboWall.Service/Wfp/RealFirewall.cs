@@ -122,6 +122,11 @@ public static class RealFirewall
 
     private static void SnapshotRuleNames(dynamic policy)
     {
+        if (ReadRuleNames(policy) is List<string> names) SetKnownRuleNames(names);
+    }
+
+    private static List<string>? ReadRuleNames(dynamic policy)
+    {
         var names = new List<string>();
         try
         {
@@ -129,9 +134,9 @@ public static class RealFirewall
             {
                 try { if ((string?)rule.Name is { Length: > 0 } n) names.Add(n); } catch { }
             }
-            SetKnownRuleNames(names);
+            return names;
         }
-        catch (Exception ex) { Debug.WriteLine(ex); }
+        catch (Exception ex) { Debug.WriteLine(ex); return null; }
     }
 
     /// <summary>Injectable steps so the order is tested; a failed preparation never switches the policy, so default-deny never comes without its allow rules.</summary>
@@ -1291,9 +1296,22 @@ public static class RealFirewall
         return null;
     }
 
-    private static bool HasRule(string exe) =>
-        RuleIsOn(RuleName("Allow", exe, inbound: false)) || RuleIsOn(RuleName("Allow", exe, inbound: true))
-        || RuleIsOn(RuleName("Block", exe, inbound: false)) || RuleIsOn(RuleName("Block", exe, inbound: true));
+    /// <summary>Those of the programs that have a rule. Read in one pass: asking for a missing rule costs ~40 ms, and a package can hold over a hundred programs.</summary>
+    private static IEnumerable<string> WithRule(List<string> exes)
+    {
+        if (exes.Count == 0) return [];
+        var known = _knownRuleNames; // during the enable
+        if (known == null)
+        {
+            if (GetFwPolicy() is not { } policy || ReadRuleNames(policy) is not List<string> names) return [];
+            known = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
+        }
+        lock (known) return ProgramsWithRule(exes, known.Contains);
+    }
+
+    internal static List<string> ProgramsWithRule(IEnumerable<string> exes, Func<string, bool> exists) =>
+        exes.Where(exe => exists(RuleName("Allow", exe, inbound: false)) || exists(RuleName("Allow", exe, inbound: true))
+            || exists(RuleName("Block", exe, inbound: false)) || exists(RuleName("Block", exe, inbound: true))).ToList();
 
     private static List<string> GetCompanionBinaries(string appPath)
     {
@@ -1320,9 +1338,10 @@ public static class RealFirewall
                 foreach (var exe in Directory.GetFiles(packageDir, "*.exe", SearchOption.TopDirectoryOnly))
                     result.Add(exe);
                 // Deeper ones get a rule only when they connect (ReenforceAllow): such a rule must follow the package's verdict,
-                // or a block would leave its allow. Not all of them: a package can hold over a hundred programs.
-                foreach (var exe in Directory.EnumerateFiles(packageDir, "*.exe", new EnumerationOptions { RecurseSubdirectories = true }))
-                    if (!result.Contains(exe) && HasRule(exe)) result.Add(exe);
+                // or a block would leave its allow.
+                var deeper = Directory.EnumerateFiles(packageDir, "*.exe", new EnumerationOptions { RecurseSubdirectories = true })
+                    .Where(exe => !result.Contains(exe)).ToList();
+                result.UnionWith(WithRule(deeper));
             }
             catch { }
         }

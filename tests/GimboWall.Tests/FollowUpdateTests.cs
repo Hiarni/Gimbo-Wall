@@ -39,6 +39,53 @@ public sealed class FollowUpdateTests : IDisposable
         Assert.True(svc.IsSynced(Now));
     }
 
+    /// <summary>A block of the updated program was saved on the old version's path: the next sync took it away again.</summary>
+    [Fact]
+    public void AVerdictForTheUpdatedProgramIsSavedOnItsNewPath()
+    {
+        // Needs a program that is really there in its version folder; the WebView2 runtime is part of Windows 11.
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Microsoft\EdgeWebView\Application");
+        var now = Directory.Exists(root) ? Directory.GetFiles(root, "msedgewebview2.exe", SearchOption.AllDirectories).FirstOrDefault() : null;
+        if (now == null) return;
+        var old = Path.Combine(root, "1.0.0.0", "msedgewebview2.exe");
+        var svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
+        svc.Store.Upsert(new AppRule { AppPath = old, Verdict = Verdict.Allow });
+        svc.ReapplyAllowRules();
+
+        svc.SetVerdict(now, Verdict.Block);
+
+        Assert.Equal(now, svc.Store.All.Single().AppPath);
+        Assert.Equal(Verdict.Block, svc.Store.All.Single().Verdict);
+        Assert.True(svc.IsSynced(now));
+        Assert.False(svc.IsSynced(old));
+    }
+
+    /// <summary>A held program stayed "held" for good when its answer went to the package's rule: it was never held again.</summary>
+    [Fact]
+    public void TheAnsweredProgramIsNoLongerHeld()
+    {
+        var svc = Service();
+        var sibling = Path.Combine(Path.GetDirectoryName(Old)!, @"tools\helper.exe");
+
+        svc.SetVerdict(sibling, Verdict.Block);
+        svc.UpdateRule(sibling, Verdict.Block, Verdict.Allow);
+
+        Assert.False(svc.IsPendingHold(sibling));
+        Assert.False(svc.IsPendingHold(Old));
+    }
+
+    /// <summary>Programs deeper in a package follow its verdict once they have a rule, or a block would leave their allow.</summary>
+    [Fact]
+    public void OnlyDeeperProgramsWithARuleFollowThePackage()
+    {
+        string a = @"C:\pkg\sub\a.exe", b = @"C:\pkg\sub\b.exe";
+        var names = new List<string>();
+        Assert.Empty(GimboWall.Service.Wfp.RealFirewall.ProgramsWithRule([a, b], n => { names.Add(n); return false; }));
+        var inboundBlockOfB = names[^1];
+
+        Assert.Equal([b], GimboWall.Service.Wfp.RealFirewall.ProgramsWithRule([a, b], n => n == inboundBlockOfB));
+    }
+
     /// <summary>A verdict for another program of the package was laid on that one alone: the list showed the first as blocked, its allow stayed.</summary>
     [Fact]
     public void AVerdictForAnotherProgramOfThePackageGoesToTheRulesProgram()
