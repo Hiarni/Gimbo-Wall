@@ -150,13 +150,13 @@ public sealed class FirewallService : IDisposable
                 {
                     try
                     {
-                        Wfp.ApplyAppRule(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict);
+                        Wfp.ApplyAppRule(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict, knownPfn: rule.PackageFamilyName);
                         // The list lays the Windows rule before it saves: a block or removal that came in while this one went in
                         // would be undone by it, so the rule is read once more.
                         switch (Recheck(rule, Store.TryGet, killswitch, out var later))
                         {
-                            case RecheckResult.Remove: RemoveFromWfp(rule.AppPath); break;
-                            case RecheckResult.Apply: Wfp.ApplyAppRule(later!.AppPath, later.EffectiveInboundVerdict, later.EffectiveOutboundVerdict); break;
+                            case RecheckResult.Remove: RemoveFromWfp(rule.AppPath, rule.PackageFamilyName); break;
+                            case RecheckResult.Apply: Wfp.ApplyAppRule(later!.AppPath, later.EffectiveInboundVerdict, later.EffectiveOutboundVerdict, knownPfn: later.PackageFamilyName); break;
                         }
                     }
                     catch { }
@@ -604,7 +604,7 @@ public sealed class FirewallService : IDisposable
         try
         {
             var pid = PidIfSameProgram(appPath, ev?.ProcessId ?? 0);
-            if (verdict == Verdict.Block) Wfp.BlockApp(appPath, pid);
+            if (verdict == Verdict.Block) Wfp.BlockApp(appPath, pid, KnownPfn(appPath));
             lock (_sessionLock)
             {
                 _sessions.Remove(key); _onceAllowPids.Remove(key);
@@ -733,15 +733,16 @@ public sealed class FirewallService : IDisposable
                     if (OnceAllowOpens(s.In, rule, Direction.Inbound)) inVerdict = Verdict.Allow;
                     if (OnceAllowOpens(s.Out, rule, Direction.Outbound)) outVerdict = Verdict.Allow;
                 }
-        Wfp.ApplyAppRule(appPath, inVerdict, outVerdict, pid);
+        var knownPfn = !string.IsNullOrEmpty(rule?.PackageFamilyName) ? rule.PackageFamilyName : sessionPfn;
+        Wfp.ApplyAppRule(appPath, inVerdict, outVerdict, pid, knownPfn);
         // The one-time allow may have ended while this was laid; its end laid the saved rule before this one. Read again:
         // a block saved meanwhile must not be undone by the rule read before.
         if ((inVerdict, outVerdict) != (savedIn, savedOut) && !HasAllowOnceFor(appPath))
         {
             if (Store.TryGet(appPath, out var now))
-                Wfp.ApplyAppRule(appPath, now.EffectiveInboundVerdict, now.EffectiveOutboundVerdict, pid);
+                Wfp.ApplyAppRule(appPath, now.EffectiveInboundVerdict, now.EffectiveOutboundVerdict, pid, knownPfn);
             else
-                RemoveFromWfp(appPath, sessionPfn);
+                RemoveFromWfp(appPath, knownPfn);
         }
     }
 
@@ -815,12 +816,13 @@ public sealed class FirewallService : IDisposable
             // be another program's of its package: the one-time allow was laid for this path.
             if (Store.TryGet(appPath, out var saved) && SavedRuleAfterOnceAllow(saved, Mode) is { } verdicts)
             {
-                Wfp.ApplyAppRule(appPath, verdicts.In, verdicts.Out);
+                var knownPfn = !string.IsNullOrEmpty(saved.PackageFamilyName) ? saved.PackageFamilyName : pfn;
+                Wfp.ApplyAppRule(appPath, verdicts.In, verdicts.Out, knownPfn: knownPfn);
                 // A block or removal saved meanwhile must not be undone by the rule read before it, as at enable.
                 switch (Recheck(saved, Store.TryGet, Mode == FirewallMode.Killswitch, out var later))
                 {
-                    case RecheckResult.Remove: RemoveFromWfp(appPath, pfn); break;
-                    case RecheckResult.Apply: Wfp.ApplyAppRule(appPath, later!.EffectiveInboundVerdict, later.EffectiveOutboundVerdict); break;
+                    case RecheckResult.Remove: RemoveFromWfp(appPath, knownPfn); break;
+                    case RecheckResult.Apply: Wfp.ApplyAppRule(appPath, later!.EffectiveInboundVerdict, later.EffectiveOutboundVerdict, knownPfn: knownPfn); break;
                 }
             }
             else
@@ -837,6 +839,14 @@ public sealed class FirewallService : IDisposable
     }
 
     private void RemoveFromWfp(string appPath, string? knownPfn = null) => Wfp.RemoveApp(appPath, knownPfn: knownPfn);
+
+    /// <summary>The package name saved with the program's rule or running one-time allow: for a program that is not running,
+    /// a Store app on another drive has none in its path.</summary>
+    private string? KnownPfn(string appPath)
+    {
+        if (Store.TryGet(appPath, out var rule) && !string.IsNullOrEmpty(rule.PackageFamilyName)) return rule.PackageFamilyName;
+        lock (_sessionLock) return _sessions.TryGetValue(SafeKey(appPath), out var s) ? s.Pfn : null;
+    }
 
     /// <summary>Programs of one package that keep rules of their own (SystemApps, a Store app on another drive) share one
     /// package rule: its allow of a direction stays only while another of them allows that direction.</summary>
@@ -1004,6 +1014,7 @@ public sealed class FirewallService : IDisposable
         lock (_pendingLock) _pendingHolds.Add(key);
         try
         {
+            var knownPfn = KnownPfn(appPath);
             lock (_sessionLock)
             {
                 _sessions.Remove(key); _onceAllowPids.Remove(key);
@@ -1014,7 +1025,7 @@ public sealed class FirewallService : IDisposable
                     _reappliedAllows.Remove(key);
             }
 
-            Wfp.ApplyAppRule(appPath, inVerdict, outVerdict, pid);
+            Wfp.ApplyAppRule(appPath, inVerdict, outVerdict, pid, knownPfn);
 
             ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
             var overallVerdict = (inVerdict == Verdict.Allow || outVerdict == Verdict.Allow) ? Verdict.Allow : Verdict.Block;

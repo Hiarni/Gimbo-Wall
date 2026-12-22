@@ -702,12 +702,14 @@ public static class RealFirewall
         ApplyAppRule(appPath, Verdict.Allow, Verdict.Allow, pid);
     }
 
-    public static void BlockApp(string appPath, int pid = 0)
+    public static void BlockApp(string appPath, int pid = 0, string? knownPfn = null)
     {
-        ApplyAppRule(appPath, Verdict.Block, Verdict.Block, pid);
+        ApplyAppRule(appPath, Verdict.Block, Verdict.Block, pid, knownPfn);
     }
 
-    public static void ApplyAppRule(string appPath, Verdict inVerdict, Verdict outVerdict, int pid = 0)
+    /// <param name="knownPfn">The package name saved with the rule or one-time allow, for a program that is not running (a Store
+    /// app on another drive has none in its path). Only to take back a package allow: a backup can carry any name, so it never lays one.</param>
+    public static void ApplyAppRule(string appPath, Verdict inVerdict, Verdict outVerdict, int pid = 0, string? knownPfn = null)
     {
         if (!IsAdmin) return;
         ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
@@ -715,6 +717,8 @@ public static class RealFirewall
         // Without a live process a SystemApps program's family name is its folder's.
         if (string.IsNullOrEmpty(pfn) && shared) PackagePath.TryGetSystemAppsFamilyName(appPath, out pfn);
         var (othersIn, othersOut) = shared ? OthersAllow(appPath, pfn) : (false, false);
+        var takeBack = string.IsNullOrEmpty(pfn) && !string.IsNullOrEmpty(knownPfn) && (inVerdict != Verdict.Allow || outVerdict != Verdict.Allow);
+        var (keepIn, keepOut) = takeBack ? OthersAllow(appPath, knownPfn!) : (true, true);
         var paths = GetCompanionBinaries(appPath);
         lock (_ruleLock)
         {
@@ -724,6 +728,11 @@ public static class RealFirewall
                 ApplySingleCustomRule(p, inVerdict, outVerdict);
             }
             if (!string.IsNullOrEmpty(pfn)) ApplyPackageRuleWithDirection(pfn, inVerdict, outVerdict, shared, othersIn, othersOut);
+            else if (takeBack)
+            {
+                if (outVerdict != Verdict.Allow && !keepOut) RemoveRule(PackageRuleName("Allow", knownPfn!));
+                if (inVerdict != Verdict.Allow && !keepIn) RemoveRule(PackageRuleName("Allow", knownPfn!) + "-in");
+            }
         }
 
         if (inVerdict != Verdict.Allow && outVerdict != Verdict.Allow)
