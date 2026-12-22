@@ -29,8 +29,6 @@ public sealed class FirewallService : IDisposable
     private readonly Dictionary<string, HashSet<int>> _onceAllowPids = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _sessionLock = new();
     private readonly object _stateLock = new();
-    /// <summary>Disables and handovers waiting for <see cref="_stateLock"/>: an enable still waiting for a recovery run gives up for them.</summary>
-    private int _releasers;
     // Key -> when its allow was last applied: a block event within the pause does not rewrite the rules again.
     private readonly Dictionary<string, DateTime> _reappliedAllows = new(StringComparer.OrdinalIgnoreCase);
     private static readonly TimeSpan ReapplyPause = TimeSpan.FromSeconds(30);
@@ -77,14 +75,7 @@ public sealed class FirewallService : IDisposable
             OwnedByAnotherHost = false;
             _ownsEngine = true;
             // Holding ownership now, no new recovery run gets past its check; one already past it is waited for.
-            PolicyRecovery.WaitWhileRecovering(stopWaiting: () => Volatile.Read(ref _releasers) > 0);
-            if (Volatile.Read(ref _releasers) > 0)
-            {
-                // Nothing changed yet, and the running recovery finishes the restore.
-                _ownsEngine = false;
-                EngineOwnership.Release();
-                return false;
-            }
+            PolicyRecovery.WaitWhileRecovering();
             // The other host may have changed or withdrawn rules (signer check) while it owned the engine.
             Store.ReloadIfChanged();
 
@@ -173,31 +164,19 @@ public sealed class FirewallService : IDisposable
     /// </summary>
     public void HandOver()
     {
-        Interlocked.Increment(ref _releasers);
-        try
+        lock (_stateLock)
         {
-            lock (_stateLock)
-            {
-                if (!_ownsEngine) return;
-                _ownsEngine = false;
-                Monitor.Stop();
-                StopHeartbeatTimer();
-                Wfp.Release();
-                EngineOwnership.Release();
-            }
+            if (!_ownsEngine) return;
+            _ownsEngine = false;
+            Monitor.Stop();
+            StopHeartbeatTimer();
+            Wfp.Release();
+            EngineOwnership.Release();
         }
-        finally { Interlocked.Decrement(ref _releasers); }
     }
 
     /// <summary>False when the policy could not be restored, which leaves the PC without outbound connectivity.</summary>
     public bool Disable()
-    {
-        Interlocked.Increment(ref _releasers);
-        try { return DisableLocked(); }
-        finally { Interlocked.Decrement(ref _releasers); }
-    }
-
-    private bool DisableLocked()
     {
         lock (_stateLock)
         {
