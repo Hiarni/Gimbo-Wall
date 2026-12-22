@@ -78,6 +78,47 @@ public class SignerCheck203Tests : IDisposable
         Assert.Contains(notifications.All, n => n.Kind == AppNotificationKind.AppExecutableChanged && n.AppPath == _exe);
     }
 
+    /// <summary>A certificate without a timestamp ran out: the unchanged file reads as unsigned and lost its allow as "publisher changed".</summary>
+    [Fact]
+    public void AnUnchangedFileKeepsItsAllowWhenItsSignatureStopsCounting()
+    {
+        var svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
+        var notifications = new NotificationStore(Path.Combine(_dir, "notifications.json"));
+        SwapKeepingSizeAndTime(); // unsigned from here on, like a signed file after its certificate ran out
+        svc.Store.Upsert(new AppRule { AppPath = _exe, Verdict = Verdict.Allow });
+        Assert.True(svc.Store.TryGet(_exe, out var rule));
+        svc.Store.UpdateMetadata(rule with { LastKnownSigner = "Some Publisher", LastKnownHash = AppIdentity.TryGetFileHash(_exe) });
+        Assert.True(svc.Store.TryGet(_exe, out rule));
+
+        Assert.Null(SignerCheck.Run(ref rule, svc, notifications));
+        Assert.True(svc.Store.TryGet(_exe, out rule));
+        Assert.Equal("Some Publisher", rule.LastKnownSigner);
+
+        // Any other content without that signer is a swap.
+        File.WriteAllBytes(_exe, [0x4D, 0x5A, 9, 9, 9, 9]);
+        Assert.NotNull(SignerCheck.Run(ref rule, svc, notifications));
+        Assert.False(svc.Store.TryGet(_exe, out _));
+    }
+
+    /// <summary>The remembered content follows an update by the same signer, or the expiry after it would read as a swap.</summary>
+    [Fact]
+    public void ASignedProgramsContentIsRemembered()
+    {
+        var svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
+        var notifications = new NotificationStore(Path.Combine(_dir, "notifications.json"));
+        svc.Store.Upsert(new AppRule { AppPath = _exe, Verdict = Verdict.Allow });
+        Assert.True(svc.Store.TryGet(_exe, out var rule));
+
+        Assert.Null(SignerCheck.Run(ref rule, svc, notifications));
+        var first = rule.LastKnownHash;
+        File.Copy(Path.Combine(Environment.SystemDirectory, "whoami.exe"), _exe, overwrite: true);
+        Assert.Null(SignerCheck.Run(ref rule, svc, notifications));
+
+        Assert.True(svc.Store.TryGet(_exe, out rule));
+        Assert.NotEqual(first, rule.LastKnownHash);
+        Assert.Equal(AppIdentity.TryGetFileHash(_exe), rule.LastKnownHash);
+    }
+
     /// <summary>A swapped program can lock its own file: every check then found it "not checkable right now" and kept the allow.</summary>
     [Fact]
     public void AnAllowedProgramWhoseFileStaysLockedLosesItsAllow()

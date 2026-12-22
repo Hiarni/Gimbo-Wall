@@ -42,6 +42,7 @@ public static class SignerCheck
         }
 
         // The signature cache is keyed on the file's USN, so this hashes the file only after it changed.
+        var keyBefore = AppIdentity.TryGetChangeKey(rule.AppPath);
         var sig = AppIdentity.TryGetSignature(rule.AppPath);
         if (sig is not { } s) return WhileUnreadable(rule, svc, notifications, nowUtc ?? DateTime.UtcNow);
         // Signed without a readable signer: no verdict either way.
@@ -73,20 +74,26 @@ public static class SignerCheck
         }
 
         UnreadableSince.TryRemove(rule.AppPath, out _);
-        switch (Evaluate(rule.LastKnownSigner, current))
+        if (Evaluate(rule.LastKnownSigner, current) != Change.Revoke)
         {
-            case Change.Remember:
-                rule = rule with { LastKnownSigner = current };
+            // The content goes with the signer, for the day its certificate runs out. Only when the file stayed the same around
+            // both reads: a swap in between would have its own hash remembered as the signed one.
+            var content = current != null && keyBefore is { Usn: not 0 } && AppIdentity.TryGetFileHash(rule.AppPath) is { } h
+                && AppIdentity.TryGetChangeKey(rule.AppPath) == keyBefore ? h : rule.LastKnownHash;
+            if (rule.LastKnownSigner != current || rule.LastKnownHash != content)
+            {
+                rule = rule with { LastKnownSigner = current, LastKnownHash = content };
                 svc.Store.UpdateMetadata(rule);
-                return null;
-            case Change.Revoke:
-                var msg = Strings.T("NotifAppSignerChangedDesc", rule.DisplayName, rule.LastKnownSigner!, current ?? Strings.T("Unsigned"));
-                svc.RemoveRule(rule.AppPath);
-                notifications.Add(AppNotificationKind.AppExecutableChanged, rule.AppPath, rule.DisplayName, msg);
-                return msg;
-            default:
-                return null;
+            }
+            return null;
         }
+        // Signed without a timestamp, the unchanged file reads as unsigned once the certificate ran out: no swap.
+        if (rule.LastKnownHash != null
+            && string.Equals(rule.LastKnownHash, AppIdentity.TryGetFileHash(rule.AppPath), StringComparison.OrdinalIgnoreCase)) return null;
+        var msg = Strings.T("NotifAppSignerChangedDesc", rule.DisplayName, rule.LastKnownSigner!, current ?? Strings.T("Unsigned"));
+        svc.RemoveRule(rule.AppPath);
+        notifications.Add(AppNotificationKind.AppExecutableChanged, rule.AppPath, rule.DisplayName, msg);
+        return msg;
     }
 
     /// <summary>No verdict while the file cannot be read, unless a checked file in a writable folder stays locked past
