@@ -72,7 +72,7 @@ Name: "desktopicon"; Description: "{cm:GimboWallShortcut}"; GroupDescription: "{
 Name: "startup"; Description: "{cm:RunAtStartup}"; GroupDescription: "{cm:OptionsGroup}"; Check: not WasInstalled
 
 [Files]
-Source: ".\publish-win64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: ".\publish-win64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs uninsrestartdelete
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\Assets\GimboWall.ico"
@@ -191,7 +191,6 @@ end;
 function StopGimboWallService: Cardinal;
 var
   ResultCode, I: Integer;
-  ServiceExe: String;
 begin
   Exec(ExpandConstant('{sys}\sc.exe'), 'stop GimboWall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := GimboWallServiceState;
@@ -206,17 +205,14 @@ begin
   // own limit the host reports "stopped" while the cleanup still runs and its files are in use.
   if Result = SERVICE_STOP_PENDING then
   begin
-    // Only the installed service counts: any user can start a program of that name. A path the setup cannot read is the
-    // service's (it runs as SYSTEM). Apostrophes doubled for the quoted PowerShell string.
-    ServiceExe := ExpandConstant('{app}\GimboWall.Service.exe');
-    StringChangeEx(ServiceExe, '''', '''''', True);
+    // The process the service manager started, by its id while the service is still stopping: any user can start a program of
+    // that name, and a service registered from an older folder runs from another path.
     Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
       '-NoProfile -NonInteractive -WindowStyle Hidden -Command "$env:PSModulePath=$env:SystemRoot+''\System32\WindowsPowerShell\v1.0\Modules''; ' +
+      '$id = (Get-CimInstance Win32_Service -ErrorAction SilentlyContinue | Where-Object Name -eq ''GimboWall'').ProcessId; ' +
       'try { (Get-Service -Name ''GimboWall'' -ErrorAction Stop).WaitForStatus(''Stopped'', ''00:03:30'') } catch { }; ' +
-      '$x = ''' + ServiceExe + '''; ' +
-      '$p = @(Get-Process -Name ''GimboWall.Service'' -ErrorAction SilentlyContinue | Where-Object { -not $_.Path -or $_.Path -eq $x }); ' +
-      'if ($p) { $p | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue; ' +
-      'if ($p | Where-Object { Get-Process -Id $_.Id -ErrorAction SilentlyContinue }) { exit 1 } }"',
+      'if ($id) { Wait-Process -Id $id -Timeout 60 -ErrorAction SilentlyContinue; ' +
+      'if (Get-Process -Id $id -ErrorAction SilentlyContinue) { exit 1 } }; exit 0"',
       '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     // A process still running counts as not stopped, even when the service manager already says so: its files are in use.
     if ResultCode <> 0 then
