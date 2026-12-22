@@ -169,16 +169,6 @@ public partial class App : System.Windows.Application
             return;
         }
         Settings = AppSettings.Load();
-        // A scanner or backup holding the file at logon: up to half a minute before the session falls back to defaults, whose
-        // "Ask" would loosen a lockdown for the whole session. The service, if installed, keeps protecting meanwhile.
-        var readUntil = Environment.TickCount64 + 30_000;
-        while (Settings.LoadFailed && Environment.TickCount64 < readUntil)
-        {
-            Thread.Sleep(1000);
-            Settings = AppSettings.Load();
-        }
-        if (Settings.LoadFailed)
-            LogError("Settings", new IOException("settings.json could not be read; defaults are used this session and not saved over it."));
         // The self-check and every enable lay the Windows service rules too: from the live switches, not the file a failed save left behind.
         // Unknown while the file was unreadable: the defaults would open what the user closed, so the rules stay as they are.
         GimboWall.Service.Wfp.RealFirewall.WindowsServiceSwitches = () =>
@@ -235,6 +225,19 @@ public partial class App : System.Windows.Application
             }
         }
 
+        // A scanner or backup holding the file at logon: up to half a minute before the session falls back to defaults, whose
+        // "Ask" would loosen a lockdown for the whole session. The service, if installed, keeps protecting meanwhile. After the
+        // instance check: a click on the icon while the app runs shows its window at once.
+        var readUntil = Environment.TickCount64 + 30_000;
+        while (Settings.LoadFailed && Environment.TickCount64 < readUntil)
+        {
+            Thread.Sleep(1000);
+            Settings = AppSettings.Load();
+        }
+        if (Settings.LoadFailed)
+            LogError("Settings", new IOException("settings.json could not be read; defaults are used this session and not saved over it."));
+        // Judged above from the first try; the file read now may say otherwise.
+        if (!isStartingMinimized && Settings.StartMinimized && IsLaunchedByTaskScheduler()) isStartingMinimized = true;
 
         Strings.Current = Settings.Language;
         ThemeManager.Apply(Settings.Theme);
