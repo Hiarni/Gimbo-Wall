@@ -24,6 +24,8 @@ public partial class PromptStackWindow : Window
     private readonly Action _guardBlockButtons;
     /// <summary>Whether the pointer is over the stack; replaceable in tests.</summary>
     internal Func<bool> IsPointerOver;
+    /// <summary>The real cursor against the window rect; IsMouseOver lags behind a window that moved under a still pointer.</summary>
+    internal Func<bool> IsCursorOverWindow;
     private readonly bool _autoBlockEnabled;
     private readonly int _timeoutSeconds; // 0 = waits until the user decides
     private int _remaining = DefaultTimeoutSeconds;
@@ -61,6 +63,7 @@ public partial class PromptStackWindow : Window
         _guardAllowButtons = PopupWindowHelper.CreateClickGuard(SetAllowButtonsEnabled);
         _guardBlockButtons = PopupWindowHelper.CreateClickGuard(SetBlockButtonsEnabled);
         IsPointerOver = () => IsMouseOver;
+        IsCursorOverWindow = () => GetCursorPos(out var p) && PopupWindowHelper.ContainsScreenPoint(this, p.X, p.Y);
         // A window that covered the card and vanished under a still pointer must not turn the next click into "Allow".
         // Moving the pointer in yourself is no such case: the buttons stay usable instead of greying out on every visit.
         _pointerTimer.Tick += (_, _) => SamplePointer();
@@ -270,13 +273,11 @@ public partial class PromptStackWindow : Window
         // and bulk buttons off for a moment. Block too, but only under the pointer, where another card's Block can slide in.
         // A dragged stack snaps back to the corner here when a card grows: it can land under a pointer that was elsewhere,
         // which IsMouseOver only learns at the next mouse event.
-        var underPointer = CursorOverWindow();
+        var underPointer = IsCursorOverWindow();
         if (!guard && !underPointer) return;
         _guardAllowButtons();
         if (IsPointerOver() || underPointer) _guardBlockButtons();
     }
-
-    private bool CursorOverWindow() => GetCursorPos(out var p) && PopupWindowHelper.ContainsScreenPoint(this, p.X, p.Y);
 
     private void SetBlockButtonsEnabled(bool enabled)
     {

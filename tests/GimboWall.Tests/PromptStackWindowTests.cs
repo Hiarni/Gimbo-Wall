@@ -104,7 +104,8 @@ public class PromptStackWindowTests
             var win = new PromptStackWindow
             {
                 Topmost = false,
-                Opacity = 0
+                Opacity = 0,
+                IsCursorOverWindow = () => false
             };
             win.AddCard(MakeEvent(@"C:\Tests\GuardOne.exe"));
             win.AddCard(MakeEvent(@"C:\Tests\GuardTwo.exe"));
@@ -146,6 +147,33 @@ public class PromptStackWindowTests
                 return;
             }
             Assert.Equal(shown, win.CardsScrollViewer.MaxHeight, 1);
+            win.Close();
+        });
+    }
+
+    [Fact]
+    public void AStackThatJumpsUnderAStillPointerHoldsItsButtons()
+    {
+        RunInSta(() =>
+        {
+            var cursorOver = false;
+            var win = new PromptStackWindow { Topmost = false, Opacity = 0, IsPointerOver = () => false, IsCursorOverWindow = () => cursorOver };
+            win.AddCard(MakeEvent(@"C:\Tests\JumpOne.exe"));
+            win.Show();
+            var card = win.CardsContainer.Children.OfType<PromptCardControl>().Single();
+            card.AllowBtn.IsEnabled = true;
+            card.BlockBtn.IsEnabled = true;
+
+            // A card grew while the pointer was elsewhere: no guard.
+            win.RecalculateLayoutAndPosition(guard: false);
+            Assert.True(card.AllowBtn.IsEnabled);
+
+            // The stack snapped back under the pointer: IsMouseOver does not know yet, the cursor check does.
+            cursorOver = true;
+            win.RecalculateLayoutAndPosition(guard: false);
+            Assert.False(card.AllowBtn.IsEnabled);
+            Assert.False(card.BlockBtn.IsEnabled);
+
             win.Close();
         });
     }
