@@ -1,4 +1,4 @@
-using GimboWall.UI.Converters;
+using GimboWall.Common.IO;
 
 namespace GimboWall.Tests;
 
@@ -8,9 +8,9 @@ public class PathToIconConverterTests
     [Fact]
     public void SharesAreSkippedAlsoBehindADriveLetter()
     {
-        Assert.True(PathToIconConverter.IsRemote(@"\\server\share\app.exe"));
-        Assert.False(PathToIconConverter.IsRemote(Environment.ProcessPath!));
+        Assert.True(NetworkPath.IsRemote(@"\\server\share\app.exe"));
+        Assert.False(NetworkPath.IsRemote(Environment.ProcessPath!));
         if (DriveInfo.GetDrives().FirstOrDefault(d => d.DriveType == DriveType.Network) is { } mapped)
-            Assert.True(PathToIconConverter.IsRemote(Path.Combine(mapped.Name, "app.exe")));
+            Assert.True(NetworkPath.IsRemote(Path.Combine(mapped.Name, "app.exe")));
     }
 }

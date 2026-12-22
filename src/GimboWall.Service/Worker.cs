@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GimboWall.Common.IO;
 using GimboWall.Common.Models;
 using GimboWall.Common.Notifications;
 using GimboWall.Common.Settings;
@@ -115,7 +116,7 @@ public sealed class Worker : BackgroundService
         foreach (var rule in _fw.Store.All)
         {
             // Network paths are skipped: an offline share would stall the loop.
-            if (string.IsNullOrWhiteSpace(rule.AppPath) || rule.AppPath.StartsWith(@"\\") || EngineOwnership.IsOwnExe(rule.AppPath)) continue;
+            if (string.IsNullOrWhiteSpace(rule.AppPath) || NetworkPath.IsRemote(rule.AppPath) || EngineOwnership.IsOwnExe(rule.AppPath)) continue;
             // The first pass after boot hashes every program; the app logging on or a stop must not wait for it.
             if (_stopping || EngineOwnership.IsUiRunning()) break;
             var r = rule;

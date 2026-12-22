@@ -5,6 +5,7 @@ using System.Threading;
 using System.Windows.Media;
 using GimboWall.Common;
 using GimboWall.Common.I18n;
+using GimboWall.Common.IO;
 using GimboWall.Common.Models;
 using GimboWall.Common.Notifications;
 using GimboWall.Service.Engine;
@@ -44,7 +45,7 @@ public sealed class AppInfoMonitorService
     {
         if (_notifications == null || _svc == null) return;
         // A network path would hold every blocked event on this thread until the share times out.
-        if (string.IsNullOrWhiteSpace(appPath) || appPath.StartsWith(@"\\") || !File.Exists(appPath)) return;
+        if (string.IsNullOrWhiteSpace(appPath) || NetworkPath.IsRemote(appPath) || !File.Exists(appPath)) return;
         if (EngineOwnership.IsOwnExe(appPath)) return;
 
         try
@@ -65,7 +66,7 @@ public sealed class AppInfoMonitorService
             foreach (var rule in rules)
             {
                 // Network paths (\\nas\...) are skipped: polling them every 30 s keeps a NAS awake and an offline one stalls the scan.
-                if (string.IsNullOrWhiteSpace(rule.AppPath) || rule.AppPath.StartsWith(@"\\") || !File.Exists(rule.AppPath)) continue;
+                if (string.IsNullOrWhiteSpace(rule.AppPath) || NetworkPath.IsRemote(rule.AppPath) || !File.Exists(rule.AppPath)) continue;
                 if (EngineOwnership.IsOwnExe(rule.AppPath)) continue;
 
                 InspectAppFile(rule.AppPath, _notifications, _svc);
