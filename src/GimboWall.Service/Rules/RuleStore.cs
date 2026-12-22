@@ -249,13 +249,18 @@ public sealed class RuleStore
             var json = File.ReadAllText(_path);
             // Parsed apart and swapped in whole: a failure halfway left a partial list, which the next save wrote over the rest.
             var next = Usable(JsonSerializer.Deserialize<List<AppRule>>(json) ?? []);
+            // Unread until now, the list held only what the user decided since the start: that is newer than the file and kept.
+            var decidedMeanwhile = false;
             lock (_lock)
             {
+                decidedMeanwhile = _unreadable && _rules.Count > 0;
+                if (decidedMeanwhile) foreach (var kv in _rules) next[kv.Key] = kv.Value;
                 _rules.Clear();
                 foreach (var kv in next) _rules[kv.Key] = kv.Value;
                 _lastWriteUtc = stamp;
             }
             _unreadable = false;
+            if (decidedMeanwhile) Save();
             return true;
         }
         catch (Exception ex)

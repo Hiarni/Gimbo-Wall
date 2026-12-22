@@ -321,6 +321,31 @@ public class RuleStoreTests : IDisposable
         Assert.Equal(2, new RuleStore(_path).All.Count);
     }
 
+    /// <summary>A block given while rules.json was held at start was dropped by the reload once the file opened, and its Windows rule with it.</summary>
+    [Fact]
+    public void ADecisionWhileTheFileWasHeldSurvivesTheReload()
+    {
+        new RuleStore(_path).Upsert(new AppRule { AppPath = @"C:\Apps\Kept.exe", Verdict = Verdict.Allow });
+        RuleStore store;
+        using (new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            store = new RuleStore(_path);
+            Assert.False(store.Upsert(new AppRule { AppPath = @"C:\Apps\Kept.exe", Verdict = Verdict.Block }));
+            Assert.False(store.Upsert(new AppRule { AppPath = @"C:\Apps\New.exe", Verdict = Verdict.Block }));
+        }
+
+        Assert.True(store.ReloadIfChanged());
+
+        Assert.True(store.TryGet(@"C:\Apps\New.exe", out var mine));
+        Assert.Equal(Verdict.Block, mine.Verdict);
+        Assert.True(store.TryGet(@"C:\Apps\Kept.exe", out var newer));
+        Assert.Equal(Verdict.Block, newer.Verdict);
+        var saved = new RuleStore(_path);
+        Assert.Equal(2, saved.All.Count);
+        Assert.True(saved.TryGet(@"C:\Apps\Kept.exe", out var onDisk));
+        Assert.Equal(Verdict.Block, onDisk.Verdict);
+    }
+
     /// <summary>Held at start and broken once it opened: every save failed for the session, and the broken file stayed.</summary>
     [Fact]
     public void AFileHeldAtStartAndBrokenAfterIsReplacedByTheNextSave()
