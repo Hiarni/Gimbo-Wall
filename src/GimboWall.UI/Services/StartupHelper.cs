@@ -5,6 +5,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using GimboWall.Common;
 using GimboWall.Common.IO;
+using GimboWall.Common.Settings;
 using Microsoft.Win32;
 
 namespace GimboWall.UI.Services;
@@ -57,6 +58,25 @@ public static class StartupHelper
     {
         await TaskWrites.WaitAsync();
         try { return await Task.Run(() => SetStartupEnabled(enable, startMinimized)); }
+        finally { TaskWrites.Release(); }
+    }
+
+    /// <summary>Read in turn with the writes: read while the switch writes, the task is not there yet and the switch shows "off".</summary>
+    public static async Task<bool> IsStartupEnabledAsync()
+    {
+        await TaskWrites.WaitAsync();
+        try { return await Task.Run(IsStartupEnabled); }
+        finally { TaskWrites.Release(); }
+    }
+
+    /// <summary>The start's self-healing, in turn with the switch: decided inside, a switch turned off meanwhile is not undone.</summary>
+    public static void EnsureTaskWhileOn(AppSettings settings)
+    {
+        TaskWrites.Wait();
+        try
+        {
+            if (settings.RunAtStartup || IsStartupEnabled()) EnsureTaskConfigured(settings.StartMinimized);
+        }
         finally { TaskWrites.Release(); }
     }
 

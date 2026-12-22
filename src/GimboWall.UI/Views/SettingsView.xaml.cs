@@ -161,7 +161,7 @@ public partial class SettingsView : UserControl
     private async Task RefreshStartupToggleAsync()
     {
         var shown = StartupToggle.IsChecked;
-        var enabled = await Task.Run(StartupHelper.IsStartupEnabled);
+        var enabled = await StartupHelper.IsStartupEnabledAsync();
         if (StartupToggle.IsChecked != shown) return; // the user clicked meanwhile
         StartupToggle.IsChecked = enabled;
         UpdateStartupTogglesState();

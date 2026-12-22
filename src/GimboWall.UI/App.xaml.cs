@@ -282,9 +282,9 @@ public partial class App : System.Windows.Application
                     mainWindow.Dispatcher.BeginInvoke(mainWindow.ReportUnsafeStartupTaskRemoved);
                 }
                 // Not from defaults standing in for an unreadable file: they would bring back a logon task the user removed.
-                else if (!Settings.LoadFailed && (Settings.RunAtStartup || StartupHelper.IsStartupEnabled()))
+                else if (!Settings.LoadFailed)
                 {
-                    StartupHelper.EnsureTaskConfigured(Settings.StartMinimized);
+                    StartupHelper.EnsureTaskWhileOn(Settings);
                 }
             }
             catch { }
