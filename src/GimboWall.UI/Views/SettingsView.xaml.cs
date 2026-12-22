@@ -1491,7 +1491,8 @@ public partial class SettingsView : UserControl
 
     private async void BackupRestoreBtn_Click(object sender, RoutedEventArgs e)
     {
-        if (Window.GetWindow(this) is not MainWindow mw) return;
+        // "Open" on a backup folder inside the data folder lands here too: not while a restore or reset runs.
+        if (!BackupRestoreBtn.IsEnabled || Window.GetWindow(this) is not MainWindow mw) return;
 
         var dlg = new BackupRestoreDialog(_s) { Owner = mw };
         if (dlg.ShowDialog() == true && dlg.SelectedDocument != null)
