@@ -22,7 +22,7 @@ public static class PromptSoundService
     public static string Normalize(string? sound) => Array.IndexOf(BuiltInSounds, sound) >= 0 ? sound! : BuiltInSounds[0];
 
     private static readonly Dictionary<string, byte[]> Cache = new();
-    private static DateTime _lastPlayTime = DateTime.MinValue;
+    private static long _lastPlayTime = long.MinValue / 2;
     private static readonly object Lock = new();
     private static MediaPlayer? _mediaPlayer;
     private static SoundPlayer? _soundPlayer;
@@ -34,8 +34,8 @@ public static class PromptSoundService
 
         lock (Lock)
         {
-            var now = DateTime.UtcNow;
-            if ((now - _lastPlayTime).TotalMilliseconds < 350)
+            var now = Environment.TickCount64;
+            if (now - _lastPlayTime < 350)
                 return;
             _lastPlayTime = now;
         }
@@ -69,6 +69,8 @@ public static class PromptSoundService
                 bytes = new byte[input.Length];
                 input.ReadExactly(bytes);
             }
+            // The one played last may still hold the file that is replaced here.
+            _mediaPlayer?.Close();
             var target = Path.Combine(folder, CustomSoundName + ext);
             AtomicFile.WriteAllBytes(target, bytes);
             foreach (var other in CustomSoundExtensions.Where(e => e != ext))
@@ -107,17 +109,25 @@ public static class PromptSoundService
                 {
                     try
                     {
-                        _mediaPlayer ??= new MediaPlayer();
+                        _mediaPlayer?.Close();
+                        _mediaPlayer = new MediaPlayer();
+                        // Without Windows Media Player (Windows N, or removed as a feature) no MP3 plays: a prompt must not stay silent.
+                        _mediaPlayer.MediaFailed += (_, _) => PlayBuiltIn(sound);
                         _mediaPlayer.Open(new Uri(customPath, UriKind.Absolute));
                         _mediaPlayer.Play();
                     }
-                    catch { }
+                    catch { PlayBuiltIn(sound); }
                 });
                 return;
             }
-
-            Play(new SoundPlayer(new MemoryStream(GetWav(sound))));
         }
+        catch { }
+        PlayBuiltIn(sound);
+    }
+
+    private static void PlayBuiltIn(string? sound)
+    {
+        try { Play(new SoundPlayer(new MemoryStream(GetWav(sound)))); }
         catch { }
     }
 
