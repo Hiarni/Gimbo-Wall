@@ -149,6 +149,24 @@ public class FirewallRules202Tests : IDisposable
         Assert.True(_svc.OnceAllowCovers(self, Environment.ProcessId, Direction.Outbound));
     }
 
+    /// <summary>A block set since through a sibling of the package (its rule is shared, its session is not dropped) must not
+    /// be undone by the one-time direction laid again.</summary>
+    [Fact]
+    public void AOneTimeDirectionEndsWithALaterDecision()
+    {
+        var self = Environment.ProcessPath!;
+        _svc.AllowRequest(Event(self, Environment.ProcessId) with { Direction = Direction.Inbound }, alsoInbound: false, permanent: false);
+        Assert.True(_svc.OnceAllowCovers(self, Environment.ProcessId, Direction.Inbound));
+
+        _svc.Store.Upsert(new AppRule { AppPath = self, Verdict = Verdict.Block });
+        Assert.False(_svc.OnceAllowCovers(self, Environment.ProcessId, Direction.Inbound));
+
+        var asking = new AppRule { AppPath = self, Verdict = Verdict.Block, OutboundVerdict = Verdict.Allow };
+        Assert.True(FirewallService.OnceAllowOpens(true, asking, Direction.Inbound));
+        Assert.True(FirewallService.OnceAllowOpens(true, null, Direction.Inbound));
+        Assert.False(FirewallService.OnceAllowOpens(true, asking with { InboundVerdict = Verdict.Block }, Direction.Inbound));
+    }
+
     private static ConnectionEvent Event(string app, int pid) => new()
     {
         AppPath = app,

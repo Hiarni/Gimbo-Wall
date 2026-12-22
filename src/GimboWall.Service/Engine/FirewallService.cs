@@ -258,11 +258,7 @@ public sealed class FirewallService : IDisposable
         return RecheckResult.Apply;
     }
 
-    private void ApplyWithOnceAllow(AppRule rule)
-    {
-        var (inVerdict, outVerdict) = WithOnceAllow(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict);
-        Wfp.ApplyAppRule(rule.AppPath, inVerdict, outVerdict);
-    }
+    private void ApplyWithOnceAllow(AppRule rule) => LayWithOnceAllow(rule.AppPath, rule);
 
     /// <summary>Removes the Windows rules of deleted apps and applies changed verdicts in place.</summary>
     public void SyncStoreToWfp()
@@ -521,10 +517,7 @@ public sealed class FirewallService : IDisposable
         pid = PidIfSameProgram(appPath, pid);
         // The saved direction is kept: an outbound-only allow must not open inbound too, nor close a one-time inbound allow.
         if (Store.TryGet(appPath, out var rule))
-        {
-            var (inVerdict, outVerdict) = WithOnceAllow(appPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict);
-            Wfp.ApplyAppRule(appPath, inVerdict, outVerdict, pid);
-        }
+            LayWithOnceAllow(appPath, rule, pid);
         else
             Wfp.AllowApp(appPath, pid);
     }
@@ -685,22 +678,36 @@ public sealed class FirewallService : IDisposable
         _sessions.TryGetValue(key, out var s) && s.Verdict == Verdict.Allow && _onceAllowPids.TryGetValue(key, out var live) && live.Count > 0
             ? (s.In, s.Out) : null;
 
-    /// <summary>Adds the directions a running one-time allow opened, so laying the saved rule again does not close them.</summary>
-    private (Verdict In, Verdict Out) WithOnceAllow(string appPath, Verdict inVerdict, Verdict outVerdict)
+    /// <summary>A one-time direction counts while the saved rule still asks about it: a decision since (also on a sibling
+    /// of the package, whose rule this path shares) is the user's later word.</summary>
+    internal static bool OnceAllowOpens(bool sessionOpened, AppRule? rule, Direction direction) =>
+        sessionOpened && (rule is null || rule.AsksFor(direction));
+
+    /// <summary>Lays the saved rule plus the directions a running one-time allow opened, so laying it again does not close them.</summary>
+    private void LayWithOnceAllow(string appPath, AppRule? rule, int pid = 0)
     {
-        if (Mode == FirewallMode.Killswitch) return (inVerdict, outVerdict);
-        lock (_sessionLock)
-            return _sessions.TryGetValue(SafeKey(appPath), out var s) && s.Verdict == Verdict.Allow && DateTime.UtcNow <= s.ExpiresUtc
-                ? (s.In ? Verdict.Allow : inVerdict, s.Out ? Verdict.Allow : outVerdict)
-                : (inVerdict, outVerdict);
+        var (savedIn, savedOut) = rule is null ? (Verdict.Block, Verdict.Block) : (rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict);
+        var (inVerdict, outVerdict) = (savedIn, savedOut);
+        if (Mode != FirewallMode.Killswitch)
+            lock (_sessionLock)
+                if (_sessions.TryGetValue(SafeKey(appPath), out var s) && s.Verdict == Verdict.Allow && DateTime.UtcNow <= s.ExpiresUtc)
+                {
+                    if (OnceAllowOpens(s.In, rule, Direction.Inbound)) inVerdict = Verdict.Allow;
+                    if (OnceAllowOpens(s.Out, rule, Direction.Outbound)) outVerdict = Verdict.Allow;
+                }
+        Wfp.ApplyAppRule(appPath, inVerdict, outVerdict, pid);
+        // The one-time allow may have ended while this was laid; its end laid the saved rule before this one.
+        if ((inVerdict, outVerdict) != (savedIn, savedOut) && !HasAllowOnceFor(appPath))
+            Wfp.ApplyAppRule(appPath, savedIn, savedOut, pid);
     }
 
     /// <summary>True while a one-time allow of this process covers the direction.</summary>
     public bool OnceAllowCovers(string appPath, int pid, Direction direction)
     {
         if (!TryGetSession(appPath, pid, out var verdict) || verdict != Verdict.Allow) return false;
+        var rule = Store.TryGet(appPath, out var saved) ? saved : null;
         lock (_sessionLock)
-            return _sessions.TryGetValue(SafeKey(appPath), out var s) && (direction == Direction.Inbound ? s.In : s.Out);
+            return _sessions.TryGetValue(SafeKey(appPath), out var s) && OnceAllowOpens(direction == Direction.Inbound ? s.In : s.Out, rule, direction);
     }
 
     /// <summary>A one-time allow blocked in its own direction lost its Windows rule (a reset of the Windows Firewall, which the
@@ -711,10 +718,7 @@ public sealed class FirewallService : IDisposable
         var key = SafeKey(appPath);
         lock (_sessionLock)
             if (!ReapplyDue(_reappliedAllows, key, DateTime.UtcNow)) return;
-        var (inVerdict, outVerdict) = Store.TryGet(appPath, out var rule)
-            ? (rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict) : (Verdict.Block, Verdict.Block);
-        (inVerdict, outVerdict) = WithOnceAllow(appPath, inVerdict, outVerdict);
-        Wfp.ApplyAppRule(appPath, inVerdict, outVerdict, PidIfSameProgram(appPath, pid));
+        LayWithOnceAllow(appPath, Store.TryGet(appPath, out var rule) ? rule : null, PidIfSameProgram(appPath, pid));
     }
 
     private void EndOnceAllowWhenExited(string appPath, int pid)
