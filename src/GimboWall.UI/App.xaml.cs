@@ -169,8 +169,10 @@ public partial class App : System.Windows.Application
             return;
         }
         Settings = AppSettings.Load();
-        // A scanner or backup holding the file at logon: a few more seconds before the session falls back to defaults.
-        for (int i = 0; i < 4 && Settings.LoadFailed; i++)
+        // A scanner or backup holding the file at logon: up to half a minute before the session falls back to defaults, whose
+        // "Ask" would loosen a lockdown for the whole session. The service, if installed, keeps protecting meanwhile.
+        var readUntil = Environment.TickCount64 + 30_000;
+        while (Settings.LoadFailed && Environment.TickCount64 < readUntil)
         {
             Thread.Sleep(1000);
             Settings = AppSettings.Load();
