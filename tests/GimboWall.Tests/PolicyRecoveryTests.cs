@@ -172,6 +172,20 @@ public class PolicyRecoveryTests
         Assert.Contains("auditpol.exe\" /set", script);
     }
 
+    /// <summary>A crash between the default-deny and saving "on" left a heartbeat: the recovery task waited for the running
+    /// service or app for ever, while neither enabled. Both clear it while protection is off.</summary>
+    [Fact]
+    public void ServiceAndAppClearAStaleHeartbeatWhileProtectionIsOff()
+    {
+        var root = StringsTests.RepositoryRoot();
+        Assert.Contains("if (_fw.IsEnabled) _fw.Disable();\r\n            // A crash",
+            File.ReadAllText(Path.Combine(root, "src", "GimboWall.Service", "Worker.cs")).Replace("\r\n", "\n").Replace("\n", "\r\n"));
+        Assert.Contains("else GimboWall.Service.Wfp.PolicyRecovery.ClearHeartbeat();",
+            File.ReadAllText(Path.Combine(root, "src", "GimboWall.Service", "Worker.cs")));
+        Assert.Contains("else GimboWall.Service.Wfp.PolicyRecovery.ClearHeartbeat();",
+            File.ReadAllText(Path.Combine(root, "src", "GimboWall.UI", "MainWindow.xaml.cs")));
+    }
+
     /// <summary>With hundreds of rules the service's stop outlasted both the setup's 15 seconds and the host's 30: the update
     /// gave up and left the service stopped, or replaced files still in use. Both wait the same 3 minutes now.</summary>
     [Fact]

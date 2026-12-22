@@ -79,6 +79,9 @@ public sealed class Worker : BackgroundService
         if (!settings.FirewallEnabled)
         {
             if (_fw.IsEnabled) _fw.Disable();
+            // A crash between the default-deny and saving "on" left a heartbeat nobody renews: the recovery task then
+            // waited for this running service for ever, with the machine closed and protection shown as off.
+            else GimboWall.Service.Wfp.PolicyRecovery.ClearHeartbeat();
             return;
         }
 

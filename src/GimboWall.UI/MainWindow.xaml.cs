@@ -256,6 +256,8 @@ public partial class MainWindow : Window
                 if (!ok && _svc.OwnedByAnotherHost) StartOwnershipRetry();
             });
         }
+        // Protection is off: a heartbeat left by a crash during an enable would keep the recovery task waiting for this app.
+        else GimboWall.Service.Wfp.PolicyRecovery.ClearHeartbeat();
         UpdateStatus();
         var isAdmin = new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
         if (!isAdmin) StatusText.Text += "  ⚠️ " + (Strings.Current == Lang.De ? "Als Administrator starten, damit wirklich gefiltert wird" : "Run as Admin for kernel filtering");
