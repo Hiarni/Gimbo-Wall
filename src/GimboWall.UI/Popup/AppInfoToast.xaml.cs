@@ -41,7 +41,8 @@ public partial class AppInfoToast : Window
         public required string Message { get; set; }
         public string? AppPath { get; set; }
         public ToastBadgeType BadgeType { get; set; }
-        public string? BadgeText { get; set; }
+        /// <summary>About the connection itself: ONLINE/OFFLINE with the Wi-Fi sign.</summary>
+        public bool Internet { get; set; }
         public required Border CardRoot { get; init; }
         public required Border CardBadgeBorder { get; init; }
         public required TextBlock CardBadgeLbl { get; init; }
@@ -94,13 +95,13 @@ public partial class AppInfoToast : Window
         };
     }
 
-    public AppInfoToast(string title, string message, string? appPath = null, ToastBadgeType badgeType = ToastBadgeType.Info, string? badgeText = null)
+    public AppInfoToast(string title, string message, string? appPath = null, ToastBadgeType badgeType = ToastBadgeType.Info, bool internet = false)
         : this()
     {
-        AddOrUpdateItem(title, message, appPath, badgeType, badgeText);
+        AddOrUpdateItem(title, message, appPath, badgeType, internet);
     }
 
-    public void AddOrUpdateItem(string title, string message, string? appPath, ToastBadgeType badgeType, string? badgeText)
+    public void AddOrUpdateItem(string title, string message, string? appPath, ToastBadgeType badgeType, bool internet)
     {
         var normalizedTitle = string.IsNullOrWhiteSpace(title) ? Strings.T("AppInfoMonitor") : title;
 
@@ -120,12 +121,12 @@ public partial class AppInfoToast : Window
             existing.Message = message;
             existing.AppPath = appPath;
             existing.BadgeType = badgeType;
-            existing.BadgeText = badgeText;
+            existing.Internet = internet;
             PopulateCardEntry(existing);
         }
         else
         {
-            var entry = CreateCardEntry(normalizedTitle, message, appPath, badgeType, badgeText);
+            var entry = CreateCardEntry(normalizedTitle, message, appPath, badgeType, internet);
             _items.Add(entry);
             CardsContainer.Children.Add(entry.CardRoot);
             PopupWindowHelper.FadeIn(entry.CardRoot);
@@ -140,7 +141,7 @@ public partial class AppInfoToast : Window
         RecalculateLayoutAndPosition();
     }
 
-    private ToastCardEntry CreateCardEntry(string title, string message, string? appPath, ToastBadgeType badgeType, string? badgeText)
+    private ToastCardEntry CreateCardEntry(string title, string message, string? appPath, ToastBadgeType badgeType, bool internet)
     {
         // No chrome of its own: the window is the surface (see UpdateStackChrome).
         var cardRoot = new Border
@@ -307,7 +308,7 @@ public partial class AppInfoToast : Window
             Message = message,
             AppPath = appPath,
             BadgeType = badgeType,
-            BadgeText = badgeText,
+            Internet = internet,
             CardRoot = cardRoot,
             CardBadgeBorder = cardBadgeBorder,
             CardBadgeLbl = cardBadgeLbl,
@@ -371,8 +372,8 @@ public partial class AppInfoToast : Window
     private void PopulateCardEntry(ToastCardEntry entry)
     {
         entry.CardTitleLbl.Text = entry.Title;
-        ApplyBadgeToElements(entry.CardBadgeBorder, entry.CardBadgeLbl, entry.BadgeType, entry.BadgeText);
-        PopulateIconHost(entry.IconHost, entry.AppPath, entry.BadgeType);
+        ApplyBadgeToElements(entry.CardBadgeBorder, entry.CardBadgeLbl, entry.BadgeType, entry.Internet);
+        PopulateIconHost(entry.IconHost, entry.AppPath, entry.BadgeType, entry.Internet);
         FormatDescriptionText(entry.DescLbl, entry.Message);
 
         var hasPath = !string.IsNullOrWhiteSpace(entry.AppPath);
@@ -505,37 +506,42 @@ public partial class AppInfoToast : Window
         PopupWindowHelper.PositionWindow(this, App.Settings.NotificationPosition, App.Settings.NotificationMonitor);
     }
 
-    private static void ApplyBadgeToElements(Border badgeBorder, TextBlock badgeLbl, ToastBadgeType type, string? customBadge)
+    private static void ApplyBadgeToElements(Border badgeBorder, TextBlock badgeLbl, ToastBadgeType type, bool internet)
     {
+        badgeLbl.Text = BadgeTextFor(type, internet);
         switch (type)
         {
             case ToastBadgeType.Success:
                 badgeBorder.SetResourceReference(Border.BackgroundProperty, "BadgeAllowBgBrush");
                 badgeBorder.SetResourceReference(Border.BorderBrushProperty, "BadgeAllowFgBrush");
                 badgeLbl.SetResourceReference(TextBlock.ForegroundProperty, "BadgeAllowFgBrush");
-                badgeLbl.Text = customBadge ?? "ONLINE";
                 break;
             case ToastBadgeType.Danger:
                 badgeBorder.SetResourceReference(Border.BackgroundProperty, "BadgeBlockBgBrush");
                 badgeBorder.SetResourceReference(Border.BorderBrushProperty, "BadgeBlockFgBrush");
                 badgeLbl.SetResourceReference(TextBlock.ForegroundProperty, "BadgeBlockFgBrush");
-                badgeLbl.Text = customBadge ?? "OFFLINE";
                 break;
             case ToastBadgeType.Warning:
                 badgeBorder.SetResourceReference(Border.BackgroundProperty, "BadgeWarnBgBrush");
                 badgeBorder.SetResourceReference(Border.BorderBrushProperty, "BadgeWarnFgBrush");
                 badgeLbl.SetResourceReference(TextBlock.ForegroundProperty, "BadgeWarnFgBrush");
-                badgeLbl.Text = customBadge ?? (Strings.Current == Lang.De ? "HINWEIS" : "WARN");
                 break;
             case ToastBadgeType.Info:
             default:
                 badgeBorder.SetResourceReference(Border.BackgroundProperty, "SelectionBgBrush");
                 badgeBorder.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
                 badgeLbl.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
-                badgeLbl.Text = customBadge ?? "INFO";
                 break;
         }
     }
+
+    internal static string BadgeTextFor(ToastBadgeType type, bool internet) => type switch
+    {
+        ToastBadgeType.Success => internet ? "ONLINE" : Strings.Current == Lang.De ? "AKTIV" : "ACTIVE",
+        ToastBadgeType.Danger => internet ? "OFFLINE" : Strings.Current == Lang.De ? "WARNUNG" : "WARNING",
+        ToastBadgeType.Warning => Strings.Current == Lang.De ? "HINWEIS" : "WARN",
+        _ => "INFO"
+    };
 
     private static string AccentFor(ToastBadgeType type) => type switch
     {
@@ -545,7 +551,10 @@ public partial class AppInfoToast : Window
         _ => "AccentBrush"
     };
 
-    private static void PopulateIconHost(Grid iconHost, string? appPath, ToastBadgeType type)
+    private const string WifiSign = "M 12,19 L 12,19.01 M 8.5,15.5 C 10.5,13.8 13.5,13.8 15.5,15.5 M 5.5,12 C 9.2,8.5 14.8,8.5 18.5,12 M 2.5,8.5 C 8,3.5 16,3.5 21.5,8.5";
+    private const string ShieldSign = "M 12,2 L 4,5 L 4,11 C 4,16.5 7.5,21.3 12,22.5 C 16.5,21.3 20,16.5 20,11 L 20,5 Z";
+
+    private static void PopulateIconHost(Grid iconHost, string? appPath, ToastBadgeType type, bool internet)
     {
         iconHost.Children.Clear();
         // Round bubble in the colour of the notice, like the head band.
@@ -582,7 +591,7 @@ public partial class AppInfoToast : Window
             case ToastBadgeType.Danger:
                 vectorIcon = new WpfPath
                 {
-                    Data = Geometry.Parse("M 12,19 L 12,19.01 M 8.5,15.5 C 10.5,13.8 13.5,13.8 15.5,15.5 M 5.5,12 C 9.2,8.5 14.8,8.5 18.5,12 M 2.5,8.5 C 8,3.5 16,3.5 21.5,8.5 M 3,3 L 21,21"),
+                    Data = Geometry.Parse(internet ? WifiSign + " M 3,3 L 21,21" : ShieldSign + " M 12,7 L 12,13 M 12,16 L 12,17"),
                     StrokeThickness = 1.5,
                     StrokeLineJoin = PenLineJoin.Round,
                     StrokeStartLineCap = PenLineCap.Round,
@@ -597,7 +606,7 @@ public partial class AppInfoToast : Window
             case ToastBadgeType.Success:
                 vectorIcon = new WpfPath
                 {
-                    Data = Geometry.Parse("M 12,19 L 12,19.01 M 8.5,15.5 C 10.5,13.8 13.5,13.8 15.5,15.5 M 5.5,12 C 9.2,8.5 14.8,8.5 18.5,12 M 2.5,8.5 C 8,3.5 16,3.5 21.5,8.5"),
+                    Data = Geometry.Parse(internet ? WifiSign : ShieldSign + " M 8.5,12 L 11,14.5 L 15.5,9.5"),
                     StrokeThickness = 1.5,
                     StrokeLineJoin = PenLineJoin.Round,
                     StrokeStartLineCap = PenLineCap.Round,
@@ -612,7 +621,7 @@ public partial class AppInfoToast : Window
             case ToastBadgeType.Warning:
                 vectorIcon = new WpfPath
                 {
-                    Data = Geometry.Parse("M 12,2 L 4,5 L 4,11 C 4,16.5 7.5,21.3 12,22.5 C 16.5,21.3 20,16.5 20,11 L 20,5 Z M 12,7 L 12,13 M 12,16 L 12,17"),
+                    Data = Geometry.Parse(ShieldSign + " M 12,7 L 12,13 M 12,16 L 12,17"),
                     StrokeThickness = 1.4,
                     StrokeLineJoin = PenLineJoin.Round,
                     StrokeStartLineCap = PenLineCap.Round,
@@ -639,7 +648,7 @@ public partial class AppInfoToast : Window
         iconHost.Children.Add(vectorIcon);
     }
 
-    public static void ShowToast(string title, string message, string? appPath = null, ToastBadgeType badgeType = ToastBadgeType.Info, string? badgeText = null, bool bypassPause = false)
+    public static void ShowToast(string title, string message, string? appPath = null, ToastBadgeType badgeType = ToastBadgeType.Info, bool internet = false, bool bypassPause = false)
     {
         if (Common.Settings.AppSettings.ShouldSuppressRegularFloatingAlert(App.Settings, bypassPause))
             return;
@@ -663,12 +672,12 @@ public partial class AppInfoToast : Window
                     if (ReferenceEquals(_activeWindow, sender))
                         _activeWindow = null;
                 };
-                _activeWindow.AddOrUpdateItem(title, message, appPath, badgeType, badgeText);
+                _activeWindow.AddOrUpdateItem(title, message, appPath, badgeType, internet);
                 _activeWindow.Show();
             }
             else
             {
-                _activeWindow.AddOrUpdateItem(title, message, appPath, badgeType, badgeText);
+                _activeWindow.AddOrUpdateItem(title, message, appPath, badgeType, internet);
             }
         });
     }

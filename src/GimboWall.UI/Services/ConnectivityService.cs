@@ -180,7 +180,8 @@ public sealed class ConnectivityService
                             Common.I18n.Strings.T("NotifInternetLostTitle"),
                             Common.I18n.Strings.T("NotifInternetLostDesc"),
                             appPath: null,
-                            Popup.ToastBadgeType.Danger);
+                            Popup.ToastBadgeType.Danger,
+                            internet: true);
                     }
                 }
                 else if (online && !wasOnline && !isFirstCheck)
@@ -192,7 +193,8 @@ public sealed class ConnectivityService
                             Common.I18n.Strings.T("NotifInternetRestoredTitle"),
                             Common.I18n.Strings.T("NotifInternetRestoredDesc"),
                             appPath: null,
-                            Popup.ToastBadgeType.Success);
+                            Popup.ToastBadgeType.Success,
+                            internet: true);
                     }
                 }
             }
