@@ -331,12 +331,12 @@ public partial class PromptStackWindow : Window
         }
     }
 
-    /// <summary>True (and the user told why) when another program's window lies over the stack: it could paint a false name or signature over a card
-    /// while clicks pass through to the real button. Blocking stays possible.</summary>
     /// <summary>Whether an unanswered prompt becomes a permanent block when its time runs out.</summary>
     internal static bool AutoBlocksAtTimeout(AppSettings? settings, bool isPreview) =>
         !isPreview && settings is { PopupAutoBlockEnabled: true } && AppSettings.NormalizePromptTimeout(settings.PopupAutoBlockSeconds) > 0;
 
+    /// <summary>True (and the user told why) when another program's window lies over the stack: it could paint a false name or signature over a card
+    /// while clicks pass through to the real button. Blocking stays possible.</summary>
     internal bool RefuseCoveredAllow() => !IsPreview && PopupWindowHelper.RefuseWhenCovered(this);
 
     private void AllowAll_Click(object sender, RoutedEventArgs e)
