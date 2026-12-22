@@ -267,6 +267,20 @@ public sealed class FirewallService : IDisposable
 
     private void ApplyWithOnceAllow(AppRule rule) => LayWithOnceAllow(rule.AppPath, rule);
 
+    private void LayCurrent(AppRule rule, bool killswitch)
+    {
+        try
+        {
+            ApplyWithOnceAllow(rule);
+            switch (Recheck(rule, Store.TryGet, killswitch, out var later))
+            {
+                case RecheckResult.Remove: RemoveFromWfp(rule.AppPath, rule.PackageFamilyName); break;
+                case RecheckResult.Apply: ApplyWithOnceAllow(later!); break;
+            }
+        }
+        catch { }
+    }
+
     private bool IsPendingHold(string appPath)
     {
         lock (_pendingLock) return _pendingHolds.Contains(SafeKey(appPath));
@@ -307,20 +321,15 @@ public sealed class FirewallService : IDisposable
 
         // Apply Allow rules before Blocks and removals so surviving allowed apps never drop connections.
         // The killswitch skips them; leaving it syncs again (SetMode).
-        if (Mode != FirewallMode.Killswitch)
-        {
-            foreach (var rule in current.Where(r => r.EffectiveOutboundVerdict == Verdict.Allow || r.EffectiveInboundVerdict == Verdict.Allow))
-            {
-                try { ApplyWithOnceAllow(rule); }
-                catch { }
-            }
-        }
+        // With hundreds of rules this takes many seconds: an expiry or a click meanwhile must not be undone by the list read
+        // above, so each rule is read again before and after it is laid, as on enable.
+        var killswitch = Mode == FirewallMode.Killswitch;
+        if (!killswitch)
+            foreach (var rule in StillCurrent(current.Where(AllowsAny), Store.TryGet, killswitch))
+                LayCurrent(rule, killswitch);
 
-        foreach (var rule in current.Where(r => r.EffectiveOutboundVerdict != Verdict.Allow && r.EffectiveInboundVerdict != Verdict.Allow))
-        {
-            try { ApplyWithOnceAllow(rule); }
-            catch { }
-        }
+        foreach (var rule in StillCurrent(current.Where(r => !AllowsAny(r)), Store.TryGet, killswitch))
+            LayCurrent(rule, killswitch);
 
         var removedPfns = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var r in removedRules ?? [])
