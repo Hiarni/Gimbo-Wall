@@ -906,18 +906,26 @@ public partial class MainWindow : Window
         }
 
         var current = e.GetPosition(this);
-        if (Math.Abs(current.X - _brandingDownPos.X) >= SystemParameters.MinimumHorizontalDragDistance ||
-            Math.Abs(current.Y - _brandingDownPos.Y) >= SystemParameters.MinimumVerticalDragDistance)
+        if (IsDrag(_brandingDownPos, current))
         {
             _isBrandingPressed = false;
             if (BrandingPanel.IsMouseCaptured) BrandingPanel.ReleaseMouseCapture();
-            if (WorkAreaMaximize.IsFilled(this))
-            {
-                WorkAreaMaximize.Restore(this);
-                UpdateMaximizeButtonIcon();
-            }
-            DragMove();
+            DragWindow(current);
         }
+    }
+
+    private static bool IsDrag(System.Windows.Point from, System.Windows.Point to) =>
+        Math.Abs(to.X - from.X) >= SystemParameters.MinimumHorizontalDragDistance ||
+        Math.Abs(to.Y - from.Y) >= SystemParameters.MinimumVerticalDragDistance;
+
+    private void DragWindow(System.Windows.Point pointer)
+    {
+        if (WorkAreaMaximize.IsFilled(this))
+        {
+            WorkAreaMaximize.RestoreForDrag(this, pointer);
+            UpdateMaximizeButtonIcon();
+        }
+        DragMove();
     }
 
     private void BrandingPanel_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -951,16 +959,38 @@ public partial class MainWindow : Window
             UpdateMaximizeButtonIcon();
             return;
         }
-        if (e.ButtonState == MouseButtonState.Pressed)
+        if (e.ButtonState != MouseButtonState.Pressed) return;
+        if (!WorkAreaMaximize.IsFilled(this))
         {
-            if (WorkAreaMaximize.IsFilled(this))
-            {
-                WorkAreaMaximize.Restore(this);
-                UpdateMaximizeButtonIcon();
-            }
             DragMove();
+            return;
         }
+        // Filled, only a real drag restores the window: on the press alone a click shrank it, and a double click filled it again.
+        _titleBarDownPos = e.GetPosition(this);
+        ((UIElement)sender).CaptureMouse();
     }
+
+    private System.Windows.Point? _titleBarDownPos;
+
+    private void TitleBar_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (_titleBarDownPos is not { } down) return;
+        var current = e.GetPosition(this);
+        var pressed = e.LeftButton == MouseButtonState.Pressed;
+        if (pressed && !IsDrag(down, current)) return;
+        _titleBarDownPos = null;
+        ((UIElement)sender).ReleaseMouseCapture();
+        if (pressed) DragWindow(current);
+    }
+
+    private void TitleBar_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_titleBarDownPos == null) return;
+        _titleBarDownPos = null;
+        ((UIElement)sender).ReleaseMouseCapture();
+    }
+
+    private void TitleBar_LostMouseCapture(object sender, System.Windows.Input.MouseEventArgs e) => _titleBarDownPos = null;
 
     private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     private void Maximize_Click(object sender, RoutedEventArgs e)

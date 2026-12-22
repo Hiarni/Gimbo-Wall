@@ -103,6 +103,20 @@ public static class WorkAreaMaximize
         WindowLayoutPersistence.KeepOnCurrentWorkArea(window);
     }
 
+    /// <summary>Out of the filled state while dragging: at its old place the window would hang beside the pointer.</summary>
+    /// <param name="pointer">In window coordinates.</param>
+    public static void RestoreForDrag(Window window, System.Windows.Point pointer)
+    {
+        var filled = new Rect(window.Left, window.Top, window.ActualWidth, window.ActualHeight);
+        Restore(window);
+        var origin = DragOrigin(filled, pointer, window.Width);
+        window.Left = origin.X;
+        window.Top = origin.Y;
+    }
+
+    internal static System.Windows.Point DragOrigin(Rect filled, System.Windows.Point pointer, double restoredWidth) =>
+        new(filled.Left + pointer.X * (1 - restoredWidth / filled.Width), filled.Top);
+
     private static void RememberNormalBounds(Window window)
     {
         if (IsFilled(window) || window.WindowState != WindowState.Normal) return;
