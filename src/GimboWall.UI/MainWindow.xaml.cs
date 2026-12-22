@@ -1000,7 +1000,8 @@ public partial class MainWindow : Window
         RememberLastRemote(ev, isBlocked: true);
         _notifications.Add(AppNotificationKind.AutoBlocked, ev.AppPath, ev.DisplayName,
             string.IsNullOrEmpty(ev.RemoteAddress) ? null : NetworkEndpoint.Join(ev.RemoteAddress, ev.RemotePort));
-        _tray?.NotifyAutoBlock(ev.DisplayName);
+        // One notice, the card, as the switch says; no Windows balloon beside it: a burst of timeouts turned each into a
+        // notification of its own. The bell lists every one either way.
         if (App.Settings.ToastAutoBlockEnabled)
         {
             AutoBlockToast.ShowToast(ev, () =>

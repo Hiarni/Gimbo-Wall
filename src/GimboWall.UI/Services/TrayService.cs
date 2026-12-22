@@ -120,21 +120,6 @@ public sealed class TrayService : IDisposable
         catch { }
     }
 
-    public void NotifyAutoBlock(string appName)
-    {
-        if (Common.Settings.AppSettings.ShouldSuppressRegularFloatingAlert(App.Settings))
-            return;
-
-        try
-        {
-            _icon.BalloonTipTitle = Strings.T("AutoBlockedTitle");
-            _icon.BalloonTipText = Strings.T("AutoBlockedDesc", appName);
-            _icon.BalloonTipIcon = WF.ToolTipIcon.Warning;
-            _icon.ShowBalloonTip(8000);
-        }
-        catch { }
-    }
-
     public void ToggleVisibility()
     {
         if (_win.IsVisible && _win.WindowState != WindowState.Minimized)
