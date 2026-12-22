@@ -253,10 +253,11 @@ public partial class TrafficMonitorView : UserControl
         // program, "Block" asked about the wrong one): there the rows keep their places and only the values move. Not mid-press.
         if (!ConsumersList.IsMouseCaptureWithin)
         {
-            if (ConsumersList.IsMouseOver && ConsumersList.ItemsSource is IReadOnlyList<ProcessBandwidthUsage> shown)
-                top = KeepOrder(shown, top);
-            ConsumersList.ItemsSource = top;
-            bool hasConsumers = top.Count > 0;
+            var rows = ConsumersList.IsMouseOver && ConsumersList.ItemsSource is IReadOnlyList<ProcessBandwidthUsage> shown
+                ? KeepOrder(shown, top)
+                : top;
+            ConsumersList.ItemsSource = rows;
+            bool hasConsumers = rows.Count > 0;
             ConsumersList.Visibility = hasConsumers ? Visibility.Visible : Visibility.Collapsed;
             EmptyStateBorder.Visibility = hasConsumers ? Visibility.Collapsed : Visibility.Visible;
         }
