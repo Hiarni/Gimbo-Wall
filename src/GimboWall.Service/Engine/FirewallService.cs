@@ -807,6 +807,8 @@ public sealed class FirewallService : IDisposable
     {
         try
         {
+            // The other process may have moved the rule since the list was shown.
+            Store.TakeInOthers();
             return Store.TryGet(appPath, out var rule) && IsSameFileOfNewerVersion(appPath, rule.AppPath) && !File.Exists(appPath)
                 ? rule.AppPath
                 : appPath;
@@ -1187,10 +1189,8 @@ public sealed class FirewallService : IDisposable
     /// <summary>An svchost allow never becomes a Windows rule (it would open every hosted service); one from an older version or backup would only look allowed.</summary>
     private void DropIneffectiveAllows()
     {
-        var all = Store.All.ToList();
-        var keep = all.Where(r => !(RealFirewall.IsSharedServiceHost(r.AppPath) && !r.AppPath.Equals("System", StringComparison.OrdinalIgnoreCase)
-            && (r.EffectiveInboundVerdict == Verdict.Allow || r.EffectiveOutboundVerdict == Verdict.Allow))).ToList();
-        if (keep.Count != all.Count) Store.ReplaceAll(keep);
+        Store.RemoveWhere(r => RealFirewall.IsSharedServiceHost(r.AppPath) && !r.AppPath.Equals("System", StringComparison.OrdinalIgnoreCase)
+            && (r.EffectiveInboundVerdict == Verdict.Allow || r.EffectiveOutboundVerdict == Verdict.Allow));
     }
 
     public void ClearAllRules() => RemoveRules(Store.All.Select(r => r.AppPath).ToList());
@@ -1214,7 +1214,7 @@ public sealed class FirewallService : IDisposable
                 _syncedRuleKeys[key] = r.AppPath;
             }
         }
-        Store.ReplaceAll(all.Where(r => !keys.Contains(SafeKey(r.AppPath))));
+        Store.RemoveWhere(r => keys.Contains(SafeKey(r.AppPath)));
         // Removes the Windows rules of every entry that was synced before.
         SyncStoreToWfp(removed);
         // A rule without a package name cannot take back the package allow a running one-time allow laid; its session can.

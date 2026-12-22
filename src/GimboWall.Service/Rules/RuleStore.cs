@@ -193,7 +193,25 @@ public sealed class RuleStore
 
     private int _takenInByWrite;
 
-    private void TakeInOthers()
+    /// <summary>Removes every rule that matches, judged on what the other process wrote last: a list built from this copy
+    /// would write back an allow it withdrew meanwhile.</summary>
+    public void RemoveWhere(Func<AppRule, bool> drop)
+    {
+        lock (_saveLock)
+        {
+            TakeInOthers();
+            lock (_lock)
+            {
+                var gone = _rules.Where(kv => drop(kv.Value)).Select(kv => kv.Key).ToList();
+                if (gone.Count == 0) return;
+                foreach (var key in gone) _rules.Remove(key);
+            }
+            Save();
+        }
+    }
+
+    /// <summary>Takes in what the other process wrote; also before a path is looked up for a change (a rule it moved meanwhile).</summary>
+    public void TakeInOthers()
     {
         if (Reload()) Interlocked.Exchange(ref _takenInByWrite, 1);
     }

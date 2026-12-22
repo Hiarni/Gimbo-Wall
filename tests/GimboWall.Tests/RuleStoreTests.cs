@@ -301,6 +301,25 @@ public class RuleStoreTests : IDisposable
         Assert.False(app.ReloadIfChanged());
     }
 
+    /// <summary>Removing several rules wrote back the app's whole copy: an allow the service had withdrawn meanwhile returned.</summary>
+    [Fact]
+    public void RemovingSeveralRulesKeepsWhatTheOtherProcessChanged()
+    {
+        var app = new RuleStore(_path);
+        app.Upsert(new AppRule { AppPath = @"C:\Apps\Withdrawn.exe", Verdict = Verdict.Allow });
+        app.Upsert(new AppRule { AppPath = @"C:\Apps\Gone.exe" });
+        var service = new RuleStore(_path);
+
+        service.Upsert(new AppRule { AppPath = @"C:\Apps\Withdrawn.exe", Verdict = Verdict.Block });
+        File.SetLastWriteTimeUtc(_path, DateTime.UtcNow.AddMinutes(1));
+        app.RemoveWhere(r => r.AppPath.EndsWith("Gone.exe"));
+
+        var saved = new RuleStore(_path);
+        Assert.False(saved.TryGet(@"C:\Apps\Gone.exe", out _));
+        Assert.True(saved.TryGet(@"C:\Apps\Withdrawn.exe", out var kept));
+        Assert.Equal(Verdict.Block, kept.Verdict);
+    }
+
     private static readonly string Apps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps");
 
     /// <summary>After a Store update the allow was laid on 2.0 while the rule kept 1.0: blocking from the list reached only 1.0.</summary>
