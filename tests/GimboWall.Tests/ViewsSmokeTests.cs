@@ -284,6 +284,20 @@ public class ViewsSmokeTests
         });
     }
 
+    /// <summary>Over the axis or after a period change the tip still showed the last bar's numbers.</summary>
+    [Fact]
+    public void TheChartTipIsOnlyOnOverABar()
+    {
+        PromptStackWindowTests.RunInSta(() =>
+        {
+            var chart = new GimboWall.UI.Views.TimelineChart();
+            Assert.False(ToolTipService.GetIsEnabled(chart));
+            ToolTipService.SetIsEnabled(chart, true);
+            chart.Buckets = [];
+            Assert.False(ToolTipService.GetIsEnabled(chart));
+        });
+    }
+
     [Fact]
     public void UpdateNotice_OpenedUnaskedHoldsClicksOffForAMoment()
     {

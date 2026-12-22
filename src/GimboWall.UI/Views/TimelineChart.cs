@@ -16,7 +16,7 @@ public sealed class TimelineChart : FrameworkElement
 {
     // New buckets under a resting mouse: the next move rebuilds the tooltip instead of keeping the old bar's numbers.
     public static readonly DependencyProperty BucketsProperty = DependencyProperty.Register(nameof(Buckets), typeof(IReadOnlyList<TimelineBucket>), typeof(TimelineChart),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((TimelineChart)d)._hover = -1));
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((TimelineChart)d).SetHover(-1)));
     public static readonly DependencyProperty HourlyProperty = Register(nameof(Hourly), typeof(bool), false);
     public static readonly DependencyProperty AllowedBrushProperty = Register(nameof(AllowedBrush), typeof(Brush), null);
     public static readonly DependencyProperty BlockedBrushProperty = Register(nameof(BlockedBrush), typeof(Brush), null);
@@ -38,7 +38,18 @@ public sealed class TimelineChart : FrameworkElement
     /// <summary>A bar with events was clicked: start (inclusive) and end (exclusive) of its hour or day.</summary>
     public event Action<DateTime, DateTime>? RangeClicked;
 
-    public TimelineChart() => ToolTip = _tip;
+    public TimelineChart()
+    {
+        ToolTip = _tip;
+        System.Windows.Controls.ToolTipService.SetIsEnabled(this, false);
+    }
+
+    /// <summary>The tip only over a bar: elsewhere (the axis, another period) it would still show the last bar's numbers.</summary>
+    private void SetHover(int index)
+    {
+        _hover = index;
+        System.Windows.Controls.ToolTipService.SetIsEnabled(this, index >= 0);
+    }
 
     /// <summary>The time window of a bar: one hour or one day from its start.</summary>
     public static (DateTime From, DateTime To) RangeOf(TimelineBucket b, bool hourly) => (b.Start, hourly ? b.Start.AddHours(1) : b.Start.AddDays(1));
@@ -128,7 +139,7 @@ public sealed class TimelineChart : FrameworkElement
             index = x < 0 ? -1 : Math.Min(buckets.Count - 1, (int)(x / (plot.Width / buckets.Count)));
         }
         if (index == _hover) return;
-        _hover = index;
+        SetHover(index);
         if (index >= 0) _tip.Content = Tip(buckets![index]);
         Cursor = index >= 0 && IsClickable(buckets![index]) ? System.Windows.Input.Cursors.Hand : null;
         InvalidateVisual();
@@ -137,7 +148,7 @@ public sealed class TimelineChart : FrameworkElement
     protected override void OnMouseLeave(System.Windows.Input.MouseEventArgs e)
     {
         base.OnMouseLeave(e);
-        _hover = -1;
+        SetHover(-1);
         Cursor = null;
         InvalidateVisual();
     }
