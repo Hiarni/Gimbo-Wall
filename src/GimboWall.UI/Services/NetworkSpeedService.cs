@@ -159,7 +159,8 @@ public sealed class NetworkSpeedService
             _running = true;
             _stopwatch.Restart();
             _lastTime = _stopwatch.Elapsed;
-            Sample(isInitial: true);
+            // Off the UI thread: started while the main window is built, it held up the first paint.
+            ThreadPool.QueueUserWorkItem(_ => Sample(isInitial: true));
             _timer.Change(1000, 1000);
         }
     }
