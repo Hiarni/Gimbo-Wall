@@ -123,6 +123,15 @@ public sealed class WfpBlockWatcher : IDisposable
         }
     }
 
+    /// <summary>Switched off from outside while running (a policy refresh, a tuning tool): without event 5157 nothing is asked and
+    /// nothing heals, silently. Turned on again; what Stop restores stays what was found at the start.</summary>
+    public void KeepAuditing()
+    {
+        if (_watcher == null || QueryFailureAuditing() != false) return;
+        try { RunAuditPol($"/set /subcategory:\"{WfpConnectionSubcategoryGuid}\" /failure:enable"); }
+        catch (Exception ex) { Debug.WriteLine($"WfpBlockWatcher: Could not turn auditing on again: {ex.Message}"); }
+    }
+
     /// <summary>Puts the audit subcategory back the way it was found.</summary>
     private static void RestoreAuditPolicy()
     {

@@ -446,6 +446,7 @@ public sealed class FirewallService : IDisposable
         if (reloaded) OnRulesReloaded?.Invoke();
         if (!watchRules) return;
 
+        Monitor.KeepAuditing();
         // A cleanup tool may have deleted the DNS, DHCP or Windows Update rules: without them connections stay cut.
         RealFirewall.RestoreMissingCoreRules();
         var (fresh, switchedOffAgain) = ForeignRuleWatch.CheckForNew();

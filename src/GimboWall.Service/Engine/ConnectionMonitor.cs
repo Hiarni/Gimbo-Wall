@@ -39,6 +39,8 @@ public sealed class ConnectionMonitor : IDisposable
         _timer = new Timer(_ => Poll(), null, 500, 1000);
     }
 
+    public void KeepAuditing() => _blockWatcher.KeepAuditing();
+
     public void Stop(bool restoreAudit = true)
     {
         _timer?.Dispose();
