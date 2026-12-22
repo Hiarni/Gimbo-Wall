@@ -46,6 +46,20 @@ public class TemporaryAllowTests : IDisposable
         Assert.Equal(Verdict.Block, Rule().EffectiveInboundVerdict);
     }
 
+    /// <summary>"End now" from a menu opened before the allow ran out deleted the block it had gone back to.</summary>
+    [Fact]
+    public void EndingATemporaryAllowThatAlreadyRanOutKeepsTheBlock()
+    {
+        _svc.UpdateRule(App, Verdict.Block, Verdict.Block);
+        _svc.AllowUntil(App, Direction.Outbound, DateTime.UtcNow.AddMinutes(30));
+        Assert.True(_svc.EndTimedAllow(App));
+        Assert.Equal(Verdict.Block, Rule().EffectiveOutboundVerdict);
+
+        Assert.False(_svc.EndTimedAllow(App));
+        Assert.Equal(Verdict.Block, Rule().EffectiveOutboundVerdict);
+        Assert.Null(Rule().ExpiresUtc);
+    }
+
     [Fact]
     public void ABlockComesBackWhenTheTemporaryAllowRunsOut()
     {

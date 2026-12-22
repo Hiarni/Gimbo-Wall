@@ -2515,8 +2515,7 @@ public partial class MainWindow : Window
     {
         if (RowFrom(sender)?.Rule is not { } r) return;
         // Ends it the way the expiry does: back to the verdicts from before, or no rule.
-        _svc.UpdateRule(r.AppPath, r.EffectiveInboundVerdict, r.EffectiveOutboundVerdict, expiresUtc: DateTime.UtcNow);
-        _svc.RemoveExpiredRules();
+        _svc.EndTimedAllow(r.AppPath);
         RefreshRules(SearchBox.Text);
     }
 

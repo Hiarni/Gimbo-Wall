@@ -791,6 +791,16 @@ public sealed class FirewallService : IDisposable
         Store.Upsert(temporary with { PreviousInboundVerdict = previousIn, PreviousOutboundVerdict = previousOut });
     }
 
+    /// <summary>Ends a time-limited allow now, the way its expiry does. False when the rule is no longer time-limited:
+    /// it ran out while the menu was open, and ending it again would delete the decision it went back to.</summary>
+    public bool EndTimedAllow(string appPath)
+    {
+        if (!Store.TryGet(appPath, out var rule) || rule.ExpiresUtc == null) return false;
+        UpdateRule(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict, expiresUtc: DateTime.UtcNow);
+        RemoveExpiredRules();
+        return true;
+    }
+
     public void RemoveExpiredRules()
     {
         var now = DateTime.UtcNow;
