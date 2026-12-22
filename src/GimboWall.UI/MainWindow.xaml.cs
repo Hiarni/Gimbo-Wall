@@ -2866,7 +2866,8 @@ public partial class MainWindow : Window
 
     private void ToggleWindowFromHotkey()
     {
-        if (IsVisible && WindowState != WindowState.Minimized)
+        // Open but behind other windows: bring it forward instead of hiding it.
+        if (IsVisible && WindowState != WindowState.Minimized && IsActive)
             Hide();
         else
             ShowMainWindow();
