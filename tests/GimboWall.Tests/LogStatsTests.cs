@@ -131,6 +131,23 @@ public class LogStatsTests
     }
 
     [Fact]
+    public void TodayDoesNotCountProgramsOfALogTrimmedToStartToday()
+    {
+        var entries = new[]
+        {
+            E(Now.Date.AddHours(10), @"C:\Windows\System32\svchost.exe", "1.1.1.1", 443),
+            E(Now.Date.AddHours(11), @"C:\asked.exe", "1.1.1.1", 443),
+        };
+        var rules = new[] { new AppRule { AppPath = @"C:\asked.exe", CreatedAt = Now.Date.AddHours(11).ToUniversalTime() } };
+
+        foreach (var period in new[] { StatPeriod.Today, StatPeriod.Last24Hours })
+        {
+            var s = LogStats.Compute(entries, period, StatVerdictFilter.All, Now, rules: rules);
+            Assert.Equal(new[] { @"C:\asked.exe" }, s.NewApps.Select(r => r.AppPath));
+        }
+    }
+
+    [Fact]
     public void AProgramWithAnOldRuleIsNotNewAfterTheLogWasTrimmed()
     {
         // A weekly backup tool: its older runs were trimmed from the log, its rule is 60 days old.

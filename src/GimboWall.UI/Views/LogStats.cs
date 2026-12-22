@@ -158,8 +158,8 @@ public static class LogStats
         }
 
         // A log trimmed by size no longer reaches back to the cutoff: a program without a rule seen on its first day may be
-        // much older (svchost, Defender).
-        var logReachesCutoff = logStart.Date <= cutoff.Date;
+        // much older (svchost, Defender). By time, not date: a log trimmed to start today at 10:00 does not reach "today".
+        var logReachesCutoff = logStart <= cutoff;
         var newApps = apps
             .Where(kv => firstSeen[kv.Key] >= cutoff
                 && (logReachesCutoff || withRule.Contains(kv.Key) || firstSeen[kv.Key].Date > logStart.Date))
