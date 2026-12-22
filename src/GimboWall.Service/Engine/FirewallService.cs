@@ -54,8 +54,8 @@ public sealed class FirewallService : IDisposable
         Store = store;
         // Exact path only: TryGet also matches siblings of a Store package, which must keep following the app.
         RealFirewall.HasOwnRule = p => Store.TryGet(p, out var r) && SafeKey(r.AppPath) == SafeKey(p);
-        RealFirewall.OtherAllowsPackage = (p, pfn, inbound) =>
-            OtherAllowsPackage(p, pfn, inbound, Store.All.Where(r => !SafeKey(r.AppPath).Equals(SafeKey(p), StringComparison.OrdinalIgnoreCase)));
+        RealFirewall.OtherAllowsPackage = (p, pfn, inbound) => OtherAllowsPackage(p, pfn, inbound,
+            Store.All.Concat(OnceAllowsAsRules()).Where(r => !SafeKey(r.AppPath).Equals(SafeKey(p), StringComparison.OrdinalIgnoreCase)));
         Store.SaveFailed += () => OnSelfCheckNotice?.Invoke(new AppNotification { Kind = AppNotificationKind.RulesNotSaved });
         Monitor.OnNewConnection += ev => OnAskConnection?.Invoke(ev);
     }
@@ -805,6 +805,27 @@ public sealed class FirewallService : IDisposable
         var family = FamilyOf(appPath, knownPfn);
         return family != null && otherRules.Any(r => (inbound ? r.EffectiveInboundVerdict : r.EffectiveOutboundVerdict) == Verdict.Allow
             && family.Equals(FamilyOf(r.AppPath, r.PackageFamilyName), StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The running one-time allows as rules of what they open: a sibling's keeps the package allow as a saved one does.</summary>
+    internal List<AppRule> OnceAllowsAsRules()
+    {
+        var now = DateTime.UtcNow;
+        List<(string Path, bool In, bool Out)> open;
+        lock (_sessionLock)
+            open = _sessions.Where(kv => kv.Value.Verdict == Verdict.Allow && now <= kv.Value.ExpiresUtc)
+                .Select(kv => (kv.Key, kv.Value.In, kv.Value.Out)).ToList();
+        return open.Select(o =>
+        {
+            var rule = Store.TryGet(o.Path, out var saved) ? saved : null;
+            return new AppRule
+            {
+                AppPath = o.Path,
+                Verdict = Verdict.Block,
+                InboundVerdict = OnceAllowOpens(o.In, rule, Direction.Inbound) ? Verdict.Allow : Verdict.Block,
+                OutboundVerdict = OnceAllowOpens(o.Out, rule, Direction.Outbound) ? Verdict.Allow : Verdict.Block,
+            };
+        }).ToList();
     }
 
     private static string? FamilyOf(string appPath, string? knownPfn) =>

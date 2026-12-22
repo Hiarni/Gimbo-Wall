@@ -167,6 +167,20 @@ public class FirewallRules202Tests : IDisposable
         Assert.False(FirewallService.OnceAllowOpens(true, asking with { InboundVerdict = Verdict.Block }, Direction.Inbound));
     }
 
+    /// <summary>Blocking one SystemApps program took the package allow from a sibling still on a one-time allow.</summary>
+    [Fact]
+    public void ASiblingsOneTimeAllowKeepsThePackageAllow()
+    {
+        var family = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SystemApps", "MicrosoftWindows.Client.CBS_cw5n1h2txyewy");
+        var searchHost = Path.Combine(family, "SearchHost.exe");
+        var textInput = Path.Combine(family, "TextInputHost.exe");
+        _svc.AllowRequest(Event(searchHost, 0), alsoInbound: false, permanent: false);
+
+        var open = _svc.OnceAllowsAsRules();
+        Assert.True(FirewallService.OtherAllowsPackage(textInput, null, inbound: false, open));
+        Assert.False(FirewallService.OtherAllowsPackage(textInput, null, inbound: true, open));
+    }
+
     private static ConnectionEvent Event(string app, int pid) => new()
     {
         AppPath = app,
