@@ -563,6 +563,7 @@ public static partial class BackupService
         {
             clone.FloatingAlertsPausedPermanent = false;
             clone.FloatingAlertsPausedUntilUtc = null;
+            clone.PausePromptsToo = false;
             clone.RecentSearches = new List<string>();
             clone.MainWindowBoundsSaved = false;
             clone.MainWindowMonitor = "";

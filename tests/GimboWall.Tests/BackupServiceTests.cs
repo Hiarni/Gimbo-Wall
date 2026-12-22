@@ -52,6 +52,18 @@ public sealed class BackupServiceTests : IDisposable
         return list;
     }
 
+    /// <summary>Pausing prompts from the tray is not kept in a backup; it counted as a settings change all the same,
+    /// and toggling it pushed older restore points out of an "on change" backup.</summary>
+    [Fact]
+    public void PausingPromptsTooIsNoSettingsChangeForBackups()
+    {
+        List<AppRule> rules = [new AppRule { AppPath = @"C:\Apps\Ours.exe" }];
+        var settings = new AppSettings();
+        var before = BackupService.ComputeDeduplicationHash(rules, settings);
+        settings.PausePromptsToo = true;
+        Assert.Equal(before, BackupService.ComputeDeduplicationHash(rules, settings));
+    }
+
     [Fact]
     public void BackupRetentionCount_IsClampedBetweenOneAndSeven_AndDefaultsToThree()
     {
