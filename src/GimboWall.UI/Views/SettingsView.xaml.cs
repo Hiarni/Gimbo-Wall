@@ -1356,6 +1356,8 @@ public partial class SettingsView : UserControl
 
     private async Task ApplyOneBackupFolder(string candidatePath)
     {
+        // An emptied box means the default folder, not an error (whose text was English only).
+        if (string.IsNullOrWhiteSpace(candidatePath)) candidatePath = BackupService.DefaultBackupDirectory;
         var (valid, err) = await Task.Run(() => (BackupService.ValidateWritableDirectory(candidatePath, out var e), e));
         if (!valid)
         {
