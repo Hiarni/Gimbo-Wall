@@ -8,6 +8,18 @@ public class EnableSnapshotTests
     private static AppRule Rule(string path, Verdict verdict) =>
         new() { AppPath = path, Verdict = verdict, InboundVerdict = verdict, OutboundVerdict = verdict };
 
+    /// <summary>Removing a program's rules before its saved rule goes in cut it off for seconds at every handover.</summary>
+    [Fact]
+    public void ALeftoverOneTimeAllowOfAProgramWithASavedRuleIsNotRemovedFirst()
+    {
+        var leftovers = new[] { @"C:\A\a.exe", @"c:\b\B.EXE", @"C:\C\c.exe" };
+        var laid = new[] { Rule(@"C:\B\b.exe", Verdict.Allow), Rule(@"C:\D\d.exe", Verdict.Block) };
+
+        Assert.Equal([@"C:\A\a.exe", @"C:\C\c.exe"], FirewallService.LeftoversToClear(leftovers, laid));
+        // Under the killswitch no allow is laid: its one-time allow must go.
+        Assert.Equal(leftovers, FirewallService.LeftoversToClear(leftovers, []));
+    }
+
     [Fact]
     public void AnEnableAppliesTheRulesAsTheyAreNotAsTheyWereAtItsStart()
     {

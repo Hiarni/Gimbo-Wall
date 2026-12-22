@@ -127,8 +127,9 @@ public sealed class FirewallService : IDisposable
             // Saved rules go in while outbound is still open; the default-deny starts only once all are in place.
             var ok = Wfp.TryEnable(() =>
             {
-                // After a crash one-time allow rules are still in place; saved rules for the same programs follow right below.
-                foreach (var path in TakeLeftoverOnceAllows().Where(p => !RealFirewall.HasCoreAllow(p)))
+                // After a crash one-time allow rules are still in place. Those of a program with a saved rule stay: laying that rule
+                // replaces them, and removing them first would cut the program off while the previous owner's default-deny is live.
+                foreach (var path in LeftoversToClear(TakeLeftoverOnceAllows(), allowRules.Concat(blockRules)).Where(p => !RealFirewall.HasCoreAllow(p)))
                 {
                     try { Wfp.RemoveApp(path); }
                     catch { }
@@ -226,6 +227,13 @@ public sealed class FirewallService : IDisposable
             if (killswitch && AllowsAny(rule)) continue;
             yield return rule;
         }
+    }
+
+    /// <summary>Leftover one-time allows whose program gets no saved rule in this enable (none, or an allow under the killswitch).</summary>
+    internal static IEnumerable<string> LeftoversToClear(IEnumerable<string> leftovers, IEnumerable<AppRule> laid)
+    {
+        var replaced = laid.Select(r => SafeKey(r.AppPath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return leftovers.Where(p => !replaced.Contains(SafeKey(p)));
     }
 
     private static bool AllowsAny(AppRule rule) => rule.EffectiveOutboundVerdict == Verdict.Allow || rule.EffectiveInboundVerdict == Verdict.Allow;
