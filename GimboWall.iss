@@ -115,6 +115,7 @@ const
   SC_MANAGER_CONNECT = 1;
   SERVICE_QUERY_STATUS = 4;
   SERVICE_STOPPED = 1;
+  SERVICE_STOP_PENDING = 3;
   ERROR_SERVICE_DOES_NOT_EXIST = 1060;
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{5044DAB7-1127-4A6D-8FF9-42E1027A7276}_is1';
 
@@ -184,7 +185,8 @@ begin
   end;
 end;
 
-{ Asks the optional service to stop and waits up to 15 seconds. Returns the last known state. }
+{ Asks the optional service to stop and waits up to 15 seconds, up to 3 minutes while it reports stopping: with hundreds
+  of rules its cleanup takes longer, and an update given up then left it stopped until the next boot. Returns the last known state. }
 function StopGimboWallService: Cardinal;
 var
   ResultCode, I: Integer;
@@ -192,7 +194,7 @@ begin
   Exec(ExpandConstant('{sys}\sc.exe'), 'stop GimboWall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := GimboWallServiceState;
   I := 0;
-  while (Result <> SERVICE_STOPPED) and (I < 30) do
+  while (Result <> SERVICE_STOPPED) and ((I < 30) or ((Result = SERVICE_STOP_PENDING) and (I < 360))) do
   begin
     Sleep(500);
     Result := GimboWallServiceState;

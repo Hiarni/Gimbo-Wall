@@ -172,6 +172,17 @@ public class PolicyRecoveryTests
         Assert.Contains("auditpol.exe\" /set", script);
     }
 
+    /// <summary>With hundreds of rules the service's stop outlasted both the setup's 15 seconds and the host's 30: the update
+    /// gave up and left the service stopped, or replaced files still in use. Both wait the same 3 minutes now.</summary>
+    [Fact]
+    public void SetupAndServiceWaitTheSameForALongStop()
+    {
+        var root = StringsTests.RepositoryRoot();
+        Assert.Contains("(Result = SERVICE_STOP_PENDING) and (I < 360)", File.ReadAllText(Path.Combine(root, "GimboWall.iss")));
+        Assert.Contains("o.ShutdownTimeout = TimeSpan.FromMinutes(3)",
+            File.ReadAllText(Path.Combine(root, "src", "GimboWall.Service", "Program.cs")));
+    }
+
     /// <summary>A crashed service left the PC unprotected until the next boot once the recovery task opened the network.</summary>
     [Fact]
     public void SetupAndInstallScriptRestartTheServiceAfterACrash()

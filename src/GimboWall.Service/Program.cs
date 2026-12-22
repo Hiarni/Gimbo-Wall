@@ -13,6 +13,9 @@ if (!SecureLocation.IsSecure(Environment.ProcessPath ?? "")) return 1;
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddWindowsService(o => o.ServiceName = "GimboWall");
+// Removing hundreds of rules at a stop takes longer than the 30-second default; past it Windows is told "stopped" while the
+// files are still in use, and an update replacing them fails. The setup waits as long (StopGimboWallService).
+builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromMinutes(3));
 // Replaces the lifetime registered above (the last registration wins), so the worker can tell a Windows shutdown from a stop.
 if (WindowsServiceHelpers.IsWindowsService()) builder.Services.AddSingleton<IHostLifetime, ShutdownLifetime>();
 builder.Services.AddHostedService<Worker>();
