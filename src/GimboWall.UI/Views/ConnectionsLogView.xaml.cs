@@ -399,7 +399,13 @@ public partial class ConnectionsLogView : UserControl
         else if (FilterAllowedRadio.IsChecked == true) q = q.Where(x => x.Verdict == Verdict.Allow);
         if (DirOutRadio.IsChecked == true) q = q.Where(x => x.Direction != Direction.Inbound);
         else if (DirInRadio.IsChecked == true) q = q.Where(x => x.Direction == Direction.Inbound);
-        if (_scopeApp != null) q = q.Where(x => LogStats.SameApp(x.AppPath, _scopeApp));
+        if (_scopeApp is { } scopeApp)
+        {
+            // Once, not per row: for a Store app it parses the package name.
+            var scopeKey = LogStats.ProgramKey(scopeApp);
+            q = q.Where(x => x.AppPath.Equals(scopeApp, StringComparison.OrdinalIgnoreCase)
+                || LogStats.ProgramKey(x.AppPath).Equals(scopeKey, StringComparison.OrdinalIgnoreCase));
+        }
         if (_scopeAddress != null) q = q.Where(x => x.RemoteAddress.Equals(_scopeAddress, StringComparison.OrdinalIgnoreCase));
         if (_range is { } range) q = q.Where(x => InRange(x.Time, range.From, range.To));
 
