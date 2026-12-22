@@ -1365,8 +1365,7 @@ public partial class MainWindow : Window
 
                 static bool MatchesCountryFilter(AppRule r, string targetIso, Dictionary<string, string> lastIps, Dictionary<string, List<string>> recents)
                 {
-                    var norm = AppRule.Normalize(r.AppPath);
-                    if (recents.TryGetValue(norm, out var rList) && rList.Any(c => string.Equals(c, targetIso, StringComparison.OrdinalIgnoreCase)))
+                    if (recents.TryGetValue(CountryKey(r.AppPath), out var rList) && rList.Any(c => string.Equals(c, targetIso, StringComparison.OrdinalIgnoreCase)))
                         return true;
 
                     lastIps.TryGetValue(LogStats.ProgramKey(r.AppPath), out var ip);
@@ -1630,7 +1629,7 @@ public partial class MainWindow : Window
         var resolvedGeo = GeoCountry.Lookup(ev.RemoteAddress);
         if (resolvedGeo.HasCountry && !string.IsNullOrEmpty(resolvedGeo.Iso2))
         {
-            var appKey = AppRule.Normalize(ev.AppPath);
+            var appKey = CountryKey(ev.AppPath);
             if (!_recentCountriesByApp.TryGetValue(appKey, out var cList))
             {
                 cList = new List<string>();
@@ -1650,15 +1649,18 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Recent countries per program, not per path: a Store app's rule keeps its old version folder while it connects from the new one.</summary>
+    private static string CountryKey(string path) => LogStats.ProgramKey(AppRule.Normalize(path));
+
     private static void UpdateRowGeoIfMatching(System.Windows.Controls.DataGrid? grid, string appPath, GeoResult geo, IReadOnlyList<string>? recent)
     {
         if (grid?.ItemsSource is IEnumerable<AppRuleRow> rows)
         {
-            var norm = AppRule.Normalize(appPath);
+            var key = CountryKey(appPath);
             foreach (var r in rows)
             {
                 if (string.Equals(r.AppPath, appPath, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(AppRule.Normalize(r.AppPath), norm, StringComparison.OrdinalIgnoreCase))
+                    string.Equals(CountryKey(r.AppPath), key, StringComparison.OrdinalIgnoreCase))
                 {
                     r.UpdateGeo(geo, recent);
                     break;
@@ -1690,8 +1692,7 @@ public partial class MainWindow : Window
             }
         }
 
-        var norm = AppRule.Normalize(rule.AppPath);
-        recentCountries.TryGetValue(norm, out var recentList);
+        recentCountries.TryGetValue(CountryKey(rule.AppPath), out var recentList);
         var isFilterActive = !string.IsNullOrEmpty(countryFilter) &&
             ((geo.HasCountry && string.Equals(countryFilter, geo.Iso2, StringComparison.OrdinalIgnoreCase)) ||
              (recentList != null && recentList.Any(c => string.Equals(c, countryFilter, StringComparison.OrdinalIgnoreCase))));
@@ -2387,8 +2388,7 @@ public partial class MainWindow : Window
         // Live activity instead of scanning the whole log on the UI thread.
         geo ??= ProcessTrafficTracker.Instance.GetGeo(rule.AppPath);
 
-        var norm = AppRule.Normalize(rule.AppPath);
-        _recentCountriesByApp.TryGetValue(norm, out var recentList);
+        _recentCountriesByApp.TryGetValue(CountryKey(rule.AppPath), out var recentList);
         var initialList = recentList != null ? recentList.ToArray() : (geo is { HasCountry: true, Iso2: { } iso } ? [iso] : null);
         var dlg = new EditRuleDialog(rule, geo, initialList) { Owner = this };
         if (dlg.ShowDialog() == true)
