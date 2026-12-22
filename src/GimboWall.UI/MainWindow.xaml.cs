@@ -179,7 +179,8 @@ public partial class MainWindow : Window
     private bool _isFirewallChartPaused;
     private bool _rulesColumnSyncQueued;
     private DispatcherTimer? _alertsPauseExpiryTimer;
-    private BackupCoordinator? _backupCoordinator;
+    private readonly BackupCoordinator _backupCoordinator;
+    private bool _closed;
 
     static MainWindow()
     {
@@ -294,9 +295,11 @@ public partial class MainWindow : Window
             MenuToggleHelper.Attach(SearchIconBtn, RecentSearchesMenu, beforeOpen: () => PopulateRecentSearchesMenu(RecentSearchesMenu));
         Closed += (_, _) =>
         {
+            // A safety backup still running ends after the engine is released: nothing destructive may follow it.
+            _closed = true;
             // A rule rewrite cut off by the exit leaves old Windows allow rules behind; the work never needs the UI thread.
             Task.WaitAny(_ruleWork);
-            _backupCoordinator?.Dispose();
+            _backupCoordinator.Dispose();
             _alertsPauseExpiryTimer?.Stop();
             FloatingAlertsController.PauseStateChanged -= OnFloatingAlertsPauseStateChanged;
             ThemeManager.Applied -= UpdateTaskbarBadge;
@@ -679,6 +682,7 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task<bool> RunRuleWorkAsync(string source, Action work)
     {
+        if (_closed) return false;
         _ruleJobs++;
         UpdateStatus();
         try
@@ -706,10 +710,8 @@ public partial class MainWindow : Window
     private async Task<bool> TryCreateSafetyBackupAsync(BackupReason reason)
     {
         // Off the UI thread: a backup folder on a sleeping NAS would freeze the window for the network timeout.
-        var backups = _backupCoordinator;
-        var rules = _svc.Store.All;
-        var result = await Task.Run(() => backups?.CreateSafetyBackup(reason)
-            ?? BackupService.CreateBackup(rules, App.Settings, reason, UpdateService.GetCurrentVersionLabel()));
+        var result = await Task.Run(() => _backupCoordinator.CreateSafetyBackup(reason));
+        if (_closed) return false;
         if (result.Success) return true;
 
         ConfirmDialog.Show(
@@ -724,15 +726,12 @@ public partial class MainWindow : Window
 
     public Task<BackupCreateResult> CreateManualBackupFromSettingsAsync()
     {
-        var backups = _backupCoordinator;
-        var rules = _svc.Store.All;
-        return Task.Run(() => backups?.CreateManualBackup()
-            ?? BackupService.CreateBackup(rules, App.Settings, BackupReason.Manual, UpdateService.GetCurrentVersionLabel()));
+        return Task.Run(_backupCoordinator.CreateManualBackup);
     }
 
     public void TriggerAutoBackupSoon()
     {
-        _backupCoordinator?.TriggerAutoCheckSoon();
+        _backupCoordinator.TriggerAutoCheckSoon();
     }
 
     public async Task<bool> RestoreFromBackupAsync(BackupDocument doc, bool restoreRules, bool restoreSettings)
@@ -2632,8 +2631,8 @@ public partial class MainWindow : Window
         {
             var missing = (await Task.Run(() => RuleCleanup.Scan(_svc.Store.All))).Missing;
             // No dialog in the background: without a backup this round is skipped.
-            if (missing.Count == 0 || _backupCoordinator is not { } backups
-                || !(await Task.Run(() => backups.CreateSafetyBackup(BackupReason.PreCleanup))).Success) return;
+            if (missing.Count == 0
+                || !(await Task.Run(() => _backupCoordinator.CreateSafetyBackup(BackupReason.PreCleanup))).Success) return;
             await RemoveRulesAsync(missing);
         }
         catch (Exception ex)
