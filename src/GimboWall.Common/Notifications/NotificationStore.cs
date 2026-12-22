@@ -15,6 +15,10 @@ public sealed class NotificationStore
     private bool _dirty;
     // Ids this store has read or written: one missing from memory was removed here, one unknown was added by the other process.
     private readonly HashSet<Guid> _known = new();
+    // Ids in the file as of the last read or write, and ids changed here since: an entry not changed here takes the file's
+    // state, so a removal or "read" by the other process is not written back from this copy.
+    private HashSet<Guid> _synced = new();
+    private readonly HashSet<Guid> _touched = new();
 
     public event Action? Changed;
 
@@ -66,6 +70,7 @@ public sealed class NotificationStore
             {
                 existing.Timestamp = DateTime.UtcNow;
                 existing.Read = false;
+                _touched.Add(existing.Id);
                 if (!string.IsNullOrEmpty(appName)) existing.AppName = appName;
                 if (!string.IsNullOrEmpty(detail)) existing.Detail = detail;
                 item = existing;
@@ -79,6 +84,7 @@ public sealed class NotificationStore
                     AppName = appName,
                     Detail = detail
                 };
+                _touched.Add(item.Id);
                 _items.Insert(0, item);
                 Trim(_items);
             }
@@ -105,6 +111,7 @@ public sealed class NotificationStore
             {
                 if (n.Read) continue;
                 n.Read = true;
+                _touched.Add(n.Id);
                 any = true;
             }
             if (!any) return;
@@ -123,6 +130,7 @@ public sealed class NotificationStore
                 if (n.Read || n.Kind != kind) continue;
                 if (!string.Equals(n.AppPath ?? "", appPath ?? "", StringComparison.OrdinalIgnoreCase)) continue;
                 n.Read = true;
+                _touched.Add(n.Id);
                 any = true;
             }
             if (!any) return;
@@ -226,6 +234,7 @@ public sealed class NotificationStore
                 _items.Clear();
                 _items.AddRange(list.OrderByDescending(n => n.Timestamp).Take(MaxItems));
                 _known.UnionWith(list.Select(n => n.Id));
+                _synced = list.Select(n => n.Id).ToHashSet();
             }
         }
         catch (Exception ex)
@@ -258,6 +267,12 @@ public sealed class NotificationStore
             {
                 if (onDisk != null)
                 {
+                    var disk = new Dictionary<Guid, AppNotification>();
+                    foreach (var n in onDisk) disk.TryAdd(n.Id, n);
+                    // Removed or changed there since this copy last saw the file, and not changed here: the file's state stands.
+                    _items.RemoveAll(i => _synced.Contains(i.Id) && !disk.ContainsKey(i.Id) && !_touched.Contains(i.Id));
+                    for (var i = 0; i < _items.Count; i++)
+                        if (!_touched.Contains(_items[i].Id) && disk.TryGetValue(_items[i].Id, out var there)) _items[i] = there;
                     var added = onDisk.Where(n => !_known.Contains(n.Id) && _items.All(i => i.Id != n.Id)).ToList();
                     if (added.Count > 0)
                     {
@@ -272,6 +287,11 @@ public sealed class NotificationStore
                 _dirty = false;
             }
             AtomicFile.WriteAllText(_path, JsonSerializer.Serialize(snap, new JsonSerializerOptions { WriteIndented = true }));
+            lock (_lock)
+            {
+                _synced = snap.Select(n => n.Id).ToHashSet();
+                _touched.Clear();
+            }
         }
         catch (Exception ex)
         {

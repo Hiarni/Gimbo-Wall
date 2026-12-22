@@ -8,6 +8,33 @@ public class NotificationStoreTests
     private static string TempPath() =>
         Path.Combine(Path.GetTempPath(), $"gimbowall-notifications-{Guid.NewGuid():N}.json");
 
+    /// <summary>The service's copy wrote back what the app had removed or read meanwhile.</summary>
+    [Fact]
+    public void ARemovalOrReadInTheOtherProcessIsNotUndone()
+    {
+        var path = TempPath();
+        try
+        {
+            var app = new NotificationStore(path);
+            var gone = app.Add(AppNotificationKind.AutoBlocked, @"C:\Apps\Gone.exe", "Gone");
+            app.Add(AppNotificationKind.AutoBlocked, @"C:\Apps\Seen.exe", "Seen");
+            var service = new NotificationStore(path);
+
+            app.Remove(gone.Id);
+            app.MarkAllRead();
+            service.Add(AppNotificationKind.AutoBlocked, @"C:\Apps\New.exe", "New");
+
+            var now = new NotificationStore(path).All;
+            Assert.DoesNotContain(now, n => n.AppName == "Gone");
+            Assert.True(now.Single(n => n.AppName == "Seen").Read);
+            Assert.False(now.Single(n => n.AppName == "New").Read);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
     /// <summary>A file held by a scanner was overwritten with this copy only: the service's warning in it was gone.</summary>
     [Fact]
     public void AHeldFileIsNotWrittenOverWhatTheOtherProcessAdded()
