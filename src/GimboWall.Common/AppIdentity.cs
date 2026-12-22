@@ -159,7 +159,8 @@ public static class AppIdentity
         }
         // One name for the Windows signer, embedded or via catalog, so a file moving between the two is no signer change.
         if (string.Equals(publisher, "Microsoft Windows Publisher", StringComparison.OrdinalIgnoreCase)) publisher = "Microsoft Windows";
-        Signatures[path] = (fileKey, signed, publisher);
+        // "Signed, signer unreadable" gives no verdict either way: kept, one lucky read would hold it until the file changes.
+        if (!signed || publisher != null) Signatures[path] = (fileKey, signed, publisher);
         return (signed, publisher);
     }
 
@@ -224,10 +225,11 @@ public static class AppIdentity
                 if (!CryptCATAdminAcquireContext2(out admin, IntPtr.Zero, algorithm, IntPtr.Zero, 0)) { uncertain = true; continue; }
                 uint size = 0;
                 CryptCATAdminCalcHashFromFileHandle2(admin, handle, ref size, null, 0);
-                // An unhashable file (a byte-range lock, a read error) is not proven unsigned: a signed program read as unsigned lost its allow.
-                if (size == 0) { uncertain = true; continue; }
+                // Unhashable: a file that cannot be read (a byte-range lock, an offline cloud file) is not proven unsigned, but a
+                // readable one is, as a malformed header would otherwise keep a swapped program's allow.
+                if (size == 0) { if (!ReadsToEnd(handle)) uncertain = true; continue; }
                 var hash = new byte[size];
-                if (!CryptCATAdminCalcHashFromFileHandle2(admin, handle, ref size, hash, 0)) { uncertain = true; continue; }
+                if (!CryptCATAdminCalcHashFromFileHandle2(admin, handle, ref size, hash, 0)) { if (!ReadsToEnd(handle)) uncertain = true; continue; }
 
                 var prev = IntPtr.Zero;
                 catInfo = CryptCATAdminEnumCatalogFromHash(admin, hash, size, 0, ref prev);
@@ -257,6 +259,23 @@ public static class AppIdentity
     }
 
     private const int ErrorNotFound = 1168;
+
+    private static bool ReadsToEnd(SafeFileHandle handle)
+    {
+        try
+        {
+            var buffer = new byte[64 * 1024];
+            var length = RandomAccess.GetLength(handle);
+            for (long offset = 0; offset < length;)
+            {
+                var read = RandomAccess.Read(handle, buffer, offset);
+                if (read == 0) return false;
+                offset += read;
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
 
     private static bool VerifyCatalogMember(string catalogPath, string path, SafeFileHandle handle, byte[] hash, IntPtr admin)
     {

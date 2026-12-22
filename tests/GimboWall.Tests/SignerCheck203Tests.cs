@@ -103,6 +103,32 @@ public class SignerCheck203Tests : IDisposable
     }
 
     /// <summary>The minute of the check that withdrew the allow, checked every minute up to the limit; -1 when it stayed.</summary>
+    /// <summary>A certificate entry pointing past the end of the file made the catalog hash fail; the readable file counted as
+    /// "uncertain", so a swapped program kept its allow for good. Windows still runs such a file.</summary>
+    [Fact]
+    public void ASwapWithAMalformedSignatureEntryLosesTheAllow()
+    {
+        var svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
+        var notifications = new NotificationStore(Path.Combine(_dir, "notifications.json"));
+        svc.Store.Upsert(new AppRule { AppPath = _exe, Verdict = Verdict.Allow });
+        Assert.True(svc.Store.TryGet(_exe, out var rule));
+        var start = DateTime.UtcNow;
+        Assert.Null(SignerCheck.Run(ref rule, svc, notifications, start));
+        Assert.NotNull(rule.LastKnownSigner);
+
+        var bytes = File.ReadAllBytes(_exe);
+        var pe = BitConverter.ToInt32(bytes, 0x3C);
+        var optional = pe + 24;
+        var directories = optional + (BitConverter.ToUInt16(bytes, optional) == 0x20B ? 112 : 96);
+        BitConverter.GetBytes(bytes.Length + 0x1000).CopyTo(bytes, directories + 4 * 8);
+        BitConverter.GetBytes(0x200).CopyTo(bytes, directories + 4 * 8 + 4);
+        File.WriteAllBytes(_exe, bytes);
+        AppIdentity.Invalidate(_exe);
+
+        Assert.NotNull(SignerCheck.Run(ref rule, svc, notifications, start + TimeSpan.FromMinutes(1)));
+        Assert.False(svc.Store.TryGet(_exe, out _));
+    }
+
     private static int RevokedAtMinute(ref AppRule rule, FirewallService svc, NotificationStore notifications, DateTime from)
     {
         for (var minute = 0; minute <= SignerCheck.UnreadableLimit.TotalMinutes; minute++)
