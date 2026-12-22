@@ -735,11 +735,14 @@ public partial class MainWindow : Window
         _backupCoordinator.TriggerAutoCheckSoon();
     }
 
-    public async Task<bool> RestoreFromBackupAsync(BackupDocument doc, bool restoreRules, bool restoreSettings)
-    {
-        if (doc == null) return false;
+    public Task<bool> RestoreFromBackupAsync(BackupDocument doc, bool restoreRules, bool restoreSettings) =>
+        doc == null ? Task.FromResult(false) : RestoreAfterBackupAsync(() => doc, restoreRules, restoreSettings);
 
+    /// <param name="takeDocument">Read once the safety backup is done: a reset keeps what the user changed while it ran.</param>
+    private async Task<bool> RestoreAfterBackupAsync(Func<BackupDocument> takeDocument, bool restoreRules, bool restoreSettings)
+    {
         if (!await TryCreateSafetyBackupAsync(BackupReason.PreRestore)) return false;
+        var doc = takeDocument();
 
         if (restoreRules && doc.Payload.Rules is { } rules
             && !await RunRuleWorkAsync("Restore", () => _svc.ReplaceAllRules(rules)))
@@ -2018,7 +2021,7 @@ public partial class MainWindow : Window
     /// </summary>
     public async Task<bool> ResetSettingsAsync()
     {
-        if (!await RestoreFromBackupAsync(new BackupDocument
+        if (!await RestoreAfterBackupAsync(() => new BackupDocument
             {
                 Payload = new BackupPayload { Rules = null, Settings = AppSettings.DefaultsKeeping(App.Settings) }
             }, restoreRules: false, restoreSettings: true)) return false;
