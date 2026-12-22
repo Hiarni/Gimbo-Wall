@@ -70,7 +70,16 @@ public partial class StatisticsView : UserControl
 
     private MainWindow? Main => Window.GetWindow(this) as MainWindow;
 
-    private void StatRow_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private void StatRow_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => OpenRow(sender);
+
+    private void StatRow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key is not (System.Windows.Input.Key.Space or System.Windows.Input.Key.Enter)) return;
+        e.Handled = true;
+        OpenRow(sender);
+    }
+
+    private void OpenRow(object sender)
     {
         if ((sender as FrameworkElement)?.DataContext is not StatItem item) return;
         // The list shows what the dashboard counted: its period and verdict, blocked only for "most blocked".
@@ -98,6 +107,8 @@ public partial class StatisticsView : UserControl
         // Hidden in the tray the tab stays active; recounting the whole log nobody sees is wasted work.
         if (!_isActive || !IsVisible) return;
         UpdateSessionVolume();
+        // New rows would take the keyboard focus away from the one being read.
+        if (System.Windows.Input.Keyboard.FocusedElement is FrameworkElement { DataContext: StatItem }) return;
         try
         {
             // The reader returns the same snapshot when nothing was appended, so the

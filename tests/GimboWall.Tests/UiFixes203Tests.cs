@@ -1,6 +1,9 @@
+using System.IO;
 using System.Runtime.ExceptionServices;
+using GimboWall.Common.I18n;
 using GimboWall.Common.Settings;
 using GimboWall.UI.Controls;
+using GimboWall.UI.Popup;
 using GimboWall.UI.Services;
 using GimboWall.UI.Views;
 
@@ -50,6 +53,38 @@ public class UiFixes203Tests
             .SelectMany(f => System.Xml.Linq.XDocument.Load(f).Descendants()).Where(e => e.Attribute("ToolTipOpening") != null).ToList();
         Assert.NotEmpty(handlers);
         Assert.All(handlers, e => Assert.NotNull(e.Attribute("ToolTip")));
+    }
+
+    /// <summary>Without a frame the keyboard focus is invisible. Prompts take no focus, menu and list items light up on their own.</summary>
+    [Fact]
+    public void NoStyleHidesTheKeyboardFocus()
+    {
+        var ui = Path.Combine(StringsTests.RepositoryRoot(), "src", "GimboWall.UI");
+        var hidden = Directory.EnumerateFiles(ui, "*.xaml", SearchOption.AllDirectories)
+            .Where(f => !f.Contains(@"\obj\") && !f.Contains(@"\bin\") && !f.Contains(@"\Popup\"))
+            .SelectMany(f => System.Xml.Linq.XDocument.Load(f).Descendants()
+                .Where(e => e.Name.LocalName == "Setter" && (string?)e.Attribute("Property") == "FocusVisualStyle" && (string?)e.Attribute("Value") == "{x:Null}")
+                .Select(e => e.Parent!)
+                .Where(style => !style.ToString().Contains("IsKeyboardFocus") && !style.ToString().Contains("IsHighlighted"))
+                .Where(style => !style.Elements().Any(s => (string?)s.Attribute("Property") is "Focusable" or "IsTabStop" && (string?)s.Attribute("Value") == "False"))
+                .Select(style => Path.GetFileName(f) + ": " + style.Attributes().LastOrDefault()));
+        Assert.Empty(hidden);
+    }
+
+    [Theory]
+    [InlineData(ToastBadgeType.Success, false, "AKTIV")]
+    [InlineData(ToastBadgeType.Danger, false, "WARNUNG")]
+    [InlineData(ToastBadgeType.Success, true, "ONLINE")]
+    [InlineData(ToastBadgeType.Danger, true, "OFFLINE")]
+    public void OnlyAConnectionNoticeSaysOnlineOrOffline(ToastBadgeType type, bool internet, string expected)
+    {
+        var before = Strings.Current;
+        try
+        {
+            Strings.Current = Lang.De;
+            Assert.Equal(expected, AppInfoToast.BadgeTextFor(type, internet));
+        }
+        finally { Strings.Current = before; }
     }
 
     [Fact]

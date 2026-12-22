@@ -237,7 +237,16 @@ public partial class SettingsView : UserControl
         }
     }
 
-    private void PositionBlock_Click(object sender, MouseButtonEventArgs e)
+    private void PositionBlock_Click(object sender, MouseButtonEventArgs e) => SelectPosition(sender);
+
+    private void PositionBlock_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Space or Key.Enter)) return;
+        e.Handled = true;
+        SelectPosition(sender);
+    }
+
+    private void SelectPosition(object sender)
     {
         if (sender is not FrameworkElement el || el.Tag is not string tag) return;
         if (!Enum.TryParse<PopupPosition>(tag, out var selected)) return;

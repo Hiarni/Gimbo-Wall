@@ -64,7 +64,7 @@ public sealed class ThemeCard : RadioButton
     public ThemeCard()
     {
         Cursor = System.Windows.Input.Cursors.Hand;
-        FocusVisualStyle = null;
+        SetResourceReference(FocusVisualStyleProperty, "KeyboardFocusVisual");
         GroupName = "ThemeGroup";
         HorizontalAlignment = WpfHorizontalAlignment.Center;
         VerticalAlignment = WpfVerticalAlignment.Top;
@@ -129,7 +129,7 @@ public sealed class ThemeCard : RadioButton
             Text = Caption,
             TextAlignment = TextAlignment.Center,
             HorizontalAlignment = WpfHorizontalAlignment.Center,
-            Margin = new Thickness(0, 8, 0, 0),
+            Margin = new Thickness(0, 8, 0, 4),
             FontSize = 12,
             FontWeight = FontWeights.Medium
         };

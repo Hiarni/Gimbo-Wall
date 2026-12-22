@@ -269,7 +269,7 @@
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Padding" Value="10,4"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource KeyboardFocusVisual}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ComboBox">
@@ -339,7 +339,7 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="14,6"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource KeyboardFocusVisual}"/>
             <Setter Property="ToolTipService.InitialShowDelay" Value="400"/>
             <Setter Property="ToolTipService.BetweenShowDelay" Value="0"/>
             <Setter Property="ToolTipService.ShowDuration" Value="2500"/>
@@ -426,7 +426,7 @@
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource KeyboardFocusVisual}"/>
             <Setter Property="ToolTipService.InitialShowDelay" Value="400"/>
             <Setter Property="ToolTipService.BetweenShowDelay" Value="0"/>
             <Setter Property="ToolTipService.ShowDuration" Value="2500"/>
@@ -772,7 +772,7 @@
             <Setter Property="Margin" Value="0"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Arrow"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource KeyboardFocusVisual}"/>
             <Setter Property="Focusable" Value="True"/>
             <Setter Property="ContextMenu" Value="{StaticResource RuleRowContextMenu}"/>
             <EventSetter Event="MouseDoubleClick" Handler="RulesGrid_MouseDoubleClick"/>
@@ -930,6 +930,7 @@
 
         <!-- Small filter chips in the program column header ("Program missing", "New"). -->
         <Style x:Key="HeaderChipButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource KeyboardFocusVisual}"/>
             <Setter Property="DockPanel.Dock" Value="Right"/>
             <Setter Property="Visibility" Value="Collapsed"/>
             <Setter Property="Margin" Value="0,0,8,0"/>
