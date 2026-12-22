@@ -169,10 +169,18 @@ public partial class App : System.Windows.Application
             return;
         }
         Settings = AppSettings.Load();
+        // A scanner or backup holding the file at logon: a few more seconds before the session falls back to defaults.
+        for (int i = 0; i < 4 && Settings.LoadFailed; i++)
+        {
+            Thread.Sleep(1000);
+            Settings = AppSettings.Load();
+        }
         if (Settings.LoadFailed)
             LogError("Settings", new IOException("settings.json could not be read; defaults are used this session and not saved over it."));
         // The self-check and every enable lay the Windows service rules too: from the live switches, not the file a failed save left behind.
-        GimboWall.Service.Wfp.RealFirewall.WindowsServiceSwitches = () => (Settings.AllowWindowsUpdate, Settings.AllowMicrosoftAccount);
+        // Unknown while the file was unreadable: the defaults would open what the user closed, so the rules stay as they are.
+        GimboWall.Service.Wfp.RealFirewall.WindowsServiceSwitches = () =>
+            Settings.LoadFailed ? null : (Settings.AllowWindowsUpdate, Settings.AllowMicrosoftAccount);
         RefreshShellIconsOnce();
 
         // The installer leaves the startup task to the app: spawning schtasks.exe looks suspicious to heuristic engines.

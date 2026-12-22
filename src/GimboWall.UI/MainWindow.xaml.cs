@@ -247,6 +247,9 @@ public partial class MainWindow : Window
         UpdateExpanderRowHeights();
         RefreshRules();
         RefreshLanguage();
+        if (App.Settings.LoadFailed)
+            _ = Dispatcher.InvokeAsync(() => ConfirmDialog.Show(IsVisible ? this : null, Strings.T("SettingsUnreadableTitle"),
+                Strings.T("SettingsUnreadable"), Strings.T("Ok"), string.Empty, ConfirmIconType.Warning), DispatcherPriority.ApplicationIdle);
         if (App.Settings.FirewallEnabled)
         {
             EnableInBackground(App.Settings.FirewallMode, ok =>

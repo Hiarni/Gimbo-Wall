@@ -343,6 +343,8 @@ public static class Strings
         ["EntriesCount"] = ("{0} entries", "{0} Einträge"),
         ["EntriesCountOne"] = ("{0} entry", "{0} Eintrag"),
         ["ClearLogConfirm"] = ("Are you sure you want to clear the connection log?", "Verbindungsprotokoll wirklich leeren?"),
+        ["SettingsUnreadableTitle"] = ("Settings could not be read", "Einstellungen nicht lesbar"),
+        ["SettingsUnreadable"] = ("Another program is holding the settings file (for example a virus scanner or a backup). Gimbo Wall runs with default settings for now and does not save changes. Please restart Gimbo Wall in a moment.", "Ein anderes Programm hält die Einstellungsdatei gerade fest (zum Beispiel ein Virenscanner oder eine Sicherung). Gimbo Wall läuft vorerst mit Standardeinstellungen und speichert keine Änderungen. Bitte Gimbo Wall gleich neu starten."),
         ["ClearLogFailed"] = ("The log could not be cleared because it is in use right now. Please try again in a moment.", "Das Protokoll konnte nicht geleert werden, weil es gerade benutzt wird. Bitte gleich noch einmal versuchen."),
         ["CopiedToClipboard"] = ("Copied to clipboard", "In die Zwischenablage kopiert"),
         ["AboutTitle"] = ("About ᐧ Gimbo Wall", "Über ᐧ Gimbo Wall"),

@@ -96,9 +96,12 @@ public class FirewallRuleCleanupTests
         try
         {
             RealFirewall.WindowsServiceSwitches = () => (false, true);
-            Assert.Equal((false, true), RealFirewall.CurrentWindowsServiceSwitches());
+            Assert.Equal<(bool, bool)?>((false, true), RealFirewall.CurrentWindowsServiceSwitches());
             RealFirewall.WindowsServiceSwitches = () => (true, false);
-            Assert.Equal((true, false), RealFirewall.CurrentWindowsServiceSwitches());
+            Assert.Equal<(bool, bool)?>((true, false), RealFirewall.CurrentWindowsServiceSwitches());
+            // Unreadable settings: unknown, not the defaults (which open Windows Update the user closed).
+            RealFirewall.WindowsServiceSwitches = () => null;
+            Assert.Null(RealFirewall.CurrentWindowsServiceSwitches());
         }
         finally { RealFirewall.WindowsServiceSwitches = before; }
     }

@@ -1184,9 +1184,10 @@ public static class RealFirewall
 
     /// <summary>Set by the app to its live switches: after a failed save the file still holds the old ones, and the self-check
     /// and every enable would lay those again. The service has none and follows the file.</summary>
-    public static Func<(bool WindowsUpdate, bool Account)>? WindowsServiceSwitches { get; set; }
+    /// <summary>The live switches; null while unknown (settings.json unreadable), then the rules stay as they are.</summary>
+    public static Func<(bool WindowsUpdate, bool Account)?>? WindowsServiceSwitches { get; set; }
 
-    internal static (bool WindowsUpdate, bool Account) CurrentWindowsServiceSwitches() => WindowsServiceSwitches?.Invoke() ?? FromFile();
+    internal static (bool WindowsUpdate, bool Account)? CurrentWindowsServiceSwitches() => WindowsServiceSwitches is { } live ? live() : FromFile();
 
     /// <summary>Web access (TCP 80/443) per service, all of svchost with the Windows Update switch; <paramref name="missingOnly"/>: the self-check only restores deleted rules.</summary>
     public static void ApplyWindowsServiceRules(bool missingOnly = false)
@@ -1195,7 +1196,8 @@ public static class RealFirewall
         // Read inside the lock: of two quick clicks, or a click during the enable, the last run applies the latest switch.
         lock (WindowsServiceRuleLock)
         {
-            var (windowsUpdate, account) = CurrentWindowsServiceSwitches();
+            if (CurrentWindowsServiceSwitches() is not { } switches) return;
+            var (windowsUpdate, account) = switches;
             foreach (var (name, service, on) in WindowsServiceRulePlan(windowsUpdate, account))
             {
                 if (!on) RemoveRule(name);
@@ -1204,10 +1206,10 @@ public static class RealFirewall
         }
     }
 
-    private static (bool, bool) FromFile()
+    private static (bool, bool)? FromFile()
     {
         var settings = GimboWall.Common.Settings.AppSettings.Load();
-        return (settings.AllowWindowsUpdate, settings.AllowMicrosoftAccount);
+        return settings.LoadFailed ? null : (settings.AllowWindowsUpdate, settings.AllowMicrosoftAccount);
     }
 
     /// <summary>Every Windows service web rule, with its service (null: all of svchost) and whether the switches want it.</summary>
