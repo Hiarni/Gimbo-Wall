@@ -278,9 +278,17 @@ public class ViewsSmokeTests
         PromptStackWindowTests.RunInSta(() =>
         {
             var settingsProp = typeof(GimboWall.UI.App).GetProperty("Settings")!;
-            if (settingsProp.GetValue(null) == null) settingsProp.SetValue(null, new AppSettings());
-            Assert.False(new GimboWall.UI.Popup.AppInfoToast().ShowActivated);
-            Assert.False(new GimboWall.UI.Popup.AutoBlockToast(new ConnectionEvent { AppPath = @"C:\A\a.exe", RemoteAddress = "93.184.216.34", RemotePort = 443, Protocol = "TCP" }, null).ShowActivated);
+            var before = settingsProp.GetValue(null);
+            settingsProp.SetValue(null, new AppSettings());
+            try
+            {
+                Assert.False(new GimboWall.UI.Popup.AppInfoToast().ShowActivated);
+                Assert.False(new GimboWall.UI.Popup.AutoBlockToast(new ConnectionEvent { AppPath = @"C:\A\a.exe", RemoteAddress = "93.184.216.34", RemotePort = 443, Protocol = "TCP" }, null).ShowActivated);
+            }
+            finally
+            {
+                settingsProp.SetValue(null, before);
+            }
         });
     }
 
