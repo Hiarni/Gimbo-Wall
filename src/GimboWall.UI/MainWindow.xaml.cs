@@ -2618,6 +2618,8 @@ public partial class MainWindow : Window
         var paths = rules.Select(r => r.AppPath).ToList();
         var before = _svc.Store.All.Count;
         await RunRuleWorkAsync("Cleanup", () => _svc.RemoveRules(paths));
+        // Closed meanwhile: nothing was removed, and the settings were saved for the last time.
+        if (_closed) return;
         App.Settings.LastCleanupUtc = DateTime.UtcNow;
         // What really went: a failed removal or rules that were already gone do not count.
         App.Settings.LastCleanupRemoved = Math.Max(0, before - _svc.Store.All.Count);
