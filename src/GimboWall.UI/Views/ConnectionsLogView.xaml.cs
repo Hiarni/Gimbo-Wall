@@ -507,9 +507,10 @@ public partial class ConnectionsLogView : UserControl
 
     private void Copy_Click(object sender, RoutedEventArgs e)
     {
-        // While a sort runs the screen still shows the previous filter, while the count already reads the new one.
-        if (_shown.Count == 0 || _shownVersion != _sortVersion) return;
-        try { WpfClipboard.SetText(string.Join(Environment.NewLine, _shown.Select(x => x.RawLine))); }
+        // While a sort runs the screen still shows the previous filter: copy the rows of the current one, newest first.
+        var rows = _shownVersion == _sortVersion ? _shown : _filtered;
+        if (rows.Count == 0) return;
+        try { WpfClipboard.SetText(string.Join(Environment.NewLine, rows.Select(x => x.RawLine))); }
         catch { }
     }
 
