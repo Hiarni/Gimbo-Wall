@@ -169,6 +169,8 @@ public partial class App : System.Windows.Application
             return;
         }
         Settings = AppSettings.Load();
+        // The self-check and every enable lay the Windows service rules too: from the live switches, not the file a failed save left behind.
+        GimboWall.Service.Wfp.RealFirewall.WindowsServiceSwitches = () => (Settings.AllowWindowsUpdate, Settings.AllowMicrosoftAccount);
         RefreshShellIconsOnce();
 
         // The installer leaves the startup task to the app: spawning schtasks.exe looks suspicious to heuristic engines.

@@ -1182,15 +1182,20 @@ public static class RealFirewall
 
     private static readonly object WindowsServiceRuleLock = new();
 
+    /// <summary>Set by the app to its live switches: after a failed save the file still holds the old ones, and the self-check
+    /// and every enable would lay those again. The service has none and follows the file.</summary>
+    public static Func<(bool WindowsUpdate, bool Account)>? WindowsServiceSwitches { get; set; }
+
+    internal static (bool WindowsUpdate, bool Account) CurrentWindowsServiceSwitches() => WindowsServiceSwitches?.Invoke() ?? FromFile();
+
     /// <summary>Web access (TCP 80/443) per service, all of svchost with the Windows Update switch; <paramref name="missingOnly"/>: the self-check only restores deleted rules.</summary>
-    /// <param name="switches">The app passes its live switches: after a failed save the file still holds the old ones.</param>
-    public static void ApplyWindowsServiceRules(bool missingOnly = false, Func<(bool WindowsUpdate, bool Account)>? switches = null)
+    public static void ApplyWindowsServiceRules(bool missingOnly = false)
     {
         if (!IsAdmin) return;
         // Read inside the lock: of two quick clicks, or a click during the enable, the last run applies the latest switch.
         lock (WindowsServiceRuleLock)
         {
-            var (windowsUpdate, account) = switches?.Invoke() ?? FromFile();
+            var (windowsUpdate, account) = CurrentWindowsServiceSwitches();
             foreach (var (name, service, on) in WindowsServiceRulePlan(windowsUpdate, account))
             {
                 if (!on) RemoveRule(name);

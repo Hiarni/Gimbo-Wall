@@ -88,6 +88,21 @@ public class FirewallRuleCleanupTests
         Assert.Null(plan.Single(p => p.Name == RealFirewall.WindowsUpdateRuleName).Service);
     }
 
+    /// <summary>The self-check and every enable read the switches from the file: after a failed save they laid the old ones again.</summary>
+    [Fact]
+    public void EveryCallerTakesTheLiveSwitchesTheAppSet()
+    {
+        var before = RealFirewall.WindowsServiceSwitches;
+        try
+        {
+            RealFirewall.WindowsServiceSwitches = () => (false, true);
+            Assert.Equal((false, true), RealFirewall.CurrentWindowsServiceSwitches());
+            RealFirewall.WindowsServiceSwitches = () => (true, false);
+            Assert.Equal((true, false), RealFirewall.CurrentWindowsServiceSwitches());
+        }
+        finally { RealFirewall.WindowsServiceSwitches = before; }
+    }
+
     [Fact]
     public void TheNetshFallbackBindsTheCoreRuleToTheWindowsService()
     {
