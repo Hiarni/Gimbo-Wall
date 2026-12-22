@@ -89,6 +89,17 @@ public sealed class RuleCleanupTests : IDisposable
         Assert.Equal(ProgramState.Unverifiable, RuleCleanup.Classify(Path.Combine(link, @"common\game.exe")));
     }
 
+    /// <summary>An ownership retry reaching Enable after the app released the engine on exit would leave a default-deny nobody owns.</summary>
+    [Fact]
+    public void NoEnableGetsThroughAfterDispose()
+    {
+        var svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
+        svc.Dispose();
+
+        Assert.False(svc.Enable(FirewallMode.Ask));
+        Assert.False(svc.IsEnabled);
+    }
+
     [Fact]
     public void RemoveRulesRemovesExactlyTheGivenPathsWithOneSave()
     {

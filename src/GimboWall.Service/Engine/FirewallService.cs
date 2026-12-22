@@ -29,6 +29,8 @@ public sealed class FirewallService : IDisposable
     private readonly Dictionary<string, HashSet<int>> _onceAllowPids = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _sessionLock = new();
     private readonly object _stateLock = new();
+    /// <summary>Set by Dispose: an enable arriving later (an ownership retry) would leave a default-deny nobody owns.</summary>
+    private bool _released;
     // Key -> when its allow was last applied: a block event within the pause does not rewrite the rules again.
     private readonly Dictionary<string, DateTime> _reappliedAllows = new(StringComparer.OrdinalIgnoreCase);
     private static readonly TimeSpan ReapplyPause = TimeSpan.FromSeconds(30);
@@ -60,6 +62,7 @@ public sealed class FirewallService : IDisposable
         // Enable runs on a background task, Disable may come from the UI thread: interleaved, the default-deny could follow the restore.
         lock (_stateLock)
         {
+            if (_released) return false;
             // Already running (an ownership retry meeting a manual enable): a second start would clear sessions and leave a second log watcher.
             if (_ownsEngine && IsEnabled)
             {
@@ -915,6 +918,7 @@ public sealed class FirewallService : IDisposable
 
     public void Dispose()
     {
+        lock (_stateLock) _released = true;
         Disable();
         Monitor.Dispose();
         Wfp.Dispose();
