@@ -705,11 +705,17 @@ public partial class ConnectionsLogView : UserControl
         if (sender is DataGridRow row) row.IsSelected = true;
     }
 
-    private static LogItem? ItemOf(object sender) => (sender as FrameworkElement)?.DataContext as LogItem;
+    /// <summary>The row the menu was opened on: a sort or filter landing while it is open hands the recycled row (and so the
+    /// menu's DataContext) to another program, and "Block app" would block that one.</summary>
+    private LogItem? _menuItem;
 
-    private void LogRowMenu_Opened(object sender, RoutedEventArgs e)
+    internal LogItem? ItemOf(object sender) =>
+        sender is MenuItem ? _menuItem : (sender as FrameworkElement)?.DataContext as LogItem;
+
+    internal void LogRowMenu_Opened(object sender, RoutedEventArgs e)
     {
         if (sender is not ContextMenu menu || menu.DataContext is not LogItem item) return;
+        _menuItem = item;
         var items = menu.Items.OfType<MenuItem>().ToList();
         // Kept on the item: the click does what the header says, even when the rule changed while the menu was open.
         var allow = !IsAllowedNow(item);
