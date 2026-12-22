@@ -70,6 +70,8 @@ public partial class ConnectionsLogView : UserControl
     private List<LogItem> _shown = new();
     // The filter result newest first: every sort starts from it, so equal values stay newest first whatever was sorted before.
     private List<LogItem> _filtered = new();
+    // Equal to _sortVersion once the list on screen belongs to the current filter and sort.
+    private int _shownVersion;
     private IReadOnlyList<ConnectionLogEntry> _entries = Array.Empty<ConnectionLogEntry>();
     private bool _isInitializing = true;
     private bool _isActive;
@@ -344,6 +346,7 @@ public partial class ConnectionsLogView : UserControl
         // A newer sort or filter replaced the list meanwhile.
         if (version != _sortVersion || !ReferenceEquals(items, _filtered)) return;
         _shown = sorted;
+        _shownVersion = version;
         ShowList();
         ShowSelection(select, scroll);
     }
@@ -437,7 +440,7 @@ public partial class ConnectionsLogView : UserControl
             return;
         }
         // A sort still running for the previous filter must not replace this list.
-        _sortVersion++;
+        _shownVersion = ++_sortVersion;
         _shown = _filtered;
         ShowList();
         ShowSelection(select, scroll: true);
@@ -504,7 +507,8 @@ public partial class ConnectionsLogView : UserControl
 
     private void Copy_Click(object sender, RoutedEventArgs e)
     {
-        if (_shown.Count == 0) return;
+        // While a sort runs the screen still shows the previous filter, while the count already reads the new one.
+        if (_shown.Count == 0 || _shownVersion != _sortVersion) return;
         try { WpfClipboard.SetText(string.Join(Environment.NewLine, _shown.Select(x => x.RawLine))); }
         catch { }
     }
