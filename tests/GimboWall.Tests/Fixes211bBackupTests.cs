@@ -24,7 +24,7 @@ public sealed class Fixes211bBackupTests : IDisposable
 
     /// <summary>A backup to a sleeping NAS holds the backup lock for the network timeout; the exit must not wait for it.</summary>
     [Fact]
-    public void ClosingDoesNotWaitForARunningBackup()
+    public async Task ClosingDoesNotWaitForARunningBackup()
     {
         var fw = new GimboWall.Service.Engine.FirewallService(new GimboWall.Service.Rules.RuleStore(Path.Combine(_dir, "rules.json")));
         var coordinator = new GimboWall.UI.Services.BackupCoordinator(fw, new AppSettings { AutoBackupEnabled = false }, () => "test");
@@ -35,12 +35,13 @@ public sealed class Fixes211bBackupTests : IDisposable
         held.Wait();
         try
         {
-            Assert.True(Task.Run(coordinator.Dispose).Wait(TimeSpan.FromSeconds(2)));
+            var dispose = Task.Run(coordinator.Dispose);
+            Assert.Same(dispose, await Task.WhenAny(dispose, Task.Delay(TimeSpan.FromSeconds(2))));
         }
         finally
         {
             release.Set();
-            backup.Wait();
+            await backup;
         }
     }
 
