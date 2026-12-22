@@ -197,6 +197,9 @@ public class PolicyRecoveryTests
         Assert.Contains("if Result = SERVICE_STOP_PENDING then", setup);
         Assert.Contains("WaitForStatus(''Stopped'', ''00:03:30'')", setup);
         Assert.Contains("Wait-Process -Name ''GimboWall.Service''", setup);
+        // Past both waits a still running process stops the setup before any file is replaced.
+        Assert.Contains("if (Get-Process -Name ''GimboWall.Service'' -ErrorAction SilentlyContinue) { exit 1 }", setup);
+        Assert.Contains("if ResultCode <> 0 then\n      Result := SERVICE_STOP_PENDING", setup.Replace("\r\n", "\n"));
         Assert.Contains("o.ShutdownTimeout = TimeSpan.FromMinutes(3)",
             File.ReadAllText(Path.Combine(root, "src", "GimboWall.Service", "Program.cs")));
     }

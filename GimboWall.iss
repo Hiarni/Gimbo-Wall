@@ -208,9 +208,14 @@ begin
     Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
       '-NoProfile -NonInteractive -WindowStyle Hidden -Command "$env:PSModulePath=$env:SystemRoot+''\System32\WindowsPowerShell\v1.0\Modules''; ' +
       'try { (Get-Service -Name ''GimboWall'' -ErrorAction Stop).WaitForStatus(''Stopped'', ''00:03:30'') } catch { }; ' +
-      'Wait-Process -Name ''GimboWall.Service'' -Timeout 60 -ErrorAction SilentlyContinue"',
+      'Wait-Process -Name ''GimboWall.Service'' -Timeout 60 -ErrorAction SilentlyContinue; ' +
+      'if (Get-Process -Name ''GimboWall.Service'' -ErrorAction SilentlyContinue) { exit 1 }"',
       '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Result := GimboWallServiceState;
+    // A process still running counts as not stopped, even when the service manager already says so: its files are in use.
+    if ResultCode <> 0 then
+      Result := SERVICE_STOP_PENDING
+    else
+      Result := GimboWallServiceState;
   end;
 end;
 
