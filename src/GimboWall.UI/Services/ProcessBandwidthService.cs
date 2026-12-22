@@ -189,7 +189,8 @@ public sealed class ProcessBandwidthService : IDisposable
                 }
             }
 
-            var allKnownPaths = _appBandwidths.Keys.Concat(deltaDownByPath.Keys).Concat(deltaUpByPath.Keys).Distinct().ToList();
+            var allKnownPaths = _appBandwidths.Keys.Concat(deltaDownByPath.Keys).Concat(deltaUpByPath.Keys)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList(); // like the dictionaries, or one program counts twice
             foreach (var path in allKnownPaths)
             {
                 bool hasCurrent = deltaDownByPath.TryGetValue(path, out double currentDown) && currentDown >= 100;
