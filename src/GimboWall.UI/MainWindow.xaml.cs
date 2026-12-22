@@ -1157,12 +1157,13 @@ public partial class MainWindow : Window
     private void CleanPendingDecisionNotifications()
     {
         // Pending items are only meaningful while the app still has no verdict.
-        foreach (var pending in _notifications.All.Where(n => n.Kind == AppNotificationKind.PendingDecision).ToList())
-        {
-            if (string.IsNullOrWhiteSpace(pending.AppPath)) continue;
-            if (_svc.Store.TryGet(pending.AppPath, out _) || _svc.TryGetSession(pending.AppPath, 0, out _))
-                _notifications.Remove(pending.Id);
-        }
+        // Collected first and removed in one go: one save of the file, not one per entry.
+        var settled = _notifications.All
+            .Where(n => n.Kind == AppNotificationKind.PendingDecision && !string.IsNullOrWhiteSpace(n.AppPath)
+                && (_svc.Store.TryGet(n.AppPath!, out _) || _svc.TryGetSession(n.AppPath!, 0, out _)))
+            .Select(n => n.Id)
+            .ToHashSet();
+        if (settled.Count > 0) _notifications.RemoveAll(n => settled.Contains(n.Id));
     }
 
     public void ShowNotifications()
