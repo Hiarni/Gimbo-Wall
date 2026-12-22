@@ -140,8 +140,11 @@ public sealed class ProcessBandwidthService : IDisposable
             SampleProcessIoCounters(elapsedSeconds, deltaDownByPath, deltaUpByPath);
 
             var netSnap = NetworkSpeedService.Instance.CurrentSnapshot;
-            double globalDown = Math.Max(0, netSnap.DownloadBps);
-            double globalUp = Math.Max(0, netSnap.UploadBps);
+            // The adapter on screen may not carry the traffic (Wi-Fi pinned while the dock's Ethernet downloads, a split VPN):
+            // capped by it alone, every program fell to "no traffic". All connected adapters together bound what goes out.
+            var all = AllAdaptersRate(elapsedSeconds);
+            double globalDown = Math.Max(Math.Max(0, netSnap.DownloadBps), all.Down);
+            double globalUp = Math.Max(Math.Max(0, netSnap.UploadBps), all.Up);
 
             // Reconcile candidate rates with physical network adapter throughput
             double totalCandidateUp = deltaUpByPath.Values.Sum();
@@ -247,6 +250,46 @@ public sealed class ProcessBandwidthService : IDisposable
         {
             Interlocked.Exchange(ref _aggregating, 0);
         }
+    }
+
+    private ulong[] _adapterLuids = [];
+    private long _adapterListAt = long.MinValue;
+    private long _lastAllIn = -1, _lastAllOut = -1;
+
+    /// <summary>Bytes per second over every connected adapter; the list is read every 30 s, the counters every pass.</summary>
+    private (double Down, double Up) AllAdaptersRate(double elapsedSeconds)
+    {
+        try
+        {
+            var now = Environment.TickCount64;
+            if (now - _adapterListAt > 30_000)
+            {
+                _adapterListAt = now;
+                var luids = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+                    .Where(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up
+                        && n.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
+                    .Select(n => NetworkSpeedService.TryResolveInterfaceLuid(n.Id, out var luid) ? luid : 0UL)
+                    .Where(luid => luid != 0)
+                    .ToArray();
+                // Another set of adapters gives another sum: no delta across the change.
+                if (!luids.SequenceEqual(_adapterLuids)) _lastAllIn = _lastAllOut = -1;
+                _adapterLuids = luids;
+            }
+
+            long bytesIn = 0, bytesOut = 0;
+            foreach (var luid in _adapterLuids)
+            {
+                if (!NetworkSpeedService.TryReadInterfaceOctets(luid, out _, out var received, out var sent)) continue;
+                bytesIn += received;
+                bytesOut += sent;
+            }
+            var rate = _lastAllIn < 0 || elapsedSeconds <= 0
+                ? (0d, 0d)
+                : (Math.Max(0, bytesIn - _lastAllIn) / elapsedSeconds, Math.Max(0, bytesOut - _lastAllOut) / elapsedSeconds);
+            (_lastAllIn, _lastAllOut) = (bytesIn, bytesOut);
+            return rate;
+        }
+        catch { return (0, 0); }
     }
 
     private void SampleProcessIoCounters(double elapsed, Dictionary<string, double> downMap, Dictionary<string, double> upMap)
