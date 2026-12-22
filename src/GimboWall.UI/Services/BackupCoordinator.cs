@@ -166,16 +166,22 @@ public sealed class BackupCoordinator : IDisposable
                 _settings,
                 _versionProvider());
 
+            // Dispose no longer waits for the backup: once it ran, the exit saves the settings itself, and this older copy
+            // written afterwards would undo it. _timerGate makes the check and the (local, quick) save one step.
             if (result.Success && !result.SkippedUnchanged)
             {
-                _suppressSettingsEvent = true;
-                try
+                lock (_timerGate)
                 {
-                    _settings.Save();
-                }
-                finally
-                {
-                    _suppressSettingsEvent = false;
+                    if (_disposed) return;
+                    _suppressSettingsEvent = true;
+                    try
+                    {
+                        _settings.Save();
+                    }
+                    finally
+                    {
+                        _suppressSettingsEvent = false;
+                    }
                 }
             }
         }
