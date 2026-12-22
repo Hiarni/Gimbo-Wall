@@ -21,6 +21,7 @@ public sealed class ConnectivityService
     private NotificationStore? _store;
     private readonly object _checkLock = new();
     private Task<bool>? _check;
+    private bool _again;
     private readonly object _stateLock = new();
     private bool _isOnline = true;
     private bool _hasCheckedAtLeastOnce;
@@ -74,7 +75,12 @@ public sealed class ConnectivityService
     /// <summary>Off the UI thread. A call during a running check waits for its answer instead of getting the old state.</summary>
     public Task<bool> CheckConnectivityAsync()
     {
-        lock (_checkLock) return _check ??= Task.Run(RunCheckAsync);
+        lock (_checkLock)
+        {
+            // A network change during a check (the address coming after the link) may be too late for its probes: one more after it.
+            if (_check != null) _again = true;
+            return _check ??= Task.Run(RunCheckAsync);
+        }
     }
 
     private async Task<bool> RunCheckAsync()
@@ -87,7 +93,14 @@ public sealed class ConnectivityService
         }
         finally
         {
-            lock (_checkLock) _check = null;
+            bool again;
+            lock (_checkLock)
+            {
+                _check = null;
+                again = _again;
+                _again = false;
+            }
+            if (again) _ = CheckConnectivityAsync();
         }
     }
 
