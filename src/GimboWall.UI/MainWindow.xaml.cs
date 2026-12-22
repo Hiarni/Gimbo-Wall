@@ -2984,8 +2984,18 @@ public partial class MainWindow : Window
             if (_trafficWidget == null)
             {
                 _trafficWidget = new Dialogs.FloatingTrafficWidget();
-                // Alt+F4 really closes it; a closed window cannot be shown again.
-                _trafficWidget.Closed += (_, _) => { _trafficWidget = null; UpdateWidgetButtonState(false); };
+                // Alt+F4 really closes it; a closed window cannot be shown again. Saved, or the next start brings it back;
+                // not while the app exits (this window closes first), which keeps it for the next start.
+                _trafficWidget.Closed += (_, _) =>
+                {
+                    _trafficWidget = null;
+                    UpdateWidgetButtonState(false);
+                    if (!_closed && App.Settings.TrafficWidgetVisible)
+                    {
+                        App.Settings.TrafficWidgetVisible = false;
+                        App.Settings.Save();
+                    }
+                };
                 _trafficWidget.CloseRequested += () => SetTrafficWidgetVisible(false);
                 _trafficWidget.AlwaysOnTopChanged += onTop =>
                 {
