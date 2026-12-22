@@ -278,6 +278,23 @@ begin
   end;
 end;
 
+{ The app that started this update ends on its own, but removes its rules first: with hundreds of them that takes longer than
+  the Restart Manager waits, which then cancels the update without a word. }
+procedure WaitForUpdatedApp(ExePath: String);
+var
+  ResultCode: Integer;
+begin
+  if ExpandConstant('{param:GWUPDATE|0}') <> '1' then
+    Exit;
+  StringChangeEx(ExePath, '''', '''''', True);
+  // In PowerShell, not with Sleep: Exec keeps the setup window responsive.
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -WindowStyle Hidden -Command "$env:PSModulePath=$env:SystemRoot+''\System32\WindowsPowerShell\v1.0\Modules''; ' +
+    'Get-Process -Name ''GimboWall'' -ErrorAction SilentlyContinue | Where-Object Path -eq ''' + ExePath + ''' | ' +
+    'Wait-Process -Timeout 210 -ErrorAction SilentlyContinue"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ServiceState: Cardinal;
@@ -298,6 +315,7 @@ begin
   end;
   // Before the Restart Manager closes it: an aborted setup brings back an app that was protecting the PC.
   AppWasRunning := GimboWallAppRunning;
+  WaitForUpdatedApp(ExpandConstant('{app}\{#AppExeName}'));
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -384,6 +402,8 @@ begin
     Exit;
   Location := AddBackslash(Location) + '{#AppExeName}';
   // A second start only brings a running instance to the front (single instance); the app folder constant may be unset here.
+  // One still ending would make it quit at once.
+  WaitForUpdatedApp(Location);
   if FileExists(Location) then
     Exec(Location, '--minimized', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
 end;
