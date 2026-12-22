@@ -67,17 +67,21 @@ public sealed class RuleStore
     public bool Upsert(AppRule rule)
     {
         // Every write saves the whole list: what the other process (app or service) wrote since is taken in first, or a
-        // withdrawn allow would come back from this copy.
-        TakeInOthers();
-        lock (_lock)
+        // withdrawn allow would come back from this copy. Under the save lock, so the reload never drops a change of
+        // another thread that is not saved yet.
+        lock (_saveLock)
         {
-            var key = AppRule.Normalize(rule.AppPath);
-            // A fresh allow trusts the file just shown: an old hash or signer would revoke it at once if the program updated while blocked.
-            if (Allows(rule) && (!_rules.TryGetValue(key, out var old) || !Allows(old)))
-                rule = rule with { LastKnownHash = null, LastKnownSigner = null };
-            _rules[key] = rule;
+            TakeInOthers();
+            lock (_lock)
+            {
+                var key = AppRule.Normalize(rule.AppPath);
+                // A fresh allow trusts the file just shown: an old hash or signer would revoke it at once if the program updated while blocked.
+                if (Allows(rule) && (!_rules.TryGetValue(key, out var old) || !Allows(old)))
+                    rule = rule with { LastKnownHash = null, LastKnownSigner = null };
+                _rules[key] = rule;
+            }
+            return Save();
         }
-        return Save();
     }
 
     private static bool Allows(AppRule r) => r.EffectiveOutboundVerdict == Verdict.Allow || r.EffectiveInboundVerdict == Verdict.Allow;
@@ -85,57 +89,69 @@ public sealed class RuleStore
     /// <summary>Copies only file metadata (version, size, time, icon hash, signer); verdicts stay and a rule removed meanwhile is not brought back.</summary>
     public void UpdateMetadata(AppRule metadata)
     {
-        TakeInOthers();
-        lock (_lock)
+        lock (_saveLock)
         {
-            var key = AppRule.Normalize(metadata.AppPath);
-            if (!_rules.TryGetValue(key, out var current)) return;
-            _rules[key] = current with
+            TakeInOthers();
+            lock (_lock)
             {
-                LastKnownVersion = metadata.LastKnownVersion,
-                LastKnownFileSize = metadata.LastKnownFileSize,
-                LastKnownWriteTimeUtc = metadata.LastKnownWriteTimeUtc,
-                LastKnownIconHash = metadata.LastKnownIconHash,
-                LastKnownSigner = metadata.LastKnownSigner,
-                LastKnownHash = metadata.LastKnownHash,
-            };
+                var key = AppRule.Normalize(metadata.AppPath);
+                if (!_rules.TryGetValue(key, out var current)) return;
+                _rules[key] = current with
+                {
+                    LastKnownVersion = metadata.LastKnownVersion,
+                    LastKnownFileSize = metadata.LastKnownFileSize,
+                    LastKnownWriteTimeUtc = metadata.LastKnownWriteTimeUtc,
+                    LastKnownIconHash = metadata.LastKnownIconHash,
+                    LastKnownSigner = metadata.LastKnownSigner,
+                    LastKnownHash = metadata.LastKnownHash,
+                };
+            }
+            Save();
         }
-        Save();
     }
 
     /// <summary>Moves a rule to the same program in a newer version folder; null when it is gone or the new path has its own.</summary>
     public AppRule? MoveTo(string fromPath, string toPath)
     {
-        TakeInOthers();
-        AppRule moved;
-        lock (_lock)
+        lock (_saveLock)
         {
-            var from = AppRule.Normalize(fromPath);
-            var to = AppRule.Normalize(toPath);
-            if (from == to || _rules.ContainsKey(to) || !_rules.TryGetValue(from, out var rule)) return null;
-            _rules.Remove(from);
-            _rules[to] = moved = rule with { AppPath = toPath };
+            TakeInOthers();
+            AppRule moved;
+            lock (_lock)
+            {
+                var from = AppRule.Normalize(fromPath);
+                var to = AppRule.Normalize(toPath);
+                if (from == to || _rules.ContainsKey(to) || !_rules.TryGetValue(from, out var rule)) return null;
+                _rules.Remove(from);
+                _rules[to] = moved = rule with { AppPath = toPath };
+            }
+            Save();
+            return moved;
         }
-        Save();
-        return moved;
     }
 
     public void Remove(string appPath)
     {
-        TakeInOthers();
-        lock (_lock) _rules.Remove(AppRule.Normalize(appPath));
-        Save();
+        lock (_saveLock)
+        {
+            TakeInOthers();
+            lock (_lock) _rules.Remove(AppRule.Normalize(appPath));
+            Save();
+        }
     }
 
     public void ReplaceAll(IEnumerable<AppRule> rules)
     {
         var next = Usable(rules);
-        lock (_lock)
+        lock (_saveLock)
         {
-            _rules.Clear();
-            foreach (var kv in next) _rules[kv.Key] = kv.Value;
+            lock (_lock)
+            {
+                _rules.Clear();
+                foreach (var kv in next) _rules[kv.Key] = kv.Value;
+            }
+            Save();
         }
-        Save();
     }
 
     /// <summary>The rules by key, without entries whose path is empty or unusable (hand-edited or foreign files).</summary>
@@ -182,7 +198,13 @@ public sealed class RuleStore
         if (Reload()) Interlocked.Exchange(ref _takenInByWrite, 1);
     }
 
+    // Under the save lock: between a write's change and its save, a reload would drop that change.
     private bool Reload()
+    {
+        lock (_saveLock) return ReloadLocked();
+    }
+
+    private bool ReloadLocked()
     {
         try
         {
