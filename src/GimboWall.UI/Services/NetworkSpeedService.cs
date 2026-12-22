@@ -101,7 +101,8 @@ public sealed class NetworkSpeedService
         }
     }
 
-    public void SetPreferredAdapter(string? adapterId, string? fallbackDisplayName = null)
+    /// <param name="sampleNow">False while the main window is built: the timer samples within a second, off the UI thread.</param>
+    public void SetPreferredAdapter(string? adapterId, string? fallbackDisplayName = null, bool sampleNow = true)
     {
         var normalizedId = string.IsNullOrWhiteSpace(adapterId) ? string.Empty : adapterId.Trim();
         var normalizedName = string.IsNullOrWhiteSpace(fallbackDisplayName) ? string.Empty : fallbackDisplayName.Trim();
@@ -125,7 +126,7 @@ public sealed class NetworkSpeedService
         _lastBytesSent = -1;
         InvalidateAdapterCache();
         _lastTime = _stopwatch.Elapsed;
-        Sample(isInitial: true);
+        if (sampleNow) Sample(isInitial: true);
         PreferredAdapterChanged?.Invoke(normalizedId);
     }
 

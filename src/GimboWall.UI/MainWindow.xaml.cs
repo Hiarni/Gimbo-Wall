@@ -275,7 +275,8 @@ public partial class MainWindow : Window
         GeoCountry.Warm();
         ProcessTrafficTracker.Instance.ActivityUpdated += OnActivityUpdated;
         ProcessTrafficTracker.Instance.Start();
-        NetworkSpeedService.Instance.SetPreferredAdapter(App.Settings.PreferredNetworkAdapterId, App.Settings.PreferredNetworkAdapterName);
+        // The service was started just above: its next sample, off the UI thread, already uses the pinned adapter.
+        NetworkSpeedService.Instance.SetPreferredAdapter(App.Settings.PreferredNetworkAdapterId, App.Settings.PreferredNetworkAdapterName, sampleNow: false);
         NetworkSpeedService.Instance.SpeedUpdated += OnNetworkSpeedUpdated;
         NetworkSpeedService.Instance.PreferredAdapterChanged += OnPreferredAdapterChanged;
         NetworkSpeedService.Instance.Start();
