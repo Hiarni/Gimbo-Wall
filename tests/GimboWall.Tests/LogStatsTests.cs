@@ -111,6 +111,25 @@ public class LogStatsTests
         Assert.Empty(s.NewApps);       // known for three days, the update does not make it new
     }
 
+    /// <summary>Trimmed by size the log covered 18 days: svchost (no rule) on its first day showed as new in "30 days" and "All".</summary>
+    [Fact]
+    public void AProgramWithoutRuleOnTheFirstDayOfATrimmedLogIsNotNew()
+    {
+        var entries = new[]
+        {
+            E(Now.AddDays(-18), @"C:\Windows\System32\svchost.exe", "1.1.1.1", 443),
+            E(Now.AddDays(-18), @"C:\asked.exe", "1.1.1.1", 443),
+            E(Now.AddDays(-2), @"C:\fresh.exe", "1.1.1.1", 443),
+        };
+        var rules = new[] { new AppRule { AppPath = @"C:\asked.exe", CreatedAt = Now.AddDays(-18).ToUniversalTime() } };
+
+        foreach (var period in new[] { StatPeriod.Last30Days, StatPeriod.AllTime })
+        {
+            var s = LogStats.Compute(entries, period, StatVerdictFilter.All, Now, rules: rules);
+            Assert.Equal(new[] { @"C:\fresh.exe", @"C:\asked.exe" }, s.NewApps.Select(r => r.AppPath));
+        }
+    }
+
     [Fact]
     public void AProgramWithAnOldRuleIsNotNewAfterTheLogWasTrimmed()
     {

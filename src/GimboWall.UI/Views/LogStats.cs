@@ -122,9 +122,12 @@ public static class LogStats
         var targets = new Dictionary<string, Tally>(StringComparer.OrdinalIgnoreCase);
         var blockedApps = new Dictionary<string, Tally>(StringComparer.OrdinalIgnoreCase);
         var firstSeen = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        var withRule = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var logStart = DateTime.MaxValue;
         foreach (var rule in rules ?? [])
         {
             var key = ProgramKey(rule.AppPath);
+            withRule.Add(key);
             var created = rule.CreatedAt.ToLocalTime();
             if (!firstSeen.TryGetValue(key, out var known) || created < known) firstSeen[key] = created;
         }
@@ -133,6 +136,7 @@ public static class LogStats
         foreach (var e in entries)
         {
             var app = AppKey(e);
+            if (e.Timestamp < logStart) logStart = e.Timestamp;
             // First appearance over the whole log, whatever the filters, for "new in this period".
             if (!firstSeen.TryGetValue(app, out var first) || e.Timestamp < first) firstSeen[app] = e.Timestamp;
 
@@ -153,8 +157,12 @@ public static class LogStats
                 countries[iso] = countries.TryGetValue(iso, out var c) ? (c.Geo, c.Count + 1) : (e.Geo, 1);
         }
 
+        // A log trimmed by size no longer reaches back to the cutoff: a program without a rule seen on its first day may be
+        // much older (svchost, Defender).
+        var logReachesCutoff = logStart.Date <= cutoff.Date;
         var newApps = apps
-            .Where(kv => firstSeen[kv.Key] >= cutoff)
+            .Where(kv => firstSeen[kv.Key] >= cutoff
+                && (logReachesCutoff || withRule.Contains(kv.Key) || firstSeen[kv.Key].Date > logStart.Date))
             .OrderByDescending(kv => firstSeen[kv.Key]).Take(top)
             .Select(kv => new RankRow(kv.Key, kv.Value.Name, kv.Value.AppPath, kv.Value.Count, 0, firstSeen[kv.Key]))
             .ToList();
