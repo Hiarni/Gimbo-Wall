@@ -826,8 +826,8 @@ public partial class MainWindow : Window
             BlockedExpander.IsExpanded = App.Settings.BlockedRulesExpanded;
             UpdateExpanderRowHeights();
 
-            // While protection is starting, FirewallEnabled is not set yet: reconciling now would switch it off again.
-            if (!_svc.OwnedByAnotherHost && !_isEnabling)
+            // While protection is starting or stopping, FirewallEnabled is not set yet: reconciling now would undo that switch.
+            if (!_svc.OwnedByAnotherHost && !_isEnabling && !_disabling)
             {
                 if (App.Settings.FirewallEnabled)
                 {
