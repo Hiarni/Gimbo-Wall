@@ -19,7 +19,7 @@ public sealed class BackupCoordinator : IDisposable
     private readonly object _timerGate = new();
     private readonly System.Threading.Timer _periodicTimer;
     private System.Threading.Timer? _debounceTimer;
-    private bool _disposed;
+    private volatile bool _disposed;
     private bool _suppressSettingsEvent;
     private bool _autoBackupFailing;
 
@@ -191,18 +191,17 @@ public sealed class BackupCoordinator : IDisposable
         }
     }
 
+    /// <summary>Does not wait for a running backup: on a sleeping NAS that would hold the exit for the network timeout.
+    /// Backups are written atomically, so one cut off by the exit leaves no broken file.</summary>
     public void Dispose()
     {
-        lock (_gate)
+        lock (_timerGate)
         {
             if (_disposed) return;
             _disposed = true;
             _fw.Store.Changed -= OnRuleStoreChanged;
             AppSettings.Saved -= OnSettingsSaved;
             _periodicTimer.Dispose();
-        }
-        lock (_timerGate)
-        {
             _debounceTimer?.Dispose();
             _debounceTimer = null;
         }
