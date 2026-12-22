@@ -114,6 +114,26 @@ public sealed class BackupServiceTests : IDisposable
         Assert.NotEqual(first.FilePath, changed.FilePath);
     }
 
+    /// <summary>Closing the app during a backup left its temp file in the backup folder for good.</summary>
+    [Fact]
+    public void ABackupClearsTempFilesOfCutOffBackupsButNoOthers()
+    {
+        string Old(string name)
+        {
+            var path = Path.Combine(_tempDir, name);
+            File.WriteAllText(path, "x");
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(-1));
+            return path;
+        }
+        var cutOff = Old($"gimbowall-auto-2026-12-22_10-00-00.gwbackup.{Guid.NewGuid():N}.tmp");
+        var foreign = Old($"notes.txt.{Guid.NewGuid():N}.tmp");
+
+        Assert.True(BackupService.CreateBackup(SampleRules(1), new AppSettings { BackupDirectory = _tempDir }, BackupReason.Manual, "2.4.0").Success);
+
+        Assert.False(File.Exists(cutOff));
+        Assert.True(File.Exists(foreign));
+    }
+
     [Fact]
     public void AutoBackup_RotationStrictlyKeepsLimit_AndPreservesManualAndUnrelatedFiles()
     {

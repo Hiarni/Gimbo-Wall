@@ -234,6 +234,8 @@ public static partial class BackupService
             var serialized = JsonSerializer.Serialize(doc, JsonOptions);
             AtomicFile.WriteAllText(targetPath, serialized);
             RememberWrittenHash(contentHash);
+            // A backup cut off by closing the app leaves its temp file behind.
+            AtomicFile.DeleteLeftovers(dir, "*" + FileExtension + ".*.tmp");
 
             if (explicitFilePath == null)
             {

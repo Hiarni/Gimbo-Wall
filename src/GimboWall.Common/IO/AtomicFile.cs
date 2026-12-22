@@ -64,12 +64,13 @@ public static class AtomicFile
     }
 
     /// <summary>Deletes "&lt;file&gt;.&lt;guid&gt;.tmp" leftovers of a crash; fresh ones may belong to a write in progress and stay.</summary>
-    public static void DeleteLeftovers(string directory)
+    /// <param name="pattern">Narrows it to our own files in a folder others write to as well.</param>
+    public static void DeleteLeftovers(string directory, string pattern = "*.tmp")
     {
         try
         {
             var cutoff = DateTime.UtcNow - TimeSpan.FromMinutes(1);
-            foreach (var temp in Directory.EnumerateFiles(directory, "*.tmp"))
+            foreach (var temp in Directory.EnumerateFiles(directory, pattern))
             {
                 var guid = Path.GetExtension(Path.GetFileNameWithoutExtension(temp)).TrimStart('.');
                 if (!Guid.TryParseExact(guid, "N", out _) || File.GetLastWriteTimeUtc(temp) > cutoff) continue;
