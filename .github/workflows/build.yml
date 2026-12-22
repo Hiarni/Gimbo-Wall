@@ -110,10 +110,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup 6.5.4 nicht installiert (Exit-Code $LASTEXITCODE)" }
           $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $iscc) { throw 'Inno Setup (ISCC.exe) nicht gefunden' }
-          # ISCC.exe carries no version (0.0.0.0): the uninstall entry and the package list say which one is installed.
+          # ISCC.exe carries no version (0.0.0.0) and choco's list names the package just forced: only the uninstall entry says what is installed.
           $uninstall = 'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1', 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1'
-          $have = @($uninstall | ForEach-Object { (Get-ItemProperty "HKLM:\$_" -ErrorAction SilentlyContinue).DisplayVersion }) + @(choco list innosetup --exact --limit-output)
-          if (-not ($have -match '(^|\|)6\.5\.4$')) { throw "Inno Setup hat Version $($have -join ', '), erwartet 6.5.4" }
+          $have = @($uninstall | ForEach-Object { (Get-ItemProperty "HKLM:\$_" -ErrorAction SilentlyContinue).DisplayVersion } | Where-Object { $_ })
+          Write-Host "Inno Setup: $($have -join ', ')"
+          if ($have.Count -eq 0 -or ($have | Where-Object { $_ -ne '6.5.4' })) { throw "Inno Setup hat Version $($have -join ', '), erwartet 6.5.4" }
           & $iscc "/DAppVersion=$ver" 'GimboWall.iss'
           if ($LASTEXITCODE -ne 0) { throw "ISCC scheiterte (Exit-Code $LASTEXITCODE)" }
           Get-Item "Gimbo-Wall-Setup-v$ver.exe", "Gimbo-Wall-v$ver-Portable-win-x64.zip" | Format-Table Name, Length
