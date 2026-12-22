@@ -77,13 +77,14 @@ public sealed class ConnectionMonitor : IDisposable
             // Only the blocked direction tells of a lost allow: drops the user blocked (inbound mDNS) must not rewrite the rules.
             if (_svc.Store.TryGet(ev.AppPath, out var r) && r.GetVerdictFor(ev.Direction) == Verdict.Allow)
             {
-                if (isHelper) _svc.ReenforceHelper(rawPath, rawPid, ev.AppPath, ev.ProcessId);
+                // It only ever gets outbound: a blocked inbound (mDNS) tells of no lost allow and would rewrite the rules each time.
+                if (isHelper && ev.Direction == Direction.Outbound) _svc.ReenforceHelper(rawPath, rawPid, ev.AppPath, ev.ProcessId);
                 _svc.ReenforceAllow(ev.AppPath, ev.ProcessId);
             }
             // Only a one-time allow that opened outbound: one for inbound alone must not let the shared runtime out.
             else if (isHelper && _svc.OnceAllowCovers(ev.AppPath, ev.ProcessId, Direction.Outbound))
             {
-                _svc.ReenforceHelper(rawPath, rawPid, ev.AppPath, ev.ProcessId);
+                if (ev.Direction == Direction.Outbound) _svc.ReenforceHelper(rawPath, rawPid, ev.AppPath, ev.ProcessId);
             }
             // Blocked in a direction its one-time allow opened: the rule is gone (firewall reset), lay it again.
             else if (!isHelper && _svc.OnceAllowCovers(ev.AppPath, ev.ProcessId, ev.Direction))
