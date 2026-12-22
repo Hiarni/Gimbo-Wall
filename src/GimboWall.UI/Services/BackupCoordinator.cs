@@ -159,7 +159,8 @@ public sealed class BackupCoordinator : IDisposable
 
         lock (_gate)
         {
-            if (_disposed || !_settings.AutoBackupEnabled) return;
+            // An unread rules.json leaves an empty list: backed up, it would push a real backup out.
+            if (_disposed || !_settings.AutoBackupEnabled || _fw.Store.LoadFailed) return;
 
             result = BackupService.RunAutoBackupIfDue(
                 _fw.Store.All,

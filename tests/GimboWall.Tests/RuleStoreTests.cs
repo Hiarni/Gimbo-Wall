@@ -301,6 +301,26 @@ public class RuleStoreTests : IDisposable
         Assert.False(app.ReloadIfChanged());
     }
 
+    /// <summary>Held by a scanner at start, rules.json gave an empty list, and the first new rule was saved over all the others.</summary>
+    [Fact]
+    public void ARulesFileHeldAtStartIsNotOverwritten()
+    {
+        new RuleStore(_path).Upsert(new AppRule { AppPath = @"C:\Apps\Kept.exe", Verdict = Verdict.Allow });
+        RuleStore store;
+        using (new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            store = new RuleStore(_path);
+            Assert.True(store.LoadFailed);
+            Assert.False(store.Upsert(new AppRule { AppPath = @"C:\Apps\New.exe" }));
+        }
+        Assert.Single(new RuleStore(_path).All);
+
+        // Readable again: the next write takes the file in first and keeps both.
+        Assert.True(store.Upsert(new AppRule { AppPath = @"C:\Apps\New.exe" }));
+        Assert.False(store.LoadFailed);
+        Assert.Equal(2, new RuleStore(_path).All.Count);
+    }
+
     /// <summary>Removing several rules wrote back the app's whole copy: an allow the service had withdrawn meanwhile returned.</summary>
     [Fact]
     public void RemovingSeveralRulesKeepsWhatTheOtherProcessChanged()

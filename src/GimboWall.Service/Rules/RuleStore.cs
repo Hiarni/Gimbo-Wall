@@ -150,6 +150,8 @@ public sealed class RuleStore
                 _rules.Clear();
                 foreach (var kv in next) _rules[kv.Key] = kv.Value;
             }
+            // Meant to replace whatever the file holds.
+            _unreadable = false;
             Save();
         }
     }
@@ -181,7 +183,9 @@ public sealed class RuleStore
         }
         catch (Exception ex)
         {
-            // The next save replaces the file, so the unreadable rules are kept aside first.
+            // Held by a scanner or backup: the rules in it are fine, and saving the empty list over them would lose them all.
+            // Not saved until a reload reads it. Broken contents are kept aside instead, and the next save replaces them.
+            if (ex is IOException or UnauthorizedAccessException) _unreadable = true;
             Debug.WriteLine($"RuleStore: could not load rules: {ex.Message}");
             AtomicFile.PreserveUnreadable(_path);
         }
@@ -192,6 +196,10 @@ public sealed class RuleStore
     public bool ReloadIfChanged() => Reload() | Interlocked.Exchange(ref _takenInByWrite, 0) == 1;
 
     private int _takenInByWrite;
+    private volatile bool _unreadable;
+
+    /// <summary>rules.json could not be read at start and has not been read since: the list is empty, not the user's.</summary>
+    public bool LoadFailed => _unreadable;
 
     /// <summary>Removes every rule that matches, judged on what the other process wrote last: a list built from this copy
     /// would write back an allow it withdrew meanwhile.</summary>
@@ -227,7 +235,11 @@ public sealed class RuleStore
         try
         {
             var info = new FileInfo(_path);
-            if (!info.Exists) return false;
+            if (!info.Exists)
+            {
+                _unreadable = false;
+                return false;
+            }
             var stamp = info.LastWriteTimeUtc;
             lock (_lock)
             {
@@ -243,6 +255,7 @@ public sealed class RuleStore
                 foreach (var kv in next) _rules[kv.Key] = kv.Value;
                 _lastWriteUtc = stamp;
             }
+            _unreadable = false;
             return true;
         }
         catch (Exception ex)
@@ -259,6 +272,7 @@ public sealed class RuleStore
             // Snapshot inside the write lock, so an older snapshot can never overwrite a newer file.
             lock (_saveLock)
             {
+                if (_unreadable) throw new IOException("rules.json has not been read yet");
                 List<AppRule> snap;
                 lock (_lock) snap = _rules.Values.ToList();
                 var json = JsonSerializer.Serialize(snap, new JsonSerializerOptions { WriteIndented = true });
