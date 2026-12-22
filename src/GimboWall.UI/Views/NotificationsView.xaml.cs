@@ -26,7 +26,8 @@ public partial class NotificationsView : UserControl
     private Func<bool>? _isProtectionOn;
     private Func<bool>? _isOnline;
     private HashSet<Guid> _openedUnread = new();
-    private bool _busy;
+    // Actions may overlap; the list is rebuilt once the last one ends, not under one still running.
+    private int _busyCount;
     private bool _subscribed;
     private NotificationSortBy _sortOrder = App.Settings?.NotificationsSortBy ?? NotificationSortBy.Date;
 
@@ -152,7 +153,7 @@ public partial class NotificationsView : UserControl
 
     private void OnStoreChanged()
     {
-        if (_busy) return;
+        if (_busyCount > 0) return;
         Dispatcher.BeginInvoke(BindList);
     }
 
@@ -180,8 +181,7 @@ public partial class NotificationsView : UserControl
 
     private async void Action_Click(object sender, RoutedEventArgs e)
     {
-        // One action at a time: the first to finish would clear _busy and rebind the list under the other.
-        if (_busy || sender is not FrameworkElement { Tag: NotificationItemVm vm }) return;
+        if (sender is not FrameworkElement { Tag: NotificationItemVm vm }) return;
         if (!vm.CanAct) return;
 
         switch (vm.Kind)
@@ -224,7 +224,7 @@ public partial class NotificationsView : UserControl
     /// <summary>Busy, run the action, show the result for a moment and remove the entry; a failed action leaves it for another try.</summary>
     private async Task RunResolveAsync(NotificationItemVm vm, string? busyLabel, Func<Task<bool>> action, string title, string description, bool blocked = false)
     {
-        _busy = true;
+        _busyCount++;
         var originalLabel = vm.ActionLabel;
         if (busyLabel != null) vm.MarkBusy(busyLabel);
         else vm.IsBusy = true;
@@ -247,8 +247,7 @@ public partial class NotificationsView : UserControl
         }
         finally
         {
-            _busy = false;
-            BindList();
+            if (--_busyCount == 0) BindList();
         }
     }
 
@@ -272,7 +271,7 @@ public partial class NotificationsView : UserControl
 
     internal bool DismissNotification(Guid id)
     {
-        if (_store == null || _busy) return false;
+        if (_store == null || _busyCount > 0) return false;
         _store.Remove(id);
         _openedUnread.Remove(id);
         BindList();
@@ -281,7 +280,7 @@ public partial class NotificationsView : UserControl
 
     private async void Block_Click(object sender, RoutedEventArgs e)
     {
-        if (_busy || sender is not FrameworkElement { Tag: NotificationItemVm vm }) return;
+        if (sender is not FrameworkElement { Tag: NotificationItemVm vm }) return;
         if (!vm.CanBlock) return;
         await BlockAsync(vm);
     }
@@ -305,7 +304,7 @@ public partial class NotificationsView : UserControl
     private async Task CheckInternetAsync(NotificationItemVm vm)
     {
         if (_store == null) return;
-        _busy = true;
+        _busyCount++;
         vm.MarkBusy(Strings.T("NotifInternetChecking"));
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Render);
         try
@@ -329,8 +328,7 @@ public partial class NotificationsView : UserControl
         }
         finally
         {
-            _busy = false;
-            BindList();
+            if (--_busyCount == 0) BindList();
         }
     }
 
