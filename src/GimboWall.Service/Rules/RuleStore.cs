@@ -203,6 +203,17 @@ public sealed class RuleStore
     /// in first: the owner must still lay them.</summary>
     public bool ReloadIfChanged() => Reload() | Interlocked.Exchange(ref _takenInByWrite, 0) == 1;
 
+    /// <summary>The list is the one in the file: false while the file is held and holds something newer, or was never read.</summary>
+    public bool IsCurrent()
+    {
+        try
+        {
+            var info = new FileInfo(_path);
+            lock (_lock) return !_unreadable && (!info.Exists || _lastWriteUtc == info.LastWriteTimeUtc);
+        }
+        catch { return false; }
+    }
+
     private int _takenInByWrite;
     private volatile bool _unreadable;
 

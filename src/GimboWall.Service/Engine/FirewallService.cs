@@ -93,6 +93,7 @@ public sealed class FirewallService : IDisposable
             // The other host may have changed or withdrawn rules (signer check) while it owned the engine.
             Store.ReloadIfChanged();
             _reloadAfterUnread = Store.LoadFailed;
+            var listIsCurrent = Store.IsCurrent();
 
             Mode = mode == FirewallMode.Disabled ? FirewallMode.Ask : mode;
             RemoveExpiredRules();
@@ -168,8 +169,9 @@ public sealed class FirewallService : IDisposable
                     }
                     catch { }
                 }
-                // The killswitch lays no allows, so it cannot tell which ones are left over.
-                if (!killswitch)
+                // The killswitch lays no allows, so it cannot tell which ones are left over; nor can a list the file is ahead of
+                // (held by a scanner): the allows in place are all the user has until it is read.
+                if (!killswitch && listIsCurrent)
                     RealFirewall.RemoveOrphanedRules(Store.All.Where(AllowsAny).Select(r => FamilyOf(r.AppPath, r.PackageFamilyName))
                         .OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase));
             });
