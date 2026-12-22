@@ -251,6 +251,12 @@ public sealed class BackupServiceTests : IDisposable
 
         Assert.False(BackupService.ValidateWritableDirectory("   ", out var err2));
         Assert.False(string.IsNullOrWhiteSpace(err2));
+
+        // A bare name was taken from the working folder (System32 under the logon task); a share is refused like on a restore.
+        Assert.False(BackupService.ValidateWritableDirectory("Backups", out var err3));
+        Assert.Equal(Strings.T("BackupErrFolderNotAbsolute"), err3);
+        Assert.False(BackupService.ValidateWritableDirectory(@"\\nas\share", out var err4));
+        Assert.Equal(Strings.T("BackupErrFolderNotAbsolute"), err4);
     }
 
     [Fact]

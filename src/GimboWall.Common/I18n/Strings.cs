@@ -580,6 +580,7 @@ public static class Strings
         ["BackupFolderOpen"] = ("Open", "Öffnen"),
         ["BackupFolderReset"] = ("Reset", "Zurücksetzen"),
         ["BackupFolderInvalid"] = ("This folder cannot be used: {0}", "Dieser Ordner kann nicht verwendet werden: {0}"),
+        ["BackupErrFolderNotAbsolute"] = ("Please enter a full path with a drive letter, for example D:\\Backups.", "Bitte einen vollständigen Pfad mit Laufwerk angeben, zum Beispiel D:\\Sicherungen."),
         ["BackupErrFolderNotProtected"] = ("Pick a folder that only administrators can change, for example the default folder.", "Bitte einen Ordner wählen, den nur Administratoren ändern können, etwa den Standardordner."),
         ["BackupLastFmt"] = ("Last backup: {0}", "Letzte Sicherung: {0}"),
         ["BackupNever"] = ("Last backup: Never", "Letzte Sicherung: noch keine"),

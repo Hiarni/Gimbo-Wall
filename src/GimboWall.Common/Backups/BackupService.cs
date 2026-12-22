@@ -96,6 +96,13 @@ public static partial class BackupService
             errorMessage = "Path cannot be empty.";
             return false;
         }
+        // "Backups" alone was taken from the working folder, System32 when started by the logon task. Network paths are refused
+        // like on a restore.
+        if (AppSettings.IsUntrustedPath(path))
+        {
+            errorMessage = Strings.T("BackupErrFolderNotAbsolute");
+            return false;
+        }
 
         try
         {
