@@ -109,6 +109,25 @@ public sealed class Fixes211bBackupTests : IDisposable
         }
     }
 
+    /// <summary>A backup written while the clock ran a year ahead stayed as "newest" and pushed the real newer ones out.</summary>
+    [Fact]
+    public void ABackupFromTheFutureIsPrunedFirst()
+    {
+        BackupService.TrustedFolderOverride = _dir;
+        var settings = new AppSettings { BackupDirectory = _dir, BackupRetentionCount = 2 };
+        var t0 = new DateTime(2026, 11, 12, 12, 0, 0, DateTimeKind.Utc);
+        string Write(int i) => BackupService.CreateBackup([new AppRule { AppPath = $@"C:\Apps\A{i}.exe" }], settings, BackupReason.Auto, "1.0.0", nowUtc: t0.AddMinutes(i)).FilePath!;
+
+        var future = Write(1);
+        File.SetLastWriteTimeUtc(future, DateTime.UtcNow.AddYears(1));
+        var real = Write(2);
+        var newest = Write(3);
+
+        Assert.False(File.Exists(future));
+        Assert.True(File.Exists(real));
+        Assert.True(File.Exists(newest));
+    }
+
     [Fact]
     public void RestoreSnapshotsHaveOwnSlots_AndNeverPushOutThePreClearSnapshot()
     {

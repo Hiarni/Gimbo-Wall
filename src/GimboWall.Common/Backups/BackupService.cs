@@ -518,10 +518,12 @@ public static partial class BackupService
         if (!Directory.Exists(directory)) return;
         int keep = Math.Clamp(keepCount, 1, AppSettings.MaxBackupRetention);
 
-        // File names carry local time, which jumps back at the end of DST, so the age comes from the file system.
+        // File names carry local time, which jumps back at the end of DST, so the age comes from the file system. A time ahead
+        // of now (written while the clock ran ahead) counts as the oldest: ranked first, it would push the real newer ones out.
+        var now = DateTime.UtcNow;
         var matching = Directory.EnumerateFiles(directory, $"*{FileExtension}", SearchOption.TopDirectoryOnly)
             .Where(p => pattern.IsMatch(Path.GetFileName(p)))
-            .OrderByDescending(File.GetLastWriteTimeUtc)
+            .OrderByDescending(p => File.GetLastWriteTimeUtc(p) is var t && t <= now ? t : DateTime.MinValue)
             .ThenByDescending(p => Path.GetFileName(p), StringComparer.OrdinalIgnoreCase)
             .ToList();
 
