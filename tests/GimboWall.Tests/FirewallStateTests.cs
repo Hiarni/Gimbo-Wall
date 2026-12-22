@@ -55,6 +55,16 @@ public class FirewallStateTests
         Assert.True(RealFirewall.IsTampered(policy, killswitch: false));
     }
 
+    /// <summary>Switched to "allow inbound", every listening program was reachable while the status said protected.</summary>
+    [Fact]
+    public void AnInboundAllowIsTampered()
+    {
+        var policy = new FakePolicy();
+        policy.DefaultInboundAction[4] = 1;
+
+        Assert.True(RealFirewall.IsTampered(policy, killswitch: false));
+    }
+
     [Fact]
     public void AMissingKillswitchRuleIsTampered()
     {

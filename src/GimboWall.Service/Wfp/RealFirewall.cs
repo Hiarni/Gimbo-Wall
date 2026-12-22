@@ -469,13 +469,14 @@ public static class RealFirewall
         return true;
     }
 
-    /// <summary>A profile off or allowing outbound, or a killswitch rule gone; unreadable counts as unchanged, so a COM hiccup never raises a false alarm.</summary>
+    /// <summary>A profile off or allowing outbound or inbound, or a killswitch rule gone; unreadable counts as unchanged, so a COM hiccup never raises a false alarm.</summary>
     internal static bool IsTampered(dynamic policy, bool killswitch)
     {
         try
         {
             foreach (var p in ManagedProfiles)
                 if (Convert.ToInt32(policy.DefaultOutboundAction[p]) != ActionBlock
+                    || Convert.ToInt32(policy.DefaultInboundAction[p]) != ActionBlock
                     || !Convert.ToBoolean(policy.FirewallEnabled[p])) return true;
             if (!killswitch) return false;
             foreach (var name in new[] { "GimboWall-Killswitch-BlockAll-Out", "GimboWall-Killswitch-BlockAll-In" })
