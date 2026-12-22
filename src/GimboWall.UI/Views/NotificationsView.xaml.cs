@@ -180,7 +180,8 @@ public partial class NotificationsView : UserControl
 
     private async void Action_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: NotificationItemVm vm }) return;
+        // One action at a time: the first to finish would clear _busy and rebind the list under the other.
+        if (_busy || sender is not FrameworkElement { Tag: NotificationItemVm vm }) return;
         if (!vm.CanAct) return;
 
         switch (vm.Kind)
@@ -280,7 +281,7 @@ public partial class NotificationsView : UserControl
 
     private async void Block_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: NotificationItemVm vm }) return;
+        if (_busy || sender is not FrameworkElement { Tag: NotificationItemVm vm }) return;
         if (!vm.CanBlock) return;
         await BlockAsync(vm);
     }
