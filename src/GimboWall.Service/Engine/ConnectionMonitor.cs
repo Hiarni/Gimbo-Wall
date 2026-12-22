@@ -87,12 +87,6 @@ public sealed class ConnectionMonitor : IDisposable
             {
                 _svc.Wfp.ApplyAppRule(rawPath, Verdict.Block, Verdict.Allow, FirewallService.PidIfSameProgram(rawPath, rawPid));
             }
-            // A program on a one-time allow blocked outbound: its rule is gone (firewall reset), lay it again.
-            else if (!isHelper && ev.Direction == Direction.Outbound && r == null
-                && _svc.TryGetSession(ev.AppPath, ev.ProcessId, out var own) && own == Verdict.Allow)
-            {
-                _svc.ReenforceOnceAllow(ev.AppPath, ev.ProcessId);
-            }
             return;
         }
 
