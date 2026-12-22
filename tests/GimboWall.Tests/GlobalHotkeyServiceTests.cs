@@ -72,6 +72,40 @@ public class GlobalHotkeyServiceTests
             GlobalHotkeyService.FormatHotkey(ModifierKeys.Alt | ModifierKeys.Shift, Key.F1));
     }
 
+    /// <summary>A restored backup with the two shortcuts swapped: each found its combination still held by the other, and one was lost.</summary>
+    [Fact]
+    public void SwappedShortcutsAreBothRegistered()
+    {
+        const string first = "Ctrl+Alt+Shift+F9", second = "Ctrl+Alt+Shift+F10";
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var window = new System.Windows.Window();
+                using var hotkeys = new GlobalHotkeyService();
+                hotkeys.RegisterBoth(window, first, second);
+                Assert.Equal(first, hotkeys.RegisteredFor(GlobalHotkeyService.MainHotkeyId));
+
+                hotkeys.RegisterBoth(window, second, first);
+
+                Assert.Equal(second, hotkeys.RegisteredFor(GlobalHotkeyService.MainHotkeyId));
+                Assert.Equal(first, hotkeys.RegisteredFor(GlobalHotkeyService.WidgetHotkeyId));
+
+                // One that cannot be taken keeps what worked before; a blank one is cleared.
+                hotkeys.RegisterBoth(window, "no shortcut", "");
+                Assert.Equal(second, hotkeys.RegisteredFor(GlobalHotkeyService.MainHotkeyId));
+                Assert.Equal("", hotkeys.RegisteredFor(GlobalHotkeyService.WidgetHotkeyId));
+                window.Close();
+            }
+            catch (Exception ex) { failure = ex; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+    }
+
     [Theory]
     [InlineData("Alt+Shift+W", "Alt + Shift + W")]
     [InlineData("", "")]

@@ -811,10 +811,9 @@ public partial class MainWindow : Window
 
             // The restored shortcuts differ from the registered ones; swap them in place instead of asking the user
             // to restart. One another program owns keeps the working one, and settings show that one.
-            if (!_hotkeys.Register(this, GlobalHotkeyService.MainHotkeyId, App.Settings.GlobalHotkey))
-                App.Settings.GlobalHotkey = _hotkeys.RegisteredFor(GlobalHotkeyService.MainHotkeyId);
-            if (!_hotkeys.Register(this, GlobalHotkeyService.WidgetHotkeyId, App.Settings.WidgetHotkey))
-                App.Settings.WidgetHotkey = _hotkeys.RegisteredFor(GlobalHotkeyService.WidgetHotkeyId);
+            _hotkeys.RegisterBoth(this, App.Settings.GlobalHotkey, App.Settings.WidgetHotkey);
+            App.Settings.GlobalHotkey = _hotkeys.RegisteredFor(GlobalHotkeyService.MainHotkeyId);
+            App.Settings.WidgetHotkey = _hotkeys.RegisteredFor(GlobalHotkeyService.WidgetHotkeyId);
             App.Settings.TrySave();
 
             Strings.Current = App.Settings.Language;

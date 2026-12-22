@@ -31,19 +31,36 @@ public sealed class GlobalHotkeyService : IDisposable
     /// <summary>Raised with the id of the shortcut that was pressed.</summary>
     public event Action<int>? HotkeyPressed;
 
-    /// <summary>Registers both shortcuts from settings (startup, restored backup); a combination another app owns stays unregistered until the user changes it.</summary>
+    /// <summary>Registers both shortcuts from settings (startup, restored backup). One another app owns keeps its previous
+    /// combination, if any; both are released first, or two swapped shortcuts would block each other.</summary>
     public void RegisterBoth(Window window, string mainHotkey, string widgetHotkey)
     {
+        if (!EnsureHook(window)) return;
+
+        var previous = new Dictionary<int, string>(_registered);
         _registered.Clear();
-        Register(window, MainHotkeyId, mainHotkey);
-        Register(window, WidgetHotkeyId, widgetHotkey);
+        UnregisterHotkey(MainHotkeyId);
+        UnregisterHotkey(WidgetHotkeyId);
+
+        var wanted = new[] { (Id: MainHotkeyId, Hotkey: mainHotkey), (Id: WidgetHotkeyId, Hotkey: widgetHotkey) };
+        // The wanted ones first: a previous combination may be the other one's new one.
+        var failed = wanted.Where(w => !Take(w.Id, w.Hotkey)).ToList();
+        foreach (var (id, _) in failed)
+            if (previous.TryGetValue(id, out var before)) Take(id, before);
+
+        bool Take(int id, string hotkey)
+        {
+            if (!TryRegister(id, hotkey)) return false;
+            _registered[id] = hotkey?.Trim() ?? "";
+            return true;
+        }
     }
 
-    /// <summary>Registers or replaces shortcut <paramref name="id"/>; a blank value clears it and counts as success ("no shortcut").
-    /// If another app owns the new combination, the previous one is restored and false is returned.</summary>
     /// <summary>The combination currently registered for <paramref name="id"/>, empty when none.</summary>
     public string RegisteredFor(int id) => _registered.TryGetValue(id, out var hotkey) ? hotkey : "";
 
+    /// <summary>Registers or replaces shortcut <paramref name="id"/>; a blank value clears it and counts as success ("no shortcut").
+    /// If another app owns the new combination, the previous one is restored and false is returned.</summary>
     public bool Register(Window window, int id, string hotkeyString)
     {
         if (!EnsureHook(window)) return false;
