@@ -130,11 +130,19 @@ public sealed class FirewallService : IDisposable
                     try { Wfp.RemoveApp(path); }
                     catch { }
                 }
-                foreach (var rule in StillCurrent(allowRules.Concat(blockRules), Store.TryGet, Mode == FirewallMode.Killswitch))
+                var killswitch = Mode == FirewallMode.Killswitch;
+                foreach (var rule in StillCurrent(allowRules.Concat(blockRules), Store.TryGet, killswitch))
                 {
                     try
                     {
                         Wfp.ApplyAppRule(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict);
+                        // The list lays the Windows rule before it saves: a block or removal that came in while this one went in
+                        // would be undone by it, so the rule is read once more.
+                        foreach (var later in StillCurrent([rule], Store.TryGet, killswitch: false).DefaultIfEmpty())
+                        {
+                            if (later is null) Wfp.RemoveApp(rule.AppPath);
+                            else if (later != rule && !(killswitch && AllowsAny(later))) Wfp.ApplyAppRule(later.AppPath, later.EffectiveInboundVerdict, later.EffectiveOutboundVerdict);
+                        }
                     }
                     catch { }
                 }
@@ -212,10 +220,12 @@ public sealed class FirewallService : IDisposable
         foreach (var old in snapshot)
         {
             if (!tryGet(old.AppPath, out var rule)) continue;
-            if (killswitch && (rule.EffectiveOutboundVerdict == Verdict.Allow || rule.EffectiveInboundVerdict == Verdict.Allow)) continue;
+            if (killswitch && AllowsAny(rule)) continue;
             yield return rule;
         }
     }
+
+    private static bool AllowsAny(AppRule rule) => rule.EffectiveOutboundVerdict == Verdict.Allow || rule.EffectiveInboundVerdict == Verdict.Allow;
 
     /// <summary>Removes the Windows rules of deleted apps and applies changed verdicts in place.</summary>
     public void SyncStoreToWfp()
