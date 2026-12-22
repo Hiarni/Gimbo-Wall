@@ -206,13 +206,14 @@ begin
   if Result = SERVICE_STOP_PENDING then
   begin
     // The process the service manager started, by its id while the service is still stopping: any user can start a program of
-    // that name, and a service registered from an older folder runs from another path.
+    // that name, and a service registered from an older folder runs from another path. The id from sc.exe, which needs no WMI;
+    // checked by name at the end, so an id Windows gave to another program meanwhile does not abort the setup.
     Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
       '-NoProfile -NonInteractive -WindowStyle Hidden -Command "$env:PSModulePath=$env:SystemRoot+''\System32\WindowsPowerShell\v1.0\Modules''; ' +
-      '$id = (Get-CimInstance Win32_Service -ErrorAction SilentlyContinue | Where-Object Name -eq ''GimboWall'').ProcessId; ' +
+      '$m = [regex]::Match(((sc.exe queryex GimboWall) -join '' ''), ''PID\s*:\s*(\d+)''); $id = 0; if ($m.Success) { $id = [int]$m.Groups[1].Value }; ' +
       'try { (Get-Service -Name ''GimboWall'' -ErrorAction Stop).WaitForStatus(''Stopped'', ''00:03:30'') } catch { }; ' +
       'if ($id) { Wait-Process -Id $id -Timeout 60 -ErrorAction SilentlyContinue; ' +
-      'if (Get-Process -Id $id -ErrorAction SilentlyContinue) { exit 1 } }; exit 0"',
+      'if (Get-Process -Id $id -ErrorAction SilentlyContinue | Where-Object ProcessName -eq ''GimboWall.Service'') { exit 1 } }; exit 0"',
       '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     // A process still running counts as not stopped, even when the service manager already says so: its files are in use.
     if ResultCode <> 0 then

@@ -198,8 +198,10 @@ public class PolicyRecoveryTests
         Assert.Contains("WaitForStatus(''Stopped'', ''00:03:30'')", setup);
         // Past both waits a still running process stops the setup before any file is replaced; only the service's own, by the id
         // the service manager gave, as any user can start a program of that name.
-        Assert.Contains("Where-Object Name -eq ''GimboWall'').ProcessId", setup);
+        // From sc.exe, not WMI; checked by name, so an id reused meanwhile does not count.
+        Assert.Contains("sc.exe queryex GimboWall", setup);
         Assert.Contains("Wait-Process -Id $id -Timeout 60", setup);
+        Assert.Contains("Where-Object ProcessName -eq ''GimboWall.Service'') { exit 1 }", setup);
         // Without the closing exit 0 PowerShell reports the last failed command (no such service): every update would abort.
         Assert.Contains("{ exit 1 } }; exit 0\"", setup);
         // Files the stopping process still holds go at the next restart instead of staying for good.
