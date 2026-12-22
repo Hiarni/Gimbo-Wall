@@ -134,9 +134,13 @@ public sealed class FirewallService : IDisposable
                 // After a crash one-time allow rules are still in place. Those of a program with a saved rule stay: laying that rule
                 // replaces them, and removing them first would cut the program off while the previous owner's default-deny is live.
                 var leftovers = TakeLeftoverOnceAllows();
+                // A package with a saved rule keeps its package rules: removing them would drop a sibling's package block, which
+                // laying a rule without a live process cannot put back. That rule's lay takes back a package allow it does not give.
+                var laidPackages = allowRules.Concat(blockRules).Select(r => r.PackageFamilyName)
+                    .Where(p => !string.IsNullOrEmpty(p)).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 foreach (var path in LeftoversToClear(leftovers.Keys, allowRules.Concat(blockRules)).Where(p => !RealFirewall.HasCoreAllow(p)))
                 {
-                    try { RemoveFromWfp(path, leftovers[path]); }
+                    try { RemoveFromWfp(path, laidPackages.Contains(leftovers[path]) ? null : leftovers[path]); }
                     catch { }
                 }
                 foreach (var rule in allowRules.Concat(blockRules))
@@ -369,8 +373,6 @@ public sealed class FirewallService : IDisposable
         var now = DateTime.UtcNow;
         var due = _beats++ % 10 == 0 || now - _lastBeatUtc > TimeSpan.FromMinutes(2);
         _lastBeatUtc = now;
-        // Without the task a crash under default-deny leaves the PC offline with nothing to restore it.
-        if (due && _ownsEngine) PolicyRecovery.EnsureArmed();
 
         // Under the state lock: racing with Disable, the check would re-apply the default-deny after the restore.
         if (!System.Threading.Monitor.TryEnter(_stateLock)) return;
@@ -378,6 +380,9 @@ public sealed class FirewallService : IDisposable
         var watchRules = false;
         try
         {
+            // Without the task a crash under default-deny leaves the PC offline with nothing to restore it. Under the lock:
+            // armed after a clean disable, the orphan task would rewrite the restored profiles.
+            if (due && _ownsEngine) PolicyRecovery.EnsureArmed();
             watchRules = due && _ownsEngine && Wfp.IsRealBlock;
             if (_ownsEngine && !Wfp.IsRealBlock)
             {
@@ -812,6 +817,12 @@ public sealed class FirewallService : IDisposable
             _sessions.Remove(key); _onceAllowPids.Remove(key);
             _reappliedAllows.Remove(key);
         }
+        CloseOnceAllow(appPath, pfn);
+    }
+
+    /// <summary>Lays the saved rule again over an ended one-time allow, or removes the program's rules without one.</summary>
+    private void CloseOnceAllow(string appPath, string? pfn)
+    {
         try
         {
             // The one-time allow may have opened a direction the saved rule keeps closed. A Store app's saved rule may
@@ -863,10 +874,10 @@ public sealed class FirewallService : IDisposable
     internal List<AppRule> OnceAllowsAsRules()
     {
         var now = DateTime.UtcNow;
-        List<(string Path, bool In, bool Out)> open;
+        List<(string Path, bool In, bool Out, string? Pfn)> open;
         lock (_sessionLock)
             open = _sessions.Where(kv => kv.Value.Verdict == Verdict.Allow && now <= kv.Value.ExpiresUtc)
-                .Select(kv => (kv.Key, kv.Value.In, kv.Value.Out)).ToList();
+                .Select(kv => (kv.Key, kv.Value.In, kv.Value.Out, kv.Value.Pfn)).ToList();
         return open.Select(o =>
         {
             var rule = Store.TryGet(o.Path, out var saved) ? saved : null;
@@ -876,12 +887,15 @@ public sealed class FirewallService : IDisposable
                 Verdict = Verdict.Block,
                 InboundVerdict = OnceAllowOpens(o.In, rule, Direction.Inbound) ? Verdict.Allow : Verdict.Block,
                 OutboundVerdict = OnceAllowOpens(o.Out, rule, Direction.Outbound) ? Verdict.Allow : Verdict.Block,
+                // A Store app on another drive has its package name only from the process the allow was laid for.
+                PackageFamilyName = o.Pfn ?? "",
             };
         }).ToList();
     }
 
     private static string? FamilyOf(string appPath, string? knownPfn) =>
-        !string.IsNullOrEmpty(knownPfn) ? knownPfn : PackagePath.TryGetSystemAppsFamilyName(appPath, out var family) ? family : null;
+        !string.IsNullOrEmpty(knownPfn) ? knownPfn
+        : PackagePath.TryGetFamilyName(appPath, out var store) || PackagePath.TryGetSystemAppsFamilyName(appPath, out store) ? store : null;
 
     private static readonly string OnceAllowListPath = Path.Combine(DataFolderSecurity.DataDirectory, "once-allow.txt");
     private static readonly object _onceListLock = new();
@@ -1078,10 +1092,15 @@ public sealed class FirewallService : IDisposable
         var incoming = rules.ToList();
         // The one-time allow of a program without a rule before or after stays: its end removes it, with the package name it keeps.
         var ruled = previous.Concat(incoming).Select(r => SafeKey(r.AppPath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        List<(string Key, string? Pfn)> sessions;
+        lock (_sessionLock) sessions = _sessions.Select(kv => (kv.Key, kv.Value.Pfn)).ToList();
+        // A rule may cover a program by its package or version folder (WebView2, Defender): nothing lays that path, so its
+        // one-time allow is closed here, once the new rules are in.
+        var covered = sessions.Where(s => !ruled.Contains(s.Key) && Store.TryGet(s.Key, out _)).ToList();
         lock (_pendingLock) _pendingHolds.Clear();
         lock (_sessionLock)
         {
-            foreach (var key in _sessions.Keys.Where(ruled.Contains).ToList())
+            foreach (var key in sessions.Select(s => s.Key).Where(k => ruled.Contains(k) || covered.Any(c => c.Key == k)))
             {
                 _sessions.Remove(key); _onceAllowPids.Remove(key);
             }
@@ -1092,7 +1111,14 @@ public sealed class FirewallService : IDisposable
             }
         }
         Store.ReplaceAll(incoming);
+        var coveredNow = sessions.Where(s => !ruled.Contains(s.Key) && !covered.Contains(s) && Store.TryGet(s.Key, out _)).ToList();
+        lock (_sessionLock)
+            foreach (var (key, _) in coveredNow)
+            {
+                _sessions.Remove(key); _onceAllowPids.Remove(key);
+            }
         SyncStoreToWfp(previous);
+        foreach (var (key, pfn) in covered.Concat(coveredNow)) CloseOnceAllow(key, pfn);
     }
 
     /// <summary>An svchost allow never becomes a Windows rule (it would open every hosted service); one from an older version or backup would only look allowed.</summary>
