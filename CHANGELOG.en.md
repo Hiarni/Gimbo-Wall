@@ -6,7 +6,7 @@
 
 # Changelog
 
-## 3.3.0
+## 3.3.1
 
 - Every country shows its real flag (from flag-icons), unknown codes a neutral tile
 - Rules of Store apps, WebView2 and Defender follow their updates, allows of system apps apply only to their package

@@ -6,7 +6,7 @@
 
 # Änderungen
 
-## 3.3.0
+## 3.3.1
 
 - Jedes Land zeigt seine echte Flagge (aus flag-icons), unbekannte Codes eine neutrale Kachel
 - Regeln von Store-Apps, WebView2 und Defender ziehen bei Updates mit, Freigaben von System-Apps gelten nur noch für ihr Paket
