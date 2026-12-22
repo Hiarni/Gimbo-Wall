@@ -46,6 +46,22 @@ public class TemporaryAllowTests : IDisposable
         Assert.Equal(Verdict.Block, Rule().EffectiveInboundVerdict);
     }
 
+    /// <summary>A Store app on another drive has no family name in its path: an edit from the list (no live process) erased the learned one.</summary>
+    [Fact]
+    public void AnEditWithoutTheProcessKeepsTheLearnedFamilyName()
+    {
+        const string store = @"D:\WindowsApps\Contoso.App_1.0.0.0_x64__8wekyb3d8bbwe\App.exe";
+        _svc.Store.Upsert(new AppRule { AppPath = store, Verdict = Verdict.Allow, PackageFamilyName = "Contoso.App_8wekyb3d8bbwe" });
+
+        _svc.UpdateRule(store, Verdict.Block, Verdict.Allow);
+        Assert.True(_svc.Store.TryGet(store, out var edited));
+        Assert.Equal("Contoso.App_8wekyb3d8bbwe", edited.PackageFamilyName);
+
+        _svc.SetVerdict(store, Verdict.Block);
+        Assert.True(_svc.Store.TryGet(store, out var blocked));
+        Assert.Equal("Contoso.App_8wekyb3d8bbwe", blocked.PackageFamilyName);
+    }
+
     /// <summary>"End now" from a menu opened before the allow ran out deleted the block it had gone back to.</summary>
     [Fact]
     public void EndingATemporaryAllowThatAlreadyRanOutKeepsTheBlock()

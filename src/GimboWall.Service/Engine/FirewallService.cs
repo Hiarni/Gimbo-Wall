@@ -590,13 +590,14 @@ public sealed class FirewallService : IDisposable
                 _syncedRuleKeys[key] = appPath;
             }
             ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
-            Store.Upsert(Rewrite(appPath) with
+            var old = Rewrite(appPath);
+            Store.Upsert(old with
             {
                 Verdict = verdict,
                 Direction = Direction.Both,
                 InboundVerdict = verdict,
                 OutboundVerdict = verdict,
-                PackageFamilyName = string.IsNullOrEmpty(pfn) ? null : pfn,
+                PackageFamilyName = string.IsNullOrEmpty(pfn) ? old.PackageFamilyName : pfn,
                 ExpiresUtc = null,
                 PreviousInboundVerdict = null,
                 PreviousOutboundVerdict = null
@@ -865,14 +866,15 @@ public sealed class FirewallService : IDisposable
                 : (inVerdict == Verdict.Allow ? Direction.Inbound : Direction.Outbound);
 
             var previous = Store.TryGet(appPath, out var existing) ? existing : null;
-            return Store.Upsert(Rewrite(appPath) with
+            var old = Rewrite(appPath);
+            return Store.Upsert(old with
             {
                 Verdict = overallVerdict,
                 Direction = direction,
                 // null = never decided: the direction stays blocked but asks on its first attempt (AppRule.AsksFor).
                 InboundVerdict = inboundUndecided ? null : inVerdict,
                 OutboundVerdict = outboundUndecided ? null : outVerdict,
-                PackageFamilyName = string.IsNullOrEmpty(pfn) ? null : pfn,
+                PackageFamilyName = string.IsNullOrEmpty(pfn) ? old.PackageFamilyName : pfn,
                 ExpiresUtc = expiresUtc,
                 // A temporary allow edited before it expires must still bring back what it replaced.
                 PreviousInboundVerdict = expiresUtc != null ? previous?.PreviousInboundVerdict : null,
