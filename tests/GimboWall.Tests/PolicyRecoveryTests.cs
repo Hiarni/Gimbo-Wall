@@ -133,6 +133,9 @@ public class PolicyRecoveryTests
         var delete = script.IndexOf("schtasks.exe\" /Delete /TN 'GimboWall Recovery' /F", StringComparison.Ordinal);
         Assert.True(delete > script.IndexOf("Remove-Item $profiles -Force", StringComparison.Ordinal));
         Assert.True(delete > script.IndexOf("DefaultOutboundAction -eq 'Block'", StringComparison.Ordinal));
+        // A failed read (errors are silenced) or an owner that just started must not remove it.
+        Assert.Contains("$read.Count -ge 3", script);
+        Assert.Contains("-and -not $fresh) {", script);
     }
 
     [Fact]

@@ -141,7 +141,11 @@ public static class PolicyRecovery
             "    Remove-Item $profiles -Force",
             "} else { Set-NetFirewallProfile -All -NotifyOnListen True }",
             // Done once outbound is open: a task left armed would block inbound and reset the notice every 2 minutes. The next enable arms it again.
-            "if (-not (Get-NetFirewallProfile | Where-Object { $_.DefaultOutboundAction -eq 'Block' })) {",
+            // Only on proof: errors are silenced, so a failed read must not count as open, and an owner starting meanwhile
+            // has armed the task again and writes a fresh heartbeat.
+            "$read = @(Get-NetFirewallProfile)",
+            "$fresh = (Test-Path $heartbeat) -and ([DateTime]::UtcNow - (Get-Item $heartbeat).LastWriteTimeUtc).TotalMinutes -lt " + $"{HeartbeatMaxAge.TotalMinutes:0.##}",
+            "if ($read.Count -ge 3 -and -not ($read | Where-Object { $_.DefaultOutboundAction -eq 'Block' }) -and -not $fresh) {",
             $"    & \"$env:SystemRoot\\System32\\schtasks.exe\" /Delete /TN '{TaskName}' /F | Out-Null",
             "}",
             "exit 0",
