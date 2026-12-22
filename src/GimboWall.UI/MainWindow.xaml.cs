@@ -3608,6 +3608,7 @@ public partial class MainWindow : Window
         if (e.Key == System.Windows.Input.Key.Down || e.Key == System.Windows.Input.Key.Enter || e.Key == System.Windows.Input.Key.Tab)
         {
             e.Handled = true;
+            var back = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
             var q = SearchBox.Text.Trim();
             if (q.Length >= 2)
             {
@@ -3624,6 +3625,11 @@ public partial class MainWindow : Window
             if (targetGrid != null && targetGrid.Items.Count > 0)
             {
                 SelectAndFocusRow(targetGrid, 0);
+            }
+            else if (e.Key == System.Windows.Input.Key.Tab)
+            {
+                // No hits: on to the next control instead of staying in the box.
+                SearchBox.MoveFocus(new TraversalRequest(back ? FocusNavigationDirection.Previous : FocusNavigationDirection.Next));
             }
         }
         else if (e.Key == System.Windows.Input.Key.Escape)
@@ -3692,9 +3698,7 @@ public partial class MainWindow : Window
             }
             else if (grid == AllowedGrid)
             {
-                SearchBox.Focus();
-                SearchBox.SelectAll();
-                AllowedGrid.UnselectAll();
+                FocusSearch(grid);
             }
         }
         else if (e.Key == System.Windows.Input.Key.Tab)
@@ -3708,9 +3712,7 @@ public partial class MainWindow : Window
                 }
                 else
                 {
-                    SearchBox.Focus();
-                    SearchBox.SelectAll();
-                    grid.UnselectAll();
+                    e.Handled = FocusSearch(grid);
                 }
             }
             else
@@ -3721,12 +3723,20 @@ public partial class MainWindow : Window
                 }
                 else
                 {
-                    SearchBox.Focus();
-                    SearchBox.SelectAll();
-                    grid.UnselectAll();
+                    e.Handled = FocusSearch(grid);
                 }
             }
         }
+    }
+
+    /// <summary>False while the search bar is closed: it takes no focus then, and Tab leaves the list its normal way.</summary>
+    private bool FocusSearch(System.Windows.Controls.DataGrid grid)
+    {
+        if (HeaderSearchBar.Visibility != Visibility.Visible || _isSearchClosing) return false;
+        SearchBox.Focus();
+        SearchBox.SelectAll();
+        grid.UnselectAll();
+        return true;
     }
 
     private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
