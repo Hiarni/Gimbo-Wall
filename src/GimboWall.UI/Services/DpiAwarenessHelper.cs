@@ -37,9 +37,9 @@ internal static class DpiAwarenessHelper
             string currentExe = Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
             string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
             string installedExe = Path.Combine(programFiles, "Gimbo Wall", "GimboWall.exe");
-            string dotnetExe = Path.Combine(programFiles, "dotnet", "dotnet.exe");
 
-            var pathsToCheck = new[] { currentExe, installedExe, dotnetExe }
+            // Only Gimbo Wall's own entries: it never runs through dotnet.exe, whose flags belong to other programs.
+            var pathsToCheck = new[] { currentExe, installedExe }
                 .Where(p => !string.IsNullOrWhiteSpace(p))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
