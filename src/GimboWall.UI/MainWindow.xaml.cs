@@ -818,7 +818,8 @@ public partial class MainWindow : Window
 
             Strings.Current = App.Settings.Language;
             ThemeManager.Apply(App.Settings.Theme);
-            StartupHelper.SetStartupEnabled(App.Settings.RunAtStartup, App.Settings.StartMinimized);
+            await StartupHelper.SetStartupEnabledAsync(App.Settings.RunAtStartup, App.Settings.StartMinimized);
+            if (_closed) return false;
             SetWindowsServiceAccess(); // the restored switches need their firewall rules
             AllowedExpander.IsExpanded = App.Settings.AllowedRulesExpanded;
             BlockedExpander.IsExpanded = App.Settings.BlockedRulesExpanded;

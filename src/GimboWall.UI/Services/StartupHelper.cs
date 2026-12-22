@@ -49,6 +49,17 @@ public static class StartupHelper
     internal static bool IsAnotherInstance(string? ownPath, int ownPid, bool mutexHeldByOther, IReadOnlyCollection<(int Pid, string? Path)> processes) =>
         IsAnotherInstance(ownPath, ownPid, processes) || (mutexHeldByOther && processes.Any(p => p.Pid != ownPid));
 
+    private static readonly SemaphoreSlim TaskWrites = new(1, 1);
+
+    /// <summary>Off the UI thread (schtasks.exe can take seconds while a scanner looks at it), one write at a time: the
+    /// switch, a restore and a reset must not write the logon task over each other.</summary>
+    public static async Task<string?> SetStartupEnabledAsync(bool enable, bool startMinimized)
+    {
+        await TaskWrites.WaitAsync();
+        try { return await Task.Run(() => SetStartupEnabled(enable, startMinimized)); }
+        finally { TaskWrites.Release(); }
+    }
+
     /// <summary>
     /// Null when it worked, else the text key of the problem: "UnsafeStartupLocation" when the app lies in a folder
     /// programs without administrator rights may write to, "StartupTaskFailed" when Windows refused the task.

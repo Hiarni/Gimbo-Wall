@@ -743,25 +743,26 @@ public partial class SettingsView : UserControl
     {
         if (_loading) return;
         var enabled = StartupToggle.IsChecked == true;
-        if (await SetStartupInBackground(enabled) is { } problem)
-        {
-            enabled = false;
-            StartupToggle.IsChecked = false;
-            ConfirmDialog.Show(Window.GetWindow(this), Strings.T("UnsafeStartupLocationTitle"), Strings.T(problem), Strings.T("Ok"), null, ConfirmIconType.Warning);
-        }
+        // Set before the wait: a page reloaded meanwhile shows it, and a restore finishing meanwhile is not overwritten after.
         _s.RunAtStartup = enabled;
         _s.Save();
+        if (await SetStartupInBackground(enabled) is { } problem)
+        {
+            StartupToggle.IsChecked = false;
+            _s.RunAtStartup = false;
+            _s.Save();
+            ConfirmDialog.Show(Window.GetWindow(this), Strings.T("UnsafeStartupLocationTitle"), Strings.T(problem), Strings.T("Ok"), null, ConfirmIconType.Warning);
+        }
         UpdateStartupTogglesState();
     }
 
-    /// <summary>schtasks.exe can take seconds (a scanner looks at it): off the UI thread, with both switches locked meanwhile so
-    /// two task writes never overlap.</summary>
+    /// <summary>Both switches locked while the task is written, so a second click waits for the result of the first.</summary>
     private async Task<string?> SetStartupInBackground(bool enabled)
     {
         var minimized = _s.StartMinimized;
         StartupToggle.IsEnabled = false;
         StartMinimizedRow.IsEnabled = false;
-        try { return await Task.Run(() => StartupHelper.SetStartupEnabled(enabled, minimized)); }
+        try { return await StartupHelper.SetStartupEnabledAsync(enabled, minimized); }
         finally
         {
             StartupToggle.IsEnabled = true;
