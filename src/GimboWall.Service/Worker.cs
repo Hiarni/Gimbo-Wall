@@ -19,6 +19,8 @@ public sealed class Worker : BackgroundService
     private readonly FirewallService _fw = new();
     private DateTime _nextSignerCheck;
     private volatile bool _stopping;
+    // Notices whose file was held when they came: saved again each tick, else the reason for a withdrawn allow was lost.
+    private readonly List<NotificationStore> _unsaved = [];
 
     public Worker()
     {
@@ -29,7 +31,7 @@ public sealed class Worker : BackgroundService
         {
             var store = new NotificationStore();
             store.Add(n.Kind, n.AppPath, n.AppName, n.Detail);
-            store.Flush();
+            KeepUntilSaved(store);
         };
     }
 
@@ -57,8 +59,14 @@ public sealed class Worker : BackgroundService
         }
     }
 
+    private void KeepUntilSaved(NotificationStore store)
+    {
+        if (!store.Flush()) lock (_unsaved) _unsaved.Add(store);
+    }
+
     private void Tick()
     {
+        lock (_unsaved) _unsaved.RemoveAll(s => s.Flush());
         var uiRunning = EngineOwnership.IsUiRunning();
 
         if (uiRunning)
@@ -114,7 +122,7 @@ public sealed class Worker : BackgroundService
             SignerCheck.Run(ref r, _fw, notifications);
         }
         // A refreshed unread notice is only marked dirty.
-        notifications.Flush();
+        KeepUntilSaved(notifications);
     }
 
     public override async Task StopAsync(CancellationToken ct)
