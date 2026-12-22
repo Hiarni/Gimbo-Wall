@@ -765,13 +765,15 @@ public partial class MainWindow : Window
 
         if (restoreSettings && doc.Payload.Settings != null)
         {
-            App.Settings.ApplyRestoredPreferences(doc.Payload.Settings);
+            // Off the UI thread: another folder's permissions are read up its whole path, on a network drive until the timeout.
+            var restoredFolder = doc.Payload.Settings.BackupDirectory?.Trim() ?? "";
+            var folderProtected = restoredFolder.Length > 0 && !AppSettings.IsUntrustedPath(restoredFolder)
+                && !string.Equals(restoredFolder, App.Settings.BackupDirectory?.Trim(), StringComparison.OrdinalIgnoreCase)
+                && await Task.Run(() => BackupService.IsProtectedFolder(restoredFolder));
+            App.Settings.ApplyRestoredPreferences(doc.Payload.Settings, _ => folderProtected);
+            // The values are live already: applied on, so the page, theme and shortcuts show what is in effect.
             if (!App.Settings.TrySave())
-            {
                 ConfirmDialog.Show(this, "Gimbo Wall", Strings.T("RestoreSettingsNotSaved"), Strings.T("Ok"), string.Empty, ConfirmIconType.Warning);
-                RefreshRules(SearchBox.Text); // the rules may already be restored
-                return false;
-            }
             UiScale.Set(App.Settings.UiScale);
             if (_trafficWidget != null)
             {

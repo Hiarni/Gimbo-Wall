@@ -64,7 +64,7 @@ public static partial class BackupService
     }
 
     /// <summary>The elevated UI writes and deletes here: where others can change the folder, a planted junction would redirect that to any file. A missing folder counts by its nearest existing parent.</summary>
-    internal static bool IsProtectedFolder(string path)
+    public static bool IsProtectedFolder(string path)
     {
         try
         {

@@ -153,6 +153,25 @@ public class AppSettingsTests
         Assert.Equal(5, live.BackupRetentionCount);
     }
 
+    /// <summary>The app reads another folder's permissions off the UI thread and passes the result: a restore read them on
+    /// it, and a mapped or sleeping drive froze the window until its timeout.</summary>
+    [Fact]
+    public void ARestoreTakesTheFolderCheckItIsGiven()
+    {
+        var asked = new List<string>();
+        var live = new AppSettings();
+        live.ApplyRestoredPreferences(new AppSettings { BackupDirectory = @" Z:\Backups " }, p => { asked.Add(p); return true; });
+        Assert.Equal(@"Z:\Backups", live.BackupDirectory);
+        Assert.Equal([@"Z:\Backups"], asked);
+
+        live.ApplyRestoredPreferences(new AppSettings { BackupDirectory = @"Y:\Other" }, _ => false);
+        Assert.Equal(@"Z:\Backups", live.BackupDirectory);
+        // The same folder and an untrusted one are never checked.
+        live.ApplyRestoredPreferences(new AppSettings { BackupDirectory = @"z:\backups" }, _ => throw new InvalidOperationException());
+        live.ApplyRestoredPreferences(new AppSettings { BackupDirectory = @"\\server\share" }, _ => throw new InvalidOperationException());
+        Assert.Equal(@"Z:\Backups", live.BackupDirectory);
+    }
+
     /// <summary>An unreadable settings file is kept as a copy before the defaults (and the next save) replace it.</summary>
     [Fact]
     public void LoadKeepsAnUnreadableFileAndCleansOutOfRangeValues()

@@ -219,7 +219,8 @@ public sealed class AppSettings
         BackupRetentionCount = current.BackupRetentionCount,
     };
 
-    public void ApplyRestoredPreferences(AppSettings restored)
+    /// <param name="isProtectedFolder">Checks another backup folder; the app passes a result it computed off the UI thread.</param>
+    public void ApplyRestoredPreferences(AppSettings restored, Func<string, bool>? isProtectedFolder = null)
     {
         Language = restored.Language;
         Theme = restored.Theme;
@@ -273,7 +274,7 @@ public sealed class AppSettings
         {
             // The same folder needs no check (every reset): on an unreachable drive it waits for the network timeout.
             if (string.Equals(restored.BackupDirectory.Trim(), BackupDirectory?.Trim(), StringComparison.OrdinalIgnoreCase)) { }
-            else if (Backups.BackupService.IsProtectedFolder(restored.BackupDirectory.Trim()))
+            else if ((isProtectedFolder ?? Backups.BackupService.IsProtectedFolder)(restored.BackupDirectory.Trim()))
             {
                 BackupDirectory = restored.BackupDirectory.Trim();
             }
@@ -286,7 +287,7 @@ public sealed class AppSettings
     }
 
     /// <summary>Anything but empty or drive-rooted: UNC, device (\\?\, \??\UNC\…) and relative paths.</summary>
-    internal static bool IsUntrustedPath(string? path)
+    public static bool IsUntrustedPath(string? path)
     {
         var p = path?.Trim().Replace('/', '\\');
         if (string.IsNullOrEmpty(p)) return false;
