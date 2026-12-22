@@ -289,7 +289,7 @@ public partial class FloatingTrafficWidget : Window
     private void GraphSection_ToolTipOpening(object? sender, ToolTipEventArgs e)
     {
         double peak = Math.Max(_peakDown, _peakUp);
-        GraphSection.ToolTip = string.Join("\n",
+        ((FrameworkElement)sender!).ToolTip = string.Join("\n",
             Strings.T("WidgetGraphTitle"),
             $"{Strings.T("WidgetTipPeak")}: {NetworkSpeedService.FormatSpeed(peak)}",
             $"{Strings.T("TrafficHistorySubtitle")} · {_historySampleCount}/60",
