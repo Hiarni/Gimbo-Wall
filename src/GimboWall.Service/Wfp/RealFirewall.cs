@@ -1034,7 +1034,9 @@ public static class RealFirewall
         var output = RunPowerShellCapture(
             "$r = Get-NetFirewallRule -DisplayName 'GimboWall-*' -ErrorAction SilentlyContinue | " +
             $"Where-Object {{ $_.DisplayName -notlike '{CoreRulePrefix}*' -or $_.DisplayName -like '*{RuleTagSeparator}*' }}; " +
-            "if ($r) { $n = @($r).Count; $r | Remove-NetFirewallRule -ErrorAction SilentlyContinue; $n } else { 0 }");
+            "if ($r) { $n = @($r).Count; $r | Remove-NetFirewallRule -ErrorAction SilentlyContinue; $n } else { 0 }",
+            // Hundreds of rules take longer than a query: cut off halfway, the rest would keep programs blocked after turning off.
+            timeoutMs: 180000);
         return int.TryParse(output?.Trim(), out var count) ? count : 0;
     }
 
@@ -1432,7 +1434,7 @@ public static class RealFirewall
         catch { return null; }
     }
 
-    private static string? RunPowerShellCapture(string command)
+    private static string? RunPowerShellCapture(string command, int timeoutMs = 20000)
     {
         try
         {
@@ -1449,7 +1451,7 @@ public static class RealFirewall
             psi.ArgumentList.Add("-NonInteractive");
             psi.ArgumentList.Add("-Command");
             psi.ArgumentList.Add(command);
-            return SystemTools.RunCapture(psi, 20000);
+            return SystemTools.RunCapture(psi, timeoutMs);
         }
         catch { return null; }
     }
