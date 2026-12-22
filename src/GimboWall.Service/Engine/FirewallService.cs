@@ -133,14 +133,9 @@ public sealed class FirewallService : IDisposable
             {
                 // After a crash one-time allow rules are still in place. Those of a program with a saved rule stay: laying that rule
                 // replaces them, and removing them first would cut the program off while the previous owner's default-deny is live.
-                var leftovers = TakeLeftoverOnceAllows();
-                // A package with a saved rule keeps its package rules: removing them would drop a sibling's package block, which
-                // laying a rule without a live process cannot put back. That rule's lay takes back a package allow it does not give.
-                var laidPackages = allowRules.Concat(blockRules).Select(r => r.PackageFamilyName)
-                    .Where(p => !string.IsNullOrEmpty(p)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                foreach (var path in LeftoversToClear(leftovers.Keys, allowRules.Concat(blockRules)).Where(p => !RealFirewall.HasCoreAllow(p)))
+                foreach (var (path, pfn) in LeftoversToClear(TakeLeftoverOnceAllows(), allowRules.Concat(blockRules)).Where(l => !RealFirewall.HasCoreAllow(l.Path)))
                 {
-                    try { RemoveFromWfp(path, laidPackages.Contains(leftovers[path]) ? null : leftovers[path]); }
+                    try { RemoveFromWfp(path, pfn); }
                     catch { }
                 }
                 foreach (var rule in allowRules.Concat(blockRules))
@@ -244,11 +239,16 @@ public sealed class FirewallService : IDisposable
         }
     }
 
-    /// <summary>Leftover one-time allows whose program gets no saved rule in this enable (none, or an allow under the killswitch).</summary>
-    internal static IEnumerable<string> LeftoversToClear(IEnumerable<string> leftovers, IEnumerable<AppRule> laid)
+    /// <summary>Leftover one-time allows whose program gets no saved rule in this enable (none, or an allow under the killswitch),
+    /// with the package name whose rules go too. A package with a saved rule keeps its package rules: removing them would drop a
+    /// sibling's package block, which laying a rule without a live process cannot put back; that lay takes back an allow it does not give.</summary>
+    internal static IEnumerable<(string Path, string? Pfn)> LeftoversToClear(IReadOnlyDictionary<string, string> leftovers, IEnumerable<AppRule> laid)
     {
-        var replaced = laid.Select(r => SafeKey(r.AppPath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return leftovers.Where(p => !replaced.Contains(SafeKey(p)));
+        var laidList = laid.ToList();
+        var replaced = laidList.Select(r => SafeKey(r.AppPath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var laidPackages = laidList.Select(r => r.PackageFamilyName).Where(p => !string.IsNullOrEmpty(p)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return leftovers.Where(l => !replaced.Contains(SafeKey(l.Key)))
+            .Select(l => (l.Key, laidPackages.Contains(l.Value) ? null : (string?)l.Value));
     }
 
     private static bool AllowsAny(AppRule rule) => rule.EffectiveOutboundVerdict == Verdict.Allow || rule.EffectiveInboundVerdict == Verdict.Allow;
@@ -1101,8 +1101,7 @@ public sealed class FirewallService : IDisposable
         lock (_sessionLock) sessions = _sessions.Select(kv => (kv.Key, kv.Value.Pfn)).ToList();
         // A rule may cover a program by its package or version folder (WebView2, Defender): nothing lays that path, so its
         // one-time allow is closed here, once the new rules are in.
-        var covered = sessions.Where(s => !ruled.Contains(s.Key) && Store.TryGet(s.Key, out _)).ToList();
-        var dropped = sessions.Where(s => ruled.Contains(s.Key) || covered.Contains(s)).ToList();
+        var dropped = SessionsEndedByReplace(sessions, ruled, k => Store.TryGet(k, out _));
         lock (_pendingLock) _pendingHolds.Clear();
         lock (_sessionLock)
         {
@@ -1117,7 +1116,7 @@ public sealed class FirewallService : IDisposable
             }
         }
         Store.ReplaceAll(incoming);
-        var coveredNow = sessions.Where(s => !ruled.Contains(s.Key) && !covered.Contains(s) && Store.TryGet(s.Key, out _)).ToList();
+        var coveredNow = SessionsEndedByReplace(sessions.Except(dropped).ToList(), new HashSet<string>(), k => Store.TryGet(k, out _));
         lock (_sessionLock)
             foreach (var (key, _) in coveredNow)
             {
@@ -1127,6 +1126,12 @@ public sealed class FirewallService : IDisposable
         // Also a program with a rule: a rule without a package name cannot take back the package allow its one-time allow laid.
         foreach (var (key, pfn) in dropped.Concat(coveredNow)) CloseOnceAllow(key, pfn);
     }
+
+    /// <summary>The one-time allows a restore ends: of a program with a rule before or after it, or one a rule covers by
+    /// its package or version folder. Any other runs on; its end removes it.</summary>
+    internal static List<(string Key, string? Pfn)> SessionsEndedByReplace(
+        IReadOnlyList<(string Key, string? Pfn)> sessions, IReadOnlySet<string> ruled, Func<string, bool> covered) =>
+        sessions.Where(s => ruled.Contains(s.Key) || covered(s.Key)).ToList();
 
     /// <summary>An svchost allow never becomes a Windows rule (it would open every hosted service); one from an older version or backup would only look allowed.</summary>
     private void DropIneffectiveAllows()

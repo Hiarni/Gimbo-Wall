@@ -12,12 +12,42 @@ public class EnableSnapshotTests
     [Fact]
     public void ALeftoverOneTimeAllowOfAProgramWithASavedRuleIsNotRemovedFirst()
     {
-        var leftovers = new[] { @"C:\A\a.exe", @"c:\b\B.EXE", @"C:\C\c.exe" };
+        var leftovers = new Dictionary<string, string> { [@"C:\A\a.exe"] = "", [@"c:\b\B.EXE"] = "", [@"C:\C\c.exe"] = "" };
         var laid = new[] { Rule(@"C:\B\b.exe", Verdict.Allow), Rule(@"C:\D\d.exe", Verdict.Block) };
 
-        Assert.Equal([@"C:\A\a.exe", @"C:\C\c.exe"], FirewallService.LeftoversToClear(leftovers, laid));
+        Assert.Equal([@"C:\A\a.exe", @"C:\C\c.exe"], FirewallService.LeftoversToClear(leftovers, laid).Select(l => l.Path));
         // Under the killswitch no allow is laid: its one-time allow must go.
-        Assert.Equal(leftovers, FirewallService.LeftoversToClear(leftovers, []));
+        Assert.Equal(leftovers.Keys, FirewallService.LeftoversToClear(leftovers, []).Select(l => l.Path));
+    }
+
+    /// <summary>A leftover of a Store app whose package has a saved rule (a sibling's) leaves the package rules: removing them
+    /// dropped the sibling's package block. A package nobody lays loses its rules.</summary>
+    [Fact]
+    public void ALeftoverKeepsThePackageRulesOfAPackageWithASavedRule()
+    {
+        var leftovers = new Dictionary<string, string>
+        {
+            [@"D:\WindowsApps\Contoso.App_1.0.0.0_x64__8wekyb3d8bbwe\App.exe"] = "Contoso.App_8wekyb3d8bbwe",
+            [@"D:\WindowsApps\Fabrikam.Tool_2.0.0.0_x64__8wekyb3d8bbwe\Tool.exe"] = "Fabrikam.Tool_8wekyb3d8bbwe",
+        };
+        var laid = new[] { Rule(@"D:\WindowsApps\Contoso.App_1.0.0.0_x64__8wekyb3d8bbwe\Helper.exe", Verdict.Block) with { PackageFamilyName = "contoso.app_8wekyb3d8bbwe" } };
+
+        Assert.Equal(
+            [(@"D:\WindowsApps\Contoso.App_1.0.0.0_x64__8wekyb3d8bbwe\App.exe", null), (@"D:\WindowsApps\Fabrikam.Tool_2.0.0.0_x64__8wekyb3d8bbwe\Tool.exe", "Fabrikam.Tool_8wekyb3d8bbwe")],
+            FirewallService.LeftoversToClear(leftovers, laid).ToList<(string, string?)>());
+    }
+
+    /// <summary>A restore ends the one-time allows of programs with a rule before or after it, and those a rule covers by its
+    /// package or version folder; any other runs on and its end removes it with the package name it keeps.</summary>
+    [Fact]
+    public void ARestoreEndsOnlyTheOneTimeAllowsARuleTakesOver()
+    {
+        List<(string Key, string? Pfn)> sessions = [(@"c:\free.exe", null), (@"c:\ruled.exe", "Ruled_x"), (@"c:\webview\131\w.exe", null)];
+        var ruled = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { @"C:\Ruled.exe" };
+
+        Assert.Equal([(@"c:\ruled.exe", "Ruled_x")], FirewallService.SessionsEndedByReplace(sessions, ruled, _ => false));
+        Assert.Equal([(@"c:\ruled.exe", "Ruled_x"), (@"c:\webview\131\w.exe", null)],
+            FirewallService.SessionsEndedByReplace(sessions, ruled, k => k.Contains("webview")));
     }
 
     /// <summary>A Store app on another drive has no package name in its path: the list keeps the one the process gave, or the
