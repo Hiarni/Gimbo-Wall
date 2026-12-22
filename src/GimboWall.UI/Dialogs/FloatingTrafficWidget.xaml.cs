@@ -57,7 +57,7 @@ public partial class FloatingTrafficWidget : Window
     public event Action<bool>? AlwaysOnTopChanged;
 
     /// <summary>Raised when the widget is moved, with its new screen position.</summary>
-    public event Action<double, double>? PositionChanged;
+    public event Action? PositionChanged;
 
     public event Action? OpenTrafficMonitorRequested;
 
@@ -460,15 +460,26 @@ public partial class FloatingTrafficWidget : Window
         if (!_positionApplied) return;
 
         // The widget only closes at application shutdown; persist its last position.
+        StorePosition();
+        App.Settings.Save();
+    }
+
+    /// <summary>Puts the position into the settings (not saved): in screen pixels when the handle is there, with the flag that
+    /// says so. Left and top in DIPs under a stale pixel flag put the widget elsewhere on a scaled screen at the next start.</summary>
+    internal void StorePosition()
+    {
         var inPixels = PopupWindowHelper.TryGetWindowOrigin(new WindowInteropHelper(this).Handle, out var leftPx, out var topPx);
         App.Settings.TrafficWidgetLeft = inPixels ? leftPx : Left;
         App.Settings.TrafficWidgetTop = inPixels ? topPx : Top;
         App.Settings.TrafficWidgetInPixels = inPixels;
         App.Settings.TrafficWidgetBoundsSaved = true;
-        App.Settings.Save();
     }
 
-    private void Window_LocationChanged(object sender, EventArgs e) => PositionChanged?.Invoke(Left, Top);
+    // Not before the first placement: Windows' default spot would overwrite the saved position before it is read.
+    private void Window_LocationChanged(object sender, EventArgs e)
+    {
+        if (_positionApplied) PositionChanged?.Invoke();
+    }
 
     #endregion
 

@@ -3046,12 +3046,7 @@ public partial class MainWindow : Window
                     App.Settings.TrafficWidgetAlwaysOnTop = onTop;
                     App.Settings.Save();
                 };
-                _trafficWidget.PositionChanged += (left, top) =>
-                {
-                    App.Settings.TrafficWidgetLeft = left;
-                    App.Settings.TrafficWidgetTop = top;
-                    App.Settings.TrafficWidgetBoundsSaved = true;
-                };
+                _trafficWidget.PositionChanged += () => _trafficWidget?.StorePosition();
                 _trafficWidget.OpenTrafficMonitorRequested += OpenTrafficMonitor;
                 _trafficWidget.ShowMainWindowRequested += ShowMainWindow;
             }
@@ -3070,9 +3065,7 @@ public partial class MainWindow : Window
         {
             if (_trafficWidget != null && _trafficWidget.PositionApplied)
             {
-                App.Settings.TrafficWidgetLeft = _trafficWidget.Left;
-                App.Settings.TrafficWidgetTop = _trafficWidget.Top;
-                App.Settings.TrafficWidgetBoundsSaved = true;
+                _trafficWidget.StorePosition();
                 boundsUpdated = true;
             }
             _trafficWidget?.Hide();
