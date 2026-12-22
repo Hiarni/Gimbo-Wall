@@ -264,8 +264,10 @@ public sealed class NetworkSpeedService
                         offlineAdapterName,
                         false
                     );
-                    _cachedPinnedOffline = !string.IsNullOrWhiteSpace(preferredId);
-                    _cachedOfflineSnapshot = _cachedPinnedOffline ? offlineSnap : null;
+                    // In auto mode too: offline for hours, each second ran a full enumeration and a failing probe to 8.8.8.8.
+                    // An adapter coming up marks the cache dirty; otherwise it is tried again every 5 s.
+                    _cachedPinnedOffline = true;
+                    _cachedOfflineSnapshot = offlineSnap;
                     Publish(offlineSnap, version);
                     return;
                 }
@@ -644,8 +646,7 @@ public sealed class NetworkSpeedService
 
         if (_cachedPinnedOffline)
         {
-            if (!string.IsNullOrWhiteSpace(preferredId) &&
-                _cachedOfflineSnapshot != null &&
+            if (_cachedOfflineSnapshot != null &&
                 (nowTicks - _lastFullEnumTimestamp) < PinnedOfflineRetryTicks)
             {
                 fastOfflineSnapshot = _cachedOfflineSnapshot;
