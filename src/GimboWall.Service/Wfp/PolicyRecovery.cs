@@ -92,10 +92,10 @@ public static class PolicyRecovery
 
     public static void Disarm() => ScheduledTask.Delete(TaskName);
 
-    /// <summary>Arms the task again when it is gone (deleted by a tuning tool or the user, or its first arm failed).</summary>
+    /// <summary>Arms the task again when it is gone or switched off (by a tuning tool or the user, or its first arm failed).</summary>
     public static void EnsureArmed()
     {
-        if (!ScheduledTask.Exists(TaskName)) Arm();
+        if (!ScheduledTask.Exists(TaskName, enabled: true)) Arm();
     }
 
     /// <summary>A run that passed its checks before this owner took over restores for seconds more (outbound open, profiles

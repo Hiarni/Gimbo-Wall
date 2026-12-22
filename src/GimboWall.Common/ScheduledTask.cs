@@ -75,11 +75,13 @@ public static class ScheduledTask
         catch { return false; }
     }
 
-    public static bool Exists(string name)
+    /// <param name="enabled">Counts a task that is switched off as missing.</param>
+    public static bool Exists(string name, bool enabled = false)
     {
         try
         {
-            if (GetRootFolder()?.GetTask(name) != null) return true;
+            object? task = GetRootFolder()?.GetTask(name);
+            if (task != null) return !enabled || (bool)((dynamic)task).Enabled;
         }
         catch (Exception ex) when (IsMissing(ex)) { return false; }
         catch { }
