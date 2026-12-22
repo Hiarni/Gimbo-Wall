@@ -43,14 +43,7 @@ public sealed class FollowUpdateTests : IDisposable
     [Fact]
     public void AVerdictForTheUpdatedProgramIsSavedOnItsNewPath()
     {
-        // Needs a program that is really there in its version folder; the WebView2 runtime is part of Windows 11.
-        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Microsoft\EdgeWebView\Application");
-        var now = Directory.Exists(root) ? Directory.GetFiles(root, "msedgewebview2.exe", SearchOption.AllDirectories).FirstOrDefault() : null;
-        if (now == null) return;
-        var old = Path.Combine(root, "1.0.0.0", "msedgewebview2.exe");
-        var svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
-        svc.Store.Upsert(new AppRule { AppPath = old, Verdict = Verdict.Allow });
-        svc.ReapplyAllowRules();
+        if (UpdatedProgram(Verdict.Allow) is not var (svc, old, now)) return;
 
         svc.SetVerdict(now, Verdict.Block);
 
@@ -58,6 +51,34 @@ public sealed class FollowUpdateTests : IDisposable
         Assert.Equal(Verdict.Block, svc.Store.All.Single().Verdict);
         Assert.True(svc.IsSynced(now));
         Assert.False(svc.IsSynced(old));
+    }
+
+    /// <summary>Only an allow followed the update: a blocked program got through on another app's allow for the new version's path.</summary>
+    [Fact]
+    public void ABlockFollowsTheUpdateToo()
+    {
+        if (UpdatedProgram(Verdict.Block) is not var (svc, old, now)) return;
+
+        svc.LayBlockOnOtherProgram(now, 0);
+
+        Assert.Equal(now, svc.Store.All.Single().AppPath);
+        Assert.Equal(Verdict.Block, svc.Store.All.Single().Verdict);
+        Assert.True(svc.IsSynced(now));
+        Assert.False(svc.IsSynced(old));
+    }
+
+    /// <summary>A rule on a version that is gone, and the program in its folder now. Needs one that is really there:
+    /// the WebView2 runtime is part of Windows 11. Null without it.</summary>
+    private (FirewallService Service, string Old, string Now)? UpdatedProgram(Verdict verdict)
+    {
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Microsoft\EdgeWebView\Application");
+        var now = Directory.Exists(root) ? Directory.GetFiles(root, "msedgewebview2.exe", SearchOption.AllDirectories).FirstOrDefault() : null;
+        if (now == null) return null;
+        var old = Path.Combine(root, "1.0.0.0", "msedgewebview2.exe");
+        var svc = new FirewallService(new RuleStore(Path.Combine(_dir, "rules.json")));
+        svc.Store.Upsert(new AppRule { AppPath = old, Verdict = verdict });
+        svc.ReapplyAllowRules();
+        return (svc, old, now);
     }
 
     /// <summary>A held program stayed "held" for good when its answer went to the package's rule: it was never held again.</summary>

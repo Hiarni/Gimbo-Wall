@@ -828,6 +828,9 @@ public static class RealFirewall
     /// (it removes such rules as tampering, Behavior:Win32/WDBlockFirewallRule; default-deny still holds it).</summary>
     public static bool CanBlock(string? appPath) => !IsSharedServiceHost(appPath) && !IsDefenderProgram(appPath);
 
+    /// <summary>The program's own outbound block is there and switched on.</summary>
+    internal static bool HasBlock(string appPath) => RuleIsOn(RuleName("Block", appPath, inbound: false));
+
     /// <summary>Allowed by the core rules (Defender, SmartScreen) without a saved rule: never held or prompted for.</summary>
     public static bool HasCoreAllow(string? appPath) =>
         IsDefenderProgram(appPath) ||

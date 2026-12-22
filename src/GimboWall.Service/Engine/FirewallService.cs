@@ -598,11 +598,38 @@ public sealed class FirewallService : IDisposable
         if (!IsEnabled) return;
         // The event may arrive after the process ended and its number went to another program, whose connections would be cut.
         pid = PidIfSameProgram(appPath, pid);
+        LayBlockOnOtherProgram(appPath, pid);
         ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
         if (string.IsNullOrEmpty(pfn) && !PackagePath.TryGetFamilyName(appPath, out pfn))
             return;
         HostAppResolver.TerminateHelpers(appPath);
         ProcessIdentity.TerminateTcpConnections(pid, appPath);
+    }
+
+    /// <summary>A saved block that names another path (the version before an update, or another program of the package) has no
+    /// Windows rule for this program: another app's allow would let it through, and it would only be cut again and again.</summary>
+    internal void LayBlockOnOtherProgram(string appPath, int pid)
+    {
+        var key = SafeKey(appPath);
+        if (!Blocked(out var rule) || SafeKey(rule.AppPath) == key) return;
+        lock (_sessionLock)
+            if (!ReapplyDue(_reappliedAllows, key, DateTime.UtcNow)) return;
+        // Read in turn with the rule changes, as in ReenforceAllow.
+        lock (_ruleWriteLock)
+        {
+            var program = FamilyRulePath(appPath);
+            if (!Blocked(out var current)) return;
+            var moved = SafeKey(program) != SafeKey(rule.AppPath);
+            // Laid before and still there: a program knocking all the time must not rewrite its rules each time.
+            if (!moved && RealFirewall.HasBlock(appPath)) return;
+            LayWithOnceAllow(appPath, current, pid);
+            // Moved to the new version for another program of the package: that one has no Windows rule yet either.
+            if (moved && SafeKey(program) != key) LayWithOnceAllow(program, current);
+        }
+
+        // The killswitch lays no rule with an allow.
+        bool Blocked(out AppRule saved) => Store.TryGet(appPath, out saved) && saved.Verdict == Verdict.Block
+            && !(Mode == FirewallMode.Killswitch && AllowsAny(saved));
     }
 
     /// <summary>True while any process of this program holds an unexpired allow-once.</summary>
