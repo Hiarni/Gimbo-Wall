@@ -167,6 +167,22 @@ public class LogStatsTests
         Assert.Equal(new[] { @"C:\fresh.exe" }, s.NewApps.Select(r => r.AppPath));
     }
 
+    /// <summary>A package groups several programs: the row showed the first one's name with the newest one's icon and path.</summary>
+    [Fact]
+    public void APackageRowShowsNameAndPathOfTheSameProgram()
+    {
+        const string root = @"C:\Program Files\WindowsApps\Microsoft.WindowsTerminal_1.21.0.0_x64__8wekyb3d8bbwe\";
+        var entries = new[]
+        {
+            E(Now.AddDays(-3), root + "WindowsTerminal.exe", "1.1.1.1", 443),
+            E(Now.AddDays(-1), root + "OpenConsole.exe", "1.1.1.1", 443),
+        };
+
+        var row = Assert.Single(LogStats.Compute(entries, StatPeriod.Last7Days, StatVerdictFilter.All, Now).Apps);
+
+        Assert.Equal(("OpenConsole.exe", root + "OpenConsole.exe"), (row.Name, row.AppPath));
+    }
+
     /// <summary>A log starting just before "today" skipped the first-day grace: long-known programs were new after midnight.</summary>
     [Fact]
     public void ALogStartingJustBeforeTodayKeepsItsFirstDay()

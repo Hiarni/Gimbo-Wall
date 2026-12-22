@@ -104,8 +104,13 @@ public static class LogStats
         {
             // Block events report the path in lower case; a name with its real casing wins.
             if (t.Name == t.Name.ToLowerInvariant() && name != name.ToLowerInvariant()) t.Name = name;
-            // The log reads oldest first: a program in a folder per version (WebView2) shows its newest, still existing path.
-            if (!string.IsNullOrEmpty(appPath) && !appPath.Equals(t.AppPath, StringComparison.OrdinalIgnoreCase)) t.AppPath = appPath;
+            // The log reads oldest first: a program in a folder per version (WebView2) shows its newest, still existing path,
+            // with the name that goes with it (a package groups several programs).
+            if (!string.IsNullOrEmpty(appPath) && !appPath.Equals(t.AppPath, StringComparison.OrdinalIgnoreCase))
+            {
+                t.AppPath = appPath;
+                if (!string.IsNullOrEmpty(name) && !name.Equals(t.Name, StringComparison.OrdinalIgnoreCase)) t.Name = name;
+            }
         }
         t.Count++;
         if (!string.IsNullOrEmpty(distinct)) t.Distinct.Add(distinct);
