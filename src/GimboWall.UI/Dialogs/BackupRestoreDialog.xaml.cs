@@ -237,7 +237,15 @@ public partial class BackupRestoreDialog : Window
         KillswitchWarnBanner.Visibility = showKillswitchWarning ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void BrowseFileBtn_Click(object sender, RoutedEventArgs e)
+    /// <summary>Reading, hashing or deleting on a share that went offline after the list loaded would freeze both windows.</summary>
+    private async Task<T> OffUiThreadAsync<T>(Func<T> work)
+    {
+        IsEnabled = false;
+        try { return await Task.Run(work); }
+        finally { IsEnabled = true; }
+    }
+
+    private async void BrowseFileBtn_Click(object sender, RoutedEventArgs e)
     {
         var dir = BackupService.GetEffectiveDirectory(_settings);
         var dlg = new OpenFileDialog
@@ -249,7 +257,8 @@ public partial class BackupRestoreDialog : Window
 
         if (dlg.ShowDialog(this) != true) return;
 
-        var load = BackupService.LoadAndVerify(dlg.FileName);
+        var file = dlg.FileName;
+        var load = await OffUiThreadAsync(() => BackupService.LoadAndVerify(file));
         if (!load.Success || load.Document == null)
         {
             var errMsg = ResolveLoadError(load);
@@ -295,7 +304,7 @@ public partial class BackupRestoreDialog : Window
         UpdateActionStates();
     }
 
-    private void DeleteBtn_Click(object sender, RoutedEventArgs e)
+    private async void DeleteBtn_Click(object sender, RoutedEventArgs e)
     {
         if (BackupListBox.SelectedItem is not BackupItemViewModel selected || selected.IsExternal) return;
 
@@ -306,13 +315,14 @@ public partial class BackupRestoreDialog : Window
         };
         if (confirm.ShowDialog() != true) return;
 
-        if (BackupService.DeleteBackup(selected.FilePath))
+        var path = selected.FilePath;
+        if (await OffUiThreadAsync(() => BackupService.DeleteBackup(path)))
         {
             ReloadList(selectFilePath: null);
         }
     }
 
-    private void RestoreBtn_Click(object sender, RoutedEventArgs e)
+    private async void RestoreBtn_Click(object sender, RoutedEventArgs e)
     {
         if (BackupListBox.SelectedItem is not BackupItemViewModel selected) return;
 
@@ -321,7 +331,8 @@ public partial class BackupRestoreDialog : Window
         if (!wantsRules && !wantsSettings) return;
 
         // Restores only what was listed, also when the file was swapped while the dialog was open.
-        var load = BackupService.LoadIfUnchanged(selected.FilePath, selected.Entry.ContentSha256);
+        var (path, sha) = (selected.FilePath, selected.Entry.ContentSha256);
+        var load = await OffUiThreadAsync(() => BackupService.LoadIfUnchanged(path, sha));
         if (!load.Success || load.Document == null)
         {
             var errMsg = ResolveLoadError(load);
