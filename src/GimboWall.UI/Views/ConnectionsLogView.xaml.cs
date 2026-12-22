@@ -628,13 +628,16 @@ public partial class ConnectionsLogView : UserControl
             item.Entry.Protocol.Length > 0 ? item.Entry.Protocol : null, item.DirectionLabel);
         ProgramVal.Text = Join(item.AppPath, item.Pid > 0 ? $"PID {item.Pid}" : null);
 
-        // Today for this program, counted over the whole log, not only the filtered rows.
+        // Today for this program, counted over the whole log, not only the filtered rows; by program like "Only this program",
+        // so a Store app's versions before and after an update count together.
         var today = DateTime.Today;
+        var key = LogStats.ProgramKey(item.AppPath);
         int count = 0, blocked = 0;
         var last = DateTime.MinValue;
         foreach (var e in _entries)
         {
-            if (!e.AppPath.Equals(item.AppPath, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!e.AppPath.Equals(item.AppPath, StringComparison.OrdinalIgnoreCase)
+                && !LogStats.ProgramKey(e.AppPath).Equals(key, StringComparison.OrdinalIgnoreCase)) continue;
             if (e.Timestamp > last) last = e.Timestamp;
             if (e.Timestamp.Date != today) continue;
             count++;
