@@ -70,4 +70,20 @@ public class ConnectionAttributionTests
         Assert.False(watcher.PassesThrottle(@"C:\A\a.exe", GimboWall.Common.Models.Direction.Inbound, t.AddSeconds(2)));
         Assert.True(watcher.PassesThrottle(@"C:\A\a.exe", GimboWall.Common.Models.Direction.Inbound, t.AddSeconds(6)));
     }
+
+    /// <summary>All WebView2 apps share one runtime path: a blocked app's helper took the slot of an allowed app's.</summary>
+    [Fact]
+    public void WebView2HelpersOfTwoAppsAreThrottledApart()
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Microsoft\EdgeWebView\Application");
+        var runtime = Directory.Exists(folder)
+            ? Directory.GetDirectories(folder).Select(d => Path.Combine(d, "msedgewebview2.exe")).FirstOrDefault(File.Exists)
+            : null;
+        if (runtime == null) return; // no WebView2 runtime on this machine
+        using var watcher = new WfpBlockWatcher();
+        var t = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc);
+        Assert.True(watcher.PassesThrottle(runtime, GimboWall.Common.Models.Direction.Outbound, t, 100));
+        Assert.True(watcher.PassesThrottle(runtime, GimboWall.Common.Models.Direction.Outbound, t.AddSeconds(1), 200));
+        Assert.False(watcher.PassesThrottle(runtime, GimboWall.Common.Models.Direction.Outbound, t.AddSeconds(2), 100));
+    }
 }

@@ -17,9 +17,12 @@ public sealed class WfpBlockWatcher : IDisposable
 {
     /// <summary>One event per executable and direction within 5 seconds: chatty inbound drops (mDNS) must not hide the
     /// outbound block that shows a lost allow or asks.</summary>
-    internal bool PassesThrottle(string path, Direction direction, DateTime nowUtc)
+    internal bool PassesThrottle(string path, Direction direction, DateTime nowUtc, int pid = 0)
     {
         var key = path + "|" + direction;
+        // One WebView2 runtime serves every app: a blocked app's helper retrying kept the slot from an allowed app's, whose healing
+        // waited. Each helper process stands for its own app.
+        if (pid > 0 && HostAppResolver.IsSharedRuntime(path)) key += "|" + pid;
         if (_recentEvents.TryGetValue(key, out var lastTime) && (nowUtc - lastTime).TotalSeconds < 5) return false;
         _recentEvents[key] = nowUtc;
 
@@ -204,7 +207,7 @@ public sealed class WfpBlockWatcher : IDisposable
             if (EngineOwnership.IsOwnExe(resolvedPath)) return;
 
             var now = DateTime.UtcNow;
-            if (!PassesThrottle(resolvedPath, parsed.Direction, now)) return;
+            if (!PassesThrottle(resolvedPath, parsed.Direction, now, parsed.ProcessId)) return;
 
             var ev = new ConnectionEvent
             {
