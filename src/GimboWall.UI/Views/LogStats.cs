@@ -160,13 +160,11 @@ public static class LogStats
                 countries[iso] = countries.TryGetValue(iso, out var c) ? (c.Geo, c.Count + 1) : (e.Geo, 1);
         }
 
-        // A log trimmed by size no longer reaches back to the cutoff: a program without a rule seen on its first day may be
-        // much older (svchost, Defender). By time, not date: a log trimmed to start today at 10:00 does not reach "today",
-        // and one starting at 23:30 has a first day of 24 hours, not 30 minutes.
-        var logReachesCutoff = logStart <= cutoff;
+        // A log trimmed by size starts at some time: a program without a rule seen in its first 24 hours may be much older
+        // (svchost, Defender). By time, not date: also when the log starts just before the cutoff (23:30 the day before "today").
         var newApps = apps
             .Where(kv => firstSeen[kv.Key] >= cutoff
-                && (logReachesCutoff || withRule.Contains(kv.Key) || firstSeen[kv.Key] >= logStart.AddDays(1)))
+                && (withRule.Contains(kv.Key) || firstSeen[kv.Key] >= logStart.AddDays(1)))
             .OrderByDescending(kv => firstSeen[kv.Key]).Take(top)
             .Select(kv => new RankRow(kv.Key, kv.Value.Name, kv.Value.AppPath, kv.Value.Count, 0, firstSeen[kv.Key]))
             .ToList();

@@ -165,6 +165,21 @@ public class LogStatsTests
         Assert.Equal(new[] { @"C:\fresh.exe" }, s.NewApps.Select(r => r.AppPath));
     }
 
+    /// <summary>A log starting just before "today" skipped the first-day grace: long-known programs were new after midnight.</summary>
+    [Fact]
+    public void ALogStartingJustBeforeTodayKeepsItsFirstDay()
+    {
+        var entries = new[]
+        {
+            E(Now.Date.AddMinutes(-30), @"C:\early.exe", "1.1.1.1", 443),
+            E(Now.Date.AddMinutes(5), @"C:\Windows\System32\svchost.exe", "1.1.1.1", 443),
+        };
+
+        var s = LogStats.Compute(entries, StatPeriod.Today, StatVerdictFilter.All, Now);
+
+        Assert.Empty(s.NewApps);
+    }
+
     [Fact]
     public void TodayDoesNotCountProgramsOfALogTrimmedToStartToday()
     {
