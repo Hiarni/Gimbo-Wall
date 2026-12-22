@@ -903,13 +903,24 @@ public sealed class FirewallService : IDisposable
     /// it ran out while the menu was open, and ending it again would delete the decision it went back to.</summary>
     public bool EndTimedAllow(string appPath)
     {
-        if (!Store.TryGet(appPath, out var rule) || rule.ExpiresUtc == null) return false;
-        UpdateRule(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict, expiresUtc: DateTime.UtcNow);
-        RemoveExpiredRules();
-        return true;
+        // Check and end in one step: the heartbeat ending it meanwhile would leave a rule without its way back.
+        lock (_expiryLock)
+        {
+            if (!Store.TryGet(appPath, out var rule) || rule.ExpiresUtc == null) return false;
+            UpdateRule(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict, expiresUtc: DateTime.UtcNow);
+            RemoveExpiredRules();
+            return true;
+        }
     }
 
+    private readonly object _expiryLock = new();
+
     public void RemoveExpiredRules()
+    {
+        lock (_expiryLock) RemoveExpiredRulesLocked();
+    }
+
+    private void RemoveExpiredRulesLocked()
     {
         var now = DateTime.UtcNow;
         foreach (var rule in Store.All.Where(r => r.IsExpired(now)).ToList())
