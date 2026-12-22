@@ -131,9 +131,10 @@ public partial class AppInfoToast : Window
             PopupWindowHelper.FadeIn(entry.CardRoot);
         }
 
-        // Reset countdown timer so user has full time to read newly arrived notification
+        // Reset countdown timer so user has full time to read newly arrived notification; not under a resting pointer,
+        // whose MouseLeave starts it again.
         _autoCloseTimer.Stop();
-        _autoCloseTimer.Start();
+        if (!IsMouseOver) _autoCloseTimer.Start();
 
         UpdateStackChrome();
         RecalculateLayoutAndPosition();
