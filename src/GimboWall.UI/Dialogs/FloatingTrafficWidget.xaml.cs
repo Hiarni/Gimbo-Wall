@@ -321,6 +321,8 @@ public partial class FloatingTrafficWidget : Window
             Left = App.Settings.TrafficWidgetLeft;
             Top = App.Settings.TrafficWidgetTop;
             MoveOnScreen(Left, Top);
+            // The position was saved at that monitor's scaling, the first move converted it at the primary's: once there, again.
+            MoveOnScreen(App.Settings.TrafficWidgetLeft, App.Settings.TrafficWidgetTop);
             return;
         }
 
