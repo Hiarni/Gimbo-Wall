@@ -261,19 +261,25 @@ public partial class BackupRestoreDialog : Window
 
     private async void BrowseFileBtn_Click(object sender, RoutedEventArgs e)
     {
-        var dir = BackupService.GetEffectiveDirectory(_settings);
-        var dirThere = await OffUiThreadAsync(() => Directory.Exists(dir));
+        // Resolving the folder checks its access rights up the tree: on a sleeping share that takes the network timeout.
+        var settings = _settings;
+        var dir = await OffUiThreadAsync(() =>
+        {
+            var d = BackupService.GetEffectiveDirectory(settings);
+            return Directory.Exists(d) ? d : null;
+        });
         var dlg = new OpenFileDialog
         {
             Title = Strings.T("BackupBrowseTitle"),
             Filter = $"Gimbo Wall Backup (*{BackupService.FileExtension})|*{BackupService.FileExtension}|JSON (*.json)|*.json",
-            InitialDirectory = dirThere ? dir : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+            InitialDirectory = dir ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
         };
 
         if (dlg.ShowDialog(this) != true) return;
 
         var file = dlg.FileName;
-        var load = await OffUiThreadAsync(() => BackupService.LoadAndVerify(file));
+        var (load, size) = await OffUiThreadAsync(() =>
+            (BackupService.LoadAndVerify(file), new FileInfo(file) is { Exists: true } f ? f.Length : 0L));
         if (!load.Success || load.Document == null)
         {
             var errMsg = ResolveLoadError(load);
@@ -304,7 +310,7 @@ public partial class BackupRestoreDialog : Window
             AllowedCount = doc.Summary.AllowedCount,
             BlockedCount = doc.Summary.BlockedCount,
             FirewallMode = doc.Summary.FirewallMode,
-            SizeBytes = fi.Exists ? fi.Length : 0,
+            SizeBytes = size,
             IsValid = true,
             HasRules = doc.Payload.Rules != null,
             HasSettings = doc.Payload.Settings != null,
