@@ -130,6 +130,25 @@ public class LogStatsTests
         }
     }
 
+    /// <summary>WebView2 and Defender live in a folder per version: after an update they were listed as new and their count split.</summary>
+    [Fact]
+    public void AnUpdatedWebViewIsTheSameProgram()
+    {
+        const string root = @"C:\Program Files (x86)\Microsoft\EdgeWebView\Application\";
+        var entries = new[]
+        {
+            E(Now.AddDays(-20), root + @"130.0.1.0\msedgewebview2.exe", "1.1.1.1", 443),
+            E(Now.AddDays(-1), root + @"131.0.2.0\msedgewebview2.exe", "1.1.1.1", 443),
+        };
+
+        var s = LogStats.Compute(entries, StatPeriod.Last30Days, StatVerdictFilter.All, Now);
+
+        Assert.Single(s.Apps);
+        Assert.Equal(2, s.Apps[0].Count);
+        Assert.Empty(s.NewApps);
+        Assert.True(LogStats.SameApp(entries[0].AppPath, entries[1].AppPath));
+    }
+
     [Fact]
     public void TheFirstDayOfATrimmedLogLastsADayEvenWhenItStartsLate()
     {

@@ -232,7 +232,7 @@ public sealed class RuleStore
         return false;
     }
 
-    internal static string? StableDefenderPath(string path)
+    public static string? StableDefenderPath(string path)
     {
         try
         {
@@ -278,7 +278,7 @@ public sealed class RuleStore
         catch { return false; }
     }
 
-    internal static string? StableWebViewPath(string path)
+    public static string? StableWebViewPath(string path)
     {
         try
         {

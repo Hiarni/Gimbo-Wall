@@ -4,6 +4,7 @@ using GimboWall.Common.Geo;
 using GimboWall.Common.I18n;
 using GimboWall.Common.Models;
 using GimboWall.Service.Engine;
+using GimboWall.Service.Rules;
 
 namespace GimboWall.UI.Views;
 
@@ -55,8 +56,10 @@ public static class LogStats
     /// changes, the rule keeps the old path, see RuleStore.TryGet), anything else by its path.
     /// </summary>
     public static string ProgramKey(string path) =>
+        // WebView2 and Defender live in a folder per version, like their rules they stay one program across updates.
+        RuleStore.StableWebViewPath(path) ?? RuleStore.StableDefenderPath(path)
         // The cheap check skips the full-path work for the many non-package entries of the log.
-        path.Contains("Apps\\", StringComparison.OrdinalIgnoreCase) && PackagePath.TryGetFamilyName(path, out var family) ? family : path;
+        ?? (path.Contains("Apps\\", StringComparison.OrdinalIgnoreCase) && PackagePath.TryGetFamilyName(path, out var family) ? family : path);
 
     public static bool SameApp(string a, string b) =>
         a.Equals(b, StringComparison.OrdinalIgnoreCase) || ProgramKey(a).Equals(ProgramKey(b), StringComparison.OrdinalIgnoreCase);
