@@ -105,12 +105,13 @@ jobs:
           [xml]$props = Get-Content 'Directory.Build.props' -Raw -Encoding utf8
           $ver = @($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ }) | Select-Object -First 1
           Compress-Archive -Path publish-portable/* -DestinationPath "Gimbo-Wall-v$ver-Portable-win-x64.zip" -CompressionLevel Optimal
+          # Immer die festgelegte Version: das Image bringt eine eigene mit, die sich ohne Commit ändern kann.
+          choco install innosetup --version 6.5.4 --force --allow-downgrade --no-progress -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup 6.5.4 nicht installiert (Exit-Code $LASTEXITCODE)" }
           $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
-          if (-not $iscc) {
-            choco install innosetup --version 6.5.4 --no-progress -y | Out-Null
-            $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
-          }
           if (-not $iscc) { throw 'Inno Setup (ISCC.exe) nicht gefunden' }
+          $isccVer = (Get-Item $iscc).VersionInfo
+          if ("$($isccVer.FileVersion) $($isccVer.ProductVersion)" -notmatch '(^|\D)6\.5\.4(\D|$)') { throw "ISCC hat Version $($isccVer.FileVersion), erwartet 6.5.4" }
           & $iscc "/DAppVersion=$ver" 'GimboWall.iss'
           if ($LASTEXITCODE -ne 0) { throw "ISCC scheiterte (Exit-Code $LASTEXITCODE)" }
           Get-Item "Gimbo-Wall-Setup-v$ver.exe", "Gimbo-Wall-v$ver-Portable-win-x64.zip" | Format-Table Name, Length
