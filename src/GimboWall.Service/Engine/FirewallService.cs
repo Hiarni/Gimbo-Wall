@@ -24,6 +24,9 @@ public sealed class FirewallService : IDisposable
     public event Action? OnProtectionStateChanged;
     private readonly HashSet<string> _pendingHolds = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _pendingLock = new();
+    // A rule change (laid in Windows, then saved) and the self-healing take turns: healing in between read the rule before the
+    // save and laid the old allow over a block just set. Always taken before the store's and the firewall's own locks.
+    private readonly object _ruleWriteLock = new();
     // In/Out: the directions a one-time allow opened beyond the saved rule.
     // Pfn: the package name the process gave when the allow was laid; its end needs it for a Store app on another drive.
     private readonly Dictionary<string, (Verdict Verdict, int Pid, DateTime ExpiresUtc, bool In, bool Out, string? Pfn)> _sessions = new(StringComparer.OrdinalIgnoreCase);
@@ -552,14 +555,19 @@ public sealed class FirewallService : IDisposable
         lock (_sessionLock)
             if (!ReapplyDue(_reappliedAllows, key, DateTime.UtcNow)) return;
         pid = PidIfSameProgram(appPath, pid);
-        // The saved direction is kept: an outbound-only allow must not open inbound too, nor close a one-time inbound allow.
-        if (Store.TryGet(appPath, out var rule))
+        lock (_ruleWriteLock)
         {
-            if (FollowUpdate(appPath, rule) is { } current) LayWithOnceAllow(appPath, current, pid);
+            // A change waiting for its turn lays its own rule next; the one read now is the old one.
+            if (IsPendingHold(appPath)) return;
+            // The saved direction is kept: an outbound-only allow must not open inbound too, nor close a one-time inbound allow.
+            if (Store.TryGet(appPath, out var rule))
+            {
+                if (FollowUpdate(appPath, rule) is { } current) LayWithOnceAllow(appPath, current, pid);
+            }
+            // Only Defender's core allow has no rule: a rule removed meanwhile must not come back open both ways.
+            else if (RealFirewall.HasCoreAllow(appPath))
+                Wfp.AllowApp(appPath, pid);
         }
-        // Only Defender's core allow has no rule: a rule removed meanwhile must not come back open both ways.
-        else if (RealFirewall.HasCoreAllow(appPath))
-            Wfp.AllowApp(appPath, pid);
     }
 
     public void ReenforceBlock(string appPath, int pid)
@@ -624,6 +632,7 @@ public sealed class FirewallService : IDisposable
         // Pending until the session or rule is in place, so a block event meanwhile does not hold the app (see UpdateRule).
         lock (_pendingLock) _pendingHolds.Add(key);
         // Released also when a rule write throws: a key left behind would never let the app be held again.
+        lock (_ruleWriteLock)
         try
         {
             var pid = PidIfSameProgram(appPath, ev?.ProcessId ?? 0);
@@ -688,6 +697,7 @@ public sealed class FirewallService : IDisposable
         if (onceOut) outVerdict = Verdict.Allow;
         lock (_pendingLock) _pendingHolds.Add(key);
         // Released also when the rule write throws, like in UpdateRule.
+        lock (_ruleWriteLock)
         try
         {
             Wfp.ApplyAppRule(ev.AppPath, inVerdict, outVerdict, pid);
@@ -788,7 +798,11 @@ public sealed class FirewallService : IDisposable
         var key = SafeKey(appPath);
         lock (_sessionLock)
             if (!ReapplyDue(_reappliedAllows, key, DateTime.UtcNow)) return;
-        LayWithOnceAllow(appPath, Store.TryGet(appPath, out var rule) ? FollowUpdate(appPath, rule) : null, PidIfSameProgram(appPath, pid));
+        lock (_ruleWriteLock)
+        {
+            if (IsPendingHold(appPath)) return;
+            LayWithOnceAllow(appPath, Store.TryGet(appPath, out var rule) ? FollowUpdate(appPath, rule) : null, PidIfSameProgram(appPath, pid));
+        }
     }
 
     /// <summary>After an update (Store package, WebView2 or Defender version folder) the rule still names the old folder: a block,
@@ -1101,6 +1115,7 @@ public sealed class FirewallService : IDisposable
         var key = SafeKey(appPath);
         // Counts as pending until the rule is saved: a block event in between finds neither rule nor session and must not hold the app.
         lock (_pendingLock) _pendingHolds.Add(key);
+        lock (_ruleWriteLock)
         try
         {
             var knownPfn = KnownPfn(appPath);
