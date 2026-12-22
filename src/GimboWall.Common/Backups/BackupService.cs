@@ -173,6 +173,8 @@ public static partial class BackupService
         string? overrideDirectory = null,
         DateTime? nowUtc = null)
     {
+        // Defaults standing in for an unreadable settings.json: saved and pruned with the default count, they cost real backups.
+        if (settings.LoadFailed) return new BackupCreateResult { Success = true, SkippedUnchanged = true };
         var ruleList = NormalizeRulesSnapshot(rules);
         var dedupHash = ComputeDeduplicationHash(ruleList, settings);
         var now = nowUtc ?? DateTime.UtcNow;
@@ -212,7 +214,8 @@ public static partial class BackupService
             var payload = new BackupPayload
             {
                 Rules = sortedRules,
-                Settings = settingsSnapshot
+                // Only defaults while settings.json is unreadable: restoring them would reset every setting.
+                Settings = settings.LoadFailed ? null : settingsSnapshot
             };
 
             var payloadJson = JsonSerializer.Serialize(payload, CompactJsonOptions);
