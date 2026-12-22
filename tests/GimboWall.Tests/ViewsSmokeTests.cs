@@ -248,9 +248,10 @@ public class ViewsSmokeTests
     {
         PromptStackWindowTests.RunInSta(() =>
         {
-            foreach (var code in new[] { "CA", "MX", "HR", "SI", "SK", "IQ", "GH", "SN", "EC", "VE", "HN", "NI", "SV" })
+            // Czechia without its triangle was Poland, Georgia without its four small crosses England's St George's cross.
+            foreach (var code in new[] { "CA", "MX", "HR", "SI", "SK", "IQ", "GH", "SN", "EC", "VE", "HN", "NI", "SV", "CZ", "GE" })
                 Assert.Null(GimboWall.UI.Controls.FlagPainter.Create(code));
-            foreach (var code in new[] { "PE", "IT", "NL", "RU", "YE", "BO", "ML", "CO", "AR" })
+            foreach (var code in new[] { "PE", "IT", "NL", "RU", "YE", "BO", "ML", "CO", "AR", "PL", "LV", "AT" })
                 Assert.NotNull(GimboWall.UI.Controls.FlagPainter.Create(code));
         });
     }

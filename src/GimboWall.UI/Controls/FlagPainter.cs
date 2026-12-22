@@ -105,7 +105,6 @@ internal static class FlagPainter
             case "PH": DrawPh(dc); return true;
             case "MY": DrawMy(dc); return true;
             case "SG": DrawSg(dc); return true;
-            case "GE": DrawGe(dc); return true;
             case "DK": DrawNordic(dc, "#C8102E", "#FFFFFF", null); return true;
             case "FI": DrawNordic(dc, "#FFFFFF", "#003580", null); return true;
             case "SE": DrawNordic(dc, "#006AA7", "#FECC00", null); return true;
@@ -137,7 +136,6 @@ internal static class FlagPainter
         ["BG"] = ["#FFFFFF", "#00966E", "#D62612"],
         ["BO"] = ["#D52B1E", "#F9E300", "#007934"],
         ["CO"] = ["#FCD116", "#003893", "#CE1126"],
-        ["CZ"] = ["#FFFFFF", "#D7141A"],
         ["DE"] = ["#000000", "#DD0000", "#FFCE00"],
         ["EE"] = ["#0072CE", "#000000", "#FFFFFF"],
         ["ET"] = ["#078930", "#FCDD09", "#DA121A"],
@@ -148,7 +146,8 @@ internal static class FlagPainter
         ["KE"] = ["#000000", "#BB0000", "#006600"],
         ["LT"] = ["#FDB913", "#006A44", "#C1272D"],
         ["LU"] = ["#ED2939", "#FFFFFF", "#00A1DE"],
-        ["LV"] = ["#9E3039", "#FFFFFF", "#9E3039"],
+        // 2:1:2 as five equal bands: in equal thirds it read as Austria.
+        ["LV"] = ["#9E3039", "#9E3039", "#FFFFFF", "#9E3039", "#9E3039"],
         ["MC"] = ["#CE1126", "#FFFFFF"],
         ["NL"] = ["#AE1C28", "#FFFFFF", "#21468B"],
         ["PL"] = ["#FFFFFF", "#DC143C"],
@@ -470,13 +469,6 @@ internal static class FlagPainter
         dc.DrawRectangle(Br("#EF3340"), null, new Rect(0, 0, W, H / 2));
         dc.DrawRectangle(Br("#FFFFFF"), null, new Rect(0, H / 2, W, H / 2));
         dc.DrawEllipse(Br("#FFFFFF"), null, new Point(W * 0.18, H * 0.25), 6, 6);
-    }
-
-    private static void DrawGe(DrawingContext dc)
-    {
-        dc.DrawRectangle(Br("#FFFFFF"), null, new Rect(0, 0, W, H));
-        dc.DrawRectangle(Br("#FF0000"), null, new Rect((W - 7) / 2, 0, 7, H));
-        dc.DrawRectangle(Br("#FF0000"), null, new Rect(0, (H - 7) / 2, W, 7));
     }
 
     private static void Star(DrawingContext dc, double cx, double cy, double r, Brush brush)
