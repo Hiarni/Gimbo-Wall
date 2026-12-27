@@ -258,6 +258,7 @@ public partial class PromptStackWindow : Window
         var pos = settings?.NotificationPosition ?? PopupPosition.BottomRight;
         var mon = settings?.NotificationMonitor ?? -1;
         PopupWindowHelper.PositionWindow(this, pos, mon, explicitStackIndex: 0);
+        if (!IsPreview) AppInfoToast.MakeRoomForPrompts();
 
         // Every add, removal or move shifts the cards under the pointer: hold the allow
         // and bulk buttons off for a moment. Block too, but only under the pointer, where another card's Block can slide in.

@@ -38,13 +38,13 @@ public class UiInteractionTests
     }
 
     /// <summary>Two cards taller than any screen, their height depending on the width as with wrapped text.</summary>
-    private static PromptStackWindow TallStack()
+    private static PromptStackWindow TallStack(int words = 5000)
     {
         var win = Stack(2);
         foreach (var card in win.CardsContainer.Children.OfType<PromptCardControl>())
         {
             card.ScopeLbl.Visibility = Visibility.Visible;
-            card.ScopeLbl.Text = string.Join(' ', Enumerable.Repeat("wrapped", 1500));
+            card.ScopeLbl.Text = string.Join(' ', Enumerable.Repeat("w", words));
         }
         win.UpdateLayout();
         return win;
@@ -59,12 +59,57 @@ public class UiInteractionTests
             var win = TallStack();
             var card = win.CardsContainer.Children.OfType<PromptCardControl>().First();
             var resized = 0;
-            // Past the limit the text goes, so the endless case ends too.
-            card.SizeChanged += (_, _) => { if (++resized > 40) card.ScopeLbl.Text = ""; };
+            // Past the limit the texts go, so the endless case ends too.
+            card.SizeChanged += (_, _) =>
+            {
+                if (++resized <= 40) return;
+                foreach (var c in win.CardsContainer.Children.OfType<PromptCardControl>()) c.ScopeLbl.Text = "";
+            };
             win.RecalculateLayoutAndPosition();
             Pump(DispatcherPriority.ContextIdle);
             Assert.InRange(resized, 1, 10);
             win.DismissAll();
+        });
+    }
+
+    /// <summary>Windows caps a window near the screen's height: the scroll area then stuck out below, with the lower card's buttons.</summary>
+    [Fact]
+    public void AStackTallerThanTheScreenEndsInsideTheWindow()
+    {
+        PromptStackWindowTests.RunInSta(() =>
+        {
+            var win = TallStack();
+            win.RecalculateLayoutAndPosition();
+            var end = win.CardsScrollViewer.TranslatePoint(new Point(0, win.CardsScrollViewer.ActualHeight), win).Y;
+            Assert.InRange(end, 1, win.ActualHeight + 1);
+            win.DismissAll();
+        });
+    }
+
+    /// <summary>A card that grew later pushed the stack into the warning beside it, which stayed where it was.</summary>
+    [Fact]
+    public void AnUrgentNoticeIsPlacedAgainWhenThePromptGrows()
+    {
+        WithSettings(() =>
+        {
+            var toast = new AppInfoToast { Opacity = 0, ShowActivated = false };
+            toast.AddOrUpdateItem("Publisher", "x", @"C:\b.exe", ToastBadgeType.Danger, internet: false, urgent: true);
+            toast.Show();
+            var win = Stack(1);
+            AppInfoToast._activeWindow = toast;
+            try
+            {
+                var place = toast.Left;
+                toast.Left = place - 200;
+                win.RecalculateLayoutAndPosition();
+                Assert.Equal(place, toast.Left, 1.0);
+            }
+            finally
+            {
+                AppInfoToast._activeWindow = null;
+                toast.Close();
+                win.DismissAll();
+            }
         });
     }
 
@@ -74,12 +119,13 @@ public class UiInteractionTests
     {
         PromptStackWindowTests.RunInSta(() =>
         {
-            var win = TallStack();
+            // Taller than the work area, yet lower than the height Windows caps: only there the offset was lost.
+            var win = TallStack(words: 1700);
             Pump(DispatcherPriority.ContextIdle);
-            win.CardsScrollViewer.ScrollToVerticalOffset(300);
+            win.CardsScrollViewer.ScrollToVerticalOffset(100);
             win.UpdateLayout();
             var before = win.CardsScrollViewer.VerticalOffset;
-            Assert.Equal(300, before);
+            Assert.Equal(100, before);
             win.RecalculateLayoutAndPosition();
             win.UpdateLayout();
             Assert.Equal(before, win.CardsScrollViewer.VerticalOffset, 1);

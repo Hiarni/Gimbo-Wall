@@ -32,7 +32,7 @@ public partial class AppInfoToast : Window
 {
     private const int MaxVisibleCards = 2;
 
-    private static AppInfoToast? _activeWindow;
+    internal static AppInfoToast? _activeWindow;
     private static readonly PathToIconConverter IconConv = new();
 
     private sealed class ToastCardEntry
@@ -682,6 +682,12 @@ public partial class AppInfoToast : Window
             if (keepUrgent) _activeWindow?.CloseUnlessUrgent();
             else _activeWindow?.CloseToast();
         });
+    }
+
+    /// <summary>The prompt stack grew or moved: an urgent warning beside it makes room.</summary>
+    internal static void MakeRoomForPrompts()
+    {
+        if (_activeWindow is { IsVisible: true } toast && toast.CheckAccess()) toast.RecalculateLayoutAndPosition();
     }
 
     internal void CloseUnlessUrgent()
