@@ -25,10 +25,7 @@ public sealed class PathToIconConverter : IValueConverter
         }
 
         var (img, _) = ExtractIconWithHash(path);
-        lock (Lock)
-        {
-            Cache[path] = img;
-        }
+        Remember(path, img);
         return img;
     }
 
@@ -43,11 +40,15 @@ public sealed class PathToIconConverter : IValueConverter
             }
 
             var (img, _) = ExtractIconWithHash(path);
-            lock (Lock)
-            {
-                Cache[path] = img;
-            }
+            Remember(path, img);
         }
+    }
+
+    /// <summary>A file that is not there is asked for again: its drive may be unlocked or plugged in later.</summary>
+    private static void Remember(string path, ImageSource? img)
+    {
+        if (img == null && !File.Exists(path)) return;
+        lock (Lock) Cache[path] = img;
     }
 
     public static void UpdateCache(string path, ImageSource? image, bool notify = true)
