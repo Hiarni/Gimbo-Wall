@@ -201,9 +201,6 @@ public partial class SettingsView : UserControl
 
     private void SelectPositionUi(PopupPosition position)
     {
-        var defaultBorderBrush = WpfBrushes.Transparent;
-        var defaultBg = WpfBrushes.Transparent;
-
         var dotInactiveBrush = new SolidColorBrush(WpfColor.FromArgb(64, 128, 128, 128));
 
         var blocks = new[]
@@ -230,8 +227,9 @@ public partial class SettingsView : UserControl
             }
             else
             {
-                block.BorderBrush = defaultBorderBrush;
-                block.Background = defaultBg;
+                // Back to the style, whose hover color a value set here would outrank.
+                block.ClearValue(System.Windows.Controls.Border.BorderBrushProperty);
+                block.ClearValue(System.Windows.Controls.Border.BackgroundProperty);
                 dot.Background = dotInactiveBrush;
             }
         }
@@ -696,6 +694,7 @@ public partial class SettingsView : UserControl
         if (tag == SoundFileTag) return;
         if (tag == SoundPickTag)
         {
+            var before = _s.CustomSoundPath;
             var dlg = new Microsoft.Win32.OpenFileDialog
             {
                 Title = Strings.T("CustomSound"),
@@ -708,6 +707,11 @@ public partial class SettingsView : UserControl
                 if (copy != null) _s.CustomSoundPath = copy;
                 else ConfirmDialog.Show(Window.GetWindow(this), Strings.T("CustomSound"), Strings.T("CustomSoundRejected"), Strings.T("Ok"), null, ConfirmIconType.Warning);
             }
+            if (_s.CustomSoundPath == before)
+            {
+                UpdateSoundUiState(); // cancelled or refused: the list goes back, and nothing new to hear
+                return;
+            }
         }
         else
         {
@@ -715,7 +719,7 @@ public partial class SettingsView : UserControl
             _s.PromptSound = tag;
         }
         _s.Save();
-        UpdateSoundUiState(); // also puts the list back when the file dialog was cancelled
+        UpdateSoundUiState();
         PromptSoundService.PreviewSound(_s.CustomSoundPath, _s.PromptSound);
     }
 
@@ -789,6 +793,11 @@ public partial class SettingsView : UserControl
         }
     }
 
+    /// <summary>With the date once it was not today: "at 14:30" read like today a week later.</summary>
+    internal static string LastCheckedText(DateTime at, DateTime now) => at.Date == now.Date
+        ? Strings.T("UpdateLastChecked", at.ToString("t", LogStats.UiCulture))
+        : Strings.T("UpdateLastCheckedOn", at.ToString("g", LogStats.UiCulture));
+
     private async void StartMinimizedToggle_Click(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
@@ -796,7 +805,8 @@ public partial class SettingsView : UserControl
         _s.Save();
         if (StartupToggle.IsChecked == true)
         {
-            await SetStartupInBackground(true);
+            if (await SetStartupInBackground(true) is { } problem)
+                ConfirmDialog.Show(Window.GetWindow(this), Strings.T("UnsafeStartupLocationTitle"), Strings.T(problem), Strings.T("Ok"), null, ConfirmIconType.Warning);
         }
     }
 
@@ -868,7 +878,7 @@ public partial class SettingsView : UserControl
 
         UpdateStatusLbl.Text = _updateChecking ? Strings.T("CheckingUpdates")
             : result is { IsCheckError: true } ? result.StatusMessage
-            : _updateCheckedAt is { } at ? Strings.T("UpdateLastChecked", at.ToString("t", LogStats.UiCulture))
+            : _updateCheckedAt is { } at ? LastCheckedText(at, DateTime.Now)
             : Strings.T("UpdateNotCheckedYet");
         CheckUpdatesBtn.IsEnabled = !_updateChecking;
         CheckUpdatesBtn.Content = result is { IsUpdateAvailable: true } ? Strings.T("UpdateNow") : Strings.T("CheckNow");
