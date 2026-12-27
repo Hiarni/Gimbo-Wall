@@ -311,6 +311,23 @@ public static class LogStats
         return Strings.T("AgoOn", then.ToString("d", UiCulture));
     }
 
+    internal static readonly TimeSpan IdleAfter = TimeSpan.FromDays(30);
+
+    /// <summary>Allowed programs that have not been online for 30 days: permissions that may no longer be needed.</summary>
+    /// <param name="recordedSinceUtc">How far the records reach back. The log is also trimmed by size: with a shorter memory
+    /// "not seen" says nothing, and nothing is returned.</param>
+    internal static HashSet<string> IdleRules(IEnumerable<AppRule> rules, Func<AppRule, DateTime?> lastActiveUtc, DateTime? recordedSinceUtc, DateTime nowUtc)
+    {
+        var idle = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var limit = nowUtc - IdleAfter;
+        // A day of tolerance: the log is trimmed to exactly 30 days, its first line is then a little younger.
+        if (recordedSinceUtc is not { } since || since > limit.AddDays(1)) return idle;
+        foreach (var rule in rules)
+            if (rule.Verdict == Verdict.Allow && rule.CreatedAt.ToUniversalTime() < limit && !(lastActiveUtc(rule) > limit))
+                idle.Add(rule.AppPath);
+        return idle;
+    }
+
     /// <summary>The last seven days of one program: bars per day, totals and its newest connection.</summary>
     public static (List<TimelineBucket> Days, int Total, int Blocked, ConnectionLogEntry? Last) AppWeek(
         IReadOnlyList<ConnectionLogEntry> entries, string appPath, DateTime now)

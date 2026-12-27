@@ -784,6 +784,8 @@ public static class Strings
 
     public static string T(string key, params object[] args)
     {
+        ["RulesIdleChip"] = ("Inactive", "Inaktiv"),
+        ["RulesIdleChipTip"] = ("Show only allowed programs that have not been online for 30 days; you may no longer need these permissions", "Nur erlaubte Programme zeigen, die seit 30 Tagen nicht online waren; diese Freigaben brauchst du vielleicht nicht mehr"),
         if (!Map.TryGetValue(key, out var v))
         {
             Debug.WriteLine($"Strings: missing translation key '{key}'.");

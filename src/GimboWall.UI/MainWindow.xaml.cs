@@ -1305,6 +1305,7 @@ public partial class MainWindow : Window
     private string? _countryFilter;
     private bool _missingFilter;
     private bool _newFilter;
+    private bool _idleFilter;
     private static readonly TimeSpan NewRuleSpan = TimeSpan.FromDays(7);
 
     internal void RefreshRules(string? filter = null)
@@ -1354,6 +1355,7 @@ public partial class MainWindow : Window
             var countryFilter = _countryFilter;
             var missingFilter = _missingFilter;
             var newFilter = _newFilter;
+            var idleFilter = _idleFilter;
             var newSince = DateTime.UtcNow - NewRuleSpan;
             var lastRemoteDict = new Dictionary<string, string>(_lastRemoteByApp, StringComparer.OrdinalIgnoreCase);
             var recentCountriesDict = new Dictionary<string, List<string>>(_recentCountriesByApp.Count, StringComparer.OrdinalIgnoreCase);
@@ -1362,12 +1364,13 @@ public partial class MainWindow : Window
                 recentCountriesDict[kvp.Key] = new List<string>(kvp.Value);
             }
 
-            var (blockedRows, allowedRows, missing, newCount) = await Task.Run(() =>
+            var (blockedRows, allowedRows, missing, newCount, idle) = await Task.Run(() =>
             {
                 // Once per rebuild: one file lookup per rule, the rows only carry the result.
                 var missing = RuleCleanup.Scan(storeRules).Missing.Select(r => r.AppPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var lastSeen = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
                 var last = LastRemoteByApp(lastSeen);
+                var idle = IdleRules(storeRules, lastSeen);
                 foreach (var entry in lastRemoteDict)
                 {
                     var program = LogStats.ProgramKey(entry.Key);
@@ -1400,6 +1403,11 @@ public partial class MainWindow : Window
                 if (newFilter)
                 {
                     q = q.Where(r => r.CreatedAt >= newSince).ToList();
+                }
+
+                if (idleFilter)
+                {
+                    q = q.Where(r => idle.Contains(r.AppPath)).ToList();
                 }
 
                 static bool MatchesCountryFilter(AppRule r, string targetIso, Dictionary<string, string> lastIps, Dictionary<string, List<string>> recents)
@@ -1492,7 +1500,7 @@ public partial class MainWindow : Window
 
                 var blocked = SortRules(q.Where(r => r.Verdict == Verdict.Block)).Select(r => ToRow(r, last, recentCountriesDict, countryFilter, lastSeen, missing)).ToList();
                 var allowed = SortRules(q.Where(r => r.Verdict == Verdict.Allow)).Select(r => ToRow(r, last, recentCountriesDict, countryFilter, lastSeen, missing)).ToList();
-                return (blocked, allowed, missing, newCount);
+                return (blocked, allowed, missing, newCount, idle);
             });
 
             if (gen != _refreshGeneration) return;
@@ -1515,6 +1523,16 @@ public partial class MainWindow : Window
             NewFilterChipText.Text = $"{Strings.T("RulesNewChip")} {newCount}";
             NewFilterChip.ToolTip = Strings.T("RulesNewChipTip");
             NewFilterChip.BorderBrush = _newFilter ? (Brush)FindResource("AccentBrush") : System.Windows.Media.Brushes.Transparent;
+
+            if (idleFilter && idle.Count == 0)
+            {
+                _idleFilter = false;
+                RefreshRules();
+            }
+            IdleFilterChip.Visibility = idle.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            IdleFilterChipText.Text = $"{Strings.T("RulesIdleChip")} {idle.Count}";
+            IdleFilterChip.ToolTip = Strings.T("RulesIdleChipTip");
+            IdleFilterChip.BorderBrush = _idleFilter ? (Brush)FindResource("SubTextBrush") : System.Windows.Media.Brushes.Transparent;
 
             // The new rows replace the old ones: keep the selected app selected (Ctrl+C copies it).
             var selectedPath = ((AllowedGrid.SelectedItem ?? BlockedGrid.SelectedItem) as AppRuleRow)?.AppPath;
@@ -2668,22 +2686,45 @@ public partial class MainWindow : Window
     private void NewFilterChip_Click(object sender, RoutedEventArgs e)
     {
         _newFilter = !_newFilter;
-        if (_newFilter) _missingFilter = false; // both at once could leave nothing to show
+        if (_newFilter) _missingFilter = _idleFilter = false; // both at once could leave nothing to show
         RefreshRules(SearchBox.Text);
     }
 
     private void MissingFilterChip_Click(object sender, RoutedEventArgs e)
     {
         _missingFilter = !_missingFilter;
-        if (_missingFilter) _newFilter = false;
+        if (_missingFilter) _newFilter = _idleFilter = false;
         RefreshRules(SearchBox.Text);
+    }
+
+    private void IdleFilterChip_Click(object sender, RoutedEventArgs e)
+    {
+        _idleFilter = !_idleFilter;
+        if (_idleFilter) _newFilter = _missingFilter = false;
+        RefreshRules(SearchBox.Text);
+    }
+
+    /// <summary>Whatever knows of the program counts: the log, this session, and the data volume (a connection that stays open for days is logged once).</summary>
+    private static HashSet<string> IdleRules(IEnumerable<AppRule> rules, Dictionary<string, DateTime> lastSeen)
+    {
+        var traffic = TrafficHistory.Instance.Snapshot().GroupBy(s => s.Key, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Max(s => s.Start).ToUniversalTime(), StringComparer.OrdinalIgnoreCase);
+        DateTime? logStart;
+        lock (RemoteCacheLock) logStart = _remoteCacheSource is { Count: > 0 } log ? log[0].Timestamp.ToUniversalTime() : null;
+        return LogStats.IdleRules(rules, rule =>
+        {
+            var key = LogStats.ProgramKey(rule.AppPath);
+            DateTime? logged = lastSeen.TryGetValue(key, out var seen) ? seen : null;
+            if (traffic.TryGetValue(key, out var moved) && !(logged > moved)) logged = moved;
+            return AppRuleRow.LastActiveUtc(ProcessTrafficTracker.Instance.GetActivity(rule.AppPath, rule.Verdict), logged);
+        }, logStart, DateTime.UtcNow);
     }
 
     /// <summary>Settings › Clean up › Show: the Firewall tab with only the rules of removed programs.</summary>
     internal void ShowMissingRules()
     {
         _missingFilter = true;
-        _newFilter = false;
+        _newFilter = _idleFilter = false;
         SelectTab(MainTab.Firewall);
         RefreshRules(SearchBox.Text);
     }

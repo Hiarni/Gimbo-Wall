@@ -1501,6 +1501,11 @@
                                                         Background="{DynamicResource SelectionBgBrush}" Click="NewFilterChip_Click">
                                                     <TextBlock x:Name="NewFilterChipText" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
                                                 </Button>
+                                                <!-- Shown while allowed programs have been offline for 30 days: only those, to clear out old permissions -->
+                                                <Button x:Name="IdleFilterChip" Style="{StaticResource HeaderChipButton}"
+                                                        Background="{DynamicResource SelectionBgBrush}" Click="IdleFilterChip_Click">
+                                                    <TextBlock x:Name="IdleFilterChipText" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}"/>
+                                                </Button>
                                                 <TextBlock x:Name="ProgramHeaderText" Text="Program" Foreground="{DynamicResource TextBrush}"
                                                            FontWeight="Bold" FontSize="11" Margin="10,0" VerticalAlignment="Center"/>
                                             </DockPanel>
