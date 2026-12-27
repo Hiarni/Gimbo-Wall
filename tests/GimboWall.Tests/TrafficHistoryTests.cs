@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
 using System.IO;
 using System.Net;
+using GimboWall.Service.Engine;
 using GimboWall.UI.Services;
+using GimboWall.UI.Views;
 
 namespace GimboWall.Tests;
 
@@ -112,6 +114,27 @@ public sealed class TrafficHistoryTests : IDisposable
 
         history.Add(@"C:\Cloud.exe", 0, 1000, 1000, Now.AddDays(1));
         Assert.Single(history.TakeLargeUploads(limit, Now.AddDays(1)));
+    }
+
+    [Fact]
+    public void AProgramSeenInTheLogIsRememberedWithoutBytes()
+    {
+        ConnectionLogEntry Line(string path, DateTime at) => new() { AppPath = path, Timestamp = at };
+        var history = new TrafficHistory(_dir);
+        history.Add(@"C:\Moved.exe", 5, 0, 0, Now.AddDays(-3));
+        history.NoteSeen([Line(@"C:\Short.exe", Now.AddDays(-9)), Line(@"c:\short.exe", Now.AddDays(-4)), Line(@"C:\Moved.exe", Now.AddDays(-3)),
+            Line(@"C:\Old.exe", Now.AddDays(-31)), Line(@"C:\Ahead.exe", Now.AddDays(2))], Now);
+        history.Save(Now);
+
+        // The log has been trimmed since: the day is still known after a restart.
+        var slots = new TrafficHistory(_dir).Snapshot();
+        Assert.Equal([(Now.Date.AddDays(-4).AddHours(14), @"c:\short.exe", 0L), (Now.Date.AddDays(-3).AddHours(14), @"C:\Moved.exe", 5L)],
+            slots.Select(s => (s.Start, s.AppPath, s.Down)));
+
+        // For the statistics it is no recording: neither a row nor an earlier start.
+        var volume = VolumeStats.Compute(slots, StatPeriod.Last7Days, Now, 10);
+        Assert.Equal(@"C:\Moved.exe", Assert.Single(volume.Apps).AppPath);
+        Assert.Equal(Now.Date.AddDays(-3).AddHours(14), volume.Since);
     }
 
     [Theory]

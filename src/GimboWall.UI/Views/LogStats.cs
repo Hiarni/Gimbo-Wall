@@ -314,15 +314,14 @@ public static class LogStats
     internal static readonly TimeSpan IdleAfter = TimeSpan.FromDays(30);
 
     /// <summary>Allowed programs that have not been online for 30 days: permissions that may no longer be needed.</summary>
-    /// <param name="logSinceUtc">How far the log reaches back; it is also trimmed by size.</param>
-    /// <param name="trafficSinceUtc">The same for the data volumes: allowed UDP (a VPN) appears only there.
-    /// If either is shorter, "not seen" says nothing, and nothing is returned.</param>
-    internal static HashSet<string> IdleRules(IEnumerable<AppRule> rules, Func<AppRule, DateTime?> lastActiveUtc, DateTime? logSinceUtc, DateTime? trafficSinceUtc, DateTime nowUtc)
+    /// <param name="trafficSinceUtc">How far the data volumes reach back, which also keep who appeared in the log.
+    /// If that is shorter, "not seen" says nothing, and nothing is returned.</param>
+    internal static HashSet<string> IdleRules(IEnumerable<AppRule> rules, Func<AppRule, DateTime?> lastActiveUtc, DateTime? trafficSinceUtc, DateTime nowUtc)
     {
         var idle = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var limit = nowUtc - IdleAfter;
-        // A day of tolerance: the log is trimmed to exactly 30 days, its first line is then a little younger.
-        if (!(logSinceUtc <= limit.AddDays(1) && trafficSinceUtc <= limit.AddDays(1))) return idle;
+        // A day of tolerance: only 30 days are kept, the first hour is then a little younger.
+        if (!(trafficSinceUtc <= limit.AddDays(1))) return idle;
         foreach (var rule in rules)
             if (rule.Verdict == Verdict.Allow && rule.CreatedAt.ToUniversalTime() < limit && !(lastActiveUtc(rule) > limit))
                 idle.Add(rule.AppPath);

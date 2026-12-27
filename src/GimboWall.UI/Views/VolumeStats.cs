@@ -30,6 +30,7 @@ public static class VolumeStats
     /// <param name="program">Only this program (<see cref="LogStats.ProgramKey"/>); null for all.</param>
     public static VolumeSummary Compute(IReadOnlyList<TrafficSlot> slots, StatPeriod period, DateTime now, int top, string? program = null)
     {
+        slots = slots.Where(s => s.Down > 0 || s.Up > 0).ToList(); // the others only say that the program was seen
         var cutoff = LogStats.Cutoff(period, now);
         DateTime? first = slots.Count == 0 ? null : slots.Min(s => s.Start);
         var mine = program == null ? slots : slots.Where(s => s.Key.Equals(program, StringComparison.OrdinalIgnoreCase)).ToList();

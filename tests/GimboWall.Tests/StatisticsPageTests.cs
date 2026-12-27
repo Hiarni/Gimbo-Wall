@@ -268,13 +268,12 @@ public sealed class StatisticsPageTests
         AppRule[] rules = [Rule("never", Verdict.Allow, 90), Rule("old", Verdict.Allow, 90), Rule("used", Verdict.Allow, 90), Rule("fresh", Verdict.Allow, 5), Rule("blocked", Verdict.Block, 90)];
         DateTime? Last(AppRule r) => Path.GetFileNameWithoutExtension(r.AppPath) switch { "used" => now.AddDays(-2), "old" => now.AddDays(-31), _ => null };
 
-        Assert.Equal([@"C:\Apps\never.exe", @"C:\Apps\old.exe"], LogStats.IdleRules(rules, Last, now.AddDays(-30), now.AddDays(-30), now).Order());
-        // A log trimmed to ten days, or none at all, cannot tell.
-        Assert.Empty(LogStats.IdleRules(rules, Last, now.AddDays(-10), now.AddDays(-30), now));
-        Assert.Empty(LogStats.IdleRules(rules, Last, null, now.AddDays(-30), now));
+        Assert.Equal([@"C:\Apps\never.exe", @"C:\Apps\old.exe"], LogStats.IdleRules(rules, Last, now.AddDays(-30), now).Order());
+        // Ten days of volumes, or none at all, cannot tell.
+        Assert.Empty(LogStats.IdleRules(rules, Last, now.AddDays(-10), now));
         // Right after the update the volumes are new: a VPN over UDP would look unused.
-        Assert.Empty(LogStats.IdleRules(rules, Last, now.AddDays(-30), now.AddHours(-1), now));
-        Assert.Empty(LogStats.IdleRules(rules, Last, now.AddDays(-30), null, now));
+        Assert.Empty(LogStats.IdleRules(rules, Last, now.AddHours(-1), now));
+        Assert.Empty(LogStats.IdleRules(rules, Last, null, now));
     }
 
     // ---- large uploads ----

@@ -23,6 +23,7 @@ public sealed class AppInfoMonitorService
     private NotificationStore? _notifications;
     private FirewallService? _svc;
     private int _scanning;
+    private long _nextSeenNote; // uptime
     private readonly ConcurrentDictionary<string, byte> _inspecting = new(StringComparer.OrdinalIgnoreCase);
 
     public void Start(NotificationStore notifications, FirewallService svc)
@@ -64,6 +65,11 @@ public sealed class AppInfoMonitorService
         {
             ReportLargeUploads(_notifications, TrafficHistory.Instance, App.Settings.UploadAlertGb, DateTime.Now,
                 (msg, path) => AppInfoToast.ShowToast(Strings.T("NotifLargeUploadTitle"), msg, path, ToastBadgeType.Warning));
+            if (Environment.TickCount64 >= _nextSeenNote)
+            {
+                _nextSeenNote = Environment.TickCount64 + (long)TimeSpan.FromHours(6).TotalMilliseconds;
+                TrafficHistory.Instance.NoteSeen(ConnectionLogReader.Refresh(), DateTime.Now);
+            }
             var rules = _svc.Store.All;
             foreach (var rule in rules)
             {

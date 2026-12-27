@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using GimboWall.Common.IO;
+using GimboWall.Service.Engine;
 using GimboWall.UI.Views;
 
 namespace GimboWall.UI.Services;
@@ -64,6 +65,33 @@ public sealed class TrafficHistory
         }
     }
 
+    /// <summary>
+    /// The last day each program appears in the log, as an hour without bytes: the log is also trimmed by size and may forget
+    /// it long before the 30 days are over, and a program that lived under a second was never measured.
+    /// </summary>
+    public void NoteSeen(IReadOnlyList<ConnectionLogEntry> log, DateTime now)
+    {
+        var last = new Dictionary<string, ConnectionLogEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var e in log)
+        {
+            if (string.IsNullOrEmpty(e.AppPath) || e.Timestamp > now || e.Timestamp.Date < now.Date.AddDays(-KeepDays)) continue;
+            var key = LogStats.ProgramKey(e.AppPath);
+            if (!last.TryGetValue(key, out var known) || e.Timestamp > known.Timestamp) last[key] = e;
+        }
+        lock (_lock)
+        {
+            ReadFiles();
+            if (!_listed) return;
+            foreach (var (key, e) in last)
+            {
+                var day = e.Timestamp.Date;
+                if (_unread.ContainsKey(day) || (_days.TryGetValue(day, out var apps) && apps.ContainsKey(key))) continue;
+                EntryOf(day, e.AppPath).Data.Hours[e.Timestamp.Hour] = new long[2];
+                _dirty.Add(day);
+            }
+        }
+    }
+
     private Entry EntryOf(DateTime day, string appPath)
     {
         if (!_days.TryGetValue(day, out var apps)) _days[day] = apps = new(StringComparer.OrdinalIgnoreCase);
@@ -73,7 +101,7 @@ public sealed class TrafficHistory
         return entry;
     }
 
-    /// <summary>Everything recorded, oldest day first; the first call reads the files.</summary>
+    /// <summary>Everything recorded, oldest day first; the first call reads the files. Hours without bytes come from <see cref="NoteSeen"/>.</summary>
     public IReadOnlyList<TrafficSlot> Snapshot()
     {
         lock (_lock)
