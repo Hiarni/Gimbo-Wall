@@ -2895,13 +2895,8 @@ public partial class MainWindow : Window
         return dlg.ShowDialog() == true;
     }
 
-    /// <summary>Connections tab filtered to the program, optionally to a period and a verdict.</summary>
-    public void ShowConnectionsFor(string appPath, StatPeriod period = StatPeriod.AllTime, Verdict? verdict = null)
-    {
-        ShowMainWindow();
-        SelectTab(MainTab.ConnectionsLog);
-        ConnectionsLogTabContent.ShowFor(appPath, null, period, verdict);
-    }
+    /// <summary>Connections tab filtered to the program.</summary>
+    public void ShowConnectionsFor(string appPath) => ShowConnections(new LogScope(appPath));
 
     public void OpenSettings()
     {

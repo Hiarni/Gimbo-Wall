@@ -24,8 +24,11 @@ public enum StatVerdictFilter
     AllowedOnly
 }
 
-/// <summary>One bar of the timeline: an hour or a day.</summary>
-public sealed record TimelineBucket(DateTime Start, int Allowed, int Blocked);
+/// <summary>One bar of the timeline: an hour or a day. For the data volume: received and sent bytes.</summary>
+public sealed record TimelineBucket(DateTime Start, long Allowed, long Blocked);
+
+/// <summary>What the connections list is narrowed to; Country is an ISO code, Port the one that names the service.</summary>
+public sealed record LogScope(string? App = null, string? Address = null, string? Country = null, int Port = 0);
 
 /// <summary>One line of a top list. Distinct counts programs or targets, depending on the list.</summary>
 public sealed record RankRow(string Key, string Name, string AppPath, int Count, int Distinct, DateTime First);
@@ -34,11 +37,15 @@ public sealed class LogSummary
 {
     public int Total { get; init; }
     public int Blocked { get; init; }
+    /// <summary>The same stretch of time before the period; null when the log does not reach back that far.</summary>
+    public (int Total, int Blocked)? Before { get; init; }
     public int Outbound { get; init; }
     public int UniqueIps { get; init; }
     public int UniqueApps { get; init; }
     public int UniqueCountries { get; init; }
     public List<RankRow> Apps { get; init; } = new();
+    /// <summary>Every program of the period, also while the page shows a single one.</summary>
+    public List<RankRow> Programs { get; init; } = new();
     public List<(GeoResult Geo, int Count)> Countries { get; init; } = new();
     public List<RankRow> Services { get; init; } = new();
     public List<RankRow> Targets { get; init; } = new();
@@ -73,6 +80,28 @@ public static class LogStats
         StatPeriod.Last30Days => now.Date.AddDays(-29),
         _ => DateTime.MinValue
     };
+
+    /// <summary>The time a period is compared with: as long as what has passed of it, just before. Null for 30 days and all time,
+    /// the log keeps nothing older.</summary>
+    public static (DateTime From, DateTime To)? Previous(StatPeriod period, DateTime now)
+    {
+        var days = period switch { StatPeriod.Today or StatPeriod.Last24Hours => 1, StatPeriod.Last7Days => 7, _ => 0 };
+        return days == 0 ? null : (Cutoff(period, now).AddDays(-days), now.AddDays(-days));
+    }
+
+    /// <summary>"▲ 23 % vs. yesterday"; empty without anything to compare with.</summary>
+    public static string ChangeText(long current, long before, StatPeriod period)
+    {
+        if (before <= 0) return "";
+        var percent = Math.Round((current - before) * 100.0 / before);
+        var arrow = percent > 0 ? "▲ " : percent < 0 ? "▼ " : "± ";
+        return Strings.T(period switch
+        {
+            StatPeriod.Today => "StatsVsYesterday",
+            StatPeriod.Last24Hours => "StatsVs24h",
+            _ => "StatsVs7d"
+        }, arrow + Math.Abs(percent).ToString("N0", UiCulture));
+    }
 
     public static bool Passes(ConnectionLogEntry e, StatVerdictFilter filter) => filter switch
     {
@@ -123,11 +152,13 @@ public static class LogStats
 
     /// <summary>Counts everything the statistics page shows in one pass over the log.</summary>
     /// <param name="rules">The log is trimmed after 30 days and at 20 MB: a rule's age keeps a long-known program from counting as new.</param>
+    /// <param name="program">Only this program (its <see cref="AppKey"/>); null for all.</param>
     public static LogSummary Compute(IReadOnlyList<ConnectionLogEntry> entries, StatPeriod period, StatVerdictFilter filter, DateTime now, int top = 5,
-        IEnumerable<AppRule>? rules = null)
+        IEnumerable<AppRule>? rules = null, string? program = null)
     {
         var cutoff = Cutoff(period, now);
-        int total = 0, blocked = 0, outbound = 0;
+        var previous = Previous(period, now);
+        int total = 0, blocked = 0, outbound = 0, totalBefore = 0, blockedBefore = 0;
         var ips = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var apps = new Dictionary<string, Tally>(StringComparer.OrdinalIgnoreCase);
         var countries = new Dictionary<string, (GeoResult Geo, int Count)>(StringComparer.OrdinalIgnoreCase);
@@ -153,14 +184,25 @@ public static class LogStats
             // First appearance over the whole log, whatever the filters, for "new in this period".
             if (!firstSeen.TryGetValue(app, out var first) || e.Timestamp < first) firstSeen[app] = e.Timestamp;
 
-            if (e.Timestamp < cutoff || !Passes(e, filter)) continue;
+            if (!Passes(e, filter)) continue;
+            var wanted = program == null || app.Equals(program, StringComparison.OrdinalIgnoreCase);
+            if (e.Timestamp < cutoff)
+            {
+                if (wanted && previous is { } p && e.Timestamp >= p.From && e.Timestamp < p.To)
+                {
+                    totalBefore++;
+                    if (e.Verdict == Verdict.Block) blockedBefore++;
+                }
+                continue;
+            }
+            Add(apps, app, e.DisplayName, e.AppPath, "");
+            if (!wanted) continue;
             inPeriod.Add(e);
             total++;
             if (e.Verdict == Verdict.Block) blocked++;
             if (e.Direction == Direction.Outbound) outbound++;
             if (!string.IsNullOrEmpty(e.RemoteAddress)) ips.Add(e.RemoteAddress);
 
-            Add(apps, app, e.DisplayName, e.AppPath, "");
             var port = ServicePort(e);
             if (port > 0) Add(services, port.ToString(CultureInfo.InvariantCulture), "", "", app);
             if (!string.IsNullOrEmpty(e.RemoteAddress)) Add(targets, e.RemoteAddress, e.RemoteAddress, "", app);
@@ -184,11 +226,13 @@ public static class LogStats
         {
             Total = total,
             Blocked = blocked,
+            Before = previous is { } window && logStart <= window.From ? (totalBefore, blockedBefore) : null,
             Outbound = outbound,
             UniqueIps = ips.Count,
             UniqueApps = apps.Count,
             UniqueCountries = countries.Count,
             Apps = Top(apps, top),
+            Programs = Top(apps, int.MaxValue),
             Countries = countries.Values.OrderByDescending(c => c.Count).Take(top).ToList(),
             Services = Top(services, top),
             Targets = Top(targets, top),
@@ -200,7 +244,11 @@ public static class LogStats
     }
 
     /// <summary>Events per hour for today and 24 hours, per day for longer periods.</summary>
-    public static (List<TimelineBucket> Buckets, bool Hourly) Timeline(IReadOnlyCollection<ConnectionLogEntry> entries, StatPeriod period, DateTime now)
+    public static (List<TimelineBucket> Buckets, bool Hourly) Timeline(IReadOnlyCollection<ConnectionLogEntry> entries, StatPeriod period, DateTime now) =>
+        Bars(entries.Select(e => e.Verdict == Verdict.Block ? (e.Timestamp, 0L, 1L) : (e.Timestamp, 1L, 0L)).ToList(), period, now);
+
+    /// <summary>Two amounts per hour or day, stacked in one bar.</summary>
+    internal static (List<TimelineBucket> Buckets, bool Hourly) Bars(IReadOnlyCollection<(DateTime Time, long First, long Second)> items, StatPeriod period, DateTime now)
     {
         var hourly = period is StatPeriod.Today or StatPeriod.Last24Hours;
         DateTime start;
@@ -212,9 +260,9 @@ public static class LogStats
         }
         else if (period == StatPeriod.AllTime)
         {
-            if (entries.Count == 0) return (new List<TimelineBucket>(), false);
+            if (items.Count == 0) return (new List<TimelineBucket>(), false);
             // The log keeps about a month; the cap only guards against a far-off stray timestamp.
-            start = entries.Min(e => e.Timestamp).Date;
+            start = items.Min(e => e.Time).Date;
             if (start < now.Date.AddDays(-365)) start = now.Date.AddDays(-365);
             if (start > now.Date) start = now.Date; // every entry lies ahead after the clock was set back
             count = (now.Date - start).Days + 1;
@@ -225,18 +273,19 @@ public static class LogStats
             count = period == StatPeriod.Last7Days ? 7 : 30;
         }
 
-        var allowed = new int[count];
-        var blocked = new int[count];
-        foreach (var e in entries)
+        var firsts = new long[count];
+        var seconds = new long[count];
+        foreach (var (time, first, second) in items)
         {
-            var index = hourly ? (int)Math.Floor((e.Timestamp - start).TotalHours) : (e.Timestamp.Date - start).Days;
+            var index = hourly ? (int)Math.Floor((time - start).TotalHours) : (time.Date - start).Days;
             if (index < 0 || index >= count) continue;
-            if (e.Verdict == Verdict.Block) blocked[index]++; else allowed[index]++;
+            firsts[index] += first;
+            seconds[index] += second;
         }
 
         var buckets = new List<TimelineBucket>(count);
         for (int i = 0; i < count; i++)
-            buckets.Add(new TimelineBucket(hourly ? start.AddHours(i) : start.AddDays(i), allowed[i], blocked[i]));
+            buckets.Add(new TimelineBucket(hourly ? start.AddHours(i) : start.AddDays(i), firsts[i], seconds[i]));
         return (buckets, hourly);
     }
 
@@ -269,7 +318,7 @@ public static class LogStats
         var cutoff = Cutoff(StatPeriod.Last7Days, now);
         var mine = entries.Where(e => e.Timestamp >= cutoff && SameApp(e.AppPath, appPath)).ToList();
         var (days, _) = Timeline(mine, StatPeriod.Last7Days, now);
-        return (days, days.Sum(d => d.Allowed + d.Blocked), days.Sum(d => d.Blocked), mine.MaxBy(e => e.Timestamp));
+        return (days, (int)days.Sum(d => d.Allowed + d.Blocked), (int)days.Sum(d => d.Blocked), mine.MaxBy(e => e.Timestamp));
     }
 
     /// <summary>Today's allowed and blocked connections and the newest blocked one of any day.</summary>

@@ -340,7 +340,7 @@ public class UiInteractionTests
     [Fact]
     public void SmallDisplayRules()
     {
-        Assert.Equal([2, 2, 2, 4, 4, 6], new[] { 0, 1, 2, 3, 4, 5 }.Select(TimelineChart.ScaleTop));
+        Assert.Equal([2, 2, 2, 4, 4, 6], new long[] { 0, 1, 2, 3, 4, 5 }.Select(TimelineChart.ScaleTop));
 
         var usage = new ProcessBandwidthUsage("C:\\x\\rechnung\u202Efdp.exe", "x", 0, 0, 0, 0);
         Assert.DoesNotContain('\u202E', usage.ShownPath);

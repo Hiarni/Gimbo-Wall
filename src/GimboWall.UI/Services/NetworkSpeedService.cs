@@ -4,6 +4,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
+using GimboWall.UI.Views;
 
 namespace GimboWall.UI.Services;
 
@@ -391,10 +392,10 @@ public sealed class NetworkSpeedService
         if (bytesPerSec < 1024)
             return $"{bytesPerSec:0} B/s";
         if (bytesPerSec < 1024 * 1024)
-            return $"{bytesPerSec / 1024.0:0.0} KB/s";
+            return string.Create(LogStats.UiCulture, $"{bytesPerSec / 1024.0:0.0} KB/s");
         if (bytesPerSec < 1024 * 1024 * 1024)
-            return $"{bytesPerSec / (1024.0 * 1024.0):0.00} MB/s";
-        return $"{bytesPerSec / (1024.0 * 1024.0 * 1024.0):0.00} GB/s";
+            return string.Create(LogStats.UiCulture, $"{bytesPerSec / (1024.0 * 1024.0):0.00} MB/s");
+        return string.Create(LogStats.UiCulture, $"{bytesPerSec / (1024.0 * 1024.0 * 1024.0):0.00} GB/s");
     }
 
     public static string FormatBytes(long bytes)
@@ -402,10 +403,10 @@ public sealed class NetworkSpeedService
         if (bytes < 1024)
             return $"{bytes} B";
         if (bytes < 1024 * 1024)
-            return $"{bytes / 1024.0:0.0} KB";
+            return string.Create(LogStats.UiCulture, $"{bytes / 1024.0:0.0} KB");
         if (bytes < 1024 * 1024 * 1024)
-            return $"{bytes / (1024.0 * 1024.0):0.0} MB";
-        return $"{bytes / (1024.0 * 1024.0 * 1024.0):0.00} GB";
+            return string.Create(LogStats.UiCulture, $"{bytes / (1024.0 * 1024.0):0.0} MB");
+        return string.Create(LogStats.UiCulture, $"{bytes / (1024.0 * 1024.0 * 1024.0):0.00} GB");
     }
 
     private static string GetAdapterDisplayName(NetworkInterface nic) =>

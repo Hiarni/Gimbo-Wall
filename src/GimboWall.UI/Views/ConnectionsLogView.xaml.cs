@@ -75,8 +75,7 @@ public partial class ConnectionsLogView : UserControl
     private IReadOnlyList<ConnectionLogEntry> _entries = Array.Empty<ConnectionLogEntry>();
     private bool _isInitializing = true;
     private bool _isActive;
-    private string? _scopeApp;
-    private string? _scopeAddress;
+    private LogScope _scope = new();
     private (DateTime From, DateTime To)? _range;
     private bool _selectNewest;
     private DataGridLength[] _columnWidths = Array.Empty<DataGridLength>();
@@ -122,20 +121,20 @@ public partial class ConnectionsLogView : UserControl
         _isActive = false;
     }
 
-    /// <summary>Shows only the connections of a program and/or an address, optionally in a period and of one verdict, and selects the newest one.</summary>
-    public void ShowFor(string? appPath, string? address, StatPeriod period = StatPeriod.AllTime, Verdict? verdict = null)
+    /// <summary>Shows only the connections within the scope, optionally in a period and of one verdict, and selects the newest one.</summary>
+    public void ShowFor(LogScope scope, StatPeriod period = StatPeriod.AllTime, Verdict? verdict = null)
     {
         ResetFilters(period, verdict);
-        _scopeApp = string.IsNullOrWhiteSpace(appPath) ? null : appPath;
-        _scopeAddress = string.IsNullOrWhiteSpace(address) ? null : address;
+        _scope = scope with { App = string.IsNullOrWhiteSpace(scope.App) ? null : scope.App, Address = string.IsNullOrWhiteSpace(scope.Address) ? null : scope.Address };
         _selectNewest = true;
         LoadLogs();
     }
 
-    /// <summary>Shows only the connections from <paramref name="from"/> (inclusive) to <paramref name="to"/> (exclusive), optionally of one verdict.</summary>
-    public void ShowRange(DateTime from, DateTime to, Verdict? verdict)
+    /// <summary>Shows only the connections from <paramref name="from"/> (inclusive) to <paramref name="to"/> (exclusive), optionally of one verdict and one program.</summary>
+    public void ShowRange(DateTime from, DateTime to, Verdict? verdict, string? appPath = null)
     {
         ResetFilters(StatPeriod.AllTime, verdict);
+        _scope = new LogScope(appPath);
         // The window replaces the period pills; clicking one of them drops it again.
         AllPeriodRadio.IsChecked = false;
         _range = (from, to);
@@ -156,7 +155,7 @@ public partial class ConnectionsLogView : UserControl
         (verdict == Verdict.Block ? FilterBlockedRadio : verdict == Verdict.Allow ? FilterAllowedRadio : FilterAllRadio).IsChecked = true;
         DirAllRadio.IsChecked = true;
         PeriodPills.Children.OfType<RadioButton>().First(r => r.Tag is StatPeriod p && p == period).IsChecked = true;
-        _scopeApp = _scopeAddress = null;
+        _scope = new();
         _range = null;
         _suppressFilter = false;
     }
@@ -400,14 +399,18 @@ public partial class ConnectionsLogView : UserControl
         else if (FilterAllowedRadio.IsChecked == true) q = q.Where(x => x.Verdict == Verdict.Allow);
         if (DirOutRadio.IsChecked == true) q = q.Where(x => x.Direction != Direction.Inbound);
         else if (DirInRadio.IsChecked == true) q = q.Where(x => x.Direction == Direction.Inbound);
-        if (_scopeApp is { } scopeApp)
+        var scope = _scope;
+        if (scope.App is { } scopeApp)
         {
             // Once, not per row: for a Store app it parses the package name.
             var scopeKey = LogStats.ProgramKey(scopeApp);
             q = q.Where(x => x.AppPath.Equals(scopeApp, StringComparison.OrdinalIgnoreCase)
                 || LogStats.ProgramKey(x.AppPath).Equals(scopeKey, StringComparison.OrdinalIgnoreCase));
         }
-        if (_scopeAddress != null) q = q.Where(x => x.RemoteAddress.Equals(_scopeAddress, StringComparison.OrdinalIgnoreCase));
+        if (scope.Address != null) q = q.Where(x => x.RemoteAddress.Equals(scope.Address, StringComparison.OrdinalIgnoreCase));
+        // As the statistics count them: the country of the address, and for inbound the port the service runs on here.
+        if (scope.Country != null) q = q.Where(x => x.Entry.Geo.HasCountry && string.Equals(x.Entry.Geo.Iso2, scope.Country, StringComparison.OrdinalIgnoreCase));
+        if (scope.Port > 0) q = q.Where(x => LogStats.ServicePort(x.Entry) == scope.Port);
         if (_range is { } range) q = q.Where(x => InRange(x.Time, range.From, range.To));
 
         if (!string.IsNullOrEmpty(filter))
@@ -434,9 +437,16 @@ public partial class ConnectionsLogView : UserControl
         EmptyHint.Visibility = logEmpty ? Visibility.Visible : Visibility.Collapsed;
         ResetFilterBtn.Visibility = logEmpty ? Visibility.Collapsed : Visibility.Visible;
 
-        ScopeChip.Visibility = _scopeApp != null || _scopeAddress != null || _range != null ? Visibility.Visible : Visibility.Collapsed;
-        ScopeText.Text = string.Join("  ·  ", new[] { _scopeApp != null ? Path.GetFileName(_scopeApp) : null, _scopeAddress, _range is { } r ? RangeText(r) : null }.Where(s => s != null));
-        ScopeChip.ToolTip = _scopeApp ?? _scopeAddress ?? ScopeText.Text;
+        ScopeText.Text = string.Join("  ·  ", new[]
+        {
+            scope.App != null ? Path.GetFileName(scope.App) : null,
+            scope.Address,
+            scope.Country != null ? CountryDisplay.Label(new GeoResult(GeoKind.Country, scope.Country)) : null,
+            scope.Port > 0 ? ServiceNames.Get(scope.Port) is { } service ? $"{service} ({scope.Port})" : $"Port {scope.Port}" : null,
+            _range is { } r ? RangeText(r) : null
+        }.Where(s => s != null));
+        ScopeChip.Visibility = ScopeText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ScopeChip.ToolTip = scope.App ?? ScopeText.Text;
 
         // The newest entry is first; otherwise the clicked one stays selected when it is still shown.
         // By its entry: a grown log builds new rows for the same entries.
@@ -498,8 +508,7 @@ public partial class ConnectionsLogView : UserControl
 
     private void ScopeClear_Click(object sender, RoutedEventArgs e)
     {
-        _scopeApp = null;
-        _scopeAddress = null;
+        _scope = new();
         _range = null;
         // Back to a checked period pill when the time window had replaced them; checking it filters.
         if (SelectedPeriodRadio == null) AllPeriodRadio.IsChecked = true;
@@ -540,6 +549,10 @@ public partial class ConnectionsLogView : UserControl
             return false;
         }
         ConnectionLogReader.Reset();
+        if (!TrafficHistory.Instance.Clear())
+        {
+            ConfirmDialog.Show(owner, Strings.T("ClearLog"), Strings.T("ClearLogFailed"), Strings.T("Ok"), string.Empty, ConfirmIconType.Warning);
+        }
         return true;
     }
 
@@ -762,12 +775,12 @@ public partial class ConnectionsLogView : UserControl
 
     private void MenuOnlyApp_Click(object sender, RoutedEventArgs e)
     {
-        if (ItemOf(sender) is { } item) ShowFor(item.AppPath, null);
+        if (ItemOf(sender) is { } item) ShowFor(new LogScope(item.AppPath));
     }
 
     private void MenuOnlyAddress_Click(object sender, RoutedEventArgs e)
     {
-        if (ItemOf(sender) is { } item) ShowFor(null, item.RemoteAddress);
+        if (ItemOf(sender) is { } item) ShowFor(new LogScope(Address: item.RemoteAddress));
     }
 
     private void Copy(string text)
