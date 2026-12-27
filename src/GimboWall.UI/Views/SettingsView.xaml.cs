@@ -144,6 +144,7 @@ public partial class SettingsView : UserControl
         AutoBlockToggle.IsChecked = _s.PopupAutoBlockEnabled;
         PopulateAutoBlockWait();
         PopulateReminder();
+        PopulateUploadAlert();
         UpdateAutoBlockUiState();
         AutoBackupToggle.IsChecked = _s.AutoBackupEnabled;
         AutoCleanupToggle.IsChecked = _s.AutoCleanupEnabled;
@@ -500,6 +501,8 @@ public partial class SettingsView : UserControl
         System.Windows.Automation.AutomationProperties.SetName(WidgetHotkeyBox, Strings.T("WidgetHotkeyTitle"));
         AutoBlockWaitLbl.Text = Strings.T("PopupAutoBlockWait");
         AutoBlockWaitDescLbl.Text = Strings.T("PopupAutoBlockWaitDesc");
+        UploadAlertTitleLbl.Text = Strings.T("UploadAlertTitle");
+        UploadAlertDescLbl.Text = Strings.T("UploadAlertDesc");
         ReminderTitleLbl.Text = Strings.T("PromptReminderTitle");
         ReminderDescLbl.Text = Strings.T("PromptReminderDesc");
         ClearAllTitleLbl.Text = Strings.T("ClearAllRules");
@@ -530,6 +533,7 @@ public partial class SettingsView : UserControl
         PopulateMonitors();
         PopulateAutoBlockWait();
         PopulateReminder();
+        PopulateUploadAlert();
         UpdateAutoBlockUiState();
         PopulateNetworkAdapters();
         PopulateBackupFrequency();
@@ -1040,6 +1044,30 @@ public partial class SettingsView : UserControl
     {
         if (_loading || ReminderBox.SelectedItem is not ComboBoxItem { Tag: int minutes }) return;
         _s.PromptReminderMinutes = minutes;
+        _s.Save();
+    }
+
+    private static readonly int[] UploadAlertOptions = [0, 1, 5, 10, 20, 50];
+
+    private void PopulateUploadAlert()
+    {
+        var wasLoading = _loading;
+        _loading = true;
+        UploadAlertBox.Items.Clear();
+        // A value from an edited file or a later version stays and is shown.
+        foreach (var gb in UploadAlertOptions.Append(_s.UploadAlertGb).Distinct().Order())
+        {
+            var item = new ComboBoxItem { Content = gb == 0 ? Strings.T("UploadAlertOff") : Strings.T("UploadAlertFrom", gb), Tag = gb };
+            UploadAlertBox.Items.Add(item);
+            if (gb == _s.UploadAlertGb) UploadAlertBox.SelectedItem = item;
+        }
+        _loading = wasLoading;
+    }
+
+    private void UploadAlertBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || UploadAlertBox.SelectedItem is not ComboBoxItem { Tag: int gb }) return;
+        _s.UploadAlertGb = gb;
         _s.Save();
     }
 

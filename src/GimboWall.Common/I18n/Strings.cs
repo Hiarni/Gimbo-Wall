@@ -169,6 +169,12 @@ public static class Strings
         ["NotifInternetChecking"] = ("Checking…", "Wird geprüft …"),
         ["NotifInternetStillOffline"] = ("Still offline", "Weiterhin offline"),
         ["AppInfoMonitor"] = ("Application info monitor", "Überwachung der Programminfos"),
+        ["NotifLargeUploadTitle"] = ("Large upload", "Großer Upload"),
+        ["NotifLargeUploadDesc"] = ("{0} has sent {1} to the internet today.", "{0} hat heute {1} ins Internet hochgeladen."),
+        ["UploadAlertTitle"] = ("Large uploads", "Große Uploads"),
+        ["UploadAlertDesc"] = ("Show an alert, also in Notifications, when a program sends more than this to the internet in one day. The home network does not count.", "Hinweis anzeigen, auch in den Benachrichtigungen, wenn ein Programm an einem Tag mehr als diese Menge ins Internet hochlädt. Das Heimnetz zählt nicht mit."),
+        ["UploadAlertOff"] = ("Off", "Aus"),
+        ["UploadAlertFrom"] = ("from {0} GB", "ab {0} GB"),
         ["NotifAppVersionChangedTitle"] = ("Application info changed", "Programminfo geändert"),
         ["NotifAppVersionChangedDesc"] = ("{0} version changed from {1} to {2}.", "{0}: Version von {1} auf {2} geändert."),
         ["NotifAppExecutableChangedTitle"] = ("Executable modified", "Programmdatei geändert"),
@@ -736,12 +742,6 @@ public static class Strings
         ["StatsTargetsOne"] = ("{0} destination", "{0} Ziel"),
         ["StatsTargetsMany"] = ("{0} destinations", "{0} Ziele"),
         ["StatsFirstSeen"] = ("first seen {0}", "zuerst {0}"),
-        ["StatsTimelineClick"] = ("Click for connections", "Klicken für Verbindungen"),
-        ["NoLogsHint"] = ("Every connection Gimbo Wall allows or blocks appears here.", "Hier erscheint jede Verbindung, die Gimbo Wall erlaubt oder blockiert."),
-        ["LogNoMatch"] = ("No connection matches this filter.", "Keine Verbindung passt zu diesem Filter."),
-        ["LogResetFilter"] = ("Reset filter", "Filter zurücksetzen"),
-        ["SecCleanup"] = ("Clean up", "Aufräumen"),
-        ["CleanupRulesTitle"] = ("Rules for removed programs", "Regeln für entfernte Programme"),
         ["StatsTopVolume"] = ("Most Data", "Größte Datenmengen"),
         ["StatsVolumeNone"] = ("Nothing measured in this period. Gimbo Wall counts while it runs with admin rights.", "In diesem Zeitraum nichts gemessen. Gezählt wird, solange Gimbo Wall mit Adminrechten läuft."),
         ["StatsVolumeSince"] = ("since {0}", "seit {0}"),
@@ -752,6 +752,12 @@ public static class Strings
         ["StatsVs24h"] = ("{0}% vs. the 24 h before", "{0} % zu den 24 Std. davor"),
         ["StatsVs7d"] = ("{0}% vs. the 7 days before", "{0} % zu den 7 Tagen davor"),
         ["StatsVsTip"] = ("Same time before: {0}", "Gleiche Zeit davor: {0}"),
+        ["StatsTimelineClick"] = ("Click for connections", "Klicken für Verbindungen"),
+        ["NoLogsHint"] = ("Every connection Gimbo Wall allows or blocks appears here.", "Hier erscheint jede Verbindung, die Gimbo Wall erlaubt oder blockiert."),
+        ["LogNoMatch"] = ("No connection matches this filter.", "Keine Verbindung passt zu diesem Filter."),
+        ["LogResetFilter"] = ("Reset filter", "Filter zurücksetzen"),
+        ["SecCleanup"] = ("Clean up", "Aufräumen"),
+        ["CleanupRulesTitle"] = ("Rules for removed programs", "Regeln für entfernte Programme"),
         ["CleanupRulesFound"] = ("{0} rules point to programs that no longer exist.", "{0} Regeln zeigen auf Programme, die es nicht mehr gibt."),
         ["CleanupRulesFoundOne"] = ("1 rule points to a program that no longer exists.", "1 Regel zeigt auf ein Programm, das es nicht mehr gibt."),
         ["CleanupRulesNone"] = ("None – all tidy.", "Keine – alles aufgeräumt."),
@@ -778,14 +784,14 @@ public static class Strings
         ["ProgramMissing"] = ("Program missing", "Programm fehlt"),
         ["RulesNewChip"] = ("New", "Neu"),
         ["RulesNewChipTip"] = ("Show only rules added in the last 7 days, newest first", "Nur Regeln der letzten 7 Tage zeigen, die neuesten zuerst"),
+        ["RulesIdleChip"] = ("Inactive", "Inaktiv"),
+        ["RulesIdleChipTip"] = ("Show only allowed programs that have not been online for 30 days; you may no longer need these permissions", "Nur erlaubte Programme zeigen, die seit 30 Tagen nicht online waren; diese Freigaben brauchst du vielleicht nicht mehr"),
         ["ProgramMissingFilterTip"] = ("Show only rules whose program no longer exists", "Nur Regeln zeigen, deren Programm es nicht mehr gibt"),
         ["RemoveAllMissing"] = ("Remove all missing", "Alle fehlenden entfernen"),
     };
 
     public static string T(string key, params object[] args)
     {
-        ["RulesIdleChip"] = ("Inactive", "Inaktiv"),
-        ["RulesIdleChipTip"] = ("Show only allowed programs that have not been online for 30 days; you may no longer need these permissions", "Nur erlaubte Programme zeigen, die seit 30 Tagen nicht online waren; diese Freigaben brauchst du vielleicht nicht mehr"),
         if (!Map.TryGetValue(key, out var v))
         {
             Debug.WriteLine($"Strings: missing translation key '{key}'.");

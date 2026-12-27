@@ -26,7 +26,7 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
     public bool Inbound { get; init; }
     public bool Highlight { get; init; }
     public string TimeLabel { get; init; } = "";
-    public bool HasAppIcon => (Kind is AppNotificationKind.AutoBlocked or AppNotificationKind.SilentBlock or AppNotificationKind.AppVersionChanged or AppNotificationKind.AppExecutableChanged or AppNotificationKind.PendingDecision or AppNotificationKind.ForeignRule or AppNotificationKind.ForeignRuleKeptOff) && !string.IsNullOrWhiteSpace(AppPath);
+    public bool HasAppIcon => (Kind is AppNotificationKind.AutoBlocked or AppNotificationKind.SilentBlock or AppNotificationKind.AppVersionChanged or AppNotificationKind.AppExecutableChanged or AppNotificationKind.PendingDecision or AppNotificationKind.ForeignRule or AppNotificationKind.ForeignRuleKeptOff or AppNotificationKind.LargeUpload) && !string.IsNullOrWhiteSpace(AppPath);
     public bool IsInternetLost => Kind == AppNotificationKind.InternetLost;
     public bool IsInternetRestored => Kind == AppNotificationKind.InternetRestored;
     public bool IsProtectionOff => Kind == AppNotificationKind.ProtectionOff;
@@ -175,6 +175,9 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
             AppNotificationKind.AppExecutableChanged => (
                 Strings.T("NotifAppExecutableChangedTitle"),
                 string.IsNullOrWhiteSpace(n.Detail) ? Strings.T("NotifAppExecutableChangedDesc", name) : n.Detail),
+            AppNotificationKind.LargeUpload => (
+                Strings.T("NotifLargeUploadTitle"),
+                n.Detail ?? ""),
             AppNotificationKind.FirewallRestored => (
                 Strings.T("NotifFirewallRestoredTitle"),
                 Strings.T("NotifFirewallRestoredDesc")),

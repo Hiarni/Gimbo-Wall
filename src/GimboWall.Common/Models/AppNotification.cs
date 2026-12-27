@@ -15,7 +15,8 @@ public enum AppNotificationKind
     FirewallRestored = 10,
     ForeignRule = 11,
     RulesNotSaved = 12,
-    ForeignRuleKeptOff = 13
+    ForeignRuleKeptOff = 13,
+    LargeUpload = 14
 }
 
 public sealed class AppNotification

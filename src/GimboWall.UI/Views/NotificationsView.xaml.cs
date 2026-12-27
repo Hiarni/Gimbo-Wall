@@ -416,15 +416,16 @@ public partial class NotificationsView : UserControl
         AppNotificationKind.FirewallRestored => 3,
         AppNotificationKind.ForeignRule => 4,
         AppNotificationKind.StartupTaskRemoved => 5,
-        AppNotificationKind.UpdateAvailable => 6,
-        AppNotificationKind.InternetLost => 7,
-        AppNotificationKind.AutoBlocked => 8,
-        AppNotificationKind.SilentBlock => 9,
-        AppNotificationKind.AppExecutableChanged => 10,
-        AppNotificationKind.AppVersionChanged => 11,
-        AppNotificationKind.ForeignRuleKeptOff => 12,
-        AppNotificationKind.InternetRestored => 13,
-        _ => 14
+        AppNotificationKind.LargeUpload => 6,
+        AppNotificationKind.UpdateAvailable => 7,
+        AppNotificationKind.InternetLost => 8,
+        AppNotificationKind.AutoBlocked => 9,
+        AppNotificationKind.SilentBlock => 10,
+        AppNotificationKind.AppExecutableChanged => 11,
+        AppNotificationKind.AppVersionChanged => 12,
+        AppNotificationKind.ForeignRuleKeptOff => 13,
+        AppNotificationKind.InternetRestored => 14,
+        _ => 15
     };
 
     private static string ResolveAppSortName(AppNotification n)

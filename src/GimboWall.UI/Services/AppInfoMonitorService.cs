@@ -62,6 +62,8 @@ public sealed class AppInfoMonitorService
 
         try
         {
+            ReportLargeUploads(_notifications, TrafficHistory.Instance, App.Settings.UploadAlertGb, DateTime.Now,
+                (msg, path) => AppInfoToast.ShowToast(Strings.T("NotifLargeUploadTitle"), msg, path, ToastBadgeType.Warning));
             var rules = _svc.Store.All;
             foreach (var rule in rules)
             {
@@ -76,6 +78,20 @@ public sealed class AppInfoMonitorService
         finally
         {
             Interlocked.Exchange(ref _scanning, 0);
+        }
+    }
+
+    /// <summary>Each program at most once a day, when it has sent more than the chosen amount to the internet.</summary>
+    internal static void ReportLargeUploads(NotificationStore notifications, TrafficHistory history, int limitGb, DateTime now, Action<string, string?> toast)
+    {
+        if (limitGb <= 0) return;
+        foreach (var (path, bytes) in history.TakeLargeUploads(limitGb * 1024L * 1024 * 1024, now))
+        {
+            var system = path == ProcessBandwidthService.SystemName;
+            var name = system ? path : AppIdentity.DisplayFileName(path);
+            var msg = Strings.T("NotifLargeUploadDesc", name, NetworkSpeedService.FormatBytes(bytes));
+            notifications.Add(AppNotificationKind.LargeUpload, path, name, msg);
+            toast(msg, system ? null : path);
         }
     }
 

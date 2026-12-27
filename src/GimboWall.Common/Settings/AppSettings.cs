@@ -81,6 +81,8 @@ public sealed class AppSettings
     public bool ToastInternetEventsEnabled { get; set; } = true;
     public bool ToastProtectionEventsEnabled { get; set; } = true;
     public bool ToastAutoBlockEnabled { get; set; } = true;
+    /// <summary>Warns when a program sends more than this many GB to the internet in one day; 0 = never.</summary>
+    public int UploadAlertGb { get; set; } = 0;
     public bool FloatingAlertsPausedPermanent { get; set; } = false;
     public DateTime? FloatingAlertsPausedUntilUtc { get; set; } = null;
     /// <summary>Quiet mode: the tray pause also holds back permission prompts; new programs stay blocked and wait in Notifications.</summary>
@@ -260,6 +262,7 @@ public sealed class AppSettings
         ToastInternetEventsEnabled = restored.ToastInternetEventsEnabled;
         ToastProtectionEventsEnabled = restored.ToastProtectionEventsEnabled;
         ToastAutoBlockEnabled = restored.ToastAutoBlockEnabled;
+        UploadAlertGb = restored.UploadAlertGb;
         AllowedRulesExpanded = restored.AllowedRulesExpanded;
         BlockedRulesExpanded = restored.BlockedRulesExpanded;
         TrafficWidgetAlwaysOnTop = restored.TrafficWidgetAlwaysOnTop;
@@ -315,6 +318,7 @@ public sealed class AppSettings
         if (!Enum.IsDefined(NotificationsSortBy)) NotificationsSortBy = NotificationSortBy.Date;
         // A huge value overflowed the reminder timer and crashed the app on "Not now"; a restore clamps it the same way.
         PromptReminderMinutes = Math.Clamp(PromptReminderMinutes, 0, 1440);
+        UploadAlertGb = Math.Clamp(UploadAlertGb, 0, 1000);
     }
 
     public static AppSettings Load()
