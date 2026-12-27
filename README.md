@@ -37,12 +37,12 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 | Bereich | Was es tut |
 |---|---|
 | **Nachfragen** | Karte mit Programm, Pfad, Signatur, Ziel (Name, IP, Land) und Richtung, auch für kurzlebige Befehle wie `git` oder `curl`. Klickschutz gegen versehentliches Erlauben |
-| **Regeln** | Je Programm und Richtung erlauben oder blockieren, auch befristet. Suche, Filter, Store-Apps über ihren Paketnamen. Store-Apps, WebView2 und Defender behalten ihre Regel über Updates. Wechselt ein Programm den Herausgeber, wird die Freigabe zurückgenommen |
+| **Regeln** | Je Programm und Richtung erlauben oder blockieren, auch befristet. Suche, Filter (auch für 30 Tage inaktive Programme), Store-Apps über ihren Paketnamen. Store-Apps, WebView2 und Defender behalten ihre Regel über Updates. Wechselt ein Programm den Herausgeber, wird die Freigabe zurückgenommen |
 | **Modi** | *Vor dem Verbinden fragen*, *Ohne Nachfrage blockieren*, *Komplettsperre* |
 | **Windows-Dienste** | Schalter für Windows Update und Microsoft-Konto; DNS, DHCP und Zeit nur für die zuständigen Dienste |
 | **Datenverkehr** | Live-Kurve, Spitzenwerte und die Programme mit dem meisten Verkehr |
 | **Verbindungen** | Protokoll der letzten 30 Tage mit Filtern, Länderflaggen und Details zu jeder Verbindung |
-| **Statistik** | Verlauf, Datenmenge je Programm (30 Tage), Vergleich mit dem Zeitraum davor, Zielländer, Dienste und neue Programme; auch für ein einzelnes Programm |
+| **Statistik** | Verlauf, Datenmenge je Programm (30 Tage), Vergleich mit dem Zeitraum davor, Zielländer, Dienste und neue Programme; auch für ein einzelnes Programm. Auf Wunsch ein Hinweis bei großen Uploads |
 | **Selbstcheck** | Stellt eine von außen verstellte Firewall, gelöschte Grundregeln (DNS, DHCP, Zeit) und die Windows-Überwachung wieder her und meldet neue Freigaben anderer Programme |
 | **Sicherungen** | Regeln und Einstellungen automatisch sichern und zurückspielen |
 | **Infobereich** | Abzeichen in der Taskleiste, Schnellmenü, schwebende Anzeige, Tastenkürzel, optional als Windows-Dienst |

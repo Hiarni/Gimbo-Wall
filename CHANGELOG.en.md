@@ -6,6 +6,62 @@
 
 # Changelog
 
+## 3.4.0
+
+- Statistics show how much data each program moves: ranking, timeline and total for the last 30 days
+- Statistics compare with the period before, can show a single program, and countries and services lead to their connections
+- Rule list: "Inactive" shows allowed programs not seen online for 30 days (from 30 days after the update)
+- Optional alert when a program uploads a lot in one day
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-39.svg" alt="39 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Turning protection off restores the earlier Windows Firewall state even if it was not ready at the start |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Your own block of SmartScreen survives the self-check |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | A signature only counts if the PC trusts its certificate, not just the user account |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | "Allow" from the notifications or the rule list no longer makes a time-limited inbound allow permanent |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Blocks apply at once, even during a sync or next to a waiting one-time allow; withdrawn allows do not come back |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | A rules file held for a moment is no longer overwritten with an older state, and switched-off foreign rules stay remembered |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Cleanup no longer removes rules while a different disk has the drive letter |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | One-time allowed programs of a Store app no longer block each other; WebView2 also works with spaces in the program name |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | A double click on the flag filters by country; clearing the country filter shows all rules again |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | "New" and "Program missing" no longer combine into an empty list, and the live display counts every program of a rule |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | Programs on drives unlocked later get their name and icon without a restart |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Blocked connections to the PC itself no longer prompt |
+| <picture><img src="https://img.shields.io/badge/Prompts-EC4899?style=flat-square" alt="Prompts"></picture> | Several tall prompts no longer freeze the app, and on small screens the lowest one can be reached in full too |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | Warnings such as "publisher changed" stay next to a prompt, and the newest notice is always visible |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | Clicking "Allow" too early no longer closes the notice |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | Program updates made while Gimbo Wall is closed are noticed for newly allowed programs too, and reported once |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | "Paused until" names the weekday, and "x hours ago" is right after a clock change too |
+| <picture><img src="https://img.shields.io/badge/Log-F59E0B?style=flat-square" alt="Log"></picture> | Other accounts on the same PC can no longer read the copy of the log |
+| <picture><img src="https://img.shields.io/badge/Log-F59E0B?style=flat-square" alt="Log"></picture> | An arrow in the column header shows the sort order; Ctrl+C copies the whole entry |
+| <picture><img src="https://img.shields.io/badge/Log-F59E0B?style=flat-square" alt="Log"></picture> | A closed detail panel no longer opens by itself |
+| <picture><img src="https://img.shields.io/badge/Log-F59E0B?style=flat-square" alt="Log"></picture> | A failed download of the IPv6 country list is retried at the next start |
+| <picture><img src="https://img.shields.io/badge/Traffic-06B6D4?style=flat-square" alt="Traffic"></picture> | Download and upload per program are correct: downloads were missing before, and writing to disk counted as upload |
+| <picture><img src="https://img.shields.io/badge/Traffic-06B6D4?style=flat-square" alt="Traffic"></picture> | File shares, such as copying to a NAS, and Windows network services have their own "System" row |
+| <picture><img src="https://img.shields.io/badge/Traffic-06B6D4?style=flat-square" alt="Traffic"></picture> | Traffic to the PC's own network address no longer counts |
+| <picture><img src="https://img.shields.io/badge/Traffic-06B6D4?style=flat-square" alt="Traffic"></picture> | A paused chart keeps its scale and adapter, and a clock set back no longer freezes the display |
+| <picture><img src="https://img.shields.io/badge/Traffic-06B6D4?style=flat-square" alt="Traffic"></picture> | The selected row stays reachable by keyboard although the list refreshes every second |
+| <picture><img src="https://img.shields.io/badge/Traffic-06B6D4?style=flat-square" alt="Traffic"></picture> | Invisible characters that disguise files are shown in program names |
+| <picture><img src="https://img.shields.io/badge/Traffic-06B6D4?style=flat-square" alt="Traffic"></picture> | A double click on the widget switches the view exactly once; the throughput window closes on the second click |
+| <picture><img src="https://img.shields.io/badge/Statistics-F97316?style=flat-square" alt="Statistics"></picture> | The middle line of the timeline has the right value, empty tooltips are gone |
+| <picture><img src="https://img.shields.io/badge/Statistics-F97316?style=flat-square" alt="Statistics"></picture> | "Blocked" is labeled honestly now: "No permission or blocked" instead of "Threats & rules" |
+| <picture><img src="https://img.shields.io/badge/Settings-84CC16?style=flat-square" alt="Settings"></picture> | The mouse wheel no longer changes drop-downs while scrolling |
+| <picture><img src="https://img.shields.io/badge/Settings-84CC16?style=flat-square" alt="Settings"></picture> | Autostart reports problems and is no longer lost when the app runs under another administrator account |
+| <picture><img src="https://img.shields.io/badge/Settings-84CC16?style=flat-square" alt="Settings"></picture> | The shortcut box also takes the current shortcut instead of running it |
+| <picture><img src="https://img.shields.io/badge/Backups-10B981?style=flat-square" alt="Backups"></picture> | A restored allow that ran out no longer opens the program for a moment, and the saved mode also applies when restoring during startup |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The tray icon comes back after Explorer restarts |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | A maximized window opens on the screen it was last on |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The search never filters by a single character, and matches take the new color after a theme change |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | "Copied" appears only when it worked; Esc also closes notices that only have "OK" |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Data sizes use a decimal point in English, and key names are German throughout in the German interface |
+
+</details>
+
 ## 3.3.2
 
 - "Allow" and "Block" in the notifications apply only to the direction that asked

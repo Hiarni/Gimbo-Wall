@@ -37,12 +37,12 @@ Prompt for every new program · rules per program and direction · live traffic 
 | Area | What it does |
 |---|---|
 | **Prompts** | Card with program, path, signature, destination (name, IP, country) and direction, also for short-lived commands like `git` or `curl`. Click guard against allowing by mistake |
-| **Rules** | Allow or block per program and direction, also for a limited time. Search, filters, Store apps by their package name. Store apps, WebView2 and Defender keep their rule across updates. If a program changes its publisher, the allow is withdrawn |
+| **Rules** | Allow or block per program and direction, also for a limited time. Search, filters (also for programs inactive for 30 days), Store apps by their package name. Store apps, WebView2 and Defender keep their rule across updates. If a program changes its publisher, the allow is withdrawn |
 | **Modes** | *Ask to connect*, *Block without asking*, *Lockdown* |
 | **Windows services** | Switches for Windows Update and Microsoft account; DNS, DHCP and time only for the services in charge |
 | **Traffic** | Live graph, peaks and the programs with the most traffic |
 | **Connections** | Log of the last 30 days with filters, country flags and details for every connection |
-| **Statistics** | Timeline, data volume per program (30 days), comparison with the period before, destination countries, services and new programs; also for a single program |
+| **Statistics** | Timeline, data volume per program (30 days), comparison with the period before, destination countries, services and new programs; also for a single program. Optional alert on large uploads |
 | **Self-check** | Restores a firewall changed from outside, deleted core rules (DNS, DHCP, time) and Windows auditing, and reports new allow rules of other programs |
 | **Backups** | Back up and restore rules and settings automatically |
 | **Tray** | Taskbar badge, quick menu, floating widget, keyboard shortcuts, optionally as a Windows service |

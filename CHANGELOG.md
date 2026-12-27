@@ -6,6 +6,62 @@
 
 # Änderungen
 
+## 3.4.0
+
+- Statistik zeigt, wie viele Daten jedes Programm überträgt: Rangliste, Verlauf und Summe der letzten 30 Tage
+- Statistik vergleicht mit dem Zeitraum davor, zeigt auf Wunsch nur ein Programm, und Länder und Dienste führen zu ihren Verbindungen
+- Regelliste: „Inaktiv“ zeigt erlaubte Programme, die 30 Tage nicht online waren (ab 30 Tagen nach dem Update)
+- Auf Wunsch ein Hinweis, wenn ein Programm an einem Tag sehr viel hochlädt
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-39.svg" alt="39 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Beim Ausschalten kommt der frühere Zustand der Windows-Firewall auch dann zurück, wenn sie beim Start noch nicht bereit war |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Eine eigene Sperre von SmartScreen bleibt nach dem Selbstcheck bestehen |
+| <picture><img src="https://img.shields.io/badge/Firewall-EF4444?style=flat-square" alt="Firewall"></picture> | Eine Signatur zählt nur, wenn der PC ihrem Zertifikat vertraut und nicht bloß das Benutzerkonto |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | „Zulassen“ aus den Benachrichtigungen oder der Regelliste macht eine befristete eingehende Freigabe nicht mehr dauerhaft |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Sperren gelten sofort, auch während eines Abgleichs oder neben einer wartenden Einmal-Freigabe; entzogene Freigaben kommen nicht zurück |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Eine kurz gesperrte Regeldatei wird nicht mehr mit einem älteren Stand überschrieben, und abgeschaltete fremde Regeln bleiben gemerkt |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Aufräumen entfernt keine Regeln mehr, wenn unter dem Laufwerksbuchstaben gerade eine andere Platte steckt |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Einmal erlaubte Programme einer Store-App sperren sich nicht mehr gegenseitig; WebView2 klappt auch bei Leerzeichen im Programmnamen |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Ein Doppelklick auf die Flagge filtert nach dem Land; ein aufgehobener Länderfilter zeigt wieder alle Regeln |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | „Neu“ und „Programm fehlt“ ergeben zusammen keine leere Liste mehr, und die Live-Anzeige zählt alle Programme einer Regel |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Programme auf später entsperrten Laufwerken bekommen Namen und Symbol ohne Neustart |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Geblockte Verbindungen zum eigenen PC fragen nicht mehr nach |
+| <picture><img src="https://img.shields.io/badge/Abfragen-EC4899?style=flat-square" alt="Abfragen"></picture> | Mehrere hohe Abfragen frieren die App nicht mehr ein, und auf kleinen Bildschirmen ist auch die unterste ganz erreichbar |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | Warnungen wie „Herausgeber geändert“ bleiben neben einer Abfrage stehen, und der neueste Hinweis ist immer zu sehen |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | Ein zu früher Klick auf „Erlauben“ schließt den Hinweis nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | Updates von Programmen bei geschlossener Gimbo Wall werden auch bei neu erlaubten Programmen erkannt und nur einmal gemeldet |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | „Pausiert bis“ nennt den Wochentag, und „vor X Std.“ stimmt auch nach der Zeitumstellung |
+| <picture><img src="https://img.shields.io/badge/Protokoll-F59E0B?style=flat-square" alt="Protokoll"></picture> | Die Kopie des Protokolls können andere Konten am selben PC nicht mehr lesen |
+| <picture><img src="https://img.shields.io/badge/Protokoll-F59E0B?style=flat-square" alt="Protokoll"></picture> | Ein Pfeil im Spaltenkopf zeigt, wonach sortiert ist; Strg+C kopiert den ganzen Eintrag |
+| <picture><img src="https://img.shields.io/badge/Protokoll-F59E0B?style=flat-square" alt="Protokoll"></picture> | Ein geschlossenes Detailfeld springt nicht mehr von selbst auf |
+| <picture><img src="https://img.shields.io/badge/Protokoll-F59E0B?style=flat-square" alt="Protokoll"></picture> | Ein gescheiterter Download der IPv6-Länderliste wird beim nächsten Start wiederholt |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-06B6D4?style=flat-square" alt="Datenverkehr"></picture> | Download und Upload je Programm stimmen: Bisher fehlte der Download, und Schreiben auf die Festplatte zählte als Upload |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-06B6D4?style=flat-square" alt="Datenverkehr"></picture> | Dateifreigaben, etwa Kopieren auf ein NAS, und Netzwerkdienste von Windows haben eine eigene Zeile „System“ |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-06B6D4?style=flat-square" alt="Datenverkehr"></picture> | Verkehr zur eigenen Netzwerkadresse zählt nicht mehr mit |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-06B6D4?style=flat-square" alt="Datenverkehr"></picture> | Ein pausiertes Diagramm behält Maßstab und Adapter, und eine zurückgestellte Uhr hält die Anzeige nicht mehr an |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-06B6D4?style=flat-square" alt="Datenverkehr"></picture> | Die gewählte Zeile bleibt mit der Tastatur erreichbar, obwohl sich die Liste jede Sekunde erneuert |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-06B6D4?style=flat-square" alt="Datenverkehr"></picture> | Unsichtbare Zeichen, mit denen sich Dateien tarnen, sind in Programmnamen zu sehen |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-06B6D4?style=flat-square" alt="Datenverkehr"></picture> | Ein Doppelklick auf das Widget wechselt die Ansicht genau einmal; das Durchsatz-Fenster schließt mit dem zweiten Klick |
+| <picture><img src="https://img.shields.io/badge/Statistik-F97316?style=flat-square" alt="Statistik"></picture> | Die Mittellinie der Zeitachse trägt den richtigen Wert, leere Hinweisfelder sind weg |
+| <picture><img src="https://img.shields.io/badge/Statistik-F97316?style=flat-square" alt="Statistik"></picture> | „Blockiert“ ist jetzt ehrlich beschriftet: „Ohne Freigabe oder gesperrt“ statt „Bedrohungen und Regeln“ |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-84CC16?style=flat-square" alt="Einstellungen"></picture> | Das Mausrad ändert beim Scrollen keine Auswahllisten mehr |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-84CC16?style=flat-square" alt="Einstellungen"></picture> | Der Autostart meldet Fehler und geht nicht mehr verloren, wenn die App unter einem anderen Administratorkonto läuft |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-84CC16?style=flat-square" alt="Einstellungen"></picture> | Das Feld für Tastenkürzel nimmt auch das aktuelle Kürzel auf, statt es auszuführen |
+| <picture><img src="https://img.shields.io/badge/Sicherungen-10B981?style=flat-square" alt="Sicherungen"></picture> | Eine wiederhergestellte, abgelaufene Freigabe öffnet das Programm nicht mehr kurz, und der gesicherte Modus gilt auch beim Wiederherstellen während des Starts |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Nach einem Neustart des Explorers erscheint das Symbol im Infobereich wieder |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Ein maximiertes Fenster öffnet auf dem Bildschirm, auf dem es zuletzt war |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Die Suche filtert nie nach einem einzelnen Zeichen, und Treffer nehmen nach einem Designwechsel die neue Farbe an |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | „Kopiert“ erscheint nur, wenn es geklappt hat; Esc schließt auch Hinweise, die nur „OK“ haben |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Datenmengen haben auf Englisch einen Dezimalpunkt, Tasten heißen auf Deutsch überall „Strg“ und „Entf“ |
+
+</details>
+
 ## 3.3.2
 
 - „Erlauben“ und „Blockieren“ in der Glocke gelten nur noch für die Richtung, die gefragt hat
