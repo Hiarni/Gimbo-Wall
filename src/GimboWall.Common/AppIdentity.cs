@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
@@ -48,7 +49,11 @@ public static class AppIdentity
         if (string.IsNullOrWhiteSpace(path)) return "unknown";
         try
         {
-            return Names.GetOrAdd(path, static p => { var (file, product) = ReadNames(p); return (null, file, product); }).ProductName;
+            if (Names.TryGetValue(path, out var known)) return known.ProductName;
+            var (file, product) = ReadNames(path);
+            // A program whose drive is not there yet (locked, unplugged) gets its name once it is. A share out of reach is asked once only.
+            if (IO.NetworkPath.IsRemote(path) || File.Exists(path)) Names.TryAdd(path, (null, file, product));
+            return product;
         }
         catch
         {
@@ -184,7 +189,7 @@ public static class AppIdentity
     }
 
     /// <summary>Offline (no revocation or URL fetch); catalog-signed files report false, <see cref="FindTrustedCatalog"/> covers them.</summary>
-    internal static bool HasTrustedEmbeddedSignature(string path, SafeFileHandle handle)
+    internal static bool HasTrustedEmbeddedSignature(string path, SafeFileHandle handle, Func<string, bool>? untrustedRoot = null)
     {
         var pathPtr = Marshal.StringToHGlobalUni(path);
         var fileInfoPtr = IntPtr.Zero;
@@ -201,7 +206,7 @@ public static class AppIdentity
             fileInfoPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WINTRUST_FILE_INFO>());
             Marshal.StructureToPtr(fileInfo, fileInfoPtr, false);
 
-            return Verify(WTD_CHOICE_FILE, fileInfoPtr);
+            return Verify(WTD_CHOICE_FILE, fileInfoPtr, untrustedRoot);
         }
         catch
         {
@@ -215,7 +220,8 @@ public static class AppIdentity
         }
     }
 
-    private static bool Verify(uint unionChoice, IntPtr info)
+    /// <param name="untrustedRoot">Told the thumbprint of the root; true rejects the signature. Only the tests pass their own.</param>
+    private static bool Verify(uint unionChoice, IntPtr info, Func<string, bool>? untrustedRoot = null)
     {
         var data = new WINTRUST_DATA
         {
@@ -224,11 +230,52 @@ public static class AppIdentity
             fdwRevocationChecks = WTD_REVOKE_NONE,
             dwUnionChoice = unionChoice,
             pFile = info,
-            dwStateAction = WTD_STATEACTION_IGNORE,
+            dwStateAction = WTD_STATEACTION_VERIFY,
             dwProvFlags = WTD_REVOCATION_CHECK_NONE | WTD_CACHE_ONLY_URL_RETRIEVAL,
         };
         var action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
-        return WinVerifyTrust(IntPtr.Zero, ref action, ref data) == 0;
+        try
+        {
+            return WinVerifyTrust(IntPtr.Zero, ref action, ref data) == 0
+                && !(RootOf(data.hWVTStateData) is { } root && (untrustedRoot ?? (r => IsUsersOwnRoot(r, InUserStore, InMachineStore)))(root));
+        }
+        finally
+        {
+            data.dwStateAction = WTD_STATEACTION_CLOSE;
+            WinVerifyTrust(IntPtr.Zero, ref action, ref data);
+        }
+    }
+
+    /// <summary>A root certificate only this user account trusts: any program without admin rights can put one there and sign as anybody.</summary>
+    internal static bool IsUsersOwnRoot(string thumbprint, Func<string, bool> inUserStore, Func<string, bool> inMachineStore) =>
+        inUserStore(thumbprint) && !inMachineStore(thumbprint);
+
+    private static bool InUserStore(string thumbprint) => new[] { "Root", "AuthRoot", "SmartCardRoot" }.Any(store =>
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey($@"Software\Microsoft\SystemCertificates\{store}\Certificates\{thumbprint}");
+        return key != null;
+    });
+
+    private static bool InMachineStore(string thumbprint)
+    {
+        using var store = new X509Store(StoreName.Root, StoreLocation.LocalMachine);
+        store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
+        return store.Certificates.Find(X509FindType.FindByThumbprint, thumbprint, validOnly: false).Count > 0;
+    }
+
+    /// <summary>Thumbprint of the certificate the verified signature leads up to, or null.</summary>
+    private static string? RootOf(IntPtr state)
+    {
+        var provider = WTHelperProvDataFromStateData(state);
+        var signer = provider == IntPtr.Zero ? IntPtr.Zero : WTHelperGetProvSignerFromChain(provider, 0, false, 0);
+        if (signer == IntPtr.Zero) return null;
+        // CRYPT_PROVIDER_SGNR: cbStruct, sftVerifyAsOf (8 bytes), csCertChain. CRYPT_PROVIDER_CERT: cbStruct, pCert.
+        var count = Marshal.ReadInt32(signer, 12);
+        var last = count > 0 ? WTHelperGetProvCertFromChain(signer, (uint)count - 1) : IntPtr.Zero;
+        var context = last == IntPtr.Zero ? IntPtr.Zero : Marshal.ReadIntPtr(last, IntPtr.Size);
+        if (context == IntPtr.Zero) return null;
+        using var certificate = new X509Certificate2(context);
+        return certificate.Thumbprint;
     }
 
     /// <summary>A trusted system catalog listing the file's hash, or null; SHA256 catalogs first, then SHA1.</summary>
@@ -473,22 +520,28 @@ public static class AppIdentity
     {
         if (path.Length < 4 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\' || path.IndexOfAny(['*', '?']) >= 0) return path;
         // shortcut: one entry per program path for the app's lifetime; fine for the few hundred programs a PC talks with.
-        return DiskCase.GetOrAdd(path, static p =>
+        if (DiskCase.TryGetValue(path, out var known)) return known;
+        var shown = ReadDiskCase(path);
+        // Not while the file is missing: its drive may only be locked or unplugged.
+        if (File.Exists(path)) DiskCase.TryAdd(path, shown);
+        return shown;
+    }
+
+    private static string ReadDiskCase(string p)
+    {
+        try
         {
-            try
+            if (new DriveInfo(p[..1]).DriveType != DriveType.Fixed) return p;
+            var result = char.ToUpperInvariant(p[0]) + @":\";
+            foreach (var part in p[3..].Split('\\', StringSplitOptions.RemoveEmptyEntries))
             {
-                if (new DriveInfo(p[..1]).DriveType != DriveType.Fixed) return p;
-                var result = char.ToUpperInvariant(p[0]) + @":\";
-                foreach (var part in p[3..].Split('\\', StringSplitOptions.RemoveEmptyEntries))
-                {
-                    var matches = new DirectoryInfo(result).EnumerateFileSystemInfos(part).Take(2).ToArray();
-                    if (matches.Length != 1 || !matches[0].Name.Equals(part, StringComparison.OrdinalIgnoreCase)) return p;
-                    result = Path.Combine(result, matches[0].Name);
-                }
-                return result;
+                var matches = new DirectoryInfo(result).EnumerateFileSystemInfos(part).Take(2).ToArray();
+                if (matches.Length != 1 || !matches[0].Name.Equals(part, StringComparison.OrdinalIgnoreCase)) return p;
+                result = Path.Combine(result, matches[0].Name);
             }
-            catch { return p; }
-        });
+            return result;
+        }
+        catch { return p; }
     }
 
     #region WinVerifyTrust P/Invoke
@@ -497,7 +550,8 @@ public static class AppIdentity
     private const uint WTD_REVOKE_NONE = 0;
     private const uint WTD_CHOICE_FILE = 1;
     private const uint WTD_CHOICE_CATALOG = 2;
-    private const uint WTD_STATEACTION_IGNORE = 0;
+    private const uint WTD_STATEACTION_VERIFY = 1;
+    private const uint WTD_STATEACTION_CLOSE = 2;
     private const uint WTD_REVOCATION_CHECK_NONE = 0x10;
     private const uint WTD_CACHE_ONLY_URL_RETRIEVAL = 0x1000;
 
@@ -553,6 +607,15 @@ public static class AppIdentity
 
     [DllImport("wintrust.dll", ExactSpelling = true)]
     private static extern int WinVerifyTrust(IntPtr hwnd, ref Guid pgActionID, ref WINTRUST_DATA pWVTData);
+
+    [DllImport("wintrust.dll", ExactSpelling = true)]
+    private static extern IntPtr WTHelperProvDataFromStateData(IntPtr hStateData);
+
+    [DllImport("wintrust.dll", ExactSpelling = true)]
+    private static extern IntPtr WTHelperGetProvSignerFromChain(IntPtr pProvData, uint idxSigner, bool fCounterSigner, uint idxCounterSigner);
+
+    [DllImport("wintrust.dll", ExactSpelling = true)]
+    private static extern IntPtr WTHelperGetProvCertFromChain(IntPtr pSgnr, uint idxCert);
 
     [DllImport("wintrust.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
     private static extern bool CryptCATAdminAcquireContext2(out IntPtr phCatAdmin, IntPtr pgSubsystem, string pwszHashAlgorithm, IntPtr pStrongHashPolicy, uint dwFlags);
