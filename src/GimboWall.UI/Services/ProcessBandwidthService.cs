@@ -21,7 +21,9 @@ public sealed record ProcessBandwidthUsage(
 {
     public double TotalBps => DownloadBps + UploadBps;
     /// <summary>As in the rule list: invisible and direction-changing characters made visible.</summary>
-    public string ShownPath => AppIdentity.ShowPath(AppPath);
+    public string ShownPath => AppPath == ProcessBandwidthService.SystemName
+        ? GimboWall.Common.I18n.Strings.T("TrafficSystemNote")
+        : AppIdentity.ShowPath(AppPath);
     public string FormattedDownload => NetworkSpeedService.FormatSpeed(DownloadBps);
     public string FormattedUpload => NetworkSpeedService.FormatSpeed(UploadBps);
     public string QuickBlockText => GimboWall.Common.I18n.Strings.T("BandwidthQuickBlock");
@@ -168,7 +170,7 @@ public sealed class ProcessBandwidthService : IDisposable
             {
                 foreach (var (pid, bytes) in trace.Take())
                 {
-                    if (pid <= 4 || ResolvePidToPath(pid) is not { Length: > 0 } path) continue;
+                    if (TracePath(pid) is not { Length: > 0 } path) continue;
                     deltaDownByPath[path] = deltaDownByPath.GetValueOrDefault(path) + bytes.Down / elapsedSeconds;
                     deltaUpByPath[path] = deltaUpByPath.GetValueOrDefault(path) + bytes.Up / elapsedSeconds;
                 }
@@ -410,6 +412,11 @@ public sealed class ProcessBandwidthService : IDisposable
             catch { }
         }
     }
+
+    /// <summary>The Windows kernel, under the name its rule carries: file shares and drivers send from it, it has no file.</summary>
+    internal const string SystemName = "System";
+
+    internal string? TracePath(int pid) => pid == 4 ? SystemName : pid > 4 ? ResolvePidToPath(pid) : null;
 
     internal string? ResolvePidToPath(int pid)
     {

@@ -422,7 +422,7 @@ public partial class TrafficMonitorView : UserControl
     private void ContextFolder_Click(object sender, RoutedEventArgs e) =>
         ShellFolderHelper.OpenFolderAndSelect(GetItemFromMenuSender(sender)?.AppPath);
 
-    private void ContextMenu_Opened(object sender, RoutedEventArgs e)
+    internal void ContextMenu_Opened(object sender, RoutedEventArgs e)
     {
         if (sender is ContextMenu cm)
         {
@@ -434,6 +434,9 @@ public partial class TrafficMonitorView : UserControl
                 // svchost and Defender get no rule for it.
                 verdictItem.Visibility = (blocked ? GimboWall.Service.Wfp.RealFirewall.CanAllow(target.AppPath) : GimboWall.Service.Wfp.RealFirewall.CanBlock(target.AppPath))
                     ? Visibility.Visible : Visibility.Collapsed;
+                // "System" is no file.
+                foreach (var fileItem in cm.Items.OfType<MenuItem>().Where(i => i.Tag is "file"))
+                    fileItem.Visibility = target.AppPath == ProcessBandwidthService.SystemName ? Visibility.Collapsed : Visibility.Visible;
             }
             if (cm.PlacementTarget is Border border)
             {

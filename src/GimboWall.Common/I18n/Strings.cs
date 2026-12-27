@@ -645,6 +645,7 @@ public static class Strings
         ["UiScaleTitle"] = ("Text size", "Textgröße"),
         ["UiScaleDesc"] = ("Makes text and controls larger in every window, menu and prompt.", "Vergrößert Schrift und Bedienelemente in allen Fenstern, Menüs und Anfragen."),
         ["UiScalePercent"] = ("{0}%", "{0} %"),
+        ["TrafficSystemNote"] = ("File shares and network services", "Dateifreigaben und Netzwerkdienste"),
         ["TrafficMenuBlock"] = ("Block…", "Blockieren …"),
         ["TrafficMenuEditRule"] = ("Edit rule…", "Regel bearbeiten …"),
         ["TrafficMenuConnections"] = ("Show connections", "Verbindungen zeigen"),

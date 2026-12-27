@@ -33,12 +33,12 @@
                 </MenuItem.Icon>
             </MenuItem>
             <Separator Style="{DynamicResource ModernMenuSeparator}"/>
-            <MenuItem Header="{Binding Converter={StaticResource T}, ConverterParameter=TrafficMenuCopyPath}" Style="{DynamicResource ModernMenuItem}" Click="ContextCopyPath_Click">
+            <MenuItem Header="{Binding Converter={StaticResource T}, ConverterParameter=TrafficMenuCopyPath}" Tag="file" Style="{DynamicResource ModernMenuItem}" Click="ContextCopyPath_Click">
                 <MenuItem.Icon>
                     <Path Fill="{DynamicResource SubTextBrush}" Stretch="Uniform" Width="12" Height="12" Data="M4.2,3.4 H9.6 V9.2 H4.2 Z M6.2,1.6 H11.6 V7.4 H10.2 V3 H6.2 Z"/>
                 </MenuItem.Icon>
             </MenuItem>
-            <MenuItem Header="{Binding Converter={StaticResource T}, ConverterParameter=TrafficMenuOpenFolder}" Style="{DynamicResource ModernMenuItem}" Click="ContextFolder_Click">
+            <MenuItem Header="{Binding Converter={StaticResource T}, ConverterParameter=TrafficMenuOpenFolder}" Tag="file" Style="{DynamicResource ModernMenuItem}" Click="ContextFolder_Click">
                 <MenuItem.Icon>
                     <Path Fill="{DynamicResource SubTextBrush}" Stretch="Uniform" Width="12" Height="12" Data="M1,3 L1,10 L11,10 L11,5 L6.2,5 L5.2,3 Z"/>
                 </MenuItem.Icon>
