@@ -191,6 +191,8 @@ public partial class FloatingTrafficWidget : Window
         _lastCompactToggleTime = now;
 
         SetCompactMode(!_compactMode);
+        // Again, as saving can take longer than the pause: the second event of the same double click would switch back.
+        _lastCompactToggleTime = Stopwatch.GetTimestamp();
     }
 
     public void SetCompactMode(bool compact)
