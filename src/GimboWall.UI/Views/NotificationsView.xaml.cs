@@ -44,6 +44,8 @@ public partial class NotificationsView : UserControl
         _storeRebind.Tick += (_, _) =>
         {
             if (NotifList.IsMouseOver) return;
+            // The same for the keyboard, but only while it is in use: after a mouse click the focus stays on the button.
+            if (NotifList.IsKeyboardFocusWithin && InputManager.Current.MostRecentInputDevice is KeyboardDevice) return;
             _storeRebind.Stop();
             Rebind();
         };
@@ -191,7 +193,7 @@ public partial class NotificationsView : UserControl
         NotifList.ItemsSource = items;
         CountBadge.Text = _openedUnread.Count > 0
             ? Strings.T("NotifUnread", _openedUnread.Count)
-            : Strings.T("NotifCount", items.Count);
+            : Strings.T(items.Count == 1 ? "NotifCountOne" : "NotifCount", items.Count);
 
         EmptyStateCard.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         NotifList.Visibility = items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;

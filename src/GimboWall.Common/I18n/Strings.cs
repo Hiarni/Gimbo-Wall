@@ -151,6 +151,7 @@ public static class Strings
         ["NotifDaysAgo"] = ("{0} d ago", "vor {0} T."),
         ["NotifUnread"] = ("{0} unread", "{0} ungelesen"),
         ["NotifCount"] = ("{0} notifications", "{0} Benachrichtigungen"),
+        ["NotifCountOne"] = ("{0} notification", "{0} Benachrichtigung"),
         ["TurnProtectionOn"] = ("Turn protection on", "Schutz einschalten"),
         ["NotifAllowing"] = ("Allowing…", "Wird erlaubt …"),
         ["NotifAllowedDesc"] = ("{0} can access the network again.", "{0} darf wieder ins Netzwerk."),
