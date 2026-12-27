@@ -79,7 +79,7 @@ public sealed class AppInfoMonitorService
         }
     }
 
-    private void InspectAppFile(string appPath, NotificationStore notifications, FirewallService svc)
+    internal void InspectAppFile(string appPath, NotificationStore notifications, FirewallService svc)
     {
         // The live check and the 30 s scan can reach the same program at once: both would see it changed and report it twice.
         var key = AppRule.Normalize(appPath);
@@ -90,6 +90,13 @@ public sealed class AppInfoMonitorService
 
     private void InspectAppFile(string appPath, string key, NotificationStore notifications, FirewallService svc)
     {
+        // Not remembered without a rule: seen first by a prompt or a silent block, the program would never get its version and
+        // size into the rule made right after.
+        if (!svc.Store.TryGet(appPath, out var rule))
+        {
+            _sessionCache.TryRemove(key, out _);
+            return;
+        }
 
         FileInfo fi;
         try
@@ -110,7 +117,7 @@ public sealed class AppInfoMonitorService
         if (inCache && cached.FileSize == currentSize && cached.WriteTime == currentWriteTime)
         {
             // Size and write time can be restored after a swap; the signer check behind its USN-keyed cache cannot be fooled.
-            if (svc.Store.TryGet(appPath, out var known)) CheckSigner(ref known, notifications, svc);
+            CheckSigner(ref rule, notifications, svc);
             return;
         }
 
@@ -124,14 +131,11 @@ public sealed class AppInfoMonitorService
 
         var cleanCurrent = Clean(currentVersion);
 
-        if (!svc.Store.TryGet(appPath, out var rule))
-        {
-            _sessionCache[key] = (cleanCurrent, currentSize, currentWriteTime);
-            return;
-        }
-
         if (!CheckSigner(ref rule, notifications, svc))
         {
+            // Into the rule too: after a restart the same change would be reported once more.
+            if (svc.Store.TryGet(appPath, out var kept) && AppRule.Normalize(kept.AppPath) == key)
+                svc.Store.UpdateMetadata(kept with { LastKnownVersion = cleanCurrent, LastKnownFileSize = currentSize, LastKnownWriteTimeUtc = currentWriteTime });
             _sessionCache[key] = (cleanCurrent, currentSize, currentWriteTime);
             return;
         }
