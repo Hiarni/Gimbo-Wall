@@ -639,6 +639,7 @@ public static class Strings
         ["AdapterNone"] = ("None", "Keiner"),
         ["AdapterOffline"] = ("Offline", "Nicht verbunden"),
         ["TrafficActiveAppsCount"] = ("{0} apps", "{0} Programme"),
+        ["TrafficActiveAppsCountOne"] = ("{0} app", "{0} Programm"),
         ["UnknownApp"] = ("Unknown", "Unbekannt"),
         ["TrayGuide"] = ("Guide", "Anleitung"),
         ["UiScaleTitle"] = ("Text size", "Textgröße"),

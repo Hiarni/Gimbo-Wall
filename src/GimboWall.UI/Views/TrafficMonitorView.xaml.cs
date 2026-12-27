@@ -231,7 +231,8 @@ public partial class TrafficMonitorView : UserControl
         }
 
         var top = ProcessBandwidthService.Instance.GetTopConsumers(12);
-        AppsActiveCountVal.Text = Strings.T("TrafficActiveAppsCount", ProcessBandwidthService.Instance.ActiveCount);
+        var active = ProcessBandwidthService.Instance.ActiveCount;
+        AppsActiveCountVal.Text = Strings.T(active == 1 ? "TrafficActiveAppsCountOne" : "TrafficActiveAppsCount", active);
 
         if (_activeContextMenu != null && _activeContextMenu.IsOpen && !string.IsNullOrEmpty(_activeMenuAppPath))
         {
