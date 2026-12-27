@@ -104,6 +104,9 @@ public sealed class ConnectionMonitor : IDisposable
             return;
         }
 
+        // As in Poll: it stays on the machine, and Windows blocks a Store app's whatever the answer.
+        if (IsLoopback(ev.RemoteAddress)) return;
+
         if (!(_svc.Store.TryGet(ev.AppPath, out var asking) && asking.AsksFor(ev.Direction)))
             _svc.HoldPending(ev);
         if (_svc.Mode == FirewallMode.BlockAll || _svc.Mode == FirewallMode.Killswitch)
@@ -120,6 +123,8 @@ public sealed class ConnectionMonitor : IDisposable
             Debug.WriteLine(ex);
         }
     }
+
+    internal static bool IsLoopback(string? address) => IPAddress.TryParse(address, out var ip) && IPAddress.IsLoopback(ip);
 
     private void Poll()
     {

@@ -101,17 +101,25 @@ public static class ForeignRuleWatch
     private static bool SetKeptOff(string name, string? appPath, bool off)
     {
         if (!RealFirewall.SetForeignRuleEnabled(name, appPath, !off)) return false;
-        var keys = ReadKeys(DisabledPath) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var key = Key(new FirewallRuleInfo(name, appPath, true, true, !off));
-        if (off ? keys.Add(key) : keys.Remove(key)) Save(DisabledPath, keys);
-        return true;
+        if (ChangeKey(DisabledPath, Key(new FirewallRuleInfo(name, appPath, true, true, !off)), off)) return true;
+        // Not on record, the next self-check or update would turn the choice around: back to how it was.
+        RealFirewall.SetForeignRuleEnabled(name, appPath, off);
+        return false;
+    }
+
+    /// <summary>False when the list could not be read or saved: taken for empty, one held by a scanner would lose its other entries.</summary>
+    internal static bool ChangeKey(string path, string key, bool add)
+    {
+        var keys = File.Exists(path) ? ReadKeys(path) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (keys == null) return false;
+        return !(add ? keys.Add(key) : keys.Remove(key)) || Save(path, keys);
     }
 
     private static HashSet<string>? ReadKeys(string path)
     {
         if (!File.Exists(path)) return null;
         // Older lists still hold version numbers; read them the way keys are made now.
-        try { return new HashSet<string>(File.ReadAllLines(path).Where(l => l.Length > 0).Select(NormalizeKey), StringComparer.OrdinalIgnoreCase); }
+        try { return new HashSet<string>(AtomicFile.ReadAllTextRetrying(path).Split(['\r', '\n']).Where(l => l.Length > 0).Select(NormalizeKey), StringComparer.OrdinalIgnoreCase); }
         catch (Exception ex)
         {
             Debug.WriteLine($"ForeignRuleWatch: could not read {Path.GetFileName(path)}: {ex.Message}");
@@ -121,9 +129,17 @@ public static class ForeignRuleWatch
 
     private static string NormalizeKey(string key) => string.Join('|', key.Split('|').Select(Normalize));
 
-    private static void Save(string path, IEnumerable<string> keys)
+    private static bool Save(string path, IEnumerable<string> keys)
     {
-        try { AtomicFile.WriteAllText(path, string.Join("\n", keys)); }
-        catch (Exception ex) { Debug.WriteLine($"ForeignRuleWatch: could not save {Path.GetFileName(path)}: {ex.Message}"); }
+        try
+        {
+            AtomicFile.WriteAllText(path, string.Join("\n", keys));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"ForeignRuleWatch: could not save {Path.GetFileName(path)}: {ex.Message}");
+            return false;
+        }
     }
 }
