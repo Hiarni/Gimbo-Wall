@@ -3364,7 +3364,7 @@ public partial class MainWindow : Window
         MenuToggleHelper.Toggle(SearchIconBtn);
     }
 
-    private int? _lastFlagClick;
+    private (int Time, string Country)? _lastFlagClick;
 
     private void CountryFlag_Click(object sender, MouseButtonEventArgs e)
     {
@@ -3372,8 +3372,9 @@ public partial class MainWindow : Window
         if (!row.HasCountry || string.IsNullOrEmpty(row.CountryCode)) return;
 
         // The second click of a double click would take the filter off again.
-        var secondClick = _lastFlagClick is { } last && unchecked(e.Timestamp - last) < System.Windows.Forms.SystemInformation.DoubleClickTime;
-        _lastFlagClick = secondClick ? null : e.Timestamp;
+        var secondClick = _lastFlagClick is { } last && last.Country == row.CountryCode
+            && unchecked(e.Timestamp - last.Time) < System.Windows.Forms.SystemInformation.DoubleClickTime;
+        _lastFlagClick = secondClick ? null : (e.Timestamp, row.CountryCode);
         if (secondClick)
         {
             e.Handled = true;
