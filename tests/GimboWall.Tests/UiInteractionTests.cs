@@ -72,6 +72,23 @@ public class UiInteractionTests
         });
     }
 
+    /// <summary>The guard must only hold during the recalculation: a card that grows later still puts the stack back in its corner.</summary>
+    [Fact]
+    public void ACardThatGrowsLaterPlacesTheStackAgain()
+    {
+        PromptStackWindowTests.RunInSta(() =>
+        {
+            var win = Stack(1);
+            Pump(DispatcherPriority.ContextIdle);
+            var bottom = win.Top + win.ActualHeight;
+            var card = win.CardsContainer.Children.OfType<PromptCardControl>().First();
+            card.Height = card.ActualHeight + 80;
+            Pump(DispatcherPriority.ContextIdle);
+            Assert.Equal(bottom, win.Top + win.ActualHeight, 2.0);
+            win.DismissAll();
+        });
+    }
+
     /// <summary>Windows caps a window near the screen's height: the scroll area then stuck out below, with the lower card's buttons.</summary>
     [Fact]
     public void AStackTallerThanTheScreenEndsInsideTheWindow()

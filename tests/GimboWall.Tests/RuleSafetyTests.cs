@@ -69,6 +69,41 @@ public sealed class RuleSafetyTests : IDisposable
         await change;
     }
 
+    /// <summary>Blocked from the list while "allow once" waited its turn: the prompt's answer is the older decision.</summary>
+    [Fact]
+    public async Task AnAllowOnceDoesNotGoOverABlockDecidedMeanwhile()
+    {
+        var gate = typeof(FirewallService).GetField("_ruleWriteLock", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(_svc)!;
+        using var held = new ManualResetEventSlim();
+        using var go = new ManualResetEventSlim();
+        var block = Task.Run(() => { lock (gate) { held.Set(); go.Wait(); _svc.UpdateRule(App, Verdict.Block, Verdict.Block); } });
+        held.Wait();
+        var ev = new ConnectionEvent { AppPath = App, RemoteAddress = "93.184.216.34", RemotePort = 443, Protocol = "TCP", Direction = Direction.Outbound };
+        var once = Task.Run(() => _svc.AllowRequest(ev, alsoInbound: false, permanent: false));
+        await Task.Delay(300);
+        go.Set();
+        await block;
+        await once.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(_svc.HasAllowOnceFor(App));
+    }
+
+    /// <summary>A reload that gave up on a held file was followed by a save that waited, and wrote the older list over the newer file.</summary>
+    [Fact]
+    public async Task AReloadWaitsForTheHeldFile()
+    {
+        var mine = new RuleStore(_rules);
+        mine.Upsert(new AppRule { AppPath = App, Verdict = Verdict.Block });
+        await Task.Delay(50);
+        new RuleStore(_rules).Upsert(new AppRule { AppPath = @"C:\Apps\Other.exe", Verdict = Verdict.Block });
+
+        var held = File.Open(_rules, FileMode.Open, FileAccess.Read, FileShare.None);
+        var reload = Task.Run(mine.ReloadIfChanged);
+        await Task.Delay(300);
+        held.Dispose();
+        Assert.True(await reload);
+        Assert.Contains(mine.All, r => r.AppPath == @"C:\Apps\Other.exe");
+    }
+
     /// <summary>The file held for a moment while an older list is about to be saved: what the other process wrote stays.</summary>
     [Fact]
     public async Task AnOlderListWaitsForTheHeldFile()
