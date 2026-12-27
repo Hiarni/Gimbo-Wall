@@ -397,7 +397,7 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
-                            <DataGridTemplateColumn x:Name="ColCountry" Header="Country" Width="64" CanUserSort="True" SortMemberPath="CountryLabel">
+                            <DataGridTemplateColumn x:Name="ColCountry" Header="Country" Width="80" CanUserSort="True" SortMemberPath="CountryLabel">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ctrl:CountryFlagMark CountryCode="{Binding CountryCode}" HasCountry="{Binding HasCountry}" ToolTip="{Binding CountryLabel}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
