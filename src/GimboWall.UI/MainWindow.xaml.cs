@@ -1327,6 +1327,8 @@ public partial class MainWindow : Window
     {
         // "chrome " found nothing while the empty state named "chrome": the ranking and that text use the trimmed search.
         filter = filter?.Trim();
+        // One character does not filter while typing either (SearchBox_TextChanged).
+        if (filter is { Length: 1 }) filter = null;
         int gen = Interlocked.Increment(ref _refreshGeneration);
 
         bool isInitialLoad = (BlockedGrid.ItemsSource == null && AllowedGrid.ItemsSource == null);
