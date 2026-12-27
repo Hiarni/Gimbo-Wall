@@ -212,7 +212,7 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
             AppName = name,
             Inbound = n.Inbound,
             Highlight = highlight,
-            TimeLabel = FormatRelative(n.Timestamp),
+            TimeLabel = FormatRelative(n.Timestamp, DateTime.UtcNow),
             Title = title,
             Description = desc,
             ShowAction = showAllow || n.Kind is AppNotificationKind.ForeignRule or AppNotificationKind.ForeignRuleKeptOff || isProtectionOffActionActive || (n.Kind is AppNotificationKind.UpdateAvailable && isUpdateActive) || showInternetRecheck,
@@ -246,7 +246,7 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
         !string.IsNullOrWhiteSpace(program) ? program
         : Strings.T(ruleName?.StartsWith("@{", StringComparison.Ordinal) == true ? "NotifStoreApp" : "NotifAnyProgram");
 
-    private static string FormatRelative(DateTime timestamp)
+    internal static string FormatRelative(DateTime timestamp, DateTime nowUtc)
     {
         var utc = timestamp.Kind switch
         {
@@ -255,7 +255,7 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
             _ => DateTime.SpecifyKind(timestamp, DateTimeKind.Utc)
         };
         var local = utc.ToLocalTime();
-        var delta = DateTime.Now - local;
+        var delta = nowUtc - utc; // not in local time, a clock change in between would add or lose an hour
         if (delta.TotalMinutes < 1) return Strings.T("NotifJustNow");
         if (delta.TotalHours < 1) return Strings.T("NotifMinutesAgo", Math.Max(1, (int)delta.TotalMinutes));
         if (delta.TotalDays < 1) return Strings.T("NotifHoursAgo", Math.Max(1, (int)delta.TotalHours));
