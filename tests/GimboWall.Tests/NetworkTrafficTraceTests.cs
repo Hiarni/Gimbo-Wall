@@ -1,0 +1,46 @@
+using System.Buffers.Binary;
+using System.Net;
+using GimboWall.UI.Services;
+
+namespace GimboWall.Tests;
+
+public class NetworkTrafficTraceTests
+{
+    // Process, size, remote address, local address, ports: as Windows lays the event out.
+    private static byte[] Event(int pid, uint size, string remote)
+    {
+        var address = IPAddress.Parse(remote).GetAddressBytes();
+        var data = new byte[8 + address.Length * 2 + 4];
+        BinaryPrimitives.WriteInt32LittleEndian(data, pid);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), size);
+        address.CopyTo(data, 8);
+        return data;
+    }
+
+    /// <summary>A download used to show as nothing, and saving it to disk as an upload.</summary>
+    [Theory]
+    [InlineData(10, "93.184.216.34", 0, 1400)]
+    [InlineData(11, "93.184.216.34", 1400, 0)]
+    [InlineData(42, "93.184.216.34", 0, 1400)]
+    [InlineData(43, "93.184.216.34", 1400, 0)]
+    [InlineData(26, "2606:2800::1", 0, 1400)]
+    [InlineData(27, "2606:2800::1", 1400, 0)]
+    [InlineData(58, "2606:2800::1", 0, 1400)]
+    [InlineData(59, "2606:2800::1", 1400, 0)]
+    public void ReceivedIsDownloadAndSentIsUpload(int id, string remote, long down, long up)
+    {
+        Assert.True(NetworkTrafficTrace.TryRead(id, Event(4711, 1400, remote), out var pid, out var d, out var u));
+        Assert.Equal((4711, down, up), (pid, d, u));
+    }
+
+    [Fact]
+    public void TrafficWithinThePcAndOtherEventsDoNotCount()
+    {
+        Assert.False(NetworkTrafficTrace.TryRead(11, Event(4711, 1400, "127.0.0.1"), out _, out _, out _));
+        Assert.False(NetworkTrafficTrace.TryRead(27, Event(4711, 1400, "::1"), out _, out _, out _));
+        // 18: the same bytes again, copied on to the program.
+        Assert.False(NetworkTrafficTrace.TryRead(18, Event(4711, 1400, "93.184.216.34"), out _, out _, out _));
+        Assert.False(NetworkTrafficTrace.TryRead(11, new byte[8], out _, out _, out _));
+        Assert.False(NetworkTrafficTrace.TryRead(27, Event(4711, 1400, "93.184.216.34"), out _, out _, out _));
+    }
+}

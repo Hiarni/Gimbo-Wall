@@ -40,6 +40,7 @@ public sealed class ProcessBandwidthService : IDisposable
     private static readonly TimeSpan PidPathCacheTtl = TimeSpan.FromSeconds(45);
     private readonly ConcurrentDictionary<int, (ulong ReadTransfer, ulong WriteTransfer, long Start)> _lastIoCounters = new();
 
+    private volatile NetworkTrafficTrace? _trace;
     private volatile bool _running;
     private int _aggregating;
     private readonly System.Threading.Timer _aggregationTimer;
@@ -61,6 +62,7 @@ public sealed class ProcessBandwidthService : IDisposable
         _lastAggregationTime = _stopwatch.Elapsed;
 
         NetworkSpeedService.Instance.Start();
+        _trace = NetworkTrafficTrace.TryStart();
 
         _aggregationTimer.Change(1000, 1000);
     }
@@ -70,6 +72,7 @@ public sealed class ProcessBandwidthService : IDisposable
         if (!_running) return;
         _running = false;
         _aggregationTimer.Change(Timeout.Infinite, Timeout.Infinite);
+        _trace?.Dispose();
 
         _stopwatch.Stop();
     }
@@ -142,56 +145,19 @@ public sealed class ProcessBandwidthService : IDisposable
             var deltaDownByPath = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             var deltaUpByPath = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
 
-            SampleProcessIoCounters(elapsedSeconds, deltaDownByPath, deltaUpByPath);
-
-            var netSnap = NetworkSpeedService.Instance.CurrentSnapshot;
-            // The adapter on screen may not carry the traffic (Wi-Fi pinned while the dock's Ethernet downloads, a split VPN):
-            // capped by it alone, every program fell to "no traffic". All connected adapters together bound what goes out.
-            var all = AllAdaptersRate(elapsedSeconds);
-            double globalDown = Math.Max(Math.Max(0, netSnap.DownloadBps), all.Down);
-            double globalUp = Math.Max(Math.Max(0, netSnap.UploadBps), all.Up);
-
-            // Reconcile candidate rates with physical network adapter throughput
-            double totalCandidateUp = deltaUpByPath.Values.Sum();
-            if (totalCandidateUp > 0)
+            if (_trace is { IsRunning: true } trace)
             {
-                if (globalUp > 0 && totalCandidateUp > globalUp)
+                foreach (var (pid, bytes) in trace.Take())
                 {
-                    double upScale = globalUp / totalCandidateUp;
-                    foreach (var path in deltaUpByPath.Keys.ToList())
-                    {
-                        deltaUpByPath[path] = Math.Min(globalUp, deltaUpByPath[path] * upScale);
-                    }
-                }
-                else if (globalUp <= 0 && netSnap.IsConnected)
-                {
-                    // Global upload is virtually 0 B/s; clamp process upload to prevent false I/O spikes
-                    foreach (var path in deltaUpByPath.Keys.ToList())
-                    {
-                        deltaUpByPath[path] = Math.Min(50, deltaUpByPath[path]);
-                    }
+                    if (pid <= 4 || ResolvePidToPath(pid) is not { Length: > 0 } path) continue;
+                    deltaDownByPath[path] = deltaDownByPath.GetValueOrDefault(path) + bytes.Down / elapsedSeconds;
+                    deltaUpByPath[path] = deltaUpByPath.GetValueOrDefault(path) + bytes.Up / elapsedSeconds;
                 }
             }
-
-            double totalCandidateDown = deltaDownByPath.Values.Sum();
-            if (totalCandidateDown > 0)
+            else
             {
-                if (globalDown > 0 && totalCandidateDown > globalDown)
-                {
-                    double downScale = globalDown / totalCandidateDown;
-                    foreach (var path in deltaDownByPath.Keys.ToList())
-                    {
-                        deltaDownByPath[path] = Math.Min(globalDown, deltaDownByPath[path] * downScale);
-                    }
-                }
-                else if (globalDown <= 0 && netSnap.IsConnected)
-                {
-                    // Global download is virtually 0 B/s; clamp process download
-                    foreach (var path in deltaDownByPath.Keys.ToList())
-                    {
-                        deltaDownByPath[path] = Math.Min(50, deltaDownByPath[path]);
-                    }
-                }
+                SampleProcessIoCounters(elapsedSeconds, deltaDownByPath, deltaUpByPath);
+                CapByAdapters(elapsedSeconds, deltaDownByPath, deltaUpByPath);
             }
 
             var allKnownPaths = _appBandwidths.Keys.Concat(deltaDownByPath.Keys).Concat(deltaUpByPath.Keys)
@@ -255,6 +221,60 @@ public sealed class ProcessBandwidthService : IDisposable
         finally
         {
             Interlocked.Exchange(ref _aggregating, 0);
+        }
+    }
+
+    /// <summary>The I/O counters include the disk: what the adapters carried is the most that can be network.</summary>
+    private void CapByAdapters(double elapsedSeconds, Dictionary<string, double> deltaDownByPath, Dictionary<string, double> deltaUpByPath)
+    {
+        var netSnap = NetworkSpeedService.Instance.CurrentSnapshot;
+        // The adapter on screen may not carry the traffic (Wi-Fi pinned while the dock's Ethernet downloads, a split VPN):
+        // capped by it alone, every program fell to "no traffic". All connected adapters together bound what goes out.
+        var all = AllAdaptersRate(elapsedSeconds);
+        double globalDown = Math.Max(Math.Max(0, netSnap.DownloadBps), all.Down);
+        double globalUp = Math.Max(Math.Max(0, netSnap.UploadBps), all.Up);
+
+        // Reconcile candidate rates with physical network adapter throughput
+        double totalCandidateUp = deltaUpByPath.Values.Sum();
+        if (totalCandidateUp > 0)
+        {
+            if (globalUp > 0 && totalCandidateUp > globalUp)
+            {
+                double upScale = globalUp / totalCandidateUp;
+                foreach (var path in deltaUpByPath.Keys.ToList())
+                {
+                    deltaUpByPath[path] = Math.Min(globalUp, deltaUpByPath[path] * upScale);
+                }
+            }
+            else if (globalUp <= 0 && netSnap.IsConnected)
+            {
+                // Global upload is virtually 0 B/s; clamp process upload to prevent false I/O spikes
+                foreach (var path in deltaUpByPath.Keys.ToList())
+                {
+                    deltaUpByPath[path] = Math.Min(50, deltaUpByPath[path]);
+                }
+            }
+        }
+
+        double totalCandidateDown = deltaDownByPath.Values.Sum();
+        if (totalCandidateDown > 0)
+        {
+            if (globalDown > 0 && totalCandidateDown > globalDown)
+            {
+                double downScale = globalDown / totalCandidateDown;
+                foreach (var path in deltaDownByPath.Keys.ToList())
+                {
+                    deltaDownByPath[path] = Math.Min(globalDown, deltaDownByPath[path] * downScale);
+                }
+            }
+            else if (globalDown <= 0 && netSnap.IsConnected)
+            {
+                // Global download is virtually 0 B/s; clamp process download
+                foreach (var path in deltaDownByPath.Keys.ToList())
+                {
+                    deltaDownByPath[path] = Math.Min(50, deltaDownByPath[path]);
+                }
+            }
         }
     }
 
@@ -340,7 +360,7 @@ public sealed class ProcessBandwidthService : IDisposable
                 using var handle = OpenProcess(ProcessQueryLimitedInformation, false, pid);
                 if (handle.IsInvalid) continue;
 
-                // shortcut: counts all process I/O (disk too), not only network; upgrade to per-connection ESTATS if exact per-app network numbers are needed.
+                // shortcut: counts all process I/O (disk too), not only network; only used without admin rights, where the trace is refused.
                 if (GetProcessIoCounters(handle, out var io))
                 {
                     // A PID reused within the second belongs to another program: its counters are no delta of the old ones.

@@ -260,7 +260,7 @@ public static class Strings
         ["NavStats"] = ("Statistics", "Statistik"),
         ["NavStatsTooltip"] = ("Network usage analytics and reports", "Auswertungen und Berichte zur Netzwerknutzung"),
         ["TopConsumersHeader"] = ("Most active apps", "Aktivste Programme"),
-        ["TopConsumersSubtitle"] = ("Ranked by current reads and writes, network and disk", "Sortiert nach aktuellem Lesen und Schreiben, Netzwerk und Datenträger"),
+        ["TopConsumersSubtitle"] = ("Ranked by current network traffic", "Sortiert nach aktuellem Netzwerkverkehr"),
         ["ActiveTransmittingApps"] = ("Active apps", "Aktive Programme"),
         ["TrafficTelemetryTitle"] = ("Live Network Traffic", "Netzwerkverkehr live"),
         ["TrafficActiveAdapter"] = ("Active adapter:", "Aktiver Adapter:"),
