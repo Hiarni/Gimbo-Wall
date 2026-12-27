@@ -683,7 +683,10 @@ public static class RealFirewall
         {
             var systemDir = Environment.GetFolderPath(Environment.SpecialFolder.System);
             var smartScreen = Path.Combine(systemDir, "smartscreen.exe");
-            if (File.Exists(smartScreen))
+    /// <summary>The user's own rule counts more than the core allow: a missing NTP rule must not undo a block of SmartScreen.</summary>
+    internal static bool LaysCoreAllow(string path, Func<string, bool>? hasOwnRule) => hasOwnRule?.Invoke(path) != true;
+
+            if (File.Exists(smartScreen) && LaysCoreAllow(smartScreen, HasOwnRule))
             {
                 ApplySingleAllow(smartScreen);
             }
