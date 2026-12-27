@@ -161,6 +161,7 @@ public sealed class FirewallService : IDisposable
                 foreach (var rule in StillCurrent(allowRules.Concat(blockRules), Store.TryGet, killswitch))
                 {
                     try
+                    lock (_ruleWriteLock) // as in LayCurrent
                     {
                         Wfp.ApplyAppRule(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict, knownPfn: rule.PackageFamilyName);
                         // The list lays the Windows rule before it saves: a block or removal that came in while this one went in
@@ -291,6 +292,9 @@ public sealed class FirewallService : IDisposable
     private void LayCurrent(AppRule rule, bool killswitch)
     {
         try
+        // In turn with the rule changes, one rule at a time: a block lays its Windows rule before it is saved, and the allow
+        // read before would go over it.
+        lock (_ruleWriteLock)
         {
             ApplyWithOnceAllow(rule);
             switch (Recheck(rule, Store.TryGet, killswitch, out var later))
