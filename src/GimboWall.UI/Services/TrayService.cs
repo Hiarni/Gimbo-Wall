@@ -19,7 +19,7 @@ public sealed class TrayService : IDisposable
     // The shell can be restarted by Windows while the app is starting (for example after a
     // resume) and then the notification area misses the icon for the whole session. The
     // watchdog re-asserts the icon while the session settles. Later Explorer restarts are
-    // already handled by WinForms, which re-adds the icon when it receives TaskbarCreated.
+    // handled by WinForms, which re-adds the icon when it receives TaskbarCreated (let through below).
     private static readonly TimeSpan ShellWatchdogInterval = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan ShellWatchdogDuration = TimeSpan.FromMinutes(3);
 
@@ -39,6 +39,8 @@ public sealed class TrayService : IDisposable
     {
         _win = win;
         _svc = svc;
+        // Explorer runs with fewer rights than this app: without this, Windows drops its message that the taskbar is new.
+        ChangeWindowMessageFilter(RegisterWindowMessageW("TaskbarCreated"), MSGFLT_ADD);
         _icon = new WF.NotifyIcon
         {
             Visible = true,
@@ -272,6 +274,14 @@ public sealed class TrayService : IDisposable
             return true;
         }
     }
+
+    private const uint MSGFLT_ADD = 1;
+
+    [DllImport("user32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern uint RegisterWindowMessageW(string name);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern bool ChangeWindowMessageFilter(uint message, uint flag);
 
     private static string GetWindowClassName(IntPtr hWnd)
     {
