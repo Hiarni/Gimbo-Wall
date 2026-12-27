@@ -341,14 +341,14 @@ public partial class SettingsView : UserControl
 
         TryApplyHotkey(box, candidate);
         Keyboard.ClearFocus();
+    }
+
     /// <summary>A combination registered already, which Windows sent to the main window instead of the box waiting for one.</summary>
     internal void CaptureRegistered(string hotkey)
     {
         if (_activeHotkeyBox is not { } box) return;
         if (hotkey.Length > 0) TryApplyHotkey(box, hotkey);
         Keyboard.ClearFocus();
-    }
-
     }
 
     private void HotkeyBox_PreviewKeyUp(object sender, KeyEventArgs e)

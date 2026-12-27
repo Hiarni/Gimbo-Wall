@@ -2668,25 +2668,25 @@ public partial class MainWindow : Window
     private void NewFilterChip_Click(object sender, RoutedEventArgs e)
     {
         _newFilter = !_newFilter;
+        if (_newFilter) _missingFilter = false; // both at once could leave nothing to show
         RefreshRules(SearchBox.Text);
     }
 
-        if (_newFilter) _missingFilter = false; // both at once could leave nothing to show
     private void MissingFilterChip_Click(object sender, RoutedEventArgs e)
     {
         _missingFilter = !_missingFilter;
+        if (_missingFilter) _newFilter = false;
         RefreshRules(SearchBox.Text);
     }
 
-        if (_missingFilter) _newFilter = false;
     /// <summary>Settings › Clean up › Show: the Firewall tab with only the rules of removed programs.</summary>
     internal void ShowMissingRules()
     {
         _missingFilter = true;
+        _newFilter = false;
         SelectTab(MainTab.Firewall);
         RefreshRules(SearchBox.Text);
     }
-        _newFilter = false;
 
     internal IReadOnlyCollection<AppRule> RulesSnapshot => _svc.Store.All;
     internal NotificationStore Notifications => _notifications;
@@ -2950,9 +2950,6 @@ public partial class MainWindow : Window
 
     private void OnGlobalHotkeyPressed(int id)
     {
-        if (id == GlobalHotkeyService.WidgetHotkeyId)
-        {
-            SetTrafficWidgetVisible(_trafficWidget?.IsVisible != true);
         // Windows hands a registered combination only to this event: the box waiting for one never saw it.
         if (SettingsTabContent.IsCapturingHotkey)
         {
@@ -2960,6 +2957,9 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (id == GlobalHotkeyService.WidgetHotkeyId)
+        {
+            SetTrafficWidgetVisible(_trafficWidget?.IsVisible != true);
             return;
         }
 
@@ -3384,7 +3384,6 @@ public partial class MainWindow : Window
 
     private void CountryFilterChip_Click(object sender, RoutedEventArgs e)
     {
-        _countryFilter = null;
         if (CountryFilterChip != null) CountryFilterChip.Visibility = Visibility.Collapsed;
         ClearCountryFilter();
     }
