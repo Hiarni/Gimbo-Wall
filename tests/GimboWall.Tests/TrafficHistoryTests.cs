@@ -1,0 +1,134 @@
+using System.Buffers.Binary;
+using System.IO;
+using System.Net;
+using GimboWall.UI.Services;
+
+namespace GimboWall.Tests;
+
+/// <summary>The bytes per program were gone with every restart; now they are kept for 30 days.</summary>
+public sealed class TrafficHistoryTests : IDisposable
+{
+    private static readonly DateTime Now = new(2026, 12, 27, 14, 30, 0);
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "GimboWallTraffic-" + Guid.NewGuid().ToString("N"));
+    private string FileOf(DateTime day) => Path.Combine(_dir, $"{day:yyyy-MM-dd}.json");
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, recursive: true); } catch { }
+    }
+
+    [Fact]
+    public void ARestartGoesOnCountingWhereItStopped()
+    {
+        var first = new TrafficHistory(_dir);
+        first.Add(@"C:\Apps\A.exe", 100, 10, 10, Now);
+        first.Add(@"c:\apps\a.exe", 50, 5, 0, Now);
+        first.Save(Now);
+
+        var second = new TrafficHistory(_dir);
+        second.Add(@"C:\Apps\A.exe", 1, 1, 1, Now); // counted before the file was read
+        second.Add(@"C:\Apps\A.exe", 7, 0, 0, Now.AddHours(1));
+        second.Save(Now);
+
+        var slots = new TrafficHistory(_dir).Snapshot().OrderBy(s => s.Start).ToList();
+        Assert.Equal([(Now.Date.AddHours(14), 151L, 16L), (Now.Date.AddHours(15), 7L, 0L)], slots.Select(s => (s.Start, s.Down, s.Up)));
+    }
+
+    [Fact]
+    public void AFileHeldByAnotherProgramIsNotOverwritten()
+    {
+        var first = new TrafficHistory(_dir);
+        first.Add(@"C:\A.exe", 100, 0, 0, Now);
+        first.Save(Now);
+
+        var second = new TrafficHistory(_dir);
+        using (new FileStream(FileOf(Now), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            second.Add(@"C:\A.exe", 1, 0, 0, Now);
+            second.Save(Now);
+        }
+        second.Save(Now);
+        Assert.Equal(101, Assert.Single(new TrafficHistory(_dir).Snapshot()).Down);
+    }
+
+    [Fact]
+    public void ADamagedDayCostsOnlyThatDay()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FileOf(Now.AddDays(-1)), "{\"C:\\\\A.exe\":{\"Hours\":{\"3\":[5,");
+        File.WriteAllText(FileOf(Now.AddDays(-2)), "{\"C:\\\\A.exe\":{\"Hours\":{\"3\":[5,6],\"99\":[1,1],\"4\":[1],\"5\":null}},\"C:\\\\B.exe\":null,\"C:\\\\C.exe\":{\"Hours\":null}}");
+        File.WriteAllText(Path.Combine(_dir, "readme.json"), "x");
+        var slot = Assert.Single(new TrafficHistory(_dir).Snapshot());
+        Assert.Equal((Now.Date.AddDays(-2).AddHours(3), 5L, 6L), (slot.Start, slot.Down, slot.Up));
+    }
+
+    [Fact]
+    public void DaysOlderThanThirtyAreDeletedAndClearDeletesTheRest()
+    {
+        var history = new TrafficHistory(_dir);
+        foreach (var age in new[] { 0, 30, 31 })
+        {
+            history.Add(@"C:\A.exe", 1, 0, 0, Now.AddDays(-age));
+            history.Save(Now.AddDays(-age));
+        }
+        history.Save(Now);
+        Assert.Equal([FileOf(Now.AddDays(-30)), FileOf(Now)], Directory.GetFiles(_dir).Order());
+        Assert.Equal(2, history.Snapshot().Count);
+
+        Assert.True(history.Clear());
+        Assert.Empty(Directory.GetFiles(_dir));
+        history.Save(Now);
+        Assert.Empty(history.Snapshot());
+        Assert.Empty(new TrafficHistory(_dir).Snapshot());
+    }
+
+    [Fact]
+    public void AnUpdatedStoreAppStaysOneProgramWithItsNewestPath()
+    {
+        const string old = @"C:\Program Files\WindowsApps\Contoso.App_1.0.0.0_x64__8wekyb3d8bbwe\App.exe";
+        const string current = @"C:\Program Files\WindowsApps\Contoso.App_2.0.0.0_x64__8wekyb3d8bbwe\App.exe";
+        var history = new TrafficHistory(_dir);
+        history.Add(old, 1, 0, 0, Now);
+        history.Add(current, 2, 0, 0, Now);
+        var slot = Assert.Single(history.Snapshot());
+        Assert.Equal((current, 3L), (slot.AppPath, slot.Down));
+    }
+
+    [Fact]
+    public void ALargeUploadIsReportedOncePerDayAlsoAfterARestart()
+    {
+        const long limit = 1000;
+        var history = new TrafficHistory(_dir);
+        history.Add(@"C:\Nas.exe", 0, 5000, 0, Now);      // home network only
+        history.Add(@"C:\Down.exe", 5000, 0, 0, Now);
+        history.Add(@"C:\Cloud.exe", 0, 999, 999, Now);
+        Assert.Empty(history.TakeLargeUploads(limit, Now));
+        history.Add(@"C:\Cloud.exe", 0, 1, 1, Now);
+        Assert.Equal((@"C:\Cloud.exe", 1000L), Assert.Single(history.TakeLargeUploads(limit, Now)));
+        history.Add(@"C:\Cloud.exe", 0, 1, 1, Now);
+        Assert.Empty(history.TakeLargeUploads(limit, Now));
+        history.Save(Now);
+        Assert.Empty(new TrafficHistory(_dir).TakeLargeUploads(limit, Now));
+
+        history.Add(@"C:\Cloud.exe", 0, 1000, 1000, Now.AddDays(1));
+        Assert.Single(history.TakeLargeUploads(limit, Now.AddDays(1)));
+    }
+
+    [Theory]
+    [InlineData(10, "192.168.1.5", "192.168.1.20", true)]
+    [InlineData(10, "93.184.216.34", "192.168.1.20", false)]
+    [InlineData(26, "2001:db8:1:2::5", "2001:db8:1:2::20", true)] // a NAS with a public address in the same home network
+    [InlineData(26, "2001:db8:1:3::5", "2001:db8:1:2::20", false)]
+    [InlineData(26, "::ffff:192.168.1.5", "::ffff:192.168.1.20", true)]
+    public void TheHomeNetworkIsNotTheInternet(int id, string remote, string own, bool local)
+    {
+        var (r, o) = (IPAddress.Parse(remote).GetAddressBytes(), IPAddress.Parse(own).GetAddressBytes());
+        var data = new byte[8 + r.Length * 2 + 4];
+        BinaryPrimitives.WriteInt32LittleEndian(data, 4711);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(4), 100);
+        r.CopyTo(data, 8);
+        o.CopyTo(data, 8 + r.Length);
+        Assert.True(NetworkTrafficTrace.TryRead(id, data, out _, out _, out var up, out var isLocal));
+        Assert.Equal((100L, local), (up, isLocal));
+    }
+}

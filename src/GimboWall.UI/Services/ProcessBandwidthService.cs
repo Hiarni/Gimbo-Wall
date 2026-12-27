@@ -78,6 +78,7 @@ public sealed class ProcessBandwidthService : IDisposable
         _running = false;
         _aggregationTimer.Change(Timeout.Infinite, Timeout.Infinite);
         _trace?.Dispose();
+        TrafficHistory.Instance.Save(DateTime.Now);
 
         _stopwatch.Stop();
     }
@@ -168,9 +169,11 @@ public sealed class ProcessBandwidthService : IDisposable
 
             if (_trace is { IsRunning: true } trace)
             {
+                var now = DateTime.Now;
                 foreach (var (pid, bytes) in trace.Take())
                 {
                     if (TracePath(pid) is not { Length: > 0 } path) continue;
+                    TrafficHistory.Instance.Add(path, bytes.Down, bytes.Up, bytes.InternetUp, now);
                     deltaDownByPath[path] = deltaDownByPath.GetValueOrDefault(path) + bytes.Down / elapsedSeconds;
                     deltaUpByPath[path] = deltaUpByPath.GetValueOrDefault(path) + bytes.Up / elapsedSeconds;
                 }
@@ -180,6 +183,8 @@ public sealed class ProcessBandwidthService : IDisposable
                 SampleProcessIoCounters(elapsedSeconds, deltaDownByPath, deltaUpByPath);
                 CapByAdapters(elapsedSeconds, deltaDownByPath, deltaUpByPath);
             }
+            // Nothing is measured without the trace, and then nothing is written either.
+            if (_trace != null) TrafficHistory.Instance.SaveIfDue(DateTime.Now);
 
             var allKnownPaths = _appBandwidths.Keys.Concat(deltaDownByPath.Keys).Concat(deltaUpByPath.Keys)
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList(); // like the dictionaries, or one program counts twice

@@ -117,7 +117,8 @@ public static class GeoCountry
         return found;
     }
 
-    private static bool IsLocal(IPAddress ip)
+    /// <summary>This PC, the home network or a private tunnel: not the internet.</summary>
+    public static bool IsLocal(IPAddress ip)
     {
         if (IPAddress.IsLoopback(ip) || ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal || ip.IsIPv6UniqueLocal || ip.IsIPv6Multicast)
             return true;

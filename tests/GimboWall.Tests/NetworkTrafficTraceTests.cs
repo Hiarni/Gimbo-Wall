@@ -30,7 +30,7 @@ public class NetworkTrafficTraceTests
     [InlineData(59, "2606:2800::1", 1400, 0)]
     public void ReceivedIsDownloadAndSentIsUpload(int id, string remote, long down, long up)
     {
-        Assert.True(NetworkTrafficTrace.TryRead(id, Event(4711, 1400, remote), out var pid, out var d, out var u));
+        Assert.True(NetworkTrafficTrace.TryRead(id, Event(4711, 1400, remote), out var pid, out var d, out var u, out _));
         Assert.Equal((4711, down, up), (pid, d, u));
     }
 
@@ -58,17 +58,17 @@ public class NetworkTrafficTraceTests
         var data = Event(4711, 1400, own);
         var address = IPAddress.Parse(own).GetAddressBytes();
         address.CopyTo(data, 8 + address.Length);
-        Assert.False(NetworkTrafficTrace.TryRead(id, data, out _, out _, out _));
+        Assert.False(NetworkTrafficTrace.TryRead(id, data, out _, out _, out _, out _));
     }
 
     [Fact]
     public void TrafficWithinThePcAndOtherEventsDoNotCount()
     {
-        Assert.False(NetworkTrafficTrace.TryRead(11, Event(4711, 1400, "127.0.0.1"), out _, out _, out _));
-        Assert.False(NetworkTrafficTrace.TryRead(27, Event(4711, 1400, "::1"), out _, out _, out _));
+        Assert.False(NetworkTrafficTrace.TryRead(11, Event(4711, 1400, "127.0.0.1"), out _, out _, out _, out _));
+        Assert.False(NetworkTrafficTrace.TryRead(27, Event(4711, 1400, "::1"), out _, out _, out _, out _));
         // 18: the same bytes again, copied on to the program.
-        Assert.False(NetworkTrafficTrace.TryRead(18, Event(4711, 1400, "93.184.216.34"), out _, out _, out _));
-        Assert.False(NetworkTrafficTrace.TryRead(11, new byte[8], out _, out _, out _));
-        Assert.False(NetworkTrafficTrace.TryRead(27, Event(4711, 1400, "93.184.216.34"), out _, out _, out _));
+        Assert.False(NetworkTrafficTrace.TryRead(18, Event(4711, 1400, "93.184.216.34"), out _, out _, out _, out _));
+        Assert.False(NetworkTrafficTrace.TryRead(11, new byte[8], out _, out _, out _, out _));
+        Assert.False(NetworkTrafficTrace.TryRead(27, Event(4711, 1400, "93.184.216.34"), out _, out _, out _, out _));
     }
 }

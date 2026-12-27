@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using GimboWall.Common.Geo;
 
 namespace GimboWall.UI.Services;
 
@@ -12,7 +13,7 @@ internal sealed class NetworkTrafficTrace : IDisposable
     private const ulong Ipv4AndIpv6 = 0x30;
 
     private readonly object _lock = new();
-    private Dictionary<int, (long Down, long Up)> _bytes = new();
+    private Dictionary<int, (long Down, long Up, long InternetUp)> _bytes = new();
     private readonly EventRecordCallback _onEvent; // held here: Windows calls it as long as the trace runs
     private ulong _session;
     private volatile bool _running;
@@ -76,7 +77,7 @@ internal sealed class NetworkTrafficTrace : IDisposable
     }
 
     /// <summary>Bytes per process since the last call.</summary>
-    public Dictionary<int, (long Down, long Up)> Take()
+    public Dictionary<int, (long Down, long Up, long InternetUp)> Take()
     {
         lock (_lock)
         {
@@ -97,20 +98,21 @@ internal sealed class NetworkTrafficTrace : IDisposable
             var count = Math.Min((int)length, start.Length);
             for (var i = 0; i < count; i += 4)
                 if (i + 4 <= count) BinaryPrimitives.WriteInt32LittleEndian(start[i..], Marshal.ReadInt32(data, i));
-            if (!TryRead((ushort)Marshal.ReadInt16(record, 40), start[..(count & ~3)], out var pid, out var down, out var up)) return;
+            if (!TryRead((ushort)Marshal.ReadInt16(record, 40), start[..(count & ~3)], out var pid, out var down, out var up, out var local)) return;
             lock (_lock)
             {
                 var sum = _bytes.GetValueOrDefault(pid);
-                _bytes[pid] = (sum.Down + down, sum.Up + up);
+                _bytes[pid] = (sum.Down + down, sum.Up + up, sum.InternetUp + (local ? 0 : up));
             }
         }
         catch { } // an exception must not reach Windows' calling thread
     }
 
     /// <summary>Reads one event: process, size, then the remote address. Traffic within the PC does not count.</summary>
-    internal static bool TryRead(int id, ReadOnlySpan<byte> data, out int pid, out long down, out long up)
+    /// <param name="local">The other end is in the home network, not on the internet.</param>
+    internal static bool TryRead(int id, ReadOnlySpan<byte> data, out int pid, out long down, out long up, out bool local)
     {
-        (pid, down, up) = (0, 0, 0);
+        (pid, down, up, local) = (0, 0, 0, false);
         // TCP and UDP, sent and received; each for IPv4 and IPv6.
         var (received, v6) = id switch
         {
@@ -123,9 +125,13 @@ internal sealed class NetworkTrafficTrace : IDisposable
         if (v6 is null || data.Length < (v6.Value ? 24 : 12)) return false;
         var width = v6.Value ? 16 : 4;
         var remote = data.Slice(8, width);
-        if (System.Net.IPAddress.IsLoopback(new System.Net.IPAddress(remote))) return false;
+        var address = new System.Net.IPAddress(remote);
+        if (System.Net.IPAddress.IsLoopback(address)) return false;
         // The PC's own network address on both ends, e.g. a media server on the same PC.
         if (data.Length >= 8 + width * 2 && remote.SequenceEqual(data.Slice(8 + width, width))) return false;
+        // An IPv6 device at home has a public address: it shares this PC's network part (the first 64 bits).
+        local = GeoCountry.IsLocal(address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address)
+            || v6.Value && data.Length >= 8 + width * 2 && remote[..8].SequenceEqual(data.Slice(8 + width, 8));
         pid = BinaryPrimitives.ReadInt32LittleEndian(data);
         long size = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
         if (received) down = size; else up = size;
