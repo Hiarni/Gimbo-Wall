@@ -3364,10 +3364,21 @@ public partial class MainWindow : Window
         MenuToggleHelper.Toggle(SearchIconBtn);
     }
 
+    private int? _lastFlagClick;
+
     private void CountryFlag_Click(object sender, MouseButtonEventArgs e)
     {
         if (sender is not FrameworkElement el || el.DataContext is not AppRuleRow row) return;
         if (!row.HasCountry || string.IsNullOrEmpty(row.CountryCode)) return;
+
+        // The second click of a double click would take the filter off again.
+        var secondClick = _lastFlagClick is { } last && unchecked(e.Timestamp - last) < System.Windows.Forms.SystemInformation.DoubleClickTime;
+        _lastFlagClick = secondClick ? null : e.Timestamp;
+        if (secondClick)
+        {
+            e.Handled = true;
+            return;
+        }
 
         if (string.Equals(_countryFilter, row.CountryCode, StringComparison.OrdinalIgnoreCase))
         {
