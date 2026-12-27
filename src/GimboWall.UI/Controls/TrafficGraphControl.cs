@@ -177,6 +177,8 @@ public class TrafficGraphControl : AnimatedHistoryGraph
             if (_isPaused != value)
             {
                 _isPaused = value;
+                // A frozen chart keeps its scale: not one caught halfway to the new maximum.
+                if (value) _renderedMax = _targetMax;
                 IsAnimationEnabled = !_isPaused;
                 InvalidateVisual();
             }
@@ -184,6 +186,7 @@ public class TrafficGraphControl : AnimatedHistoryGraph
     }
 
     public double CurrentMaxScale => _targetMax;
+    internal double RenderedMaxScale => _renderedMax;
 
     private bool _isPaused;
     private float[]? _downSeries;
