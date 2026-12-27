@@ -414,7 +414,7 @@ internal sealed class RenderStabilityManager
             case SessionSwitchReason.SessionUnlock:
             case SessionSwitchReason.ConsoleConnect:
             case SessionSwitchReason.RemoteConnect:
-                var unlocked = _state.EndSessionLock(DateTime.UtcNow, SessionUnlockSettleDelay);
+                var unlocked = _state.EndSessionLock(Uptime, SessionUnlockSettleDelay);
                 PublishPauseState(unlocked.IsPaused, stopTimer: false, nextDelay: unlocked.TimerDelay);
                 break;
         }
@@ -433,13 +433,16 @@ internal sealed class RenderStabilityManager
 
     private void ApplyResume(TimeSpan settleDelay)
     {
-        var result = _state.BeginResume(DateTime.UtcNow, settleDelay);
+        var result = _state.BeginResume(Uptime, settleDelay);
         PublishPauseState(result.IsPaused, stopTimer: false, nextDelay: result.TimerDelay);
     }
 
+    // Not the clock: set back after a standby, it would keep the drawing paused until it catches up.
+    private static DateTime Uptime => DateTime.UnixEpoch.AddMilliseconds(Environment.TickCount64);
+
     private void ApplyCooldown(TimeSpan delay)
     {
-        var result = _state.TriggerCooldown(DateTime.UtcNow, delay);
+        var result = _state.TriggerCooldown(Uptime, delay);
         PublishPauseState(result.IsPaused, stopTimer: false, nextDelay: result.TimerDelay);
     }
 
@@ -480,7 +483,7 @@ internal sealed class RenderStabilityManager
     {
         _resumeTimer?.Stop();
 
-        var result = _state.TryFinishCooldown(DateTime.UtcNow);
+        var result = _state.TryFinishCooldown(Uptime);
         Volatile.Write(ref _isRenderPausedFlag, result.IsPaused ? 1 : 0);
 
         if (result.RemainingDelay.HasValue && _resumeTimer != null)
@@ -509,7 +512,7 @@ internal sealed class RenderStabilityManager
         }
 
         bool alreadySoftwareOnly = IsSoftwareRenderForced || RenderOptions.ProcessRenderMode == RenderMode.SoftwareOnly;
-        if (!_state.RecordRenderFailureAndShouldHandle(alreadySoftwareOnly, DateTime.UtcNow))
+        if (!_state.RecordRenderFailureAndShouldHandle(alreadySoftwareOnly, Uptime))
         {
             return;
         }
