@@ -82,6 +82,9 @@ public class Fixes211bEngineTests : IDisposable
     [InlineData("msedgewebview2.exe --webview-exe-name=Teams.exe --foo", "Teams.exe", true)]
     [InlineData("msedgewebview2.exe \"--webview-exe-name=CODE.EXE\"", "Code.exe", true)]
     [InlineData("msedgewebview2.exe --user-data-dir=C:\\Teams.exe", "Teams.exe", false)]
+    [InlineData("msedgewebview2.exe --webview-exe-name=\"My App.exe\" --foo", "My App.exe", true)]
+    [InlineData("msedgewebview2.exe \"--webview-exe-name=My App.exe\" --foo", "My App.exe", true)]
+    [InlineData("msedgewebview2.exe --webview-exe-name=\"My App.exe\" --foo", "My.exe", false)]
     public void OnlyTheHostTheHelperNamesExactlyMatches(string commandLine, string hostName, bool expected)
         => Assert.Equal(expected, HostAppResolver.NamesHost(commandLine, hostName));
 }

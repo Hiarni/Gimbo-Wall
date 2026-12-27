@@ -9,7 +9,8 @@ namespace GimboWall.Service.Wfp;
 public static class HostAppResolver
 {
     private static readonly Regex WebViewExeName = new(
-        @"--webview-exe-name=([^\s""]+)",
+        // A name with a space comes in quotes, around the value or the whole switch.
+        @"""--webview-exe-name=(?<n>[^""]+)""|--webview-exe-name=(?:""(?<n>[^""]+)""|(?<n>[^\s""]+))",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex UserDataDir = new(
@@ -54,7 +55,7 @@ public static class HostAppResolver
         var exeMatch = WebViewExeName.Match(cmd);
         if (exeMatch.Success)
         {
-            var hostName = Path.GetFileNameWithoutExtension(exeMatch.Groups[1].Value);
+            var hostName = Path.GetFileNameWithoutExtension(exeMatch.Groups["n"].Value);
             foreach (var p in Process.GetProcessesByName(hostName))
             {
                 try
@@ -173,7 +174,7 @@ public static class HostAppResolver
     /// <summary>The helper's --webview-exe-name is exactly this host: Teams.exe must not match ms-teams.exe.</summary>
     internal static bool NamesHost(string commandLine, string hostName)
         => WebViewExeName.Match(commandLine) is { Success: true } m
-            && Path.GetFileNameWithoutExtension(m.Groups[1].Value).Equals(Path.GetFileNameWithoutExtension(hostName), StringComparison.OrdinalIgnoreCase);
+            && Path.GetFileNameWithoutExtension(m.Groups["n"].Value).Equals(Path.GetFileNameWithoutExtension(hostName), StringComparison.OrdinalIgnoreCase);
 
     private static bool IsHostImage(string? image, string hostAppPath, string? pfn)
         => image != null && (image.Equals(hostAppPath, StringComparison.OrdinalIgnoreCase)
