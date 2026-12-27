@@ -715,7 +715,7 @@ public sealed class FirewallService : IDisposable
         {
             // Allowing from the rule list or a notification opens outbound only; an inbound allow set before stays.
             if (ev != null) BlockedLog.Append(ev, verdict, decision);
-            var keepInbound = Store.TryGet(appPath, out var saved) && saved.InboundVerdict == Verdict.Allow;
+            var keepInbound = Store.TryGet(appPath, out var saved) && WithoutTimedAllow(saved).InboundVerdict == Verdict.Allow;
             UpdateRule(program, keepInbound ? Verdict.Allow : Verdict.Block, Verdict.Allow, ev?.ProcessId ?? 0,
                 inboundUndecided: !keepInbound);
             return;
