@@ -46,6 +46,24 @@ public class TemporaryAllowTests : IDisposable
         Assert.Equal(Verdict.Block, Rule().EffectiveInboundVerdict);
     }
 
+    /// <summary>The allow is withdrawn while "for one hour" waits its turn: afterwards it must not come back for good.</summary>
+    [Fact]
+    public async Task AnAllowWithdrawnMeanwhileDoesNotComeBackWhenTheTimeIsUp()
+    {
+        _svc.UpdateRule(App, Verdict.Block, Verdict.Allow);
+        var gate = typeof(FirewallService).GetField("_ruleWriteLock", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(_svc)!;
+        using var held = new ManualResetEventSlim();
+        using var go = new ManualResetEventSlim();
+        var revoke = Task.Run(() => { lock (gate) { held.Set(); go.Wait(); return _svc.RevokeAllow(App); } });
+        held.Wait();
+        var allow = Task.Run(() => _svc.AllowUntil(App, Direction.Outbound, DateTime.UtcNow.AddHours(1)));
+        await Task.Delay(300);
+        go.Set();
+        Assert.True(await revoke);
+        await allow.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Null(Rule().PreviousOutboundVerdict);
+    }
+
     /// <summary>A Store app on another drive has no family name in its path: an edit from the list (no live process) erased the learned one.</summary>
     [Fact]
     public void AnEditWithoutTheProcessKeepsTheLearnedFamilyName()

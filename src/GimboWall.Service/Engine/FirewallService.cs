@@ -1192,6 +1192,12 @@ public sealed class FirewallService : IDisposable
     /// <summary>Afterwards a saved rule gets its previous verdicts back; without one the rule goes, so the app asks again.</summary>
     public void AllowUntil(string appPath, Direction direction, DateTime expiresUtc)
     {
+        // As a whole: an allow withdrawn between reading and saving would come back when the time is up.
+        lock (_ruleWriteLock) AllowUntilInTurn(appPath, direction, expiresUtc);
+    }
+
+    private void AllowUntilInTurn(string appPath, Direction direction, DateTime expiresUtc)
+    {
         Store.TryGet(appPath, out var before);
         UpdateRule(appPath,
             direction == Direction.Outbound ? Verdict.Block : Verdict.Allow,
@@ -1214,6 +1220,7 @@ public sealed class FirewallService : IDisposable
     {
         // Check and end in one step: the heartbeat ending it meanwhile would leave a rule without its way back.
         lock (_expiryLock)
+        lock (_ruleWriteLock)
         {
             if (!Store.TryGet(appPath, out var rule) || rule.ExpiresUtc == null) return false;
             UpdateRule(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict, expiresUtc: DateTime.UtcNow);
