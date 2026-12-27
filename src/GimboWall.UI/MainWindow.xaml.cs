@@ -823,8 +823,10 @@ public partial class MainWindow : Window
             await StartupHelper.SetStartupEnabledAsync(App.Settings.RunAtStartup, App.Settings.StartMinimized);
             if (_closed) return false;
             SetWindowsServiceAccess(); // the restored switches need their firewall rules
-            AllowedExpander.IsExpanded = App.Settings.AllowedRulesExpanded;
-            BlockedExpander.IsExpanded = App.Settings.BlockedRulesExpanded;
+            // Both read first: setting one saves the state of both.
+            var (allowedOpen, blockedOpen) = (App.Settings.AllowedRulesExpanded, App.Settings.BlockedRulesExpanded);
+            AllowedExpander.IsExpanded = allowedOpen;
+            BlockedExpander.IsExpanded = blockedOpen;
             UpdateExpanderRowHeights();
 
             // While protection is starting or stopping, FirewallEnabled is not set yet: reconciling now would undo that switch.
