@@ -26,15 +26,16 @@ public static class DataFolderSecurity
     /// <summary>True once this process has fully locked the folder down; only then may SYSTEM run scripts from it.</summary>
     public static bool IsHardened { get; private set; }
 
-    /// <summary>Admin-written, user-readable folder for copies opened with user rights (editor, Explorer), or null: in a user folder a link could bend the name onto any file this elevated app then overwrites.</summary>
+    /// <summary>Admin-written folder, readable by the account at this desktop only (the log names what it connected to), for copies opened with user rights (editor, Explorer), or null: in a user folder a link could bend the name onto any file this elevated app then overwrites.</summary>
     public static string? CopiesDirectory()
     {
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GimboWall-Copies");
-        return Harden(root, usersMayRead: true) ? root : null;
+        return Harden(root, SessionUser.Sid ?? new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null)) ? root : null;
     }
 
-    internal static bool Harden(string root, bool usersMayRead = false, Action? beforeCreate = null)
+    internal static bool Harden(string root, SecurityIdentifier? reader = null, Action? beforeCreate = null)
     {
+        var usersMayRead = reader != null;
         try
         {
             using (var identity = WindowsIdentity.GetCurrent())
@@ -52,8 +53,8 @@ public static class DataFolderSecurity
             const InheritanceFlags inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
             dacl.AddAccessRule(new FileSystemAccessRule(LocalSystem, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
             dacl.AddAccessRule(new FileSystemAccessRule(Administrators, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
-            if (usersMayRead)
-                dacl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null), FileSystemRights.ReadAndExecute, inherit, PropagationFlags.None, AccessControlType.Allow));
+            if (reader != null)
+                dacl.AddAccessRule(new FileSystemAccessRule(reader, FileSystemRights.ReadAndExecute, inherit, PropagationFlags.None, AccessControlType.Allow));
 
             var info = new DirectoryInfo(root);
             string? movedTo = null;

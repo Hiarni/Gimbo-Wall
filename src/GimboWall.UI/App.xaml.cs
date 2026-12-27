@@ -172,6 +172,8 @@ public partial class App : System.Windows.Application
             Refuse("StartupDataFolderLink");
             return;
         }
+        // Taken before another account plants it: the uninstaller deletes this folder with everything in it.
+        GimboWall.Common.IO.DataFolderSecurity.CopiesDirectory();
         Settings = AppSettings.Load();
         // The self-check and every enable lay the Windows service rules too: from the live switches, not the file a failed save left behind.
         // Unknown while the file was unreadable: the defaults would open what the user closed, so the rules stay as they are.
