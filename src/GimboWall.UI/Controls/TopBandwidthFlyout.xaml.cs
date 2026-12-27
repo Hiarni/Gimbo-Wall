@@ -1,11 +1,13 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using GimboWall.Common.I18n;
 using GimboWall.UI.Services;
 using GimboWall.UI.Views;
 using UserControl = System.Windows.Controls.UserControl;
 using Button = System.Windows.Controls.Button;
+using MouseEventArgs = System.Windows.Input.MouseEventArgs;
 
 namespace GimboWall.UI.Controls;
 
@@ -36,14 +38,29 @@ public partial class TopBandwidthFlyout : UserControl
         FlyoutPopup.Closed += (_, _) =>
         {
             _refreshTimer.Stop();
+            if (Mouse.LeftButton == MouseButtonState.Pressed && FlyoutPopup.PlacementTarget is { } target
+                && new Rect(target.RenderSize).Contains(Mouse.GetPosition(target)))
+                _closedByPress = true;
         };
     }
+
+    /// <summary>The press on the trigger closed the popup already; the release of that same click must not open it again.</summary>
+    internal bool _closedByPress;
 
     public void Toggle(UIElement placementTarget)
     {
         FlyoutPopup.PlacementTarget = placementTarget;
+        placementTarget.MouseLeave -= ForgetPress;
+        placementTarget.MouseLeave += ForgetPress;
+        if (_closedByPress)
+        {
+            _closedByPress = false;
+            return;
+        }
         FlyoutPopup.IsOpen = !FlyoutPopup.IsOpen;
     }
+
+    private void ForgetPress(object sender, MouseEventArgs e) => _closedByPress = false;
 
     public void Close()
     {
@@ -61,10 +78,12 @@ public partial class TopBandwidthFlyout : UserControl
 
     private void UpdateData()
     {
-        // Rows are re-sorted by bandwidth every second: never swap them under the pointer, a click could block the wrong program.
-        if (!ConsumersList.IsMouseOver && !ConsumersList.IsMouseCaptureWithin)
+        // Rows are re-sorted by bandwidth every second: under the pointer they keep their places, a click could block the wrong program.
+        if (!ConsumersList.IsMouseCaptureWithin)
         {
             var top = ProcessBandwidthService.Instance.GetTopConsumers(6);
+            if (ConsumersList.IsMouseOver && ConsumersList.ItemsSource is IReadOnlyList<ProcessBandwidthUsage> shown)
+                top = TrafficMonitorView.KeepOrder(shown, top).Take(shown.Count).ToList();
             ConsumersList.ItemsSource = top;
 
             bool hasItems = top.Count > 0;
