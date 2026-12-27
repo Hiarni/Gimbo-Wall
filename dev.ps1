@@ -8,9 +8,12 @@ try {
     Start-Sleep 1
     Write-Host ">> Iniciando UI..." -ForegroundColor Cyan
     dotnet run --project src/GimboWall.UI
-    if (!$svc.HasExited) { Stop-Process -Id $svc.Id -ErrorAction SilentlyContinue }
   } else {
     Write-Host ">> Dev UI (1 terminal, engine embebido)..." -ForegroundColor Green
     dotnet run --project src/GimboWall.UI
   }
-} finally { Pop-Location }
+} finally {
+  # With its children: dotnet run and the service itself.
+  if ($svc -and !$svc.HasExited) { $svc.Kill($true) }
+  Pop-Location
+}
