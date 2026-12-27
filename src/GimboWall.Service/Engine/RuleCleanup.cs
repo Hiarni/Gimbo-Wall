@@ -96,9 +96,15 @@ public static class RuleCleanup
         catch { return false; }
     }
 
+    /// <summary>Directly on a drive no folder tells whether another disk has the letter now; only the system drive never changes.</summary>
+    internal static bool LiesInRootOfOtherDrive(string appPath, string root) =>
+        Path.GetDirectoryName(appPath)?.Length <= root.Length
+        && !root.Equals(Path.GetPathRoot(Environment.SystemDirectory), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Maybe only out of reach: its first-level folder is gone too (another disk on the letter) or a folder on the way is a link or mount point.</summary>
     private static bool MayLieElsewhere(string appPath, string root)
     {
+        if (LiesInRootOfOtherDrive(Path.GetFullPath(appPath), root)) return true;
         for (var dir = Path.GetDirectoryName(Path.GetFullPath(appPath)); dir != null && dir.Length > root.Length; dir = Path.GetDirectoryName(dir))
         {
             try
