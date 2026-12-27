@@ -113,13 +113,13 @@ public class UiInteractionTests
         });
     }
 
-    /// <summary>Copying a path on the lower card threw the reader back to the top.</summary>
+    /// <summary>Copying a path on the lower card must not throw the reader back to the top.</summary>
     [Fact]
     public void ARecalculatedStackStaysWhereItWasScrolledTo()
     {
         PromptStackWindowTests.RunInSta(() =>
         {
-            // Taller than the work area, yet lower than the height Windows caps: only there the offset was lost.
+            // Taller than the work area, yet lower than the height Windows caps: the scroll bar goes off and on again.
             var win = TallStack(words: 1700);
             Pump(DispatcherPriority.ContextIdle);
             win.CardsScrollViewer.ScrollToVerticalOffset(100);

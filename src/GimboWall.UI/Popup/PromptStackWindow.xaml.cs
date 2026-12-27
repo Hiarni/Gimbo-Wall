@@ -242,13 +242,7 @@ public partial class PromptStackWindow : Window
     public void RecalculateLayoutAndPosition(bool guard = true)
     {
         _recalculating = true;
-        // Switching the scroll bar off and on again below goes back to the top, away from the card being read.
-        var offset = CardsScrollViewer.VerticalOffset;
-        try
-        {
-            FitCards();
-            if (offset > 0) CardsScrollViewer.ScrollToVerticalOffset(offset);
-        }
+        try { FitCards(); }
         finally { _recalculating = false; }
 
         // Only cards seen in full are allowed: in a view lower than every card the button could do nothing.
