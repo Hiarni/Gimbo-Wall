@@ -65,7 +65,6 @@ public static class SearchHighlight
         tb.Inlines.Clear();
 
         int lastIndex = 0;
-        var accentBrush = (WpfBrush?)WpfApplication.Current?.TryFindResource("AccentBrush") ?? WpfBrushes.Cyan;
 
         while (index >= 0)
         {
@@ -76,9 +75,10 @@ public static class SearchHighlight
 
             var matchRun = new Run(fullText.Substring(index, trimmedQuery.Length))
             {
-                Foreground = accentBrush,
                 FontWeight = FontWeights.Bold
             };
+            // By name: a theme change puts a new brush there.
+            matchRun.SetResourceReference(TextElement.ForegroundProperty, "AccentBrush");
             tb.Inlines.Add(matchRun);
 
             lastIndex = index + trimmedQuery.Length;
