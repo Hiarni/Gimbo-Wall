@@ -181,7 +181,7 @@ public static class Strings
         ["PauseFloatingAlerts"] = ("Pause floating alerts", "Hinweise pausieren"),
         ["ResumeFloatingAlerts"] = ("Resume floating alerts", "Hinweise fortsetzen"),
         ["PausePromptsToo"] = ("Prompts too", "Auch Abfragen"),
-        ["PausePromptsTooSub"] = ("New programs stay blocked and wait in Notifications", "Neues bleibt blockiert und wartet in den Benachrichtigungen"),
+        ["PausePromptsTooSub"] = ("New apps stay blocked", "Neues bleibt blockiert"),
         ["PromptsPausedToo"] = ("prompts too", "auch Abfragen"),
         ["PromptsPausedBannerDesc"] = ("Permission prompts are paused too: new programs stay blocked and wait here for a decision.", "Auch Verbindungsanfragen sind pausiert: neue Programme bleiben blockiert und warten hier auf eine Entscheidung."),
         ["PauseAlerts1h"] = ("For 1 hour", "Für 1 Stunde"),
