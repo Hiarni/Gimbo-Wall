@@ -265,7 +265,8 @@ public sealed class RuleStore
                 if (_lastWriteUtc == stamp) return false;
             }
 
-            var json = File.ReadAllText(_path);
+            // As patient as the save: held for a moment, a failed read followed by a save that waits would write this older list over the newer file.
+            var json = AtomicFile.ReadAllTextRetrying(_path);
             // Parsed apart and swapped in whole: a failure halfway left a partial list, which the next save wrote over the rest.
             var next = Usable(JsonSerializer.Deserialize<List<AppRule>>(json) ?? []);
             // Unread until now, the list held only what the user decided since the start: that is newer than the file and kept.

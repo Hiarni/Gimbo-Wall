@@ -96,8 +96,12 @@ public sealed class FirewallService : IDisposable
             var listIsCurrent = Store.IsCurrent();
 
             Mode = mode == FirewallMode.Disabled ? FirewallMode.Ask : mode;
-            RemoveExpiredRules();
-            DropIneffectiveAllows();
+            // Both save: while the file holds something newer that could not be read, this older list would go over it. The next beat does it.
+            if (listIsCurrent)
+            {
+                RemoveExpiredRules();
+                DropIneffectiveAllows();
+            }
             // Disable removed the hold rules too, so a still undecided app must be held again.
             lock (_pendingLock) _pendingHolds.Clear();
             lock (_sessionLock)
@@ -126,7 +130,7 @@ public sealed class FirewallService : IDisposable
                 {
                     if (rule.EffectiveOutboundVerdict == Verdict.Allow || rule.EffectiveInboundVerdict == Verdict.Allow)
                     {
-                        if (Mode == FirewallMode.Killswitch) continue;
+                        if (Mode == FirewallMode.Killswitch || rule.IsExpired(DateTime.UtcNow)) continue;
                         _reappliedAllows[SafeKey(rule.AppPath)] = DateTime.UtcNow;
                         allowRules.Add(rule);
                     }
