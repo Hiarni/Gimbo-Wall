@@ -582,6 +582,7 @@ public partial class ConnectionsLogView : UserControl
         else
         {
             _detail = null;
+            _detailVersion++; // a host name still being looked up would open the panel again
             DetailPanel.Visibility = Visibility.Collapsed;
         }
     }
