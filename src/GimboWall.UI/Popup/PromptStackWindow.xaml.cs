@@ -156,7 +156,8 @@ public partial class PromptStackWindow : Window
     /// Deferred, as it fires inside a layout pass.</summary>
     private void OnCardSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (!e.HeightChanged || sender is not PromptCardControl card) return;
+        // Fired by the recalculation itself, which lays the cards out at two widths: each would ask for the next one, without end.
+        if (_recalculating || !e.HeightChanged || sender is not PromptCardControl card) return;
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
             // Details filling in move the buttons; that only matters while the pointer is over them.
@@ -236,7 +237,39 @@ public partial class PromptStackWindow : Window
         }
     }
 
+    private bool _recalculating;
+
     public void RecalculateLayoutAndPosition(bool guard = true)
+    {
+        _recalculating = true;
+        // Switching the scroll bar off and on again below goes back to the top, away from the card being read.
+        var offset = CardsScrollViewer.VerticalOffset;
+        try
+        {
+            FitCards();
+            if (offset > 0) CardsScrollViewer.ScrollToVerticalOffset(offset);
+        }
+        finally { _recalculating = false; }
+
+        // Only cards seen in full are allowed: in a view lower than every card the button could do nothing.
+        AllowAllBtn.Visibility = _cards.Any(c => c.ActualHeight <= CardsScrollViewer.ActualHeight + 1) ? Visibility.Visible : Visibility.Collapsed;
+
+        var settings = App.Settings;
+        var pos = settings?.NotificationPosition ?? PopupPosition.BottomRight;
+        var mon = settings?.NotificationMonitor ?? -1;
+        PopupWindowHelper.PositionWindow(this, pos, mon, explicitStackIndex: 0);
+
+        // Every add, removal or move shifts the cards under the pointer: hold the allow
+        // and bulk buttons off for a moment. Block too, but only under the pointer, where another card's Block can slide in.
+        // A dragged stack snaps back to the corner here when a card grows: it can land under a pointer that was elsewhere,
+        // which IsMouseOver only learns at the next mouse event.
+        var underPointer = IsCursorOverWindow();
+        if (!guard && !underPointer) return;
+        _guardAllowButtons();
+        if (IsPointerOver() || underPointer) _guardBlockButtons();
+    }
+
+    private void FitCards()
     {
         if (_cards.Count <= MaxVisibleCards)
         {
@@ -263,20 +296,6 @@ public partial class PromptStackWindow : Window
         SizeToContent = SizeToContent.Height;
         UpdateLayout();
         UiScale.FitToWorkArea(this, CardsScrollViewer);
-
-        var settings = App.Settings;
-        var pos = settings?.NotificationPosition ?? PopupPosition.BottomRight;
-        var mon = settings?.NotificationMonitor ?? -1;
-        PopupWindowHelper.PositionWindow(this, pos, mon, explicitStackIndex: 0);
-
-        // Every add, removal or move shifts the cards under the pointer: hold the allow
-        // and bulk buttons off for a moment. Block too, but only under the pointer, where another card's Block can slide in.
-        // A dragged stack snaps back to the corner here when a card grows: it can land under a pointer that was elsewhere,
-        // which IsMouseOver only learns at the next mouse event.
-        var underPointer = IsCursorOverWindow();
-        if (!guard && !underPointer) return;
-        _guardAllowButtons();
-        if (IsPointerOver() || underPointer) _guardBlockButtons();
     }
 
     private void SetBlockButtonsEnabled(bool enabled)
