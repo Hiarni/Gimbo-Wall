@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using GimboWall.Common.I18n;
@@ -41,8 +42,8 @@ public partial class TrafficMonitorView : UserControl
     private volatile bool _isViewVisible;
     private int _timeWindowSeconds = 60;
     private bool _isChartPaused;
-    private Border? _activeRowBorder;
     private string? _chartAdapterId;
+    private Border? _activeRowBorder;
     private string? _activeMenuAppPath;
     private ContextMenu? _activeContextMenu;
 
@@ -92,11 +93,11 @@ public partial class TrafficMonitorView : UserControl
         NetworkSpeedService.Instance.SpeedUpdated += OnSpeedUpdated;
         NetworkSpeedService.Instance.PreferredAdapterChanged += OnPreferredAdapterChanged;
         UpdateAdapterModeBadge();
-        if (!RenderStabilityManager.Instance.IsRenderPaused) UpdateData();
         // Another adapter picked in the settings meanwhile: a paused chart would go on showing the old one's curve.
         var adapterId = NetworkSpeedService.Instance.PreferredAdapterId;
         if (_chartAdapterId != null && _chartAdapterId != adapterId) LiveTrafficGraph?.Reset(NetworkSpeedService.Instance.CurrentSnapshot);
         _chartAdapterId = adapterId;
+        if (!RenderStabilityManager.Instance.IsRenderPaused) UpdateData();
     }
 
     public void Deactivate()
@@ -116,8 +117,8 @@ public partial class TrafficMonitorView : UserControl
         }
 
         UpdateAdapterModeBadge();
-        LiveTrafficGraph?.Reset(NetworkSpeedService.Instance.CurrentSnapshot);
         _chartAdapterId = NetworkSpeedService.Instance.PreferredAdapterId;
+        LiveTrafficGraph?.Reset(NetworkSpeedService.Instance.CurrentSnapshot);
         UpdateData();
     }
 
@@ -250,10 +251,8 @@ public partial class TrafficMonitorView : UserControl
         // program, "Block" asked about the wrong one): there the rows keep their places and only the values move. Not mid-press.
         if (!ConsumersList.IsMouseCaptureWithin)
         {
-            var rows = ConsumersList.IsMouseOver && ConsumersList.ItemsSource is IReadOnlyList<ProcessBandwidthUsage> shown
-                ? KeepOrder(shown, top)
-                : top;
-            ConsumersList.ItemsSource = rows;
+            ShowRows(top);
+            var rows = (IReadOnlyList<ProcessBandwidthUsage>)ConsumersList.ItemsSource;
             bool hasConsumers = rows.Count > 0;
             ConsumersList.Visibility = hasConsumers ? Visibility.Visible : Visibility.Collapsed;
             EmptyStateBorder.Visibility = hasConsumers ? Visibility.Collapsed : Visibility.Visible;
@@ -265,6 +264,28 @@ public partial class TrafficMonitorView : UserControl
             LiveTrafficGraph?.UpdateData(history, snapshot);
         }
         UpdateScaleText();
+    }
+
+    internal void ShowRows(IReadOnlyList<ProcessBandwidthUsage> top)
+    {
+        // Every row is built anew each second: whoever steps through them with the keyboard keeps the button of that program.
+        var focused = ConsumersList.IsKeyboardFocusWithin ? (Keyboard.FocusedElement as Button)?.Tag as string : null;
+        var held = ConsumersList.IsMouseOver || (focused != null && InputManager.Current.MostRecentInputDevice is KeyboardDevice);
+        ConsumersList.ItemsSource = held && ConsumersList.ItemsSource is IReadOnlyList<ProcessBandwidthUsage> shown ? KeepOrder(shown, top) : top;
+        if (focused == null) return;
+        ConsumersList.UpdateLayout();
+        RowButton(ConsumersList, focused)?.Focus();
+    }
+
+    private static Button? RowButton(DependencyObject parent, string appPath)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is Button { Tag: string tag } button && tag.Equals(appPath, StringComparison.OrdinalIgnoreCase)) return button;
+            if (RowButton(child, appPath) is { } found) return found;
+        }
+        return null;
     }
 
     /// <summary>The fresh values in the order shown: a program that went quiet stays in its row at 0, a new one is added below.</summary>
