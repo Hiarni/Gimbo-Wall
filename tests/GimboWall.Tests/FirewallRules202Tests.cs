@@ -91,6 +91,8 @@ public class FirewallRules202Tests : IDisposable
 
         Assert.Equal([git, remote], RealFirewall.WithoutOwnRules(git, paths, p => p == curl || p == git));
         Assert.Equal(paths, RealFirewall.WithoutOwnRules(git, paths, null));
+        // Also asked about running one-time allows when a rule goes: a.exe ending must not close b.exe, but does close itself.
+        Assert.Equal([git], RealFirewall.WithoutOwnRules(git, paths, _ => true));
     }
 
     [Fact]

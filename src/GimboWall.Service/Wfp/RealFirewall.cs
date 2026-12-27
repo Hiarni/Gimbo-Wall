@@ -499,13 +499,14 @@ public static class RealFirewall
     internal static bool RestoreIfTampered(bool killswitch, out bool blocking)
     {
         blocking = true;
-        if (!IsAdmin || GetFwPolicy() is not { } policy || !IsTampered(policy, killswitch)) return false;
+        if (!IsAdmin || GetFwPolicy() is not { } policy) return false;
+        if (!IsTampered(policy, killswitch)) return false;
         // A firewall reset deletes the core and self rules too; without them DNS and DHCP stay cut.
         EnsureSelfAllowed();
         EnsureCoreServicesAllowed();
-        blocking = ApplyDefaultDenyPolicy();
         // Not done yet when Windows' firewall did not answer at the enable (autostart); turning protection off needs it.
         CaptureOriginalActions(policy);
+        blocking = ApplyDefaultDenyPolicy();
         if (killswitch) SetKillswitch(true);
         return true;
     }
@@ -682,15 +683,15 @@ public static class RealFirewall
         catch { }
     }
 
+    /// <summary>The user's own rule counts more than the core allow: a missing NTP rule must not undo a block of SmartScreen.</summary>
+    internal static bool LaysCoreAllow(string path, Func<string, bool>? hasOwnRule) => hasOwnRule?.Invoke(path) != true;
+
     private static void EnsureDefenderServicesAllowed()
     {
         try
         {
             var systemDir = Environment.GetFolderPath(Environment.SpecialFolder.System);
             var smartScreen = Path.Combine(systemDir, "smartscreen.exe");
-    /// <summary>The user's own rule counts more than the core allow: a missing NTP rule must not undo a block of SmartScreen.</summary>
-    internal static bool LaysCoreAllow(string path, Func<string, bool>? hasOwnRule) => hasOwnRule?.Invoke(path) != true;
-
             if (File.Exists(smartScreen) && LaysCoreAllow(smartScreen, HasOwnRule))
             {
                 ApplySingleAllow(smartScreen);
@@ -969,10 +970,12 @@ public static class RealFirewall
     {
         if (!IsAdmin || IsSharedServiceHost(appPath)) return;
         ProcessIdentity.TryGetPackageFamilyName(pid, appPath, out var pfn);
+        // A package block would also cut off a program of the package that runs on a one-time allow.
+        var siblingAllowed = OthersAllow(appPath, pfn) is (true, _) or (_, true);
         lock (_ruleLock)
         {
             if (!_active) return;
-            if (!string.IsNullOrEmpty(pfn) && !SharesPackageRule(appPath))
+            if (!string.IsNullOrEmpty(pfn) && !SharesPackageRule(appPath) && !siblingAllowed)
                 ApplyPackageBlock(pfn);
             ApplySingleBlock(appPath);
         }
@@ -1018,7 +1021,8 @@ public static class RealFirewall
             pfn = !string.IsNullOrEmpty(knownPfn) ? knownPfn
                 : PackagePath.TryGetSystemAppsFamilyName(appPath, out var sys) ? sys : "";
         var (othersIn, othersOut) = OthersAllow(appPath, pfn);
-        var paths = GetCompanionBinaries(appPath);
+        // A sibling on a one-time allow of its own keeps it until it ends.
+        var paths = WithoutOwnRules(appPath, GetCompanionBinaries(appPath), HasOnceAllow);
         lock (_ruleLock)
         {
             foreach (var p in paths)
@@ -1443,6 +1447,9 @@ public static class RealFirewall
 
     /// <summary>Whether a program has a saved rule of its own; set by the engine that owns the rule store.</summary>
     internal static Func<string, bool>? HasOwnRule { get; set; }
+
+    /// <summary>Whether a program runs on a one-time allow; set by the engine that owns it.</summary>
+    internal static Func<string, bool>? HasOnceAllow { get; set; }
 
     /// <summary>Allowing or removing git.exe must not undo the user's own block of Git's curl.exe or allow of its ssh.exe.</summary>
     internal static List<string> WithoutOwnRules(string appPath, IEnumerable<string> paths, Func<string, bool>? hasOwnRule)

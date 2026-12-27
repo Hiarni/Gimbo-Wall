@@ -62,6 +62,7 @@ public sealed class FirewallService : IDisposable
         Store = store;
         // Exact path only: TryGet also matches siblings of a Store package, which must keep following the app.
         RealFirewall.HasOwnRule = p => Store.TryGet(p, out var r) && SafeKey(r.AppPath) == SafeKey(p);
+        RealFirewall.HasOnceAllow = HasAllowOnceFor;
         RealFirewall.OtherAllowsPackage = (p, pfn, inbound) => OtherAllowsPackage(p, pfn, inbound,
             Store.All.Concat(OnceAllowsAsRules()).Where(r => !SafeKey(r.AppPath).Equals(SafeKey(p), StringComparison.OrdinalIgnoreCase)));
         Store.SaveFailed += () => OnSelfCheckNotice?.Invoke(new AppNotification { Kind = AppNotificationKind.RulesNotSaved });
@@ -160,8 +161,8 @@ public sealed class FirewallService : IDisposable
                 var killswitch = Mode == FirewallMode.Killswitch;
                 foreach (var rule in StillCurrent(allowRules.Concat(blockRules), Store.TryGet, killswitch))
                 {
-                    try
                     lock (_ruleWriteLock) // as in LayCurrent
+                    try
                     {
                         Wfp.ApplyAppRule(rule.AppPath, rule.EffectiveInboundVerdict, rule.EffectiveOutboundVerdict, knownPfn: rule.PackageFamilyName);
                         // The list lays the Windows rule before it saves: a block or removal that came in while this one went in
@@ -289,12 +290,12 @@ public sealed class FirewallService : IDisposable
 
     private void ApplyWithOnceAllow(AppRule rule) => LayWithOnceAllow(rule.AppPath, rule);
 
-    private void LayCurrent(AppRule rule, bool killswitch)
+    internal void LayCurrent(AppRule rule, bool killswitch)
     {
-        try
         // In turn with the rule changes, one rule at a time: a block lays its Windows rule before it is saved, and the allow
         // read before would go over it.
         lock (_ruleWriteLock)
+        try
         {
             ApplyWithOnceAllow(rule);
             switch (Recheck(rule, Store.TryGet, killswitch, out var later))
@@ -822,9 +823,9 @@ public sealed class FirewallService : IDisposable
         lock (_ruleWriteLock)
         try
         {
-            Wfp.ApplyAppRule(ev.AppPath, inVerdict, outVerdict, pid);
             // Decided from the list or the tray while this one waited its turn: a one-time allow must not go over that block.
             if (existing?.AsksFor(ev.Direction) != false && Store.TryGet(ev.AppPath, out var decided) && decided.AsksFor(ev.Direction) == false) return;
+            Wfp.ApplyAppRule(ev.AppPath, inVerdict, outVerdict, pid);
             var joined = false;
             lock (_sessionLock)
             {
@@ -1415,6 +1416,9 @@ public sealed class FirewallService : IDisposable
                     _sessions.Remove(key); _onceAllowPids.Remove(key);
                 }
         }
+        // A backup made during a time-limited allow would open the program again until the next beat.
+        RemoveExpiredRules();
+        DropIneffectiveAllows();
         SyncStoreToWfp(previous);
         // Also a program with a rule: a rule without a package name cannot take back the package allow its one-time allow laid.
         // Not over a one-time allow given while the rules were laid: its own end closes it.
@@ -1426,9 +1430,6 @@ public sealed class FirewallService : IDisposable
     /// its package or version folder. Any other runs on; its end removes it.</summary>
     internal static List<(string Key, string? Pfn)> SessionsEndedByReplace(
         IReadOnlyList<(string Key, string? Pfn)> sessions, IReadOnlySet<string> ruled, Func<string, bool> covered) =>
-        // A backup made during a time-limited allow would open the program again until the next beat.
-        RemoveExpiredRules();
-        DropIneffectiveAllows();
         sessions.Where(s => ruled.Contains(s.Key) || covered(s.Key)).ToList();
 
     /// <summary>An svchost allow never becomes a Windows rule (it would open every hosted service); one from an older version or backup would only look allowed.</summary>
