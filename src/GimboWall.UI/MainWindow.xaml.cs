@@ -2496,11 +2496,14 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>The flag filters on a click but is no button: its double click opened the edit dialog on top, of the row the filter had moved there.</summary>
+    internal static bool ActsOnItsOwn(DependencyObject d) => d is System.Windows.Controls.Primitives.ButtonBase or Controls.CountryFlagMark;
+
     private void RulesGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         // A fast double click on the toggle or a row button already acted twice; no edit dialog on top.
         for (var d = e.OriginalSource as DependencyObject; d != null && d != sender; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
-            if (d is System.Windows.Controls.Primitives.ButtonBase) return;
+            if (ActsOnItsOwn(d)) return;
 
         if (sender is FrameworkElement elem)
         {
