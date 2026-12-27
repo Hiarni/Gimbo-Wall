@@ -65,6 +65,7 @@ public partial class ConfirmDialog : Window
         if (string.IsNullOrWhiteSpace(cancelText))
         {
             CancelBtn.Visibility = Visibility.Collapsed;
+            OkBtn.IsCancel = true; // Esc works only through a visible button
         }
         else
         {
