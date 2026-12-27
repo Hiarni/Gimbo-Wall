@@ -44,7 +44,7 @@ public static class UpdateService
     /// Public half of the Gimbo release key (ECDSA P-256). The private half never leaves the maintainer's PC,
     /// so a hijacked GitHub account alone cannot ship an update: its checksum would lack this signature.
     /// </summary>
-    private const string ReleasePublicKey =
+    internal const string ReleasePublicKey =
         "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEY17IkfehibhVpfmGC4h0kt1b6QXaCzVynZzdr0Ibz7iSvvnkT+8VSGMuR5zUBccxXTsyIMCxtP+lw90BXVDVWg==";
 
     public static Version GetCurrentVersion()
