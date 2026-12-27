@@ -151,6 +151,7 @@ public partial class App : System.Windows.Application
 
     protected override void OnStartup(System.Windows.StartupEventArgs e)
     {
+        Controls.ComboBoxWheel.Register();
         // The settings are not read yet: a refusal below speaks the system language.
         Strings.Current = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de" ? Lang.De : Lang.En;
 #if !DEBUG
