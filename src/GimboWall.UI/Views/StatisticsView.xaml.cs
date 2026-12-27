@@ -96,8 +96,14 @@ public partial class StatisticsView : UserControl
     {
         if ((sender as FrameworkElement)?.DataContext is not StatItem { Scope: { } scope } item) return;
         // The list shows what the dashboard counted: its period and verdict, blocked only for "most blocked".
-        var verdict = MostBlockedList.ItemsSource is IEnumerable<StatItem> blocked && blocked.Contains(item) ? Verdict.Block : SelectedVerdict;
-        Main?.ShowConnections(scope with { App = scope.App ?? _program?.Path }, SelectedPeriod, verdict);
+        Main?.ShowConnections(scope with { App = scope.App ?? _program?.Path }, SelectedPeriod, VerdictOf(item));
+    }
+
+    /// <summary>Data volumes know no verdict: their rows open all connections of the program.</summary>
+    internal Verdict? VerdictOf(StatItem item)
+    {
+        bool In(ItemsControl list) => list.ItemsSource is IEnumerable<StatItem> rows && rows.Contains(item);
+        return In(MostBlockedList) ? Verdict.Block : In(VolumeList) ? null : SelectedVerdict;
     }
 
     private void ProgramRowMenu_Opened(object sender, RoutedEventArgs e) =>
@@ -200,11 +206,28 @@ public partial class StatisticsView : UserControl
         var version = _computeVersion;
         var (period, program) = (SelectedPeriod, _program?.Key);
         var volume = await Task.Run(() => VolumeStats.Compute(TrafficHistory.Instance.Snapshot(), period, DateTime.Now, LongList + 1, program));
-        if (version != _computeVersion || _summary == null) return;
+        if (version == _computeVersion) UpdateVolume(volume);
+    }
+
+    internal void UpdateVolume(VolumeSummary volume)
+    {
+        if (_summary == null) return;
+        // Same numbers: the rows stay, or an open tooltip would close every few seconds.
+        if (volume.SameAs(_volume))
+        {
+            if (_volume.Total == 0 && !IsEmpty(_summary)) ApplyVolumeCard(); // shows the running session
+            return;
+        }
+        var wasEmpty = IsEmpty(_summary);
         _volume = volume;
-        if (_summary.Total > 0) ApplyVolume();
+        if (wasEmpty != IsEmpty(_summary)) { Apply(_summary); return; }
+        if (wasEmpty) return;
+        ApplyVolume();
         if (ModeVolumeRadio.IsChecked == true) ApplyTimeline(_summary);
     }
+
+    /// <summary>A connection that stays open is logged once, so there can be data without a connection in the period.</summary>
+    private bool IsEmpty(LogSummary s) => s.Total == 0 && (_volume.Total == 0 || SelectedVerdict == Verdict.Block);
 
     /// <summary>The recorded bytes of the period; until there are any, what the adapter carried since the start.</summary>
     private void ApplyVolumeCard()
@@ -438,7 +461,7 @@ public partial class StatisticsView : UserControl
     private void Apply(LogSummary s)
     {
         var total = s.Total;
-        if (total == 0)
+        if (IsEmpty(s))
         {
             DashboardView.Visibility = Visibility.Collapsed;
             EmptyState.Visibility = Visibility.Visible;

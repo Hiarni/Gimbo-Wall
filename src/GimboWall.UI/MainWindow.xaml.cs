@@ -2707,7 +2707,8 @@ public partial class MainWindow : Window
     /// <summary>Whatever knows of the program counts: the log, this session, and the data volume (a connection that stays open for days is logged once).</summary>
     private static HashSet<string> IdleRules(IEnumerable<AppRule> rules, Dictionary<string, DateTime> lastSeen)
     {
-        var traffic = TrafficHistory.Instance.Snapshot().GroupBy(s => s.Key, StringComparer.OrdinalIgnoreCase)
+        var slots = TrafficHistory.Instance.Snapshot();
+        var traffic = slots.GroupBy(s => s.Key, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Max(s => s.Start).ToUniversalTime(), StringComparer.OrdinalIgnoreCase);
         DateTime? logStart;
         lock (RemoteCacheLock) logStart = _remoteCacheSource is { Count: > 0 } log ? log[0].Timestamp.ToUniversalTime() : null;
@@ -2717,7 +2718,7 @@ public partial class MainWindow : Window
             DateTime? logged = lastSeen.TryGetValue(key, out var seen) ? seen : null;
             if (traffic.TryGetValue(key, out var moved) && !(logged > moved)) logged = moved;
             return AppRuleRow.LastActiveUtc(ProcessTrafficTracker.Instance.GetActivity(rule.AppPath, rule.Verdict), logged);
-        }, logStart, DateTime.UtcNow);
+        }, logStart, slots.Count == 0 ? null : slots.Min(s => s.Start).ToUniversalTime(), DateTime.UtcNow);
     }
 
     /// <summary>Settings › Clean up › Show: the Firewall tab with only the rules of removed programs.</summary>

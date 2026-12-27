@@ -551,7 +551,7 @@ public partial class ConnectionsLogView : UserControl
         ConnectionLogReader.Reset();
         if (!TrafficHistory.Instance.Clear())
         {
-            ConfirmDialog.Show(owner, Strings.T("ClearLog"), Strings.T("ClearLogFailed"), Strings.T("Ok"), string.Empty, ConfirmIconType.Warning);
+            ConfirmDialog.Show(owner, Strings.T("ClearLog"), Strings.T("ClearVolumesFailed"), Strings.T("Ok"), string.Empty, ConfirmIconType.Warning);
         }
         return true;
     }

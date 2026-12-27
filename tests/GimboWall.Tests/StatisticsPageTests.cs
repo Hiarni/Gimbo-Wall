@@ -204,6 +204,36 @@ public sealed class StatisticsPageTests
     });
 
     [Fact]
+    public void DataWithoutANewConnectionIsStillShown() => PromptStackWindowTests.RunInSta(() =>
+    {
+        var view = new StatisticsView();
+        var none = LogStats.Compute([], StatPeriod.Today, StatVerdictFilter.All, Now);
+        view.Show(none, new VolumeSummary());
+        Assert.Equal(Visibility.Visible, view.EmptyState.Visibility);
+
+        view.UpdateVolume(VolumeStats.Compute([S(Now.Date.AddHours(9), 10, 1)], StatPeriod.Today, Now, 5));
+        Assert.Equal((Visibility.Visible, Visibility.Collapsed), (view.DashboardView.Visibility, view.EmptyState.Visibility));
+        var rows = view.VolumeList.ItemsSource;
+        Assert.Single(Rows(view.VolumeList));
+
+        view.UpdateVolume(VolumeStats.Compute([S(Now.Date.AddHours(9), 10, 1)], StatPeriod.Today, Now, 5));
+        Assert.Same(rows, view.VolumeList.ItemsSource);
+        view.UpdateVolume(VolumeStats.Compute([S(Now.Date.AddHours(9), 11, 1)], StatPeriod.Today, Now, 5));
+        Assert.NotSame(rows, view.VolumeList.ItemsSource);
+    });
+
+    [Fact]
+    public void ARowOfDataVolumesOpensAllConnectionsUnderAnyFilter() => PromptStackWindowTests.RunInSta(() =>
+    {
+        var view = new StatisticsView();
+        view.FilterBlockedRadio.IsChecked = true;
+        view.Show(Summary(), new VolumeSummary { Down = 5, Apps = [new VolumeRow(A, 5, 0)] });
+        Assert.Null(view.VerdictOf(Rows(view.VolumeList)[0]));
+        Assert.Equal(Verdict.Block, view.VerdictOf(Rows(view.TopAppsList)[0]));
+        Assert.Equal(Verdict.Block, view.VerdictOf(Rows(view.MostBlockedList)[0]));
+    });
+
+    [Fact]
     public void TheConnectionsAreNarrowedToACountryOrAPort() => PromptStackWindowTests.RunInSta(() =>
     {
         Strings.Current = Lang.De;
@@ -238,10 +268,13 @@ public sealed class StatisticsPageTests
         AppRule[] rules = [Rule("never", Verdict.Allow, 90), Rule("old", Verdict.Allow, 90), Rule("used", Verdict.Allow, 90), Rule("fresh", Verdict.Allow, 5), Rule("blocked", Verdict.Block, 90)];
         DateTime? Last(AppRule r) => Path.GetFileNameWithoutExtension(r.AppPath) switch { "used" => now.AddDays(-2), "old" => now.AddDays(-31), _ => null };
 
-        Assert.Equal([@"C:\Apps\never.exe", @"C:\Apps\old.exe"], LogStats.IdleRules(rules, Last, now.AddDays(-30), now).Order());
+        Assert.Equal([@"C:\Apps\never.exe", @"C:\Apps\old.exe"], LogStats.IdleRules(rules, Last, now.AddDays(-30), now.AddDays(-30), now).Order());
         // A log trimmed to ten days, or none at all, cannot tell.
-        Assert.Empty(LogStats.IdleRules(rules, Last, now.AddDays(-10), now));
-        Assert.Empty(LogStats.IdleRules(rules, Last, null, now));
+        Assert.Empty(LogStats.IdleRules(rules, Last, now.AddDays(-10), now.AddDays(-30), now));
+        Assert.Empty(LogStats.IdleRules(rules, Last, null, now.AddDays(-30), now));
+        // Right after the update the volumes are new: a VPN over UDP would look unused.
+        Assert.Empty(LogStats.IdleRules(rules, Last, now.AddDays(-30), now.AddHours(-1), now));
+        Assert.Empty(LogStats.IdleRules(rules, Last, now.AddDays(-30), null, now));
     }
 
     // ---- large uploads ----

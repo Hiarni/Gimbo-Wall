@@ -19,6 +19,9 @@ public sealed class VolumeSummary
     public List<TimelineBucket> Timeline { get; init; } = new();
     /// <summary>First recorded hour, when it lies within the period: the numbers cover only the time since.</summary>
     public DateTime? Since { get; init; }
+
+    internal bool SameAs(VolumeSummary other) => Down == other.Down && Up == other.Up && Compared == other.Compared && Since == other.Since
+        && Apps.SequenceEqual(other.Apps) && Timeline.SequenceEqual(other.Timeline);
 }
 
 /// <summary>Adds up the recorded bytes for the statistics page; no WPF.</summary>
