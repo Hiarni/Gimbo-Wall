@@ -93,7 +93,7 @@ internal sealed class NetworkTrafficTrace : IDisposable
             var data = Marshal.ReadIntPtr(record, 96);
             var length = (ushort)Marshal.ReadInt16(record, 86);
             if (data == IntPtr.Zero || length < 12) return;
-            Span<byte> start = stackalloc byte[24];
+            Span<byte> start = stackalloc byte[40];
             var count = Math.Min((int)length, start.Length);
             for (var i = 0; i < count; i += 4)
                 if (i + 4 <= count) BinaryPrimitives.WriteInt32LittleEndian(start[i..], Marshal.ReadInt32(data, i));
@@ -121,7 +121,11 @@ internal sealed class NetworkTrafficTrace : IDisposable
             _ => (false, (bool?)null)
         };
         if (v6 is null || data.Length < (v6.Value ? 24 : 12)) return false;
-        if (new System.Net.IPAddress(data.Slice(8, v6.Value ? 16 : 4)) is var remote && System.Net.IPAddress.IsLoopback(remote)) return false;
+        var width = v6.Value ? 16 : 4;
+        var remote = data.Slice(8, width);
+        if (System.Net.IPAddress.IsLoopback(new System.Net.IPAddress(remote))) return false;
+        // The PC's own network address on both ends, e.g. a media server on the same PC.
+        if (data.Length >= 8 + width * 2 && remote.SequenceEqual(data.Slice(8 + width, width))) return false;
         pid = BinaryPrimitives.ReadInt32LittleEndian(data);
         long size = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
         if (received) down = size; else up = size;

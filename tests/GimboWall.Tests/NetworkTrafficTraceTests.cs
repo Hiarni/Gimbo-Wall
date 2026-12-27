@@ -49,6 +49,18 @@ public class NetworkTrafficTraceTests
         Assert.Equal(path, ProcessBandwidthService.Instance.ResolvePidToPath(pid));
     }
 
+    /// <summary>A media server on the same PC, reached by the PC's own network address: nothing crosses the adapter.</summary>
+    [Theory]
+    [InlineData("192.168.1.20", 11)]
+    [InlineData("fd00::20", 27)]
+    public void TrafficToThePcsOwnAddressDoesNotCount(string own, int id)
+    {
+        var data = Event(4711, 1400, own);
+        var address = IPAddress.Parse(own).GetAddressBytes();
+        address.CopyTo(data, 8 + address.Length);
+        Assert.False(NetworkTrafficTrace.TryRead(id, data, out _, out _, out _));
+    }
+
     [Fact]
     public void TrafficWithinThePcAndOtherEventsDoNotCount()
     {
