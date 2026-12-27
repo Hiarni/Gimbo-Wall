@@ -83,6 +83,10 @@ public sealed class ProcessBandwidthService : IDisposable
     public ProcessBandwidthUsage? GetBandwidth(string appPath)
     {
         if (string.IsNullOrWhiteSpace(appPath)) return null;
+        // One rule covers a whole Store package or every version folder: their traffic counts together.
+        var key = Views.LogStats.ProgramKey(appPath);
+        if (!key.Equals(appPath, StringComparison.OrdinalIgnoreCase))
+            return Sum(appPath, _appBandwidths.Values.Where(u => Views.LogStats.ProgramKey(u.AppPath).Equals(key, StringComparison.OrdinalIgnoreCase)));
         if (_appBandwidths.TryGetValue(appPath, out var usage)) return usage;
 
         try
@@ -93,6 +97,18 @@ public sealed class ProcessBandwidthService : IDisposable
         catch { }
 
         return null;
+    }
+
+    internal static ProcessBandwidthUsage? Sum(string appPath, IEnumerable<ProcessBandwidthUsage> parts)
+    {
+        ProcessBandwidthUsage? sum = null;
+        foreach (var p in parts)
+            sum = sum == null ? p with { AppPath = appPath } : sum with
+            {
+                DownloadBps = sum.DownloadBps + p.DownloadBps, UploadBps = sum.UploadBps + p.UploadBps,
+                TotalBytesIn = sum.TotalBytesIn + p.TotalBytesIn, TotalBytesOut = sum.TotalBytesOut + p.TotalBytesOut
+            };
+        return sum;
     }
 
     private static bool IsActive(ProcessBandwidthUsage usage) => usage.TotalBps > 100; // the rest is idle noise

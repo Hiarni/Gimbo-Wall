@@ -71,8 +71,10 @@ public sealed class ProcessTrafficTracker : IDisposable
 
     public IReadOnlyCollection<int> GetActivePids() => _activePidsSnapshot;
 
-    private sealed class ProcessActivityState
+    private sealed class ProcessActivityState(string appPath)
     {
+        /// <summary>Kept, as every rule row compares it on every tick.</summary>
+        public string Key { get; } = Views.LogStats.ProgramKey(appPath);
         public int ActiveSockets { get; set; }
         public string? LastEndpoint { get; set; }
         public string? LastBlockedEndpoint { get; set; }
@@ -124,7 +126,7 @@ public sealed class ProcessTrafficTracker : IDisposable
         if (string.IsNullOrWhiteSpace(remoteAddress) || remoteAddress == "0.0.0.0" || remoteAddress == "::") return;
         if (IPAddress.TryParse(remoteAddress, out var ip) && IPAddress.IsLoopback(ip)) return;
 
-        var state = _activities.GetOrAdd(appPath, _ => new ProcessActivityState());
+        var state = _activities.GetOrAdd(appPath, p => new ProcessActivityState(p));
         lock (state)
         {
             if (isBlocked)
@@ -215,6 +217,24 @@ public sealed class ProcessTrafficTracker : IDisposable
         return GeoResult.Unknown;
     }
 
+    /// <summary>The program itself, or for a rule that covers a whole Store package or every version folder the one of them active last.</summary>
+    private ProcessActivityState? FindState(string appPath)
+    {
+        _activities.TryGetValue(appPath, out var own);
+        var key = Views.LogStats.ProgramKey(appPath);
+        if (key.Equals(appPath, StringComparison.OrdinalIgnoreCase)) return own;
+
+        ProcessActivityState? best = own;
+        foreach (var state in _activities.Values)
+            if (state.Key.Equals(key, StringComparison.OrdinalIgnoreCase) && (best == null || Rank(state).CompareTo(Rank(best)) > 0)) best = state;
+        return best;
+
+        static (bool Open, DateTime Last) Rank(ProcessActivityState s)
+        {
+            lock (s) return (s.ActiveSockets > 0, s.LastActivityUtc > s.LastBlockedUtc ? s.LastActivityUtc : s.LastBlockedUtc);
+        }
+    }
+
     public ProcessActivityInfo GetActivity(string appPath, Verdict verdict = Verdict.Allow)
     {
         var bw = ProcessBandwidthService.Instance.GetBandwidth(appPath);
@@ -224,7 +244,7 @@ public sealed class ProcessTrafficTracker : IDisposable
         long totalOut = bw?.TotalBytesOut ?? 0;
         bool hasActiveBandwidth = (downBps + upBps) > 100;
 
-        if (string.IsNullOrWhiteSpace(appPath) || !_activities.TryGetValue(appPath, out var state))
+        if (string.IsNullOrWhiteSpace(appPath) || FindState(appPath) is not { } state)
         {
             var level = (verdict == Verdict.Allow && hasActiveBandwidth) ? ProcessActivityLevel.ActiveAllowed : ProcessActivityLevel.Idle;
             return new ProcessActivityInfo(
@@ -392,7 +412,7 @@ public sealed class ProcessTrafficTracker : IDisposable
                     var endpoint = entry.RemoteEndpoint;
                     if (endpoint.StartsWith("0.0.0.0") || endpoint.StartsWith("::") || endpoint.StartsWith("127.0.0.1") || endpoint.StartsWith("::1")) continue;
 
-                    var state = _activities.GetOrAdd(appPath, _ => new ProcessActivityState());
+                    var state = _activities.GetOrAdd(appPath, p => new ProcessActivityState(p));
                     lock (state)
                     {
                         // Same fields as the live events (RecordActivity): an allowed line is activity, not a block.
@@ -488,7 +508,7 @@ public sealed class ProcessTrafficTracker : IDisposable
 
             foreach (var kvp in activeByPath)
             {
-                var state = _activities.GetOrAdd(kvp.Key, _ => new ProcessActivityState());
+                var state = _activities.GetOrAdd(kvp.Key, p => new ProcessActivityState(p));
                 lock (state)
                 {
                     state.ActiveSockets = kvp.Value.Established;
