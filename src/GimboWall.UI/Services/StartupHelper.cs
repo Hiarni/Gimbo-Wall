@@ -82,7 +82,8 @@ public static class StartupHelper
 
     /// <summary>
     /// Null when it worked, else the text key of the problem: "UnsafeStartupLocation" when the app lies in a folder
-    /// programs without administrator rights may write to, "StartupTaskFailed" when Windows refused the task.
+    /// programs without administrator rights may write to, "StartupOtherAccount" when the task would belong to another account
+    /// than the one that logs on, "StartupTaskFailed" when Windows refused the task.
     /// </summary>
     public static string? SetStartupEnabled(bool enable, bool startMinimized = true)
     {
@@ -94,6 +95,8 @@ public static class StartupHelper
                 if (!string.IsNullOrEmpty(exePath) && File.Exists(exePath))
                 {
                     if (!SecureLocation.IsSecure(exePath)) return "UnsafeStartupLocation";
+                    using (var identity = System.Security.Principal.WindowsIdentity.GetCurrent())
+                        if (IsOtherAccount(identity.User, Common.SessionUser.Sid)) return "StartupOtherAccount";
                     // Elevated apps require a Scheduled Task with HIGHEST runlevel to start at logon without UAC prompts
                     return CreateScheduledTask(exePath, startMinimized) ? null : "StartupTaskFailed";
                 }
@@ -106,6 +109,10 @@ public static class StartupHelper
         }
         catch { return enable ? "StartupTaskFailed" : null; }
     }
+
+    /// <summary>The task runs as the account that made it, and only while that one is logged on. In doubt it is tried.</summary>
+    internal static bool IsOtherAccount(System.Security.Principal.SecurityIdentifier? process, System.Security.Principal.SecurityIdentifier? desktop) =>
+        process != null && desktop != null && process != desktop;
 
     /// <summary>Removes a logon task that starts the app from an unsafe folder, as 1.0.0 created them without checking. True when it
     /// removed one that worked; one of a deleted copy goes too (anyone could put a program there), but autostart moves on to this copy.</summary>
