@@ -3347,11 +3347,7 @@ public partial class MainWindow : Window
 
         if (string.Equals(_countryFilter, row.CountryCode, StringComparison.OrdinalIgnoreCase))
         {
-            _countryFilter = null;
-            if (string.IsNullOrEmpty(SearchBox?.Text))
-                CloseSearch(clearText: true);
-            else
-                RefreshRules();
+            ClearCountryFilter();
         }
         else
         {
@@ -3366,10 +3362,15 @@ public partial class MainWindow : Window
     {
         _countryFilter = null;
         if (CountryFilterChip != null) CountryFilterChip.Visibility = Visibility.Collapsed;
-        if (string.IsNullOrEmpty(SearchBox?.Text))
-            CloseSearch(clearText: true);
-        else
-            RefreshRules();
+        ClearCountryFilter();
+    }
+
+    private void ClearCountryFilter()
+    {
+        _countryFilter = null;
+        // Here, not in CloseSearch: with the filter gone already it saw no reason to load the list again.
+        RefreshRules();
+        if (string.IsNullOrEmpty(SearchBox?.Text)) CloseSearch(clearText: true);
     }
 
     private void ShowRecentSearchesMenu(FrameworkElement target)
