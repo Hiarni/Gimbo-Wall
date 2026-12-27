@@ -146,6 +146,8 @@ public class PromptManager
             await _verdictGate.WaitAsync().ConfigureAwait(false);
             try
             {
+                // Decided from the list or the tray while this one waited its turn: that one is newer.
+                if (Overruled(timedOut, decision) && IsDecided(_svc, ev)) return;
                 switch (decision)
                 {
                     case PopupDecision.AllowAlways:

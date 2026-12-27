@@ -823,6 +823,8 @@ public sealed class FirewallService : IDisposable
         try
         {
             Wfp.ApplyAppRule(ev.AppPath, inVerdict, outVerdict, pid);
+            // Decided from the list or the tray while this one waited its turn: a one-time allow must not go over that block.
+            if (existing?.AsksFor(ev.Direction) != false && Store.TryGet(ev.AppPath, out var decided) && decided.AsksFor(ev.Direction) == false) return;
             var joined = false;
             lock (_sessionLock)
             {
