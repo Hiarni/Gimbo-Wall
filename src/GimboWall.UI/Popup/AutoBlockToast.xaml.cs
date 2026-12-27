@@ -98,6 +98,8 @@ public partial class AutoBlockToast : Window
     private void OnBodyClick(object sender, MouseButtonEventArgs e)
     {
         if (IsInsideButton(e.OriginalSource as DependencyObject)) return;
+        // While the click guard has it greyed out, WPF hands a click on the button to the card behind it.
+        if (new Rect(UndoBtn.RenderSize).Contains(e.GetPosition(UndoBtn))) return;
         _autoCloseTimer.Stop();
         CloseToast();
         OpenNotifications();
