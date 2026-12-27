@@ -31,6 +31,23 @@ public class DataFolderSecurityTests : IDisposable
         finally { try { File.Delete(_dir); } catch { } }
     }
 
+    /// <summary>Put there by another account right before it is created: Create succeeds on an existing folder, and the
+    /// recovery script would have run as SYSTEM from it. Needs admin rights, as on the build server.</summary>
+    [Fact]
+    public void AFolderPlantedJustBeforeCreatingIsNotUsed()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) return;
+
+        Assert.False(DataFolderSecurity.Harden(_dir, beforeCreate: () =>
+        {
+            var folder = Directory.CreateDirectory(_dir);
+            var security = new DirectorySecurity();
+            security.SetOwner(identity.User!);
+            folder.SetAccessControl(security);
+        }));
+    }
+
     [Fact]
     public void TheFolderBelongsToAdministratorsAndUsersCannotOpenIt()
     {

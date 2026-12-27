@@ -33,7 +33,7 @@ public static class DataFolderSecurity
         return Harden(root, usersMayRead: true) ? root : null;
     }
 
-    internal static bool Harden(string root, bool usersMayRead = false)
+    internal static bool Harden(string root, bool usersMayRead = false, Action? beforeCreate = null)
     {
         try
         {
@@ -48,6 +48,7 @@ public static class DataFolderSecurity
 
             var dacl = new DirectorySecurity();
             dacl.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            dacl.SetOwner(Administrators);
             const InheritanceFlags inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
             dacl.AddAccessRule(new FileSystemAccessRule(LocalSystem, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
             dacl.AddAccessRule(new FileSystemAccessRule(Administrators, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
@@ -72,6 +73,7 @@ public static class DataFolderSecurity
                 info = new DirectoryInfo(root);
             }
             // Created with its final permissions, so no other account can open it in between.
+            beforeCreate?.Invoke();
             if (!info.Exists) info.Create(dacl);
             // Another account may plant the junction again between Delete and Create; once the real folder exists only administrators can remove it.
             if (IsReparsePoint(info))
@@ -79,6 +81,8 @@ public static class DataFolderSecurity
                 Debug.WriteLine($"DataFolderSecurity: '{root}' is a link again, its target is left untouched.");
                 return false;
             }
+            // Create leaves an existing folder as it is: one planted since the check above may be held open.
+            if (!HasTrustedOwner(info)) return false;
 
             // Owner first: only the owner is sure to be allowed to rewrite the DACL.
             var owner = new DirectorySecurity();
