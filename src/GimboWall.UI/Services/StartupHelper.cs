@@ -95,8 +95,7 @@ public static class StartupHelper
                 if (!string.IsNullOrEmpty(exePath) && File.Exists(exePath))
                 {
                     if (!SecureLocation.IsSecure(exePath)) return "UnsafeStartupLocation";
-                    using (var identity = System.Security.Principal.WindowsIdentity.GetCurrent())
-                        if (IsOtherAccount(identity.User, Common.SessionUser.Sid)) return "StartupOtherAccount";
+                    if (RunsAsOtherAccount()) return "StartupOtherAccount";
                     // Elevated apps require a Scheduled Task with HIGHEST runlevel to start at logon without UAC prompts
                     return CreateScheduledTask(exePath, startMinimized) ? null : "StartupTaskFailed";
                 }
@@ -108,6 +107,12 @@ public static class StartupHelper
             return null;
         }
         catch { return enable ? "StartupTaskFailed" : null; }
+    }
+
+    private static bool RunsAsOtherAccount()
+    {
+        using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        return IsOtherAccount(identity.User, Common.SessionUser.Sid);
     }
 
     /// <summary>The task runs as the account that made it, and only while that one is logged on. In doubt it is tried.</summary>
@@ -135,6 +140,8 @@ public static class StartupHelper
             if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath)) return;
             // Starting a portable copy once must not take the logon start from the installed one; the settings switch still moves it.
             if (KeepsOtherCopy(GetScheduledTaskCommand(), exePath, File.Exists, FileVersionOf)) return;
+            // Nor a start with another administrator's account the working task of the one who logs on.
+            if (RunsAsOtherAccount()) return;
 
             CreateScheduledTask(exePath, startMinimized);
         }
