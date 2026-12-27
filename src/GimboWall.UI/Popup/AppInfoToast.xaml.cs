@@ -43,6 +43,8 @@ public partial class AppInfoToast : Window
         public ToastBadgeType BadgeType { get; set; }
         /// <summary>About the connection itself: ONLINE/OFFLINE with the Wi-Fi sign.</summary>
         public bool Internet { get; set; }
+        /// <summary>A warning reported nowhere else: it stays when a prompt opens.</summary>
+        public bool Urgent { get; set; }
         public required Border CardRoot { get; init; }
         public required Border CardBadgeBorder { get; init; }
         public required TextBlock CardBadgeLbl { get; init; }
@@ -95,13 +97,7 @@ public partial class AppInfoToast : Window
         };
     }
 
-    public AppInfoToast(string title, string message, string? appPath = null, ToastBadgeType badgeType = ToastBadgeType.Info, bool internet = false)
-        : this()
-    {
-        AddOrUpdateItem(title, message, appPath, badgeType, internet);
-    }
-
-    public void AddOrUpdateItem(string title, string message, string? appPath, ToastBadgeType badgeType, bool internet)
+    public void AddOrUpdateItem(string title, string message, string? appPath, ToastBadgeType badgeType, bool internet, bool urgent = false)
     {
         var normalizedTitle = string.IsNullOrWhiteSpace(title) ? Strings.T("AppInfoMonitor") : title;
 
@@ -115,6 +111,7 @@ public partial class AppInfoToast : Window
                 string.IsNullOrWhiteSpace(x.AppPath) &&
                 string.Equals(x.Title, normalizedTitle, StringComparison.OrdinalIgnoreCase));
 
+        var entry = existing;
         if (existing != null)
         {
             existing.Title = normalizedTitle;
@@ -126,11 +123,13 @@ public partial class AppInfoToast : Window
         }
         else
         {
-            var entry = CreateCardEntry(normalizedTitle, message, appPath, badgeType, internet);
+            entry = CreateCardEntry(normalizedTitle, message, appPath, badgeType, internet);
             _items.Add(entry);
             CardsContainer.Children.Add(entry.CardRoot);
             PopupWindowHelper.FadeIn(entry.CardRoot);
         }
+
+        entry!.Urgent |= urgent;
 
         // Reset countdown timer so user has full time to read newly arrived notification; not under a resting pointer,
         // whose MouseLeave starts it again.
@@ -139,6 +138,8 @@ public partial class AppInfoToast : Window
 
         UpdateStackChrome();
         RecalculateLayoutAndPosition();
+        // Past two notices the newest sits below the fold and closed unseen. Not under the pointer, where cards must not move.
+        if (!IsMouseOver) entry.CardRoot.BringIntoView();
     }
 
     private ToastCardEntry CreateCardEntry(string title, string message, string? appPath, ToastBadgeType badgeType, bool internet)
@@ -397,39 +398,28 @@ public partial class AppInfoToast : Window
         var textBrush = (Brush)FindResource("TextBrush");
         var subTextBrush = (Brush)FindResource("SubTextBrush");
 
-        // Match either "App: details" (German) or "App version changed..." / "App executable changed." (English).
-        int splitIdx = -1;
-        bool includeColon = false;
-        if (message.IndexOf(':') is int colonIdx && colonIdx > 0 && colonIdx < 45)
-        {
-            splitIdx = colonIdx;
-            includeColon = true;
-        }
-        else
-        {
-            string[] markers = { " version changed", " executable changed" };
-            foreach (var marker in markers)
-            {
-                int mIdx = message.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
-                if (mIdx > 0)
-                {
-                    splitIdx = mIdx;
-                    break;
-                }
-            }
-        }
-
+        var splitIdx = NameEnd(message);
         if (splitIdx > 0)
         {
-            var appName = includeColon ? message[..(splitIdx + 1)] : message[..splitIdx];
-            var rest = includeColon ? message[(splitIdx + 1)..] : message[splitIdx..];
-            descLbl.Inlines.Add(new Bold(new Run(appName)) { Foreground = textBrush });
-            descLbl.Inlines.Add(new Run(rest) { Foreground = subTextBrush });
+            descLbl.Inlines.Add(new Bold(new Run(message[..splitIdx])) { Foreground = textBrush });
+            descLbl.Inlines.Add(new Run(message[splitIdx..]) { Foreground = subTextBrush });
         }
         else
         {
             descLbl.Text = message;
         }
+    }
+
+    /// <summary>Where the program's name at the start of a message ends, -1 if it cannot be told.</summary>
+    internal static int NameEnd(string message)
+    {
+        // Match either "App: details" (German) or "App version changed..." / "App executable changed." (English).
+        var colon = message.IndexOf(':');
+        // "Git is no longer signed by ACME (now: Unsigned)": that colon ends no name.
+        if (colon is > 0 and < 45 && !message[..colon].Contains('(')) return colon + 1;
+        foreach (var marker in new[] { " version changed", " executable changed" })
+            if (message.IndexOf(marker, StringComparison.OrdinalIgnoreCase) is > 0 and var at) return at;
+        return -1;
     }
 
     private void RemoveCardEntry(ToastCardEntry entry)
@@ -672,24 +662,37 @@ public partial class AppInfoToast : Window
                     if (ReferenceEquals(_activeWindow, sender))
                         _activeWindow = null;
                 };
-                _activeWindow.AddOrUpdateItem(title, message, appPath, badgeType, internet);
+                _activeWindow.AddOrUpdateItem(title, message, appPath, badgeType, internet, bypassPause);
                 _activeWindow.Show();
             }
             else
             {
-                _activeWindow.AddOrUpdateItem(title, message, appPath, badgeType, internet);
+                _activeWindow.AddOrUpdateItem(title, message, appPath, badgeType, internet, bypassPause);
             }
         });
     }
 
-    public static void CloseAll()
+    /// <param name="keepUrgent">For a prompt that opens: urgent warnings stay, moved next to it.</param>
+    public static void CloseAll(bool keepUrgent = false)
     {
         var app = System.Windows.Application.Current;
         if (app == null) return;
         app.Dispatcher.BeginInvoke(() =>
         {
-            _activeWindow?.CloseToast();
+            if (keepUrgent) _activeWindow?.CloseUnlessUrgent();
+            else _activeWindow?.CloseToast();
         });
+    }
+
+    internal void CloseUnlessUrgent()
+    {
+        if (!_items.Any(i => i.Urgent))
+        {
+            CloseToast();
+            return;
+        }
+        foreach (var item in _items.Where(i => !i.Urgent).ToList()) RemoveCardEntry(item);
+        RecalculateLayoutAndPosition();
     }
 
     private void OnBodyClick(object sender, MouseButtonEventArgs e)

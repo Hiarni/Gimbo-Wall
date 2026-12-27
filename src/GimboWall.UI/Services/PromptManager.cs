@@ -81,7 +81,7 @@ public class PromptManager
                 }
 
                 AutoBlockToast.CloseAll();
-                AppInfoToast.CloseAll();
+                AppInfoToast.CloseAll(keepUrgent: true);
                 _mainWindow?.HoldUpdateNoticeForPrompts();
 
                 // IsLoaded turns true only after Show has been processed, so a second event in
