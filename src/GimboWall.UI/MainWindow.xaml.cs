@@ -2950,6 +2950,13 @@ public partial class MainWindow : Window
         if (id == GlobalHotkeyService.WidgetHotkeyId)
         {
             SetTrafficWidgetVisible(_trafficWidget?.IsVisible != true);
+        // Windows hands a registered combination only to this event: the box waiting for one never saw it.
+        if (SettingsTabContent.IsCapturingHotkey)
+        {
+            SettingsTabContent.CaptureRegistered(_hotkeys.RegisteredFor(id));
+            return;
+        }
+
             return;
         }
 
