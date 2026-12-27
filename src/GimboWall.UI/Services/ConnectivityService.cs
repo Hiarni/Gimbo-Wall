@@ -13,9 +13,11 @@ public sealed class ConnectivityService
     public static ConnectivityService Instance => _instance.Value;
 
     private readonly DispatcherTimer _timer;
-    private static readonly HttpClient HttpClient = new()
+    internal static readonly HttpClient HttpClient = new()
     {
-        Timeout = TimeSpan.FromSeconds(5)
+        Timeout = TimeSpan.FromSeconds(5),
+        // The answers are 22 characters at most; over plain HTTP a foreign access point could send without end.
+        MaxResponseContentBufferSize = 4096
     };
 
     private NotificationStore? _store;
