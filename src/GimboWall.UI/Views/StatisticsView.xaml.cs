@@ -27,7 +27,7 @@ public class StatItem
     public double Percentage { get; set; }
     public string PercentageFormatted => Percentage.ToString("F1", LogStats.UiCulture) + "%";
     public string CountFormatted => Count.ToString("N0", LogStats.UiCulture);
-    public string TooltipText { get; set; } = "";
+    public string? TooltipText { get; set; } // null: no tooltip, an empty text showed an empty box
     /// <summary>Program or address the row opens in the connections list; empty for countries and services.</summary>
     public string AppPath { get; set; } = "";
     public string Address { get; set; } = "";

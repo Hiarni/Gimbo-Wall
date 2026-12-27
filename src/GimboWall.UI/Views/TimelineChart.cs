@@ -61,6 +61,9 @@ public sealed class TimelineChart : FrameworkElement
 
     private Rect Plot => new(LeftAxis, TopPad, Math.Max(0, ActualWidth - LeftAxis), Math.Max(0, ActualHeight - TopPad - BottomAxis));
 
+    /// <summary>Even, so the line at half height stands for a whole number.</summary>
+    internal static int ScaleTop(int highest) => Math.Max(2, highest + highest % 2);
+
     protected override void OnRender(DrawingContext dc)
     {
         // Transparent fill so the whole area takes the mouse for the tooltips.
@@ -69,7 +72,7 @@ public sealed class TimelineChart : FrameworkElement
         if (buckets == null || buckets.Count == 0 || ActualWidth < LeftAxis + 10) return;
 
         var plot = Plot;
-        var max = Math.Max(1, buckets.Max(b => b.Allowed + b.Blocked));
+        var max = ScaleTop(buckets.Max(b => b.Allowed + b.Blocked));
         var axis = AxisBrush ?? System.Windows.Media.Brushes.Gray;
         // Not frozen: freezing the pen would freeze the shared theme brush, which ThemeManager recolors in place.
         var gridPen = new Pen(axis, 1) { DashStyle = new DashStyle(new double[] { 2, 3 }, 0) };
@@ -86,7 +89,7 @@ public sealed class TimelineChart : FrameworkElement
         dc.Pop();
         foreach (var f in new[] { 0.5, 1.0 })
         {
-            var text = Text(((int)Math.Round(max * f)).ToString("N0", LogStats.UiCulture), axis, typeface, dpi);
+            var text = Text(((int)(max * f)).ToString("N0", LogStats.UiCulture), axis, typeface, dpi);
             dc.DrawText(text, new Point(LeftAxis - 6 - text.Width, plot.Bottom - f * plot.Height - text.Height / 2));
         }
 
