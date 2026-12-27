@@ -3437,7 +3437,7 @@ public partial class MainWindow : Window
             {
                 var item = new MenuItem
                 {
-                    Header = term,
+                    Header = term.Replace("_", "__"), // a single one marks the access key and vanishes
                     Style = (Style)FindResource("ModernMenuItem"),
                     Icon = new System.Windows.Shapes.Path
                     {
