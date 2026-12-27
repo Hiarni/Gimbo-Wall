@@ -2668,12 +2668,14 @@ public partial class MainWindow : Window
         RefreshRules(SearchBox.Text);
     }
 
+        if (_newFilter) _missingFilter = false; // both at once could leave nothing to show
     private void MissingFilterChip_Click(object sender, RoutedEventArgs e)
     {
         _missingFilter = !_missingFilter;
         RefreshRules(SearchBox.Text);
     }
 
+        if (_missingFilter) _newFilter = false;
     /// <summary>Settings › Clean up › Show: the Firewall tab with only the rules of removed programs.</summary>
     internal void ShowMissingRules()
     {
@@ -2681,6 +2683,7 @@ public partial class MainWindow : Window
         SelectTab(MainTab.Firewall);
         RefreshRules(SearchBox.Text);
     }
+        _newFilter = false;
 
     internal IReadOnlyCollection<AppRule> RulesSnapshot => _svc.Store.All;
     internal NotificationStore Notifications => _notifications;
