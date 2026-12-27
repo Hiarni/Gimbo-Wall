@@ -42,6 +42,7 @@ public partial class TrafficMonitorView : UserControl
     private int _timeWindowSeconds = 60;
     private bool _isChartPaused;
     private Border? _activeRowBorder;
+    private string? _chartAdapterId;
     private string? _activeMenuAppPath;
     private ContextMenu? _activeContextMenu;
 
@@ -92,6 +93,10 @@ public partial class TrafficMonitorView : UserControl
         NetworkSpeedService.Instance.PreferredAdapterChanged += OnPreferredAdapterChanged;
         UpdateAdapterModeBadge();
         if (!RenderStabilityManager.Instance.IsRenderPaused) UpdateData();
+        // Another adapter picked in the settings meanwhile: a paused chart would go on showing the old one's curve.
+        var adapterId = NetworkSpeedService.Instance.PreferredAdapterId;
+        if (_chartAdapterId != null && _chartAdapterId != adapterId) LiveTrafficGraph?.Reset(NetworkSpeedService.Instance.CurrentSnapshot);
+        _chartAdapterId = adapterId;
     }
 
     public void Deactivate()
@@ -112,6 +117,7 @@ public partial class TrafficMonitorView : UserControl
 
         UpdateAdapterModeBadge();
         LiveTrafficGraph?.Reset(NetworkSpeedService.Instance.CurrentSnapshot);
+        _chartAdapterId = NetworkSpeedService.Instance.PreferredAdapterId;
         UpdateData();
     }
 
