@@ -53,17 +53,12 @@ public sealed class AppRuleRow : INotifyPropertyChanged
     private string _activityTooltip = string.Empty;
     private string _bandwidthSpeedText = string.Empty;
     private bool _hasActiveBandwidth;
-    private double _downloadBps;
-    private double _uploadBps;
 
     public string AppPath => Rule.AppPath;
     /// <summary>The path as shown: invisible and direction-changing characters made visible, as on the prompt card.</summary>
     public string ShownPath => GimboWall.Common.AppIdentity.ShowPath(Rule.AppPath);
     public string DisplayName => Rule.DisplayName;
     public Verdict Verdict => Rule.Verdict;
-    public Direction Direction => Rule.Direction;
-    public Verdict InboundVerdict => Rule.EffectiveInboundVerdict;
-    public Verdict OutboundVerdict => Rule.EffectiveOutboundVerdict;
     public string ExpiryText => FormatExpiry(Rule.ExpiresUtc, DateTime.UtcNow);
 
     private string? _publisher;
@@ -232,36 +227,6 @@ public sealed class AppRuleRow : INotifyPropertyChanged
         }
     }
 
-    public double DownloadBps
-    {
-        get => _downloadBps;
-        set
-        {
-            if (Math.Abs(_downloadBps - value) > 0.01)
-            {
-                _downloadBps = value;
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(TotalBps));
-            }
-        }
-    }
-
-    public double UploadBps
-    {
-        get => _uploadBps;
-        set
-        {
-            if (Math.Abs(_uploadBps - value) > 0.01)
-            {
-                _uploadBps = value;
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(TotalBps));
-            }
-        }
-    }
-
-    public double TotalBps => _downloadBps + _uploadBps;
-
     private ProcessActivityLevel _lastTooltipLevel = (ProcessActivityLevel)(-1);
     private int _lastActiveSockets = -1;
     private DateTime _lastTooltipActivityUtc = DateTime.MinValue;
@@ -272,10 +237,9 @@ public sealed class AppRuleRow : INotifyPropertyChanged
     {
         var activity = tracker.GetActivity(AppPath, Verdict);
         ActivityLevel = activity.Level;
-        DownloadBps = activity.DownloadBps;
-        UploadBps = activity.UploadBps;
         BandwidthSpeedText = activity.FormattedSpeed;
         HasActiveBandwidth = activity.HasBandwidth;
+        var shownLastActive = LastActiveText;
         LastActiveText = FormatLastActive(LastActiveUtc(activity, LastLoggedUtc), DateTime.UtcNow, activity.Level != ProcessActivityLevel.Idle);
         if (Rule.ExpiresUtc != null) OnPropertyChanged(nameof(ExpiryText));
 
@@ -297,7 +261,10 @@ public sealed class AppRuleRow : INotifyPropertyChanged
             || _lastTooltipLevel != activity.Level
             || _lastHasBandwidth != activity.HasBandwidth
             || _lastActiveSockets != activity.ActiveSockets
-            || (activity.Level != ProcessActivityLevel.Idle && (_lastTooltipActivityUtc != activity.LastActivityUtc || _lastTooltipBlockedUtc != activity.LastBlockedUtc));
+            || _lastTooltipActivityUtc != activity.LastActivityUtc
+            || _lastTooltipBlockedUtc != activity.LastBlockedUtc
+            // The tooltip of a quiet program names the same "x min ago" as the cell.
+            || shownLastActive != LastActiveText;
 
         if (needsTooltipUpdate)
         {

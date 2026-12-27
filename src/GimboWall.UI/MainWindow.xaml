@@ -1684,7 +1684,7 @@
                                                 </DataGridTemplateColumn.CellTemplate>
                                             </DataGridTemplateColumn>
 
-                                            <DataGridTemplateColumn x:Name="AllowColDir" Header="Direction" Width="135" CanUserSort="True" SortMemberPath="Direction">
+                                            <DataGridTemplateColumn x:Name="AllowColDir" Header="Direction" Width="135">
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate>
                                                         <Border BorderThickness="1" CornerRadius="6" Height="22" Padding="7,2" Margin="6,0" VerticalAlignment="Center" HorizontalAlignment="Left" Cursor="Hand" Tag="{Binding}" MouseLeftButtonUp="DirectionBadge_Click" ToolTip="{Binding Converter={StaticResource T}, ConverterParameter=EditRule}">
@@ -1752,7 +1752,7 @@
                                                 </DataGridTemplateColumn.CellTemplate>
                                             </DataGridTemplateColumn>
 
-                                            <DataGridTemplateColumn x:Name="BlockColDir" Header="Direction" Width="135" CanUserSort="True" SortMemberPath="Direction">
+                                            <DataGridTemplateColumn x:Name="BlockColDir" Header="Direction" Width="135">
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate>
                                                         <Border BorderThickness="1" CornerRadius="6" Height="22" Padding="7,2" Margin="6,0" VerticalAlignment="Center" HorizontalAlignment="Left" Cursor="Hand" Tag="{Binding}" MouseLeftButtonUp="DirectionBadge_Click" ToolTip="{Binding Converter={StaticResource T}, ConverterParameter=EditRule}">
