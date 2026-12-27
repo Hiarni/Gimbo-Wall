@@ -25,7 +25,7 @@ internal static class HotkeyToolTipContent
 
         var shortcutText = new TextBlock
         {
-            Text = shortcut,
+            Text = KeyboardShortcuts.Localized(shortcut),
             FontSize = 10.5,
             FontWeight = FontWeights.SemiBold,
             VerticalAlignment = VerticalAlignment.Center

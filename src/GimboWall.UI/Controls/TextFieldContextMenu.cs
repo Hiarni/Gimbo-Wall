@@ -72,19 +72,18 @@ public static class TextFieldContextMenu
         };
         ApplyStyle(menu, box, "ModernContextMenu");
 
-        var labels = new List<(MenuItem Item, string Key)>();
+        var labels = new List<(MenuItem Item, string Key, string Gesture)>();
 
         MenuItem Add(string key, ICommand? command, string gesture, UIElement icon)
         {
             var item = new MenuItem
             {
                 Icon = icon,
-                InputGestureText = gesture,
                 Command = command,
                 CommandTarget = command is null ? null : box
             };
             ApplyStyle(item, box, "ModernMenuItem");
-            labels.Add((item, key));
+            labels.Add((item, key, gesture));
             menu.Items.Add(item);
             return item;
         }
@@ -124,11 +123,15 @@ public static class TextFieldContextMenu
         FinishMenu(box, menu, labels);
     }
 
-    private static void FinishMenu(TextBox box, ContextMenu menu, List<(MenuItem Item, string Key)> labels)
+    private static void FinishMenu(TextBox box, ContextMenu menu, List<(MenuItem Item, string Key, string Gesture)> labels)
     {
         void Refresh()
         {
-            foreach (var (item, key) in labels) item.Header = Strings.T(key);
+            foreach (var (item, key, gesture) in labels)
+            {
+                item.Header = Strings.T(key);
+                item.InputGestureText = KeyboardShortcuts.Localized(gesture);
+            }
         }
 
         // Labels and states are resolved on opening, so language and theme changes apply without rebuilding the menu.
@@ -138,7 +141,7 @@ public static class TextFieldContextMenu
         box.Loaded += (_, _) =>
         {
             if (menu.Style is null) ApplyStyle(menu, box, "ModernContextMenu");
-            foreach (var (item, _) in labels)
+            foreach (var (item, _, _) in labels)
                 if (item.Style is null) ApplyStyle(item, box, "ModernMenuItem");
             Refresh();
         };

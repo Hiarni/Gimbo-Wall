@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using GimboWall.Common.I18n;
 
 namespace GimboWall.UI.Controls;
 
@@ -39,6 +40,11 @@ internal static class KeyboardShortcuts
     internal const string Restore = "Win+↓";
     internal const string Maximize = "Win+↑";
     internal const string Close = "Alt+F4";
+
+    /// <summary>The key names printed on a German keyboard, as in the menu of the rule list.</summary>
+    internal static string Localized(string keys) => Strings.Current == Lang.De
+        ? keys.Replace("Ctrl", "Strg", StringComparison.Ordinal).Replace("Del", "Entf", StringComparison.Ordinal)
+        : keys;
 
     internal static TitleBarShortcutAction ResolveTitleBarAction(Key key, ModifierKeys modifiers) =>
         (modifiers, key) switch
