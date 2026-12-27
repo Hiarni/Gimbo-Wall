@@ -82,11 +82,17 @@ internal static class UiScale
     /// <summary>Large text can make a stack of cards taller than the screen: shrink its scroll area until the window fits. Call after the window's own layout pass.</summary>
     public static void FitToWorkArea(Window window, System.Windows.Controls.ScrollViewer scroller)
     {
-        var excess = window.ActualHeight - WorkAreaMaximize.GetWorkAreaDip(window).Height;
-        if (excess <= 0 || scroller.ActualHeight <= 0) return;
-        scroller.VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto;
-        scroller.MaxHeight = Math.Max(80, scroller.ActualHeight - excess / Factor);
-        window.UpdateLayout();
+        // Windows caps the window near the screen's height; what sticks out below shows only in the scroll area.
+        // The second pass then takes off what lies under it.
+        for (var pass = 0; pass < 2; pass++)
+        {
+            var scrollerEnd = scroller.TranslatePoint(new System.Windows.Point(0, scroller.ActualHeight), window).Y;
+            var excess = Math.Max(window.ActualHeight, scrollerEnd) - WorkAreaMaximize.GetWorkAreaDip(window).Height;
+            if (excess <= 0 || scroller.ActualHeight <= 0) return;
+            scroller.VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto;
+            scroller.MaxHeight = Math.Max(80, scroller.ActualHeight - excess / Factor);
+            window.UpdateLayout();
+        }
     }
 
     private static void Scale(Window window, Dictionary<DependencyProperty, (double Base, double Applied)> sizes, DependencyProperty property, double cap)
