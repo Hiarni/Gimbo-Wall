@@ -563,6 +563,14 @@ public partial class ConnectionsLogView : UserControl
         }
     }
 
+    /// <summary>Ctrl+C: the grid's own copy left out every column but time and process ID, and threw when the clipboard was in use.</summary>
+    private void LogGrid_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != Key.C || Keyboard.Modifiers != ModifierKeys.Control || LogGrid.SelectedItem is not LogItem item) return;
+        e.Handled = true;
+        Copy(item.RawLine);
+    }
+
     private void LogGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => SyncDetails();
 
     internal void SyncDetails()

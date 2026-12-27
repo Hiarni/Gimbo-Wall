@@ -316,6 +316,7 @@
                               VirtualizingPanel.IsVirtualizingWhenGrouping="True"
                               VirtualizingPanel.ScrollUnit="Pixel"
                               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                              ClipboardCopyMode="None" PreviewKeyDown="LogGrid_PreviewKeyDown"
                               SelectionChanged="LogGrid_SelectionChanged">
                         <DataGrid.GroupStyle>
                             <GroupStyle>
