@@ -15,9 +15,17 @@ internal static class FloatingAlertsController
             return null;
 
         var label = settings.FloatingAlertsPausedPermanent ? Strings.T("FloatingAlertsPausedPermanently")
-            : settings.GetFloatingAlertsPauseExpiryUtc() is DateTime expiryUtc ? Strings.T("FloatingAlertsPausedUntil", expiryUtc.ToLocalTime().ToString("t"))
+            : settings.GetFloatingAlertsPauseExpiryUtc() is DateTime expiryUtc ? Strings.T("FloatingAlertsPausedUntil", UntilText(expiryUtc.ToLocalTime(), (nowUtc ?? DateTime.UtcNow).ToLocalTime()))
             : null;
         return label is not null && settings.PausePromptsToo ? $"{label} · {Strings.T("PromptsPausedToo")}" : label;
+    }
+
+    /// <summary>With the weekday when the pause does not end today: "until 15:05" at 15:05 looked over already.</summary>
+    internal static string UntilText(DateTime end, DateTime now)
+    {
+        var culture = Views.LogStats.UiCulture;
+        var time = end.ToString("t", culture);
+        return end.Date == now.Date ? time : $"{end.ToString("ddd", culture)} {time}";
     }
 
     public static string? GetPausedBannerDescription(AppSettings? settings, DateTime? nowUtc = null)
