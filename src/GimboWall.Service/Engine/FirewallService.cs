@@ -1416,6 +1416,9 @@ public sealed class FirewallService : IDisposable
     /// its package or version folder. Any other runs on; its end removes it.</summary>
     internal static List<(string Key, string? Pfn)> SessionsEndedByReplace(
         IReadOnlyList<(string Key, string? Pfn)> sessions, IReadOnlySet<string> ruled, Func<string, bool> covered) =>
+        // A backup made during a time-limited allow would open the program again until the next beat.
+        RemoveExpiredRules();
+        DropIneffectiveAllows();
         sessions.Where(s => ruled.Contains(s.Key) || covered(s.Key)).ToList();
 
     /// <summary>An svchost allow never becomes a Windows rule (it would open every hosted service); one from an older version or backup would only look allowed.</summary>
