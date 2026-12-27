@@ -269,7 +269,10 @@ public static class RealFirewall
         // With outbound open the user's own policy is live, so a file left behind (uninstall, failed restore) is stale.
         bool blocked = IsOutboundBlocked(policy);
         if (blocked && savedPath != null && TryLoadProfiles(savedPath, into)) return;
-        CaptureProfiles(policy, into);
+        // Taken over whole: a policy that fails halfway would count as captured from then on.
+        var captured = new Dictionary<int, (int Inbound, bool Enabled, bool Quiet)>();
+        CaptureProfiles(policy, captured);
+        foreach (var (profile, state) in captured) into[profile] = state;
         if (savedPath != null && !blocked) SaveProfiles(savedPath, into);
     }
 
@@ -501,6 +504,8 @@ public static class RealFirewall
         EnsureSelfAllowed();
         EnsureCoreServicesAllowed();
         blocking = ApplyDefaultDenyPolicy();
+        // Not done yet when Windows' firewall did not answer at the enable (autostart); turning protection off needs it.
+        CaptureOriginalActions(policy);
         if (killswitch) SetKillswitch(true);
         return true;
     }
