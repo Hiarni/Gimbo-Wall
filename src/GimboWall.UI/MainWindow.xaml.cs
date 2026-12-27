@@ -1917,7 +1917,14 @@ public partial class MainWindow : Window
             {
                 _isEnabling = false;
             }
-            Dispatcher.BeginInvoke(() => onDone(ok));
+            Dispatcher.BeginInvoke(() =>
+            {
+                onDone(ok);
+                // A backup restored while protection was starting brought another mode: that step was left to this end.
+                var wanted = App.Settings.FirewallMode;
+                if (ok && !_closed && !_isEnabling && !_disabling && _svc.IsMasterOn && wanted != FirewallMode.Disabled && _svc.Mode != wanted)
+                    _ = RunRuleWorkAsync("SetMode", () => _svc.SetMode(wanted));
+            });
         });
     }
 
