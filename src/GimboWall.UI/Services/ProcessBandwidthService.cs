@@ -392,11 +392,12 @@ public sealed class ProcessBandwidthService : IDisposable
         }
     }
 
-    private string? ResolvePidToPath(int pid)
+    internal string? ResolvePidToPath(int pid)
     {
-        // The start time tells a reused PID from the program the path was cached for.
+        // The start time tells a reused PID from the program the path was cached for; 0 once it has exited,
+        // when the bytes of its last second are still to count.
         var start = ProcessIdentity.GetStartTime(pid);
-        if (_pidPathCache.TryGetValue(pid, out var cached) && cached.Start == start && DateTime.UtcNow - cached.CachedAt <= PidPathCacheTtl)
+        if (_pidPathCache.TryGetValue(pid, out var cached) && (cached.Start == start || start == 0) && DateTime.UtcNow - cached.CachedAt <= PidPathCacheTtl)
         {
             return cached.Path;
         }

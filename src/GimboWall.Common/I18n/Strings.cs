@@ -234,7 +234,7 @@ public static class Strings
         ["BandwidthQuickBlock"] = ("Block", "Blockieren"),
         ["BandwidthSessionTotal"] = ("Session Total", "Summe der Sitzung"),
         ["BandwidthSpeed"] = ("Current Speed", "Aktuelle Geschwindigkeit"),
-        ["BandwidthFooter"] = ("Network and disk activity • Real-time", "Netzwerk- und Datenträgeraktivität • Echtzeit"),
+        ["BandwidthFooter"] = ("Network activity • Real-time", "Netzwerkaktivität • Echtzeit"),
         ["BandwidthHistory"] = ("60s History →", "Verlauf 60 s →"),
         ["Settings"] = ("Settings", "Einstellungen"),
         ["SearchPlaceholder"] = ("Search program or path...", "Programm oder Pfad suchen …"),

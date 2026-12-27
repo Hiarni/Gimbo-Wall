@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Net;
 using GimboWall.UI.Services;
 
@@ -31,6 +32,21 @@ public class NetworkTrafficTraceTests
     {
         Assert.True(NetworkTrafficTrace.TryRead(id, Event(4711, 1400, remote), out var pid, out var d, out var u));
         Assert.Equal((4711, down, up), (pid, d, u));
+    }
+
+    /// <summary>A program that ends right after its download lost the bytes of the last second.</summary>
+    [Fact]
+    public void AProgramThatJustEndedKeepsItsPath()
+    {
+        using var process = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c pause")
+            { RedirectStandardInput = true, RedirectStandardOutput = true, CreateNoWindow = true })!;
+        var pid = process.Id;
+        var path = ProcessBandwidthService.Instance.ResolvePidToPath(pid);
+        process.Kill();
+        process.WaitForExit();
+        process.Close(); // an open handle keeps the start time readable
+        Assert.NotNull(path);
+        Assert.Equal(path, ProcessBandwidthService.Instance.ResolvePidToPath(pid));
     }
 
     [Fact]
