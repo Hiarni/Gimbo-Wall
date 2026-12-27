@@ -185,7 +185,7 @@ public static class GeoCountry
                 Updated?.Invoke();
             }
 
-            var (needV4, needV6) = Downloads(v4Ok, IsStale(v4Path), v6Ok);
+            var (needV4, needV6) = Downloads(v4Ok, IsStale(v4Path), v6Ok && !IsStale(v6Path));
             if (needV6)
             {
                 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(40), MaxResponseContentBufferSize = MaxDownloadBytes };
@@ -230,7 +230,7 @@ public static class GeoCountry
         }
     }
 
-    /// <summary>Both when IPv4 is missing or stale, else only a missing IPv6, so a failed IPv6 download retries at the next start, not after 60 days.</summary>
+    /// <summary>Both when IPv4 is missing or stale, else only a missing or stale IPv6, so a failed IPv6 download retries at the next start, not after 60 days.</summary>
     internal static (bool V4, bool V6) Downloads(bool v4Ok, bool v4Stale, bool v6Ok) =>
         (!v4Ok || v4Stale, !v4Ok || v4Stale || !v6Ok);
 
