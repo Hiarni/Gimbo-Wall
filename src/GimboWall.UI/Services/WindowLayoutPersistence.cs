@@ -69,6 +69,8 @@ internal static class WindowLayoutPersistence
             var bounds = WorkAreaMaximize.GetRestoreBounds(window);
             if (!IsValid(bounds))
                 return;
+            // Filled and moved to another screen (Win+Shift+arrow), the normal place is still on the old one and the next start would fill that.
+            if (WorkAreaMaximize.IsFilled(window)) bounds = MoveInto(bounds, WorkAreaMaximize.GetWorkAreaDip(window));
 
             var handle = new WindowInteropHelper(window).Handle;
             var screen = handle != IntPtr.Zero
@@ -93,6 +95,12 @@ internal static class WindowLayoutPersistence
         {
             // Window shutdown should not fail because layout persistence is unavailable.
         }
+    }
+
+    internal static Rect MoveInto(Rect bounds, Rect area)
+    {
+        var (width, height) = (Math.Min(bounds.Width, area.Width), Math.Min(bounds.Height, area.Height));
+        return new Rect(Math.Clamp(bounds.Left, area.Left, area.Right - width), Math.Clamp(bounds.Top, area.Top, area.Bottom - height), width, height);
     }
 
     private static bool HasMonitor(string deviceName)
