@@ -175,7 +175,7 @@ public static class Strings
         ["ToastNotificationsHdr"] = ("On-screen alerts", "Hinweise am Bildschirm"),
         ["ToastNotificationsNote"] = ("Controlled independently from permission prompts. Even when paused or turned off, events are still recorded in the Notifications panel.", "Unabhängig von den Verbindungsanfragen. Auch pausiert oder ausgeschaltet werden Ereignisse weiter unter „Benachrichtigungen“ gespeichert."),
         ["SettingsPermissionPromptsHdr"] = ("Connection prompts", "Verbindungsanfragen"),
-        ["SettingsPermissionPromptsNote"] = ("Interactive firewall prompts always appear on screen and are never paused.", "Firewall-Anfragen erscheinen immer am Bildschirm und werden nie pausiert."),
+        ["SettingsPermissionPromptsNote"] = ("Interactive firewall prompts always appear on screen. They pause only if you turn on “Prompts too” in the tray menu.", "Firewall-Anfragen erscheinen immer am Bildschirm. Sie pausieren nur, wenn du im Infobereich-Menü „Auch Abfragen“ einschaltest."),
         ["SettingsPositionHdr"] = ("Notification position", "Position der Benachrichtigungen"),
         ["PauseFloatingAlerts"] = ("Pause floating alerts", "Hinweise pausieren"),
         ["ResumeFloatingAlerts"] = ("Resume floating alerts", "Hinweise fortsetzen"),

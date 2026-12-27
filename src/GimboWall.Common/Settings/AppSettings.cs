@@ -100,7 +100,7 @@ public sealed class AppSettings
         };
     }
 
-    /// <summary>Only regular toasts pause; permission prompts and the Notifications panel never do.</summary>
+    /// <summary>Regular toasts pause, permission prompts only with <see cref="PausePromptsToo"/>, the Notifications panel never.</summary>
     public bool IsFloatingAlertsPaused(DateTime? nowUtc = null)
     {
         if (FloatingAlertsPausedPermanent) return true;
