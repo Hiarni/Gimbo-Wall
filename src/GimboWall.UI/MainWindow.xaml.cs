@@ -2648,10 +2648,10 @@ public partial class MainWindow : Window
 
     private void ContextCopy_Click(object sender, RoutedEventArgs e) => CopyWithFeedback(RowFrom(sender)?.AppPath);
 
-    private void CopyWithFeedback(string? text)
+    internal void CopyWithFeedback(string? text)
     {
         if (string.IsNullOrEmpty(text)) return;
-        try { System.Windows.Clipboard.SetText(text); } catch { }
+        try { System.Windows.Clipboard.SetText(text); } catch { return; } // held by another program
         var disp = text.Length > 45 ? text[..20] + "…" + text[^22..] : text;
         ShowCopyFeedback($"{Strings.T("CopiedPrefix")}: {disp}");
     }

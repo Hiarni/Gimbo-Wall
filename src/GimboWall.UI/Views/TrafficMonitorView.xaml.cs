@@ -388,15 +388,7 @@ public partial class TrafficMonitorView : UserControl
 
     private void ContextCopyPath_Click(object sender, RoutedEventArgs e)
     {
-        var item = GetItemFromMenuSender(sender);
-        if (item != null && !string.IsNullOrWhiteSpace(item.AppPath))
-        {
-            try
-            {
-                WpfClipboard.SetText(item.AppPath);
-            }
-            catch { }
-        }
+        (Window.GetWindow(this) as MainWindow)?.CopyWithFeedback(GetItemFromMenuSender(sender)?.AppPath);
     }
 
     private void ContextFolder_Click(object sender, RoutedEventArgs e) =>

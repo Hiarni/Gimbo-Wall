@@ -520,7 +520,8 @@ public partial class ConnectionsLogView : UserControl
         var rows = _shownVersion == _sortVersion ? _shown : _filtered;
         if (rows.Count == 0) return;
         try { WpfClipboard.SetText(string.Join(Environment.NewLine, rows.Select(x => x.RawLine))); }
-        catch { }
+        catch { return; } // held by another program
+        Main?.ShowCopyFeedback($"{Strings.T("CopiedPrefix")}: {Strings.T(rows.Count == 1 ? "EntriesCountOne" : "EntriesCount", rows.Count)}");
     }
 
     private void Clear_Click(object sender, RoutedEventArgs e)
