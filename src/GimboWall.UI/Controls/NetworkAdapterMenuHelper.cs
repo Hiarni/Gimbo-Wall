@@ -93,7 +93,7 @@ internal static class NetworkAdapterMenuHelper
     {
         var item = new MenuItem
         {
-            Header = header,
+            Header = header.Replace("_", "__"), // a single one marks an access key and disappears
             IsCheckable = true,
             IsChecked = isSelected,
             Tag = (Id: adapterId, Name: adapterName)
