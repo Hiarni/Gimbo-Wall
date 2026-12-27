@@ -338,7 +338,7 @@
 
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                                                 <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{Binding AppPath}" FontSize="11" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding AppPath}"/>
+                                                <TextBlock Text="{Binding ShownPath}" FontSize="11" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ShownPath}"/>
                                             </StackPanel>
 
                                             <ctrl:CountryFlagMark Grid.Column="2"

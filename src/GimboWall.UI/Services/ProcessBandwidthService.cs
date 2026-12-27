@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
+using GimboWall.Common;
 using GimboWall.Common.Geo;
 using GimboWall.Common.Models;
 using GimboWall.Service.Wfp;
@@ -19,6 +20,8 @@ public sealed record ProcessBandwidthUsage(
 )
 {
     public double TotalBps => DownloadBps + UploadBps;
+    /// <summary>As in the rule list: invisible and direction-changing characters made visible.</summary>
+    public string ShownPath => AppIdentity.ShowPath(AppPath);
     public string FormattedDownload => NetworkSpeedService.FormatSpeed(DownloadBps);
     public string FormattedUpload => NetworkSpeedService.FormatSpeed(UploadBps);
     public string QuickBlockText => GimboWall.Common.I18n.Strings.T("BandwidthQuickBlock");
@@ -174,7 +177,7 @@ public sealed class ProcessBandwidthService : IDisposable
                     long totalOut = (existing?.TotalBytesOut ?? 0) + (long)(currentUp * elapsedSeconds);
 
                     string displayName;
-                    try { displayName = Path.GetFileNameWithoutExtension(path); }
+                    try { displayName = AppIdentity.ShowPath(Path.GetFileNameWithoutExtension(path)); }
                     catch { displayName = path; }
 
                     _appBandwidths[path] = new ProcessBandwidthUsage(
