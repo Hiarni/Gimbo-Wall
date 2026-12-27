@@ -42,7 +42,7 @@ Prompt for every new program · rules per program and direction · live traffic 
 | **Windows services** | Switches for Windows Update and Microsoft account; DNS, DHCP and time only for the services in charge |
 | **Traffic** | Live graph, peaks and the programs with the most traffic |
 | **Connections** | Log of the last 30 days with filters, country flags and details for every connection |
-| **Statistics** | Timeline, most active programs, destination countries, services and new programs |
+| **Statistics** | Timeline, data volume per program (30 days), comparison with the period before, destination countries, services and new programs; also for a single program |
 | **Self-check** | Restores a firewall changed from outside, deleted core rules (DNS, DHCP, time) and Windows auditing, and reports new allow rules of other programs |
 | **Backups** | Back up and restore rules and settings automatically |
 | **Tray** | Taskbar badge, quick menu, floating widget, keyboard shortcuts, optionally as a Windows service |

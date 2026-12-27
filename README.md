@@ -42,7 +42,7 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 | **Windows-Dienste** | Schalter für Windows Update und Microsoft-Konto; DNS, DHCP und Zeit nur für die zuständigen Dienste |
 | **Datenverkehr** | Live-Kurve, Spitzenwerte und die Programme mit dem meisten Verkehr |
 | **Verbindungen** | Protokoll der letzten 30 Tage mit Filtern, Länderflaggen und Details zu jeder Verbindung |
-| **Statistik** | Verlauf, aktivste Programme, Zielländer, Dienste und neue Programme |
+| **Statistik** | Verlauf, Datenmenge je Programm (30 Tage), Vergleich mit dem Zeitraum davor, Zielländer, Dienste und neue Programme; auch für ein einzelnes Programm |
 | **Selbstcheck** | Stellt eine von außen verstellte Firewall, gelöschte Grundregeln (DNS, DHCP, Zeit) und die Windows-Überwachung wieder her und meldet neue Freigaben anderer Programme |
 | **Sicherungen** | Regeln und Einstellungen automatisch sichern und zurückspielen |
 | **Infobereich** | Abzeichen in der Taskleiste, Schnellmenü, schwebende Anzeige, Tastenkürzel, optional als Windows-Dienst |
