@@ -16,6 +16,8 @@ public sealed class VolumeSummary
     /// <summary>The full hours of the period and the same hours of the period before; null when that was not recorded.</summary>
     public (long Now, long Before)? Compared { get; init; }
     public List<VolumeRow> Apps { get; init; } = new();
+    /// <summary>Paths of all programs of the period, also when only one was counted.</summary>
+    public List<string> Programs { get; init; } = new();
     public List<TimelineBucket> Timeline { get; init; } = new();
     /// <summary>First recorded hour, when it lies within the period: the numbers cover only the time since.</summary>
     public DateTime? Since { get; init; }
@@ -27,12 +29,15 @@ public sealed class VolumeSummary
 /// <summary>Adds up the recorded bytes for the statistics page; no WPF.</summary>
 public static class VolumeStats
 {
+    /// <summary>The first hour with bytes: the others only say that the program was seen.</summary>
+    public static DateTime? Since(IEnumerable<TrafficSlot> slots) => slots.Where(s => s.Down > 0 || s.Up > 0).Min(s => (DateTime?)s.Start);
+
     /// <param name="program">Only this program (<see cref="LogStats.ProgramKey"/>); null for all.</param>
     public static VolumeSummary Compute(IReadOnlyList<TrafficSlot> slots, StatPeriod period, DateTime now, int top, string? program = null)
     {
-        slots = slots.Where(s => s.Down > 0 || s.Up > 0).ToList(); // the others only say that the program was seen
+        slots = slots.Where(s => s.Down > 0 || s.Up > 0).ToList();
         var cutoff = LogStats.Cutoff(period, now);
-        DateTime? first = slots.Count == 0 ? null : slots.Min(s => s.Start);
+        var first = Since(slots);
         var mine = program == null ? slots : slots.Where(s => s.Key.Equals(program, StringComparison.OrdinalIgnoreCase)).ToList();
         var inPeriod = mine.Where(s => s.Start >= cutoff).ToList();
 
@@ -53,6 +58,7 @@ public static class VolumeStats
             Apps = inPeriod.GroupBy(s => s.Key, StringComparer.OrdinalIgnoreCase)
                 .Select(g => new VolumeRow(g.MaxBy(s => s.Start)!.AppPath, g.Sum(s => s.Down), g.Sum(s => s.Up)))
                 .OrderByDescending(r => r.Total).ThenBy(r => r.AppPath, StringComparer.OrdinalIgnoreCase).Take(top).ToList(),
+            Programs = slots.Where(s => s.Start >= cutoff).GroupBy(s => s.Key, StringComparer.OrdinalIgnoreCase).Select(g => g.MaxBy(s => s.Start)!.AppPath).ToList(),
             Timeline = LogStats.Bars(inPeriod.Select(s => (s.Start, s.Down, s.Up)).ToList(), period, now).Buckets,
             Since = first > cutoff ? first : null,
         };

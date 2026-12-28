@@ -68,7 +68,7 @@ public sealed class AppInfoMonitorService
             if (Environment.TickCount64 >= _nextSeenNote)
             {
                 _nextSeenNote = Environment.TickCount64 + (long)TimeSpan.FromHours(6).TotalMilliseconds;
-                TrafficHistory.Instance.NoteSeen(ConnectionLogReader.Refresh(), DateTime.Now);
+                TrafficHistory.Instance.NoteSeen(ConnectionLogReader.Refresh, DateTime.Now);
             }
             var rules = _svc.Store.All;
             foreach (var rule in rules)

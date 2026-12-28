@@ -69,19 +69,20 @@ public sealed class TrafficHistory
     /// The last day each program appears in the log, as an hour without bytes: the log is also trimmed by size and may forget
     /// it long before the 30 days are over, and a program that lived under a second was never measured.
     /// </summary>
-    public void NoteSeen(IReadOnlyList<ConnectionLogEntry> log, DateTime now)
+    /// <param name="readLog">Called under the lock: clearing the log clears it first and this second, so no old line comes back.</param>
+    public void NoteSeen(Func<IReadOnlyList<ConnectionLogEntry>> readLog, DateTime now)
     {
-        var last = new Dictionary<string, ConnectionLogEntry>(StringComparer.OrdinalIgnoreCase);
-        foreach (var e in log)
-        {
-            if (string.IsNullOrEmpty(e.AppPath) || e.Timestamp > now || e.Timestamp.Date < now.Date.AddDays(-KeepDays)) continue;
-            var key = LogStats.ProgramKey(e.AppPath);
-            if (!last.TryGetValue(key, out var known) || e.Timestamp > known.Timestamp) last[key] = e;
-        }
         lock (_lock)
         {
             ReadFiles();
             if (!_listed) return;
+            var last = new Dictionary<string, ConnectionLogEntry>(StringComparer.OrdinalIgnoreCase);
+            foreach (var e in readLog())
+            {
+                if (string.IsNullOrEmpty(e.AppPath) || e.Timestamp > now || e.Timestamp.Date < now.Date.AddDays(-KeepDays)) continue;
+                var key = LogStats.ProgramKey(e.AppPath);
+                if (!last.TryGetValue(key, out var known) || e.Timestamp > known.Timestamp) last[key] = e;
+            }
             foreach (var (key, e) in last)
             {
                 var day = e.Timestamp.Date;
@@ -114,17 +115,27 @@ public sealed class TrafficHistory
         }
     }
 
-    /// <summary>Programs that sent more than the limit to the internet today and were not reported yet; each is returned once a day.</summary>
+    /// <summary>Programs that sent more than the limit to the internet in one day and were not reported yet; each is returned once a day.</summary>
     public IReadOnlyList<(string AppPath, long Bytes)> TakeLargeUploads(long limit, DateTime now)
     {
         lock (_lock)
         {
             ReadFiles();
-            // Today's file still held by a scanner: what it already reported is not known yet.
-            if (!_listed || _unread.ContainsKey(now.Date) || !_days.TryGetValue(now.Date, out var apps)) return [];
-            var found = apps.Values.Where(a => !a.Data.Reported && a.Data.InternetUp >= limit).ToList();
-            foreach (var a in found) a.Data.Reported = true;
-            if (found.Count > 0) _dirty.Add(now.Date);
+            if (!_listed) return [];
+            var found = new List<Entry>();
+            // Right after midnight also yesterday: its last seconds came after the last check.
+            foreach (var day in new[] { now.AddMinutes(-5).Date, now.Date }.Distinct())
+            {
+                // The file still held by a scanner: what it already reported is not known yet.
+                if (_unread.ContainsKey(day) || !_days.TryGetValue(day, out var apps)) continue;
+                foreach (var a in apps.Values.Where(a => !a.Data.Reported && a.Data.InternetUp >= limit))
+                {
+                    a.Data.Reported = true;
+                    found.Add(a);
+                    _dirty.Add(day);
+                }
+            }
+            if (found.Count > 0) Save(now); // a crash before the next save would report it again
             return found.Select(a => (a.AppPath, a.Data.InternetUp)).ToList();
         }
     }
@@ -216,6 +227,7 @@ public sealed class TrafficHistory
             catch (FileNotFoundException) { }
             catch (Exception) { continue; } // held or refused: tried again next time
             _unread.Remove(day);
+            _days.TryAdd(day, new(StringComparer.OrdinalIgnoreCase)); // also a damaged one, or it is never cleaned up
             foreach (var (path, data) in stored ?? new()) if (data != null) Merge(day, path, data);
         }
     }

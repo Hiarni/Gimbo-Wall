@@ -2710,14 +2710,13 @@ public partial class MainWindow : Window
         var slots = TrafficHistory.Instance.Snapshot();
         var traffic = slots.GroupBy(s => s.Key, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Max(s => s.Start).ToUniversalTime(), StringComparer.OrdinalIgnoreCase);
-        var measured = slots.Where(s => s.Down > 0 || s.Up > 0).ToList();
         return LogStats.IdleRules(rules, rule =>
         {
             var key = LogStats.ProgramKey(rule.AppPath);
             DateTime? logged = lastSeen.TryGetValue(key, out var seen) ? seen : null;
             if (traffic.TryGetValue(key, out var moved) && !(logged > moved)) logged = moved;
             return AppRuleRow.LastActiveUtc(ProcessTrafficTracker.Instance.GetActivity(rule.AppPath, rule.Verdict), logged);
-        }, measured.Count == 0 ? null : measured.Min(s => s.Start).ToUniversalTime(), DateTime.UtcNow);
+        }, VolumeStats.Since(slots)?.ToUniversalTime(), DateTime.UtcNow);
     }
 
     /// <summary>Settings › Clean up › Show: the Firewall tab with only the rules of removed programs.</summary>

@@ -122,9 +122,21 @@ public sealed class TrafficHistoryTests : IDisposable
         ConnectionLogEntry Line(string path, DateTime at) => new() { AppPath = path, Timestamp = at };
         var history = new TrafficHistory(_dir);
         history.Add(@"C:\Moved.exe", 5, 0, 0, Now.AddDays(-3));
-        history.NoteSeen([Line(@"C:\Short.exe", Now.AddDays(-9)), Line(@"c:\short.exe", Now.AddDays(-4)), Line(@"C:\Moved.exe", Now.AddDays(-3)),
+        history.NoteSeen(() => [Line(@"C:\Short.exe", Now.AddDays(-9)), Line(@"c:\short.exe", Now.AddDays(-4)), Line(@"C:\Moved.exe", Now.AddDays(-3)),
             Line(@"C:\Old.exe", Now.AddDays(-31)), Line(@"C:\Ahead.exe", Now.AddDays(2))], Now);
         history.Save(Now);
+
+        // Clearing the log while it is read waits, and wins.
+        var cleared = new TrafficHistory(Path.Combine(_dir, "cleared"));
+        Task<bool>? clear = null;
+        cleared.NoteSeen(() =>
+        {
+            clear = Task.Run(cleared.Clear);
+            Thread.Sleep(50);
+            return [Line(@"C:\Gone.exe", Now)];
+        }, Now);
+        Assert.True(clear!.Result);
+        Assert.Empty(cleared.Snapshot());
 
         // The log has been trimmed since: the day is still known after a restart.
         var slots = new TrafficHistory(_dir).Snapshot();
@@ -135,6 +147,30 @@ public sealed class TrafficHistoryTests : IDisposable
         var volume = VolumeStats.Compute(slots, StatPeriod.Last7Days, Now, 10);
         Assert.Equal(@"C:\Moved.exe", Assert.Single(volume.Apps).AppPath);
         Assert.Equal(Now.Date.AddDays(-3).AddHours(14), volume.Since);
+        Assert.Equal(volume.Since, VolumeStats.Since(slots)); // nor thirty days of recording for "Inactive"
+    }
+
+    [Fact]
+    public void AReportedUploadIsStoredAtOnceAndTheLastSecondsOfADayCount()
+    {
+        var late = Now.Date.AddDays(1).AddSeconds(-15);
+        var history = new TrafficHistory(_dir);
+        history.Add(@"C:\Backup.exe", 0, 1000, 1000, late);
+        Assert.Single(history.TakeLargeUploads(1000, late.AddSeconds(25)));
+        Assert.Empty(new TrafficHistory(_dir).TakeLargeUploads(1000, late.AddSeconds(55))); // killed without a save
+
+        // Much later yesterday is over: a limit lowered then says nothing about it.
+        history.Add(@"C:\Other.exe", 0, 1000, 1000, late);
+        Assert.Empty(history.TakeLargeUploads(1000, late.AddHours(8)));
+    }
+
+    [Fact]
+    public void ADamagedDayIsCleanedUpToo()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FileOf(Now.AddDays(-40)), "{");
+        new TrafficHistory(_dir).Save(Now);
+        Assert.Empty(Directory.GetFiles(_dir));
     }
 
     [Theory]
