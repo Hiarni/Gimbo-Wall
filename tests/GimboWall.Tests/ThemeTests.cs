@@ -45,7 +45,7 @@ public class ThemeTests
         finally { prop.SetValue(null, before); }
     });
 
-    /// <summary>The smallest window with the largest text leaves about 445 units for the cards.</summary>
+    /// <summary>A narrow screen with the largest text leaves about 413 units for the cards.</summary>
     [Fact]
     public void NoCardIsCutOffWhenThereIsLittleRoom() => PromptStackWindowTests.RunInSta(() =>
     {
@@ -57,14 +57,14 @@ public class ThemeTests
             var cards = (Panel)new SettingsView().WarmCard.Parent;
             ((Panel)cards.Parent).Children.Remove(cards);
             var room = new Border { Child = cards }; // measured only inside a tree
-            room.Measure(new Size(445, double.PositiveInfinity));
-            room.Arrange(new Rect(0, 0, 445, room.DesiredSize.Height));
+            room.Measure(new Size(413, double.PositiveInfinity));
+            room.Arrange(new Rect(0, 0, 413, room.DesiredSize.Height));
             foreach (ThemeCard card in cards.Children)
             {
                 var at = card.TransformToAncestor(room).TransformBounds(new Rect(card.RenderSize));
                 Assert.True(at.Width > 0);
-                Assert.InRange(at.Left, 0, 445);
-                Assert.InRange(at.Right, 0, 445);
+                Assert.InRange(at.Left, 0, 413);
+                Assert.InRange(at.Right, 0, 413);
             }
         }
         finally { prop.SetValue(null, before); }
