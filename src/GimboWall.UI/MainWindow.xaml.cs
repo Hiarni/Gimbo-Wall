@@ -1370,7 +1370,8 @@ public partial class MainWindow : Window
                 var missing = RuleCleanup.Scan(storeRules).Missing.Select(r => r.AppPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var lastSeen = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
                 var last = LastRemoteByApp(lastSeen);
-                var idle = IdleRules(storeRules, lastSeen);
+                var idle = LogStats.IdleRules(storeRules, lastSeen, TrafficHistory.Instance, DateTime.Now, (rule, seen) =>
+                    AppRuleRow.LastActiveUtc(ProcessTrafficTracker.Instance.GetActivity(rule.AppPath, rule.Verdict), seen));
                 foreach (var entry in lastRemoteDict)
                 {
                     var program = LogStats.ProgramKey(entry.Key);
@@ -2702,21 +2703,6 @@ public partial class MainWindow : Window
         _idleFilter = !_idleFilter;
         if (_idleFilter) _newFilter = _missingFilter = false;
         RefreshRules(SearchBox.Text);
-    }
-
-    /// <summary>Whatever knows of the program counts: the log, this session, and the data volume (a connection that stays open for days is logged once).</summary>
-    private static HashSet<string> IdleRules(IEnumerable<AppRule> rules, Dictionary<string, DateTime> lastSeen)
-    {
-        var slots = TrafficHistory.Instance.Snapshot();
-        var traffic = slots.GroupBy(s => s.Key, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Max(s => s.Start).ToUniversalTime(), StringComparer.OrdinalIgnoreCase);
-        return LogStats.IdleRules(rules, rule =>
-        {
-            var key = LogStats.ProgramKey(rule.AppPath);
-            DateTime? logged = lastSeen.TryGetValue(key, out var seen) ? seen : null;
-            if (traffic.TryGetValue(key, out var moved) && !(logged > moved)) logged = moved;
-            return AppRuleRow.LastActiveUtc(ProcessTrafficTracker.Instance.GetActivity(rule.AppPath, rule.Verdict), logged);
-        }, VolumeStats.Since(slots)?.ToUniversalTime(), DateTime.UtcNow);
     }
 
     /// <summary>Settings › Clean up › Show: the Firewall tab with only the rules of removed programs.</summary>

@@ -63,13 +63,8 @@ public sealed class AppInfoMonitorService
 
         try
         {
-            ReportLargeUploads(_notifications, TrafficHistory.Instance, App.Settings.UploadAlertGb, DateTime.Now,
+            WatchTraffic(_notifications, TrafficHistory.Instance, App.Settings.UploadAlertGb, DateTime.Now, ConnectionLogReader.Refresh,
                 (msg, path) => AppInfoToast.ShowToast(Strings.T("NotifLargeUploadTitle"), msg, path, ToastBadgeType.Warning));
-            if (Environment.TickCount64 >= _nextSeenNote)
-            {
-                _nextSeenNote = Environment.TickCount64 + (long)TimeSpan.FromHours(6).TotalMilliseconds;
-                TrafficHistory.Instance.NoteSeen(ConnectionLogReader.Refresh, DateTime.Now);
-            }
             var rules = _svc.Store.All;
             foreach (var rule in rules)
             {
@@ -85,6 +80,15 @@ public sealed class AppInfoMonitorService
         {
             Interlocked.Exchange(ref _scanning, 0);
         }
+    }
+
+    internal void WatchTraffic(NotificationStore notifications, TrafficHistory history, int limitGb, DateTime now,
+        Func<IReadOnlyList<ConnectionLogEntry>> readLog, Action<string, string?> toast)
+    {
+        ReportLargeUploads(notifications, history, limitGb, now, toast);
+        if (Environment.TickCount64 < _nextSeenNote) return;
+        _nextSeenNote = Environment.TickCount64 + (long)TimeSpan.FromHours(6).TotalMilliseconds;
+        history.NoteSeen(readLog, now);
     }
 
     /// <summary>Each program at most once a day, when it has sent more than the chosen amount to the internet.</summary>

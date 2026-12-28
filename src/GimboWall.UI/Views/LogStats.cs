@@ -5,6 +5,7 @@ using GimboWall.Common.I18n;
 using GimboWall.Common.Models;
 using GimboWall.Service.Engine;
 using GimboWall.Service.Rules;
+using GimboWall.UI.Services;
 
 namespace GimboWall.UI.Views;
 
@@ -314,18 +315,34 @@ public static class LogStats
     internal static readonly TimeSpan IdleAfter = TimeSpan.FromDays(30);
 
     /// <summary>Allowed programs that have not been online for 30 days: permissions that may no longer be needed.</summary>
-    /// <param name="trafficSinceUtc">How far the data volumes reach back, which also keep who appeared in the log.
+    /// <param name="trafficSinceUtc">Start of the recording (<see cref="TrafficHistory.RecordingSince"/>).
     /// If that is shorter, "not seen" says nothing, and nothing is returned.</param>
     internal static HashSet<string> IdleRules(IEnumerable<AppRule> rules, Func<AppRule, DateTime?> lastActiveUtc, DateTime? trafficSinceUtc, DateTime nowUtc)
     {
         var idle = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var limit = nowUtc - IdleAfter;
-        // A day of tolerance: only 30 days are kept, the first hour is then a little younger.
-        if (!(trafficSinceUtc <= limit.AddDays(1))) return idle;
+        if (!(trafficSinceUtc <= limit)) return idle;
         foreach (var rule in rules)
             if (rule.Verdict == Verdict.Allow && rule.CreatedAt.ToUniversalTime() < limit && !(lastActiveUtc(rule) > limit))
                 idle.Add(rule.AppPath);
         return idle;
+    }
+
+    /// <summary>Whatever knows of the program counts: the log, this session, and the data volume (a connection that stays open for days is logged once).</summary>
+    /// <param name="lastSeenUtc">Last line of the log per <see cref="ProgramKey"/>.</param>
+    /// <param name="withSession">Adds what this session knows of the rule to the time known so far.</param>
+    internal static HashSet<string> IdleRules(IEnumerable<AppRule> rules, Dictionary<string, DateTime> lastSeenUtc, TrafficHistory history, DateTime now,
+        Func<AppRule, DateTime?, DateTime?> withSession)
+    {
+        var traffic = history.Snapshot().Where(s => s.Start <= now).GroupBy(s => s.Key, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Max(s => s.Start).ToUniversalTime(), StringComparer.OrdinalIgnoreCase);
+        return IdleRules(rules, rule =>
+        {
+            var key = ProgramKey(rule.AppPath);
+            DateTime? seen = lastSeenUtc.TryGetValue(key, out var logged) ? logged : null;
+            if (traffic.TryGetValue(key, out var moved) && !(seen > moved)) seen = moved;
+            return withSession(rule, seen);
+        }, history.RecordingSince(now)?.ToUniversalTime(), now.ToUniversalTime());
     }
 
     /// <summary>The last seven days of one program: bars per day, totals and its newest connection.</summary>

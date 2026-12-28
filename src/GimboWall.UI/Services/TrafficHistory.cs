@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using GimboWall.Common;
 using GimboWall.Common.IO;
 using GimboWall.Service.Engine;
 using GimboWall.UI.Views;
@@ -48,6 +49,11 @@ public sealed class TrafficHistory
     private readonly HashSet<DateTime> _dirty = new();
     private bool _listed;
     private DateTime _lastSave = DateTime.MinValue;
+    // When the recording without a gap began, and the newest log line NoteSeen has read. In a file of their own: the days themselves go after 30.
+    private DateTime? _began, _noted;
+    private bool _stateDirty;
+    private const string StateFormat = "yyyy-MM-dd HH:mm:ss";
+    private string StateFile => Path.Combine(_dir, "since.txt");
 
     internal TrafficHistory(string dir) => _dir = dir;
 
@@ -77,12 +83,16 @@ public sealed class TrafficHistory
             ReadFiles();
             if (!_listed) return;
             var last = new Dictionary<string, ConnectionLogEntry>(StringComparer.OrdinalIgnoreCase);
-            foreach (var e in readLog())
+            var log = readLog();
+            // The service went on logging without the app, and what was read last is trimmed already: lines in between are lost unseen.
+            if (log.Count > 0 && _noted <= now && log[0].Timestamp > _noted && log[0].Timestamp <= now) (_began, _stateDirty) = (log[0].Timestamp, true);
+            foreach (var e in log)
             {
                 if (string.IsNullOrEmpty(e.AppPath) || e.Timestamp > now || e.Timestamp.Date < now.Date.AddDays(-KeepDays)) continue;
                 var key = LogStats.ProgramKey(e.AppPath);
                 if (!last.TryGetValue(key, out var known) || e.Timestamp > known.Timestamp) last[key] = e;
             }
+            if (last.Count > 0) (_noted, _stateDirty) = (last.Values.Max(e => e.Timestamp), true);
             foreach (var (key, e) in last)
             {
                 var day = e.Timestamp.Date;
@@ -91,6 +101,30 @@ public sealed class TrafficHistory
                 _dirty.Add(day);
             }
         }
+    }
+
+    /// <summary>Since when "not seen" means something: the start of the recording, null while fewer than seven of the last
+    /// thirty days hold any traffic (a new installation, or the PC was off for weeks and everything looks unused).</summary>
+    public DateTime? RecordingSince(DateTime now)
+    {
+        lock (_lock)
+        {
+            ReadFiles();
+            SetBegan();
+            return _days.Count(d => d.Key >= now.Date.AddDays(-KeepDays) && d.Key <= now.Date && HasBytes(d.Value)) >= MinDays ? _began : null;
+        }
+    }
+
+    private const int MinDays = 7;
+
+    private static bool HasBytes(Dictionary<string, Entry> apps) => apps.Values.Any(a => a.Data.Hours.Values.Any(b => b[0] > 0 || b[1] > 0));
+
+    private void SetBegan()
+    {
+        // Once known it stays, also when it lies ahead: the clock is behind then, and what it calls today must not become the start.
+        if (!_listed || _unread.Count > 0 || _began != null) return;
+        var days = _days.Where(d => HasBytes(d.Value)).Select(d => d.Key).ToList();
+        if (days.Count > 0) (_began, _stateDirty) = (days.Min(), true);
     }
 
     private Entry EntryOf(DateTime day, string appPath)
@@ -165,6 +199,18 @@ public sealed class TrafficHistory
                 }
                 catch (Exception ex) { App.LogError(nameof(TrafficHistory), ex); }
             }
+            SetBegan();
+            if (_stateDirty)
+            {
+                try
+                {
+                    string Text(DateTime? at) => at?.ToString(StateFormat, CultureInfo.InvariantCulture) ?? "";
+                    AtomicFile.WriteAllText(StateFile, $"{Text(_began)}|{Text(_noted)}");
+                    _stateDirty = false;
+                }
+                catch (Exception ex) { App.LogError(nameof(TrafficHistory), ex); }
+            }
+            if (ClockGuard.IsFarAhead(now)) return;
             foreach (var old in _days.Keys.Where(d => d < now.Date.AddDays(-KeepDays)).ToList())
             {
                 _days.Remove(old);
@@ -185,6 +231,7 @@ public sealed class TrafficHistory
             _days.Clear();
             _unread.Clear();
             _dirty.Clear();
+            (_began, _noted, _stateDirty) = (null, null, false);
             try
             {
                 if (Directory.Exists(_dir))
@@ -211,6 +258,13 @@ public sealed class TrafficHistory
                 if (Directory.Exists(_dir))
                 {
                     AtomicFile.DeleteLeftovers(_dir);
+                    // Before the days: when it is held, everything is tried again, and days already listed would count twice.
+                    if (File.Exists(StateFile) && File.ReadAllText(StateFile).Split('|') is [var began, var noted])
+                    {
+                        static DateTime? Parse(string text) =>
+                            DateTime.TryParseExact(text, StateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at) ? at : null;
+                        (_began, _noted) = (Parse(began), Parse(noted));
+                    }
                     foreach (var file in Directory.GetFiles(_dir, "*.json"))
                         if (DateTime.TryParseExact(Path.GetFileNameWithoutExtension(file), DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
                             _unread[day] = file;

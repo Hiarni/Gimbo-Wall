@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO;
 using System.Net;
+using GimboWall.Common.Models;
 using GimboWall.Service.Engine;
 using GimboWall.UI.Services;
 using GimboWall.UI.Views;
@@ -54,6 +55,34 @@ public sealed class TrafficHistoryTests : IDisposable
     }
 
     [Fact]
+    public void AHeldStartFileDoesNotCountTheDaysTwice()
+    {
+        var first = new TrafficHistory(_dir);
+        first.Add(@"C:\A.exe", 100, 0, 0, Now);
+        first.Save(Now);
+
+        var second = new TrafficHistory(_dir);
+        using (new FileStream(Path.Combine(_dir, "since.txt"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            second.Snapshot();
+            second.Snapshot();
+        }
+        Assert.Equal(100, Assert.Single(second.Snapshot()).Down);
+    }
+
+    [Fact]
+    public void AClockFarBehindDoesNotMoveTheStartOfTheRecording()
+    {
+        var history = new TrafficHistory(_dir);
+        for (var day = -9; day <= 0; day++) history.Add(@"C:\A.exe", 1, 0, 0, Now.AddDays(day));
+        history.Save(Now);
+        var empty = new DateTime(2000, 1, 1, 12, 0, 0); // the battery on the board
+        history.Add(@"C:\A.exe", 1, 0, 0, empty);
+        history.Save(empty);
+        Assert.Equal(Now.Date.AddDays(-9), new TrafficHistory(_dir).RecordingSince(Now));
+    }
+
+    [Fact]
     public void ADamagedDayCostsOnlyThatDay()
     {
         Directory.CreateDirectory(_dir);
@@ -74,7 +103,7 @@ public sealed class TrafficHistoryTests : IDisposable
             history.Save(Now.AddDays(-age));
         }
         history.Save(Now);
-        Assert.Equal([FileOf(Now.AddDays(-30)), FileOf(Now)], Directory.GetFiles(_dir).Order());
+        Assert.Equal([FileOf(Now.AddDays(-30)), FileOf(Now)], Directory.GetFiles(_dir, "*.json").Order());
         Assert.Equal(2, history.Snapshot().Count);
 
         Assert.True(history.Clear());
@@ -162,6 +191,83 @@ public sealed class TrafficHistoryTests : IDisposable
         // Much later yesterday is over: a limit lowered then says nothing about it.
         history.Add(@"C:\Other.exe", 0, 1000, 1000, late);
         Assert.Empty(history.TakeLargeUploads(1000, late.AddHours(8)));
+    }
+
+    [Fact]
+    public void AClockFarAheadDeletesNothingAndItsDayDoesNotCount()
+    {
+        var (today, ahead) = (DateTime.Now, DateTime.Now.AddYears(1));
+        var history = new TrafficHistory(_dir);
+        history.Add(@"C:\A.exe", 1, 0, 0, today);
+        history.Save(today);
+        history.Add(@"C:\A.exe", 100, 0, 0, ahead);
+        history.Save(ahead);
+        Assert.True(File.Exists(FileOf(today)));
+
+        history.Save(today); // set right again
+        Assert.Equal(1, VolumeStats.Compute(new TrafficHistory(_dir).Snapshot(), StatPeriod.AllTime, today, 5).Down);
+    }
+
+    private static HashSet<string> Idle(TrafficHistory history, DateTime now) =>
+        LogStats.IdleRules([new() { AppPath = @"C:\Unused.exe", Verdict = Verdict.Allow, CreatedAt = now.AddDays(-90) },
+            new() { AppPath = @"C:\Seen.exe", Verdict = Verdict.Allow, CreatedAt = now.AddDays(-90) }], new(), history, now, (_, seen) => seen);
+
+    [Fact]
+    public void InactiveNeedsThirtyDaysOfRecordingAlsoWithDaysOffInBetween()
+    {
+        var start = Now.AddDays(-31);
+        var history = new TrafficHistory(_dir);
+        // Lines older than the recording say who was seen, not that everything was.
+        var log = new List<ConnectionLogEntry> { new() { AppPath = @"C:\Seen.exe", Timestamp = start.AddDays(-20) } };
+        void Use(int day)
+        {
+            var at = start.AddDays(day);
+            history.Add(@"C:\A.exe", 1, 0, 0, at);
+            log.Add(new() { AppPath = @"C:\A.exe", Timestamp = at });
+            if (day == 26) log.Add(new() { AppPath = @"C:\Seen.exe", Timestamp = at });
+            history.NoteSeen(() => log, at);
+            history.Save(at);
+        }
+        for (var day = 0; day < 31; day++) if (day is not (1 or 2 or 3 or 4)) Use(day);
+        Assert.Empty(Idle(history, start.AddDays(29)));
+
+        // The first day is deleted by now and the next four were days off: the start is still known, also after a restart.
+        history.Save(Now);
+        Assert.False(File.Exists(FileOf(start)));
+        Assert.Equal([@"C:\Unused.exe"], Idle(new TrafficHistory(_dir), Now));
+
+        // Off for weeks: everything looks unused.
+        Assert.Empty(Idle(new TrafficHistory(_dir), Now.AddDays(26)));
+        Assert.True(history.Clear());
+        Assert.Null(history.RecordingSince(Now));
+    }
+
+    [Fact]
+    public void LinesLostWithoutTheAppStartTheRecordingAnew()
+    {
+        var history = new TrafficHistory(_dir);
+        for (var day = -31; day <= 0; day++) history.Add(@"C:\A.exe", 1, 0, 0, Now.AddDays(day));
+        ConnectionLogEntry Line(int day) => new() { AppPath = @"C:\Seen.exe", Timestamp = Now.AddDays(day) };
+        history.NoteSeen(() => [Line(-25), Line(-20)], Now.AddDays(-20));
+        history.NoteSeen(() => [Line(-20), Line(-10)], Now.AddDays(-10)); // trimmed, but nothing unread
+        Assert.NotEmpty(Idle(history, Now));
+
+        history.NoteSeen(() => [Line(-3)], Now); // the service logged on, and trimmed what the app never read
+        Assert.Empty(Idle(history, Now));
+        Assert.Equal(Now.AddDays(-3), history.RecordingSince(Now));
+    }
+
+    [Fact]
+    public void TheMonitorReadsTheLogOnceAndNotAtEveryScan()
+    {
+        var history = new TrafficHistory(_dir);
+        var notifications = new GimboWall.Common.Notifications.NotificationStore(Path.Combine(_dir, "notifications.json"));
+        var (monitor, reads) = (new AppInfoMonitorService(), 0);
+        void Scan() => monitor.WatchTraffic(notifications, history, 0, Now, () => { reads++; return [new() { AppPath = @"C:\Seen.exe", Timestamp = Now }]; }, (_, _) => { });
+        Scan();
+        Scan();
+        Assert.Equal(1, reads);
+        Assert.Equal(@"C:\Seen.exe", Assert.Single(history.Snapshot()).AppPath);
     }
 
     [Fact]

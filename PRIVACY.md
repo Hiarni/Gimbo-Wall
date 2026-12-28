@@ -12,7 +12,7 @@ Alles liegt in `%ProgramData%\GimboWall\`: Einstellungen, Regeln, Benachrichtigu
 
 Das Verbindungsprotokoll hält je Verbindung fest: Zeit, erlaubt oder blockiert, Richtung, Programm, Ziel-Adresse und Ziel-Port, Prozess-ID, Protokoll (TCP, UDP oder ICMP), lokalen Port und wer entschieden hat (Regel, Abfrage, abgelaufene Abfrage, Modus, Komplettsperre oder befristete Freigabe). Es behält die letzten 30 Tage und höchstens 20 MB, Älteres löscht Gimbo Wall von selbst. Leeren lässt es sich jederzeit im Protokoll oder in den Einstellungen unter „Aufräumen“.
 
-Für die Statistik zählt Gimbo Wall je Programm und Stunde, wie viele Bytes es empfangen und gesendet hat, solange es mit Adminrechten läuft. Gespeichert werden nur diese Summen, keine Inhalte und keine Ziele. Sie liegen in `%ProgramData%\GimboWall\traffic\`, verschwinden nach 30 Tagen und werden mit dem Verbindungsprotokoll geleert.
+Für die Statistik zählt Gimbo Wall je Programm und Stunde, wie viele Bytes es empfangen und gesendet hat, solange es mit Adminrechten läuft. Gespeichert werden nur diese Summen und wann ein Programm zuletzt im Protokoll stand, keine Inhalte und keine Ziele. Sie liegen in `%ProgramData%\GimboWall\traffic\`, verschwinden nach 30 Tagen und werden mit dem Verbindungsprotokoll geleert.
 
 ## Wann Gimbo Wall ins Internet geht
 
