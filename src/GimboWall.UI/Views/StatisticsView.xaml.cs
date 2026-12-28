@@ -126,7 +126,10 @@ public partial class StatisticsView : UserControl
     private void FillPrograms()
     {
         var all = new ProgramChoice(Strings.T("StatsAllPrograms"), null, null);
-        var rows = (_summary?.Programs ?? new()).Where(r => r.AppPath.Length > 0).ToList();
+        // A connection that stays open, or UDP, has volume without a line in the log.
+        var rows = (_summary?.Programs ?? new()).Where(r => r.AppPath.Length > 0).Select(r => (r.Key, r.Name, r.AppPath))
+            .Concat(_volume.Programs.Select(p => (Key: LogStats.ProgramKey(p), Name: VolumeName(p), AppPath: p)))
+            .DistinctBy(r => r.Key, StringComparer.OrdinalIgnoreCase).ToList();
         var names = rows.CountBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
         // Two programs of the same name (update.exe) are told apart by their folder.
         var choices = rows.Select(r => new ProgramChoice(
@@ -215,6 +218,7 @@ public partial class StatisticsView : UserControl
         // Same numbers: the rows stay, or an open tooltip would close every few seconds.
         if (volume.SameAs(_volume))
         {
+            _volume = volume; // the list of programs may have grown
             if (_volume.Total == 0 && !IsEmpty(_summary)) ApplyVolumeCard(); // shows the running session
             return;
         }
@@ -412,12 +416,14 @@ public partial class StatisticsView : UserControl
 
     private static Border CardOf(ItemsControl list) => (Border)((FrameworkElement)list.Parent).Parent;
 
+    private static string VolumeName(string path) => path == ProcessBandwidthService.SystemName ? path : AppIdentity.DisplayFileName(path);
+
     private void ApplyVolume()
     {
         ApplyVolumeCard();
         Fill(VolumeList, VolumeMore, _volume.Apps, r => new StatItem
         {
-            Name = r.AppPath == ProcessBandwidthService.SystemName ? r.AppPath : AppIdentity.DisplayFileName(r.AppPath),
+            Name = VolumeName(r.AppPath),
             Subtitle = $"↓ {NetworkSpeedService.FormatBytes(r.Down)}  ·  ↑ {NetworkSpeedService.FormatBytes(r.Up)}",
             IconPath = r.AppPath,
             Scope = new LogScope(r.AppPath),

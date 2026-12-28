@@ -189,6 +189,21 @@ public sealed class StatisticsPageTests
     });
 
     [Fact]
+    public void AProgramWithVolumeButNoLogLineCanBeChosen() => PromptStackWindowTests.RunInSta(() =>
+    {
+        const string vpn = @"C:\Apps\Vpn.exe";
+        var view = new StatisticsView();
+        var hour = Now.Date.AddHours(9);
+        VolumeSummary Volume(params TrafficSlot[] slots) => VolumeStats.Compute([S(hour, 10, 1), .. slots], StatPeriod.Today, Now, 5, LogStats.ProgramKey(A));
+        view.ShowProgram(A, "A.exe");
+        view.Show(Summary(), Volume());
+        view.UpdateVolume(Volume(new TrafficSlot(hour, vpn, vpn, 7, 7))); // the chosen program itself has not moved
+        view.RefreshLanguage();
+        Assert.Equal("Vpn.exe", Assert.Single(view.ProgramCombo.Items.Cast<ProgramChoice>(), c => c.Path == vpn).Name);
+        Assert.Single(view.ProgramCombo.Items.Cast<ProgramChoice>(), c => c.Path == A);
+    });
+
+    [Fact]
     public void TheChartSwitchesToTheDataVolumeAndSaysWhenThereIsNone() => PromptStackWindowTests.RunInSta(() =>
     {
         var view = new StatisticsView();
