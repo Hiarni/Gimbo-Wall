@@ -13,20 +13,22 @@ internal sealed class NetworkTrafficTrace : IDisposable
     private const ulong Ipv4AndIpv6 = 0x30;
 
     private readonly object _lock = new();
-    private Dictionary<int, (long Down, long Up, long InternetUp)> _bytes = new();
+    private Dictionary<int, (long Down, long Up, long InternetUp)> _bytes = new(), _taken = new();
+    private readonly Action<int> _onFirstBytes;
     private readonly EventRecordCallback _onEvent; // held here: Windows calls it as long as the trace runs
     private ulong _session;
     private volatile bool _running;
 
-    private NetworkTrafficTrace() => _onEvent = OnEvent;
+    internal NetworkTrafficTrace(Action<int> onFirstBytes) => (_onEvent, _onFirstBytes) = (OnEvent, onFirstBytes);
 
     /// <summary>False once the trace ended, also when someone else stopped it.</summary>
     public bool IsRunning => _running;
 
+    /// <param name="onFirstBytes">Called with a process that moved nothing just before, while it most likely still runs.</param>
     /// <returns>Null without admin rights or when Windows refuses the trace.</returns>
-    public static NetworkTrafficTrace? TryStart()
+    public static NetworkTrafficTrace? TryStart(Action<int> onFirstBytes)
     {
-        var trace = new NetworkTrafficTrace();
+        var trace = new NetworkTrafficTrace(onFirstBytes);
         try
         {
             if (trace.Start()) return trace;
@@ -81,9 +83,9 @@ internal sealed class NetworkTrafficTrace : IDisposable
     {
         lock (_lock)
         {
-            var taken = _bytes;
+            _taken = _bytes;
             _bytes = new();
-            return taken;
+            return _taken;
         }
     }
 
@@ -99,13 +101,20 @@ internal sealed class NetworkTrafficTrace : IDisposable
             for (var i = 0; i < count; i += 4)
                 if (i + 4 <= count) BinaryPrimitives.WriteInt32LittleEndian(start[i..], Marshal.ReadInt32(data, i));
             if (!TryRead((ushort)Marshal.ReadInt16(record, 40), start[..(count & ~3)], out var pid, out var down, out var up, out var local)) return;
-            lock (_lock)
-            {
-                var sum = _bytes.GetValueOrDefault(pid);
-                _bytes[pid] = (sum.Down + down, sum.Up + up, sum.InternetUp + (local ? 0 : up));
-            }
+            Count(pid, down, up, local);
         }
         catch { } // an exception must not reach Windows' calling thread
+    }
+
+    internal void Count(int pid, long down, long up, bool local)
+    {
+        bool first;
+        lock (_lock)
+        {
+            first = !_bytes.TryGetValue(pid, out var sum) && !_taken.ContainsKey(pid);
+            _bytes[pid] = (sum.Down + down, sum.Up + up, sum.InternetUp + (local ? 0 : up));
+        }
+        if (first) _onFirstBytes(pid);
     }
 
     /// <summary>Reads one event: process, size, then the remote address. Traffic within the PC does not count.</summary>

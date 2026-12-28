@@ -67,7 +67,8 @@ public sealed class ProcessBandwidthService : IDisposable
         _lastAggregationTime = _stopwatch.Elapsed;
 
         NetworkSpeedService.Instance.Start();
-        _trace = NetworkTrafficTrace.TryStart();
+        // Looked up with its first bytes: a program that lives under a second is gone at the next pass.
+        _trace = NetworkTrafficTrace.TryStart(pid => TracePath(pid));
 
         _aggregationTimer.Change(1000, 1000);
     }
@@ -153,17 +154,6 @@ public sealed class ProcessBandwidthService : IDisposable
             if (elapsedSeconds < 0.2) return;
             _lastAggregationTime = nowTime;
 
-            // Drop expired PID entries: Windows reuses PIDs, and a stale path would send the
-            // quick block to the wrong program.
-            var nowUtc = DateTime.UtcNow;
-            foreach (var kvp in _pidPathCache)
-            {
-                if (nowUtc - kvp.Value.CachedAt > PidPathCacheTtl)
-                {
-                    _pidPathCache.TryRemove(kvp.Key, out _);
-                }
-            }
-
             var deltaDownByPath = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             var deltaUpByPath = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
 
@@ -183,6 +173,18 @@ public sealed class ProcessBandwidthService : IDisposable
                 SampleProcessIoCounters(elapsedSeconds, deltaDownByPath, deltaUpByPath);
                 CapByAdapters(elapsedSeconds, deltaDownByPath, deltaUpByPath);
             }
+
+            // Drop expired PID entries: Windows reuses PIDs, and a stale path would send the
+            // quick block to the wrong program. After the pass, which still counts what a program just ended has moved.
+            var nowUtc = DateTime.UtcNow;
+            foreach (var kvp in _pidPathCache)
+            {
+                if (nowUtc - kvp.Value.CachedAt > PidPathCacheTtl)
+                {
+                    _pidPathCache.TryRemove(kvp.Key, out _);
+                }
+            }
+
             // Nothing is measured without the trace, and then nothing is written either.
             if (_trace != null) TrafficHistory.Instance.SaveIfDue(DateTime.Now);
 
@@ -190,52 +192,9 @@ public sealed class ProcessBandwidthService : IDisposable
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList(); // like the dictionaries, or one program counts twice
             foreach (var path in allKnownPaths)
             {
-                bool hasCurrent = deltaDownByPath.TryGetValue(path, out double currentDown) && currentDown >= 100;
-                bool hasCurrentUp = deltaUpByPath.TryGetValue(path, out double currentUp) && currentUp >= 100;
-
-                if (hasCurrent || hasCurrentUp)
-                {
-                    var existing = _appBandwidths.GetValueOrDefault(path);
-                    long totalIn = (existing?.TotalBytesIn ?? 0) + (long)(currentDown * elapsedSeconds);
-                    long totalOut = (existing?.TotalBytesOut ?? 0) + (long)(currentUp * elapsedSeconds);
-
-                    string displayName;
-                    try { displayName = AppIdentity.ShowPath(Path.GetFileNameWithoutExtension(path)); }
-                    catch { displayName = path; }
-
-                    _appBandwidths[path] = new ProcessBandwidthUsage(
-                        path,
-                        displayName,
-                        hasCurrent ? currentDown : 0,
-                        hasCurrentUp ? currentUp : 0,
-                        totalIn,
-                        totalOut
-                    );
-                }
-                else if (_appBandwidths.TryGetValue(path, out var existing))
-                {
-                    if (existing.TotalBps > 100)
-                    {
-                        // Rapid decay to 0 when process stops sending/receiving
-                        double newDown = existing.DownloadBps * 0.3;
-                        double newUp = existing.UploadBps * 0.3;
-                        if ((newDown + newUp) < 100)
-                        {
-                            newDown = 0;
-                            newUp = 0;
-                        }
-
-                        _appBandwidths[path] = existing with
-                        {
-                            DownloadBps = newDown,
-                            UploadBps = newUp
-                        };
-                    }
-                    else if (existing.TotalBps > 0)
-                    {
-                        _appBandwidths[path] = existing with { DownloadBps = 0, UploadBps = 0 };
-                    }
-                }
+                if (Step(path, _appBandwidths.GetValueOrDefault(path), deltaDownByPath.GetValueOrDefault(path), deltaUpByPath.GetValueOrDefault(path),
+                    elapsedSeconds, measured: _trace is { IsRunning: true }) is { } usage)
+                    _appBandwidths[path] = usage;
             }
 
             BandwidthUpdated?.Invoke();
@@ -248,6 +207,35 @@ public sealed class ProcessBandwidthService : IDisposable
         {
             Interlocked.Exchange(ref _aggregating, 0);
         }
+    }
+
+    /// <summary>One program after one pass; null when it has never moved anything. Below 100 B/s it counts as idle, but bytes that
+    /// Windows measured still belong to its total; without the trace they are noise.</summary>
+    internal static ProcessBandwidthUsage? Step(string path, ProcessBandwidthUsage? existing, double down, double up, double elapsedSeconds, bool measured)
+    {
+        var moving = down >= 100 || up >= 100;
+        if (moving || measured && (down > 0 || up > 0))
+        {
+            if (existing == null)
+            {
+                string displayName;
+                try { displayName = AppIdentity.ShowPath(Path.GetFileNameWithoutExtension(path)); }
+                catch { displayName = path; }
+                existing = new ProcessBandwidthUsage(path, displayName, 0, 0, 0, 0);
+            }
+            existing = existing with
+            {
+                TotalBytesIn = existing.TotalBytesIn + (long)Math.Round(down * elapsedSeconds),
+                TotalBytesOut = existing.TotalBytesOut + (long)Math.Round(up * elapsedSeconds)
+            };
+        }
+        if (moving) return existing! with { DownloadBps = down >= 100 ? down : 0, UploadBps = up >= 100 ? up : 0 };
+        if (existing == null || existing.TotalBps <= 0) return existing;
+
+        // Rapid decay to 0 when process stops sending/receiving
+        var (newDown, newUp) = (existing.DownloadBps * 0.3, existing.UploadBps * 0.3);
+        if (existing.TotalBps <= 100 || newDown + newUp < 100) (newDown, newUp) = (0, 0);
+        return existing with { DownloadBps = newDown, UploadBps = newUp };
     }
 
     /// <summary>The I/O counters include the disk: what the adapters carried is the most that can be network.</summary>
@@ -428,7 +416,7 @@ public sealed class ProcessBandwidthService : IDisposable
         // The start time tells a reused PID from the program the path was cached for; 0 once it has exited,
         // when the bytes of its last second are still to count.
         var start = ProcessIdentity.GetStartTime(pid);
-        if (_pidPathCache.TryGetValue(pid, out var cached) && (cached.Start == start || start == 0) && DateTime.UtcNow - cached.CachedAt <= PidPathCacheTtl)
+        if (_pidPathCache.TryGetValue(pid, out var cached) && (start == 0 || cached.Start == start && DateTime.UtcNow - cached.CachedAt <= PidPathCacheTtl))
         {
             return cached.Path;
         }

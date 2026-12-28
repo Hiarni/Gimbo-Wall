@@ -49,6 +49,53 @@ public class NetworkTrafficTraceTests
         Assert.Equal(path, ProcessBandwidthService.Instance.ResolvePidToPath(pid));
     }
 
+    /// <summary>A program that lives under a second was gone before anyone asked for its name.</summary>
+    [Fact]
+    public void AProcessIsLookedUpWithItsFirstBytes()
+    {
+        var asked = new List<int>();
+        var trace = new NetworkTrafficTrace(asked.Add);
+        trace.Count(4711, 10, 0, false);
+        trace.Count(4711, 10, 5, true);
+        trace.Count(4712, 1, 0, false);
+        Assert.Equal([4711, 4712], asked);
+        Assert.Equal((20L, 5L, 0L), trace.Take()[4711]);
+        trace.Count(4711, 10, 0, false); // went on without a pause
+        trace.Take();
+        trace.Take();
+        trace.Count(4711, 10, 0, false); // the number may belong to another program by now
+        Assert.Equal([4711, 4712, 4711], asked);
+    }
+
+    /// <summary>A program ending just as its remembered path expires lost its last bytes.</summary>
+    [Fact]
+    public void TheLastBytesCountAlsoWhenTheRememberedPathIsOld()
+    {
+        const int gone = 0x7FFFFFF0;
+        var cache = (System.Collections.Concurrent.ConcurrentDictionary<int, (string? Path, DateTime CachedAt, long Start)>)typeof(ProcessBandwidthService)
+            .GetField("_pidPathCache", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(ProcessBandwidthService.Instance)!;
+        cache[gone] = (@"C:\Apps\A.exe", DateTime.UtcNow.AddSeconds(-46), 5);
+        try { Assert.Equal(@"C:\Apps\A.exe", ProcessBandwidthService.Instance.ResolvePidToPath(gone)); }
+        finally { cache.TryRemove(gone, out _); }
+    }
+
+    /// <summary>90 B/s all day never reached the total.</summary>
+    [Fact]
+    public void SlowTrafficCountsInTheTotalButNotAsActive()
+    {
+        ProcessBandwidthUsage? usage = null;
+        for (var i = 0; i < 10; i++) usage = ProcessBandwidthService.Step(@"C:\Apps\A.exe", usage, 90, 30, 1, measured: true);
+        Assert.Equal((900L, 300L, 0d), (usage!.TotalBytesIn, usage.TotalBytesOut, usage.TotalBps));
+        Assert.Null(ProcessBandwidthService.Step(@"C:\Apps\A.exe", null, 90, 30, 1, measured: false)); // the I/O counters are noise there
+
+        usage = ProcessBandwidthService.Step(usage.AppPath, usage, 1000, 40, 2, measured: true)!;
+        Assert.Equal((2900L, 380L, 1000d, 0d), (usage.TotalBytesIn, usage.TotalBytesOut, usage.DownloadBps, usage.UploadBps));
+        usage = ProcessBandwidthService.Step(usage.AppPath, usage, 0, 0, 1, measured: true)!;
+        Assert.Equal((2900L, 300d), (usage.TotalBytesIn, usage.DownloadBps));
+        usage = ProcessBandwidthService.Step(usage.AppPath, usage, 0, 0, 1, measured: true)!;
+        Assert.Equal(0, usage.TotalBps);
+    }
+
     /// <summary>A media server on the same PC, reached by the PC's own network address: nothing crosses the adapter.</summary>
     [Theory]
     [InlineData("192.168.1.20", 11)]
