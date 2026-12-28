@@ -6,6 +6,30 @@
 
 # Changelog
 
+## 3.4.1
+
+- “Inactive” in the rule list works reliably, even with very many connections and after days without the PC
+- Traffic and statistics count more precisely: slow traffic, programs that run briefly and programs without a log entry are included
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-9.svg" alt="9 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | “Inactive” appears after 30 days even when a very large number of connections is logged |
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | “Inactive” stays visible when the PC was off for a few days, and waits when recordings are missing |
+| <picture><img src="https://img.shields.io/badge/Traffic-06B6D4?style=flat-square" alt="Traffic"></picture> | Very slow traffic counts in the total per program too |
+| <picture><img src="https://img.shields.io/badge/Traffic-06B6D4?style=flat-square" alt="Traffic"></picture> | Programs that run only briefly appear with their data volume |
+| <picture><img src="https://img.shields.io/badge/Statistics-F97316?style=flat-square" alt="Statistics"></picture> | Programs that transfer data but are not in the log (such as a VPN) can be chosen in the program list |
+| <picture><img src="https://img.shields.io/badge/Statistics-F97316?style=flat-square" alt="Statistics"></picture> | Damaged data volume files are deleted after 30 days like all others |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | The alert on large uploads no longer appears twice after a crash |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | A large upload just before midnight is reported too |
+| <picture><img src="https://img.shields.io/badge/Log-F59E0B?style=flat-square" alt="Log"></picture> | A clock that jumps far ahead by mistake no longer costs the log and the data volumes |
+
+</details>
+
 ## 3.4.0
 
 - Statistics show how much data each program moves: ranking, timeline and total for the last 30 days

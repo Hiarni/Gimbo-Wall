@@ -6,6 +6,30 @@
 
 # Änderungen
 
+## 3.4.1
+
+- „Inaktiv“ in der Regelliste arbeitet zuverlässig, auch bei sehr vielen Verbindungen und nach Tagen ohne PC
+- Datenverkehr und Statistik zählen genauer: auch langsamer Verkehr, kurz laufende Programme und Programme ohne Protokolleintrag
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-9.svg" alt="9 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | „Inaktiv“ erscheint nach 30 Tagen auch dann, wenn sehr viele Verbindungen protokolliert werden |
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | „Inaktiv“ bleibt sichtbar, wenn der PC einige Tage aus war, und wartet, wenn Aufzeichnungen fehlen |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-06B6D4?style=flat-square" alt="Datenverkehr"></picture> | Auch sehr langsamer Verkehr zählt in der Summe je Programm |
+| <picture><img src="https://img.shields.io/badge/Datenverkehr-06B6D4?style=flat-square" alt="Datenverkehr"></picture> | Programme, die nur kurz laufen, erscheinen mit ihrer Datenmenge |
+| <picture><img src="https://img.shields.io/badge/Statistik-F97316?style=flat-square" alt="Statistik"></picture> | Programme, die Daten übertragen, aber nicht im Protokoll stehen (etwa ein VPN), lassen sich in der Programmauswahl wählen |
+| <picture><img src="https://img.shields.io/badge/Statistik-F97316?style=flat-square" alt="Statistik"></picture> | Beschädigte Dateien der Datenmengen werden wie alle anderen nach 30 Tagen gelöscht |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | Der Hinweis bei großen Uploads kommt nach einem Absturz kein zweites Mal |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | Auch ein großer Upload kurz vor Mitternacht wird gemeldet |
+| <picture><img src="https://img.shields.io/badge/Protokoll-F59E0B?style=flat-square" alt="Protokoll"></picture> | Springt die Uhr versehentlich weit vor, gehen Protokoll und Datenmengen nicht verloren |
+
+</details>
+
 ## 3.4.0
 
 - Statistik zeigt, wie viele Daten jedes Programm überträgt: Rangliste, Verlauf und Summe der letzten 30 Tage
