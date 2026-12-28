@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 3.5.0
+
+- New “Warm” theme: a light background in linen and brown for all windows, prompts and alerts, selectable in the settings
+
 ## 3.4.1
 
 - “Inactive” in the rule list works reliably, even with very many connections and after days without the PC

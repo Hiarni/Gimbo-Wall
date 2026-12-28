@@ -17,7 +17,7 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 
 [**Herunterladen**](../../releases/latest) · [**Alle Versionen**](../../releases) · [**Änderungen**](CHANGELOG.md)
 
-<sub>Windows 10/11 (64 Bit) · Setup oder portable ZIP · nutzt die Windows-Firewall, kein eigener Treiber · Deutsch und Englisch</sub>
+<sub>Windows 10/11 (64 Bit) · Setup oder portable ZIP · nutzt die Windows-Firewall, kein eigener Treiber · Deutsch und Englisch · dunkel, hell und warm</sub>
 
 </div>
 
@@ -46,6 +46,7 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 | **Selbstcheck** | Stellt eine von außen verstellte Firewall, gelöschte Grundregeln (DNS, DHCP, Zeit) und die Windows-Überwachung wieder her und meldet neue Freigaben anderer Programme |
 | **Sicherungen** | Regeln und Einstellungen automatisch sichern und zurückspielen |
 | **Infobereich** | Abzeichen in der Taskleiste, Schnellmenü, schwebende Anzeige, Tastenkürzel, optional als Windows-Dienst |
+| **Aussehen** | Vier Designs (Gimbo Wall, Grau, Hell, Warm) und einstellbare Textgröße, wirkt sofort |
 | **Updates** | Signiert und geprüft, Changelog eingebaut |
 
 ## Was geht, was nicht
@@ -80,7 +81,7 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/about.png" alt="Über"><br><sub><b>Über</b></sub></td>
-<td width="50%"><img src="docs/screenshots/firewall.png" alt="Regeln"><br><sub><b>Regeln</b></sub></td>
+<td width="50%"><img src="docs/screenshots/firewall-warm.png" alt="Warmes Design"><br><sub><b>Warmes Design</b></sub></td>
 </tr>
 </table>
 

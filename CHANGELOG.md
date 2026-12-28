@@ -6,6 +6,10 @@
 
 # Änderungen
 
+## 3.5.0
+
+- Neues Design „Warm“: heller Grund in Leinen und Braun für alle Fenster, Abfragen und Hinweise, wählbar in den Einstellungen
+
 ## 3.4.1
 
 - „Inaktiv“ in der Regelliste arbeitet zuverlässig, auch bei sehr vielen Verbindungen und nach Tagen ohne PC

@@ -17,7 +17,7 @@ Prompt for every new program · rules per program and direction · live traffic 
 
 [**Download**](../../releases/latest) · [**All versions**](../../releases) · [**Changelog**](CHANGELOG.en.md)
 
-<sub>Windows 10/11 (64-bit) · setup or portable ZIP · uses the Windows Firewall, no driver of its own · German and English</sub>
+<sub>Windows 10/11 (64-bit) · setup or portable ZIP · uses the Windows Firewall, no driver of its own · German and English · dark, light and warm</sub>
 
 </div>
 
@@ -46,6 +46,7 @@ Prompt for every new program · rules per program and direction · live traffic 
 | **Self-check** | Restores a firewall changed from outside, deleted core rules (DNS, DHCP, time) and Windows auditing, and reports new allow rules of other programs |
 | **Backups** | Back up and restore rules and settings automatically |
 | **Tray** | Taskbar badge, quick menu, floating widget, keyboard shortcuts, optionally as a Windows service |
+| **Appearance** | Four themes (Gimbo Wall, Gray, Light, Warm) and adjustable text size, applied instantly |
 | **Updates** | Signed and verified, changelog built in |
 
 ## What works, what doesn't
@@ -80,7 +81,7 @@ Prompt for every new program · rules per program and direction · live traffic 
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/en/about.png" alt="About"><br><sub><b>About</b></sub></td>
-<td width="50%"><img src="docs/screenshots/en/firewall.png" alt="Rules"><br><sub><b>Rules</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/firewall-warm.png" alt="Warm theme"><br><sub><b>Warm theme</b></sub></td>
 </tr>
 </table>
 
