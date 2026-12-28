@@ -117,7 +117,7 @@ public sealed class TrafficHistoryTests : IDisposable
     }
 
     [Fact]
-    public void AProgramSeenInTheLogIsRememberedWithoutBytes()
+    public async Task AProgramSeenInTheLogIsRememberedWithoutBytes()
     {
         ConnectionLogEntry Line(string path, DateTime at) => new() { AppPath = path, Timestamp = at };
         var history = new TrafficHistory(_dir);
@@ -135,7 +135,7 @@ public sealed class TrafficHistoryTests : IDisposable
             Thread.Sleep(50);
             return [Line(@"C:\Gone.exe", Now)];
         }, Now);
-        Assert.True(clear!.Result);
+        Assert.True(await clear!);
         Assert.Empty(cleared.Snapshot());
 
         // The log has been trimmed since: the day is still known after a restart.
