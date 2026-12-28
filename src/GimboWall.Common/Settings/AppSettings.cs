@@ -7,7 +7,7 @@ using GimboWall.Common.IO;
 
 namespace GimboWall.Common.Settings;
 
-public enum AppTheme { GimboWall, Gray, Light }
+public enum AppTheme { GimboWall, Gray, Light, Warm }
 
 public enum PopupPosition
 {

@@ -123,6 +123,9 @@ public partial class SettingsView : UserControl
             case AppTheme.Light:
                 LightCard.IsChecked = true;
                 break;
+            case AppTheme.Warm:
+                WarmCard.IsChecked = true;
+                break;
         }
 
         SelectPositionUi(_s.NotificationPosition);
@@ -444,6 +447,7 @@ public partial class SettingsView : UserControl
         GimboWallCard.RefreshCaption("Gimbo Wall");
         GrayCard.RefreshCaption(de ? "Grau" : "Gray");
         LightCard.RefreshCaption(de ? "Hell" : "Light");
+        WarmCard.RefreshCaption("Warm");
 
         InstantChangeLbl.Text = de ? "Wirkt sofort, ohne Neustart." : "Applied instantly without needing to restart the app.";
         SecLocationLbl.Text = Strings.T("SettingsPositionHdr");

@@ -107,6 +107,32 @@ public static class ThemeManager
             InputBg: "#F6F7F9",
             SwitchActive: "#4A45C4",
             SwitchTrack: "#A9B4C3"),
+
+        // Second light theme in linen and brown, the shades of the other Gimbo apps; states as in Light
+        [AppTheme.Warm] = new(
+            Bg: "#F5ECDF",
+            Card: "#FFFCF6",
+            CardSecondary: "#F7EEE1",
+            SelectionBg: "#F0DFC6",
+            Border: "#E8D9C3",
+            BorderLight: "#D6C2A5",
+            Text: "#2C2219",
+            SubText: "#5A4A3A",
+            Accent: "#7A4E2D",
+            AccentGlow: "#33A67B4D",
+            AccentFg: "#FFF9F1",
+            GridAlt: "#FAF3E9",
+            HeaderBg: "#F3E7D5",
+            BadgeAllowBg: "#C9EDD6",
+            BadgeAllowFg: "#0F6B33",
+            BadgeBlockBg: "#F6CFCF",
+            BadgeBlockFg: "#9B1717",
+            BadgeWarnBg: "#F8DDBE",
+            BadgeWarnFg: "#A33A0A",
+            SearchBg: "#FAF3E9",
+            InputBg: "#FAF3E9",
+            SwitchActive: "#7A4E2D",
+            SwitchTrack: "#CBB593"),
     };
 
     public static void Apply(AppTheme theme)
