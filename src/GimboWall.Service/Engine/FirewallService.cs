@@ -59,6 +59,7 @@ public sealed class FirewallService : IDisposable
     /// <summary>Only for the tests.</summary>
     internal FirewallService(RuleStore store)
     {
+        ClockGuard.Start();
         Store = store;
         // Exact path only: TryGet also matches siblings of a Store package, which must keep following the app.
         RealFirewall.HasOwnRule = p => Store.TryGet(p, out var r) && SafeKey(r.AppPath) == SafeKey(p);

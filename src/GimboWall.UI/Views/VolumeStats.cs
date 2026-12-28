@@ -35,7 +35,8 @@ public static class VolumeStats
     /// <param name="program">Only this program (<see cref="LogStats.ProgramKey"/>); null for all.</param>
     public static VolumeSummary Compute(IReadOnlyList<TrafficSlot> slots, StatPeriod period, DateTime now, int top, string? program = null)
     {
-        slots = slots.Where(s => s.Down > 0 || s.Up > 0).ToList();
+        // An hour ahead was recorded while the clock was wrong: it would count in every period until it is reached.
+        slots = slots.Where(s => (s.Down > 0 || s.Up > 0) && s.Start <= now).ToList();
         var cutoff = LogStats.Cutoff(period, now);
         var first = Since(slots);
         var mine = program == null ? slots : slots.Where(s => s.Key.Equals(program, StringComparison.OrdinalIgnoreCase)).ToList();

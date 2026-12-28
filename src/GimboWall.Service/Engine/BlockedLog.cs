@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using GimboWall.Common;
 using GimboWall.Common.IO;
 using GimboWall.Common.Models;
 
@@ -89,10 +90,11 @@ public static class BlockedLog
             var fi = new FileInfo(Path);
             if (!fi.Exists || fi.Length == 0) return;
             var now = DateTime.Now;
-            if (fi.Length <= MaxSizeBytes && FirstStamp() is { } first && now - first <= TrimAfter) return;
+            var ahead = ClockGuard.IsFarAhead(now); // then only the size counts
+            if (fi.Length <= MaxSizeBytes && (ahead || FirstStamp() is { } first && now - first <= TrimAfter)) return;
 
             var bytes = File.ReadAllBytes(Path);
-            var start = TrimStart(bytes, now - KeepFor, SizeAfterTrim);
+            var start = TrimStart(bytes, ahead ? DateTime.MinValue : now - KeepFor, SizeAfterTrim);
             if (start == 0) return;
             var kept = bytes[start..];
             // Only a clear shrinks the file meanwhile (from the app: another process, so not under this lock). Checked right
