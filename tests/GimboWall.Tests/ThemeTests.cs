@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using GimboWall.Common.Settings;
@@ -39,6 +40,31 @@ public class ThemeTests
                 var cards = ((Panel)view.WarmCard.Parent).Children.OfType<ThemeCard>().ToList();
                 Assert.Equal(theme, Assert.Single(cards, c => c.IsChecked == true).ThemeMode);
                 Assert.Equal(Enum.GetValues<AppTheme>(), cards.Select(c => c.ThemeMode));
+            }
+        }
+        finally { prop.SetValue(null, before); }
+    });
+
+    /// <summary>The smallest window with the largest text leaves about 445 units for the cards.</summary>
+    [Fact]
+    public void NoCardIsCutOffWhenThereIsLittleRoom() => PromptStackWindowTests.RunInSta(() =>
+    {
+        var prop = typeof(GimboWall.UI.App).GetProperty("Settings")!;
+        var before = prop.GetValue(null);
+        try
+        {
+            prop.SetValue(null, new AppSettings());
+            var cards = (Panel)new SettingsView().WarmCard.Parent;
+            ((Panel)cards.Parent).Children.Remove(cards);
+            var room = new Border { Child = cards }; // measured only inside a tree
+            room.Measure(new Size(445, double.PositiveInfinity));
+            room.Arrange(new Rect(0, 0, 445, room.DesiredSize.Height));
+            foreach (ThemeCard card in cards.Children)
+            {
+                var at = card.TransformToAncestor(room).TransformBounds(new Rect(card.RenderSize));
+                Assert.True(at.Width > 0);
+                Assert.InRange(at.Left, 0, 445);
+                Assert.InRange(at.Right, 0, 445);
             }
         }
         finally { prop.SetValue(null, before); }
