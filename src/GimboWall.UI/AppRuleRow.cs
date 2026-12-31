@@ -233,11 +233,14 @@ public sealed class AppRuleRow : INotifyPropertyChanged
     private DateTime _lastTooltipBlockedUtc = DateTime.MinValue;
     private bool _lastHasBandwidth;
 
+    /// <summary>One line each: side by side they do not fit the column.</summary>
+    internal static string SpeedText(ProcessActivityInfo activity) => activity.FormattedSpeed.Replace("  ", "\n");
+
     public void UpdateActivity(ProcessTrafficTracker tracker)
     {
         var activity = tracker.GetActivity(AppPath, Verdict);
         ActivityLevel = activity.Level;
-        BandwidthSpeedText = activity.FormattedSpeed;
+        BandwidthSpeedText = SpeedText(activity);
         HasActiveBandwidth = activity.HasBandwidth;
         var shownLastActive = LastActiveText;
         LastActiveText = FormatLastActive(LastActiveUtc(activity, LastLoggedUtc), DateTime.UtcNow, activity.Level != ProcessActivityLevel.Idle);
