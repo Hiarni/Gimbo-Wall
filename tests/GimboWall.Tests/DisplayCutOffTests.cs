@@ -37,6 +37,29 @@ public class DisplayCutOffTests
         AssertWhole(speed, cell);
     });
 
+    [Fact]
+    public void EveryKindOfNotificationHasItsSymbol() => PromptStackWindowTests.RunInSta(() =>
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"gimbowall-notif-icons-{Guid.NewGuid():N}.json");
+        try
+        {
+            var view = new NotificationsView();
+            view.Initialize(new NotificationStore(path), (_, _) => Task.CompletedTask, (_, _) => Task.CompletedTask, () => { }, () => { });
+            foreach (var kind in Enum.GetValues<AppNotificationKind>())
+            {
+                var item = new ContentPresenter
+                {
+                    ContentTemplate = view.NotifList.ItemTemplate,
+                    Content = NotificationItemVm.From(new AppNotification { Kind = kind, AppPath = @"C:\Apps\Demo.exe", AppName = "Demo" }, false),
+                };
+                Layout(item, 800);
+                var symbols = (Panel)VisualTreeHelper.GetParent(All<Image>(item).First());
+                Assert.True(symbols.Children.OfType<UIElement>().Count(c => c.Visibility == Visibility.Visible) == 1, kind.ToString());
+            }
+        }
+        finally { File.Delete(path); }
+    });
+
     private const string Namespaces = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"";
 
     private static string Source(params string[] file) =>

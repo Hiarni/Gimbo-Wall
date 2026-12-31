@@ -29,7 +29,8 @@ public sealed class NotificationItemVm : INotifyPropertyChanged
     public bool HasAppIcon => (Kind is AppNotificationKind.AutoBlocked or AppNotificationKind.SilentBlock or AppNotificationKind.AppVersionChanged or AppNotificationKind.AppExecutableChanged or AppNotificationKind.PendingDecision or AppNotificationKind.ForeignRule or AppNotificationKind.ForeignRuleKeptOff or AppNotificationKind.LargeUpload) && !string.IsNullOrWhiteSpace(AppPath);
     public bool IsInternetLost => Kind == AppNotificationKind.InternetLost;
     public bool IsInternetRestored => Kind == AppNotificationKind.InternetRestored;
-    public bool IsProtectionOff => Kind == AppNotificationKind.ProtectionOff;
+    public bool IsWarning => Kind is AppNotificationKind.ProtectionOff or AppNotificationKind.RulesNotSaved or AppNotificationKind.StartupTaskRemoved;
+    public bool IsFirewallRestored => Kind == AppNotificationKind.FirewallRestored;
     public bool IsUpdate => Kind == AppNotificationKind.UpdateAvailable;
 
     public string Title
