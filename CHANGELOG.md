@@ -6,6 +6,23 @@
 
 # Änderungen
 
+## 3.5.1
+
+- Kleine Anzeigefehler behoben: Live-Tempo in der Regelliste, Symbole der Benachrichtigungen, Menü im Infobereich
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-de-3.svg" alt="3 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Regeln-8B5CF6?style=flat-square" alt="Regeln"></picture> | Das Live-Tempo eines Programms zeigt Laden und Senden untereinander, der zweite Wert wird nicht mehr abgeschnitten |
+| <picture><img src="https://img.shields.io/badge/Benachrichtigungen-6366F1?style=flat-square" alt="Benachrichtigungen"></picture> | „Firewall-Schutz wiederhergestellt“, „Autostart ausgeschaltet“ und „Regeln nicht gespeichert“ haben ein Symbol statt eines leeren Kästchens |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Das Menü im Infobereich ist etwas breiter, Status und Tastenkürzel sind ganz zu lesen |
+
+</details>
+
 ## 3.5.0
 
 - Neues Design „Warm“: heller Grund in Leinen und Braun für alle Fenster, Abfragen und Hinweise, wählbar in den Einstellungen

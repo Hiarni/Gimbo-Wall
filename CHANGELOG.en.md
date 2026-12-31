@@ -6,6 +6,23 @@
 
 # Changelog
 
+## 3.5.1
+
+- Small display faults fixed: live speed in the rule list, notification symbols, tray menu
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Wall@main/docs/badges/fix-en-3.svg" alt="3 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Rules-8B5CF6?style=flat-square" alt="Rules"></picture> | The live speed of an app shows download and upload on two lines, the second value is no longer cut off |
+| <picture><img src="https://img.shields.io/badge/Notifications-6366F1?style=flat-square" alt="Notifications"></picture> | "Firewall protection restored", "Autostart turned off" and "Rules not saved" have a symbol instead of an empty box |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The tray menu is a little wider, status and shortcut can be read in full |
+
+</details>
+
 ## 3.5.0
 
 - New “Warm” theme: a light background in linen and brown for all windows, prompts and alerts, selectable in the settings
