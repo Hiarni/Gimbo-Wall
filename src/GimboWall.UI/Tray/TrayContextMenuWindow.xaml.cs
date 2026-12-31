@@ -26,7 +26,7 @@ public partial class TrayContextMenuWindow : Window
 {
     private enum TrayFlyoutKind { None, PauseAlerts, Help, Mode }
 
-    private const double MainCardDipWidth = 260.0;
+    private const double MainCardDipWidth = 280.0;
     private const double OuterShadowMarginDip = 20.0;
     private const double CardWithMarginDipWidth = MainCardDipWidth + OuterShadowMarginDip * 2.0;
     private const double FlyoutSpanDipWidth = MainCardDipWidth + 4.0;
@@ -415,7 +415,7 @@ public partial class TrayContextMenuWindow : Window
 
         // Mirrors the configurable global shortcut so the row teaches the key combination.
         // Compact "Alt+Shift+W": the menu is narrow, the label next to it must stay whole.
-        OpenAppGestureText.Text = GlobalHotkeyService.FormatDisplay(App.Settings.GlobalHotkey).Replace(" + ", "+");
+        OpenAppGestureText.Text = GlobalHotkeyService.FormatCompact(App.Settings.GlobalHotkey);
         OpenAppGestureText.Visibility = string.IsNullOrEmpty(OpenAppGestureText.Text)
             ? Visibility.Collapsed
             : Visibility.Visible;

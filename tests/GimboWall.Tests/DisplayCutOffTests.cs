@@ -60,6 +60,38 @@ public class DisplayCutOffTests
         finally { File.Delete(path); }
     });
 
+    [Theory]
+    [InlineData(Lang.De, "Alt+Shift+W")]
+    [InlineData(Lang.En, "Alt+Shift+W")]
+    [InlineData(Lang.De, "Ctrl+Alt+Shift+Win+PageDown")]
+    public void TheTrayMenuShowsItsTextsWhole(Lang lang, string shortcut) => PromptStackWindowTests.RunInSta(() =>
+    {
+        var xaml = Regex.Replace(Source("Tray", "TrayContextMenuWindow.xaml"), "\\s(x:Class=\"[^\"]*\"|[A-Za-z]+=\"[A-Za-z]+_[A-Za-z]+\")", "");
+        var menu = (Window)XamlReader.Parse(xaml);
+        var status = (TextBlock)menu.FindName("ProtectionStatusText");
+        var label = (TextBlock)menu.FindName("OpenAppText");
+        var keys = (TextBlock)menu.FindName("OpenAppGestureText");
+        var before = Strings.Current;
+        try
+        {
+            Strings.Current = lang;
+            status.Text = $"{Strings.T("ProtectionActive")} ({Strings.T("FooterSimulated")})";
+            label.Text = Strings.T("HideGimboWall");
+        }
+        finally { Strings.Current = before; }
+        keys.Text = GlobalHotkeyService.FormatCompact(shortcut);
+
+        var root = (FrameworkElement)menu.Content;
+        menu.Content = null;
+        Layout(root, menu.Width);
+
+        Assert.Equal(TextTrimming.None, keys.TextTrimming);
+        foreach (var text in new[] { status, label, keys }) AssertWhole(text, root);
+        var toggle = (FrameworkElement)menu.FindName("MasterSwitch");
+        Assert.True(Bounds(status, root).Right <= Bounds(toggle, root).Left);
+        Assert.True(Bounds((FrameworkElement)menu.FindName("MainCardHost"), root).Right <= menu.Width);
+    });
+
     private const string Namespaces = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"";
 
     private static string Source(params string[] file) =>

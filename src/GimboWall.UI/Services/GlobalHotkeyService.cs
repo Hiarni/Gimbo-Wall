@@ -214,6 +214,9 @@ public sealed class GlobalHotkeyService : IDisposable
                 " + ",
                 hotkey.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
+    /// <summary>"Alt+Shift+W" for narrow places; a long one may break after a "+" (zero-width space).</summary>
+    internal static string FormatCompact(string? hotkey) => FormatDisplay(hotkey).Replace(" + ", "+\u200B");
+
     private static bool TryParseKey(string token, out uint vk)
     {
         vk = 0;
