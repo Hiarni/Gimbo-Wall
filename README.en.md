@@ -46,8 +46,64 @@ Prompt for every new program · rules per program and direction · live traffic 
 | **Self-check** | Restores a firewall changed from outside, deleted core rules (DNS, DHCP, time) and Windows auditing, and reports new allow rules of other programs |
 | **Backups** | Back up and restore rules and settings automatically |
 | **Tray** | Taskbar badge, quick menu, floating widget, keyboard shortcuts, optionally as a Windows service |
-| **Appearance** | Four themes (Gimbo Wall, Gray, Light, Warm) and adjustable text size, applied instantly |
+| **Appearance** | Four themes, applied instantly: *Gimbo Wall* and *Gray* are dark, *Light*, and *Warm* with a light linen and brown look. Adjustable text size |
 | **Updates** | Signed and verified, changelog built in |
+
+<details>
+<summary><b>All features in detail</b></summary>
+
+<br>
+
+**Prompts**
+- Every prompt comes with an assessment: publisher or destination already known, signature valid. “Always allow” turns green when nothing looks suspicious.
+- Only the direction that asked is allowed. “Also make reachable from outside” is a separate check box.
+- With two or more prompts there are **Allow all** and **Block all**.
+- “Allow” is locked while another program's window covers the card.
+- Timeout from 30 seconds to 1 hour or unlimited, then block if you like. “Ask again” sets when an undecided program may ask again.
+- Ten sounds or a file of your own, position and screen selectable.
+
+**Rules**
+- Allow for a while: 15 minutes, 1 hour or until midnight, then the previous decision applies again or you are asked.
+- “Edit rule” shows publisher, version and the activity of the last 7 days and has presets such as “Standard Client (Outgoing only)”.
+- Filters “New” (last 7 days), “Inactive” (not online for 30 days), “Program missing” and by country.
+- “Allow anyway” on the start page allows the most recently blocked program with one click.
+- Clean-up removes rules of programs that no longer exist, with one click or daily on its own.
+- Windows Defender and SmartScreen are allowed from the start, without a prompt.
+
+**Traffic and widget**
+- Download and upload per program, graph over 1, 5 or 10 minutes that can be paused, network adapter selectable.
+- The floating widget shows speed, graph and session total, also in a compact view.
+
+**Connections**
+- Search by program, address, service or country, filters for action, direction and period, every column sortable.
+- The details name what decided: rule, prompt, timeout, mode or temporary allow.
+
+**Statistics**
+- Everything is clickable and leads to the matching connections: bars in the timeline, programs, destinations, countries and services.
+- Data volume per program as ranking, timeline and total, counted with admin rights.
+
+**Notifications**
+- The bell lists open decisions, blocked and changed programs, new allow rules of other programs and large uploads (from 1 to 50 GB a day, off at first).
+- Allow rules of other programs can be switched off there and stay off, even if an update creates them again.
+- **Pause floating alerts** works for 1 to 24 hours or until you turn them back on. With “Prompts too” new programs stay silently blocked and wait under the bell.
+
+**Tray and taskbar**
+- The menu switches protection, mode, Windows Update and widget and shows today's numbers.
+- Red dot in the taskbar: protection off. Orange dot: still starting or running without admin rights.
+- On exit Gimbo Wall asks first if protection would end.
+- Alt+Shift+W shows or hides the window, Alt+Shift+F2 the widget; both can be changed.
+
+**Backups and reset**
+- Daily, weekly or on every change, and always before deleting, cleaning up and restoring.
+- When restoring, rules and settings can be chosen separately.
+- “Reset settings” brings back the defaults; rules and mode stay.
+
+**Updates and handling**
+- Checks at start and once a day, shows what's new, downloads in the background if you like. Versions can be skipped.
+- The changelog is built in and readable without internet.
+- Text size from 100 to 150 %. The main window also works entirely by keyboard, with a frame showing what is selected.
+
+</details>
 
 ## What works, what doesn't
 
@@ -69,19 +125,39 @@ Prompt for every new program · rules per program and direction · live traffic 
 
 <table>
 <tr>
-<td colspan="2" align="center"><img src="docs/screenshots/en/prompt.png" width="560" alt="Prompt"><br><sub><b>Prompt</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/en/prompt.png" alt="Prompt"><br><sub><b>Prompt</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/en/update.png" alt="Update notice"><br><sub><b>Update notice</b></sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/en/traffic.png" alt="Traffic"><br><sub><b>Traffic</b></sub></td>
-<td width="50%"><img src="docs/screenshots/en/connections.png" alt="Connections"><br><sub><b>Connections</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/en/traffic.png" alt="Traffic"><br><sub><b>Traffic</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/en/connections.png" alt="Connections"><br><sub><b>Connections</b></sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/en/statistics.png" alt="Statistics"><br><sub><b>Statistics</b></sub></td>
-<td width="50%"><img src="docs/screenshots/en/settings.png" alt="Settings"><br><sub><b>Settings</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/en/statistics.png" alt="Statistics"><br><sub><b>Statistics</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/en/notifications.png" alt="Notifications"><br><sub><b>Notifications</b></sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/en/about.png" alt="About"><br><sub><b>About</b></sub></td>
-<td width="50%"><img src="docs/screenshots/en/firewall-warm.png" alt="Warm theme"><br><sub><b>Warm theme</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/en/edit-rule.png" alt="Edit rule"><br><sub><b>Edit rule</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/en/backups.png" alt="Restore a backup"><br><sub><b>Restore a backup</b></sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshots/en/tray.png" alt="Tray menu"><br><sub><b>Tray menu</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/en/widget.png" alt="Floating widget"><br><sub><b>Floating widget</b></sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshots/en/settings.png" alt="Settings: General"><br><sub><b>Settings: General</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/en/settings-prompts.png" alt="Settings: Prompts"><br><sub><b>Settings: Prompts</b></sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshots/en/settings-alerts.png" alt="Settings: Alerts"><br><sub><b>Settings: Alerts</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/en/settings-system.png" alt="Settings: System"><br><sub><b>Settings: System</b></sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshots/en/settings-backups.png" alt="Settings: Backups"><br><sub><b>Settings: Backups</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/en/about.png" alt="About"><br><sub><b>About</b></sub></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><img src="docs/screenshots/en/firewall-warm.png" width="640" alt="“Warm” theme"><br><sub><b>“Warm” theme</b></sub></td>
 </tr>
 </table>
 

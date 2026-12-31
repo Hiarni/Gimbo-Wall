@@ -46,8 +46,64 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 | **Selbstcheck** | Stellt eine von außen verstellte Firewall, gelöschte Grundregeln (DNS, DHCP, Zeit) und die Windows-Überwachung wieder her und meldet neue Freigaben anderer Programme |
 | **Sicherungen** | Regeln und Einstellungen automatisch sichern und zurückspielen |
 | **Infobereich** | Abzeichen in der Taskleiste, Schnellmenü, schwebende Anzeige, Tastenkürzel, optional als Windows-Dienst |
-| **Aussehen** | Vier Designs (Gimbo Wall, Grau, Hell, Warm) und einstellbare Textgröße, wirkt sofort |
+| **Aussehen** | Vier Designs, wirkt sofort: *Gimbo Wall* und *Grau* dunkel, *Hell*, und *Warm* mit hellem Grund in Leinen und Braun. Textgröße einstellbar |
 | **Updates** | Signiert und geprüft, Changelog eingebaut |
+
+<details>
+<summary><b>Alle Funktionen im Einzelnen</b></summary>
+
+<br>
+
+**Abfragen**
+- Jede Abfrage enthält eine Einschätzung: Herausgeber oder Ziel schon bekannt, Signatur gültig. „Immer erlauben“ wird grün, wenn alles unauffällig ist.
+- Erlaubt wird nur die Richtung, die gefragt hat. „Auch von außen erreichbar machen“ ist ein eigenes Häkchen.
+- Ab zwei Abfragen gibt es **Alle erlauben** und **Alle blockieren**.
+- „Erlauben“ ist gesperrt, solange ein fremdes Fenster über der Karte liegt.
+- Wartezeit von 30 Sekunden bis 1 Stunde oder unbegrenzt, danach auf Wunsch blockieren. „Erneut fragen“ legt fest, wann ein unentschiedenes Programm wieder fragt.
+- Zehn Töne oder eine eigene Datei, Position und Bildschirm wählbar.
+
+**Regeln**
+- Befristet erlauben: 15 Minuten, 1 Stunde oder bis Mitternacht, danach gilt wieder die vorige Entscheidung oder es wird gefragt.
+- „Regel bearbeiten“ zeigt Herausgeber, Version und die Aktivität der letzten 7 Tage und hat Vorlagen wie „Normales Programm (nur ausgehend)“.
+- Filter „Neu“ (letzte 7 Tage), „Inaktiv“ (30 Tage nicht online), „Programm fehlt“ und nach Land.
+- „Doch erlauben“ auf der Startseite gibt das zuletzt blockierte Programm mit einem Klick frei.
+- Aufräumen entfernt Regeln von Programmen, die es nicht mehr gibt, mit einem Klick oder täglich von selbst.
+- Windows Defender und SmartScreen sind von Anfang an erlaubt, ohne Nachfrage.
+
+**Datenverkehr und Widget**
+- Download und Upload je Programm, Kurve über 1, 5 oder 10 Minuten zum Anhalten, Netzwerkadapter wählbar.
+- Das schwebende Widget zeigt Tempo, Kurve und Summe der Sitzung, auch in einer kompakten Ansicht.
+
+**Verbindungen**
+- Suche nach Programm, Adresse, Dienst oder Land, Filter für Aktion, Richtung und Zeitraum, jede Spalte sortierbar.
+- Die Details nennen, wer entschieden hat: Regel, Abfrage, abgelaufene Zeit, Modus oder befristete Freigabe.
+
+**Statistik**
+- Alles ist anklickbar und führt zu den passenden Verbindungen: Balken im Verlauf, Programme, Ziele, Länder und Dienste.
+- Datenmenge je Programm als Rangliste, Verlauf und Summe, gezählt mit Adminrechten.
+
+**Benachrichtigungen**
+- Unter der Glocke stehen offene Entscheidungen, blockierte und geänderte Programme, neue Freigaben anderer Programme und große Uploads (ab 1 bis 50 GB am Tag, anfangs aus).
+- Fremde Freigaben lassen sich dort abschalten und bleiben aus, auch wenn ein Update sie neu anlegt.
+- **Hinweise pausieren** geht für 1 bis 24 Stunden oder bis du sie wieder einschaltest. Mit „Auch Abfragen“ bleiben neue Programme still blockiert und warten unter der Glocke.
+
+**Infobereich und Taskleiste**
+- Das Menü schaltet Schutz, Modus, Windows Update und Widget und zeigt die Zahlen von heute.
+- Roter Punkt in der Taskleiste: Schutz aus. Oranger Punkt: startet noch oder läuft ohne Adminrechte.
+- Beim Beenden fragt Gimbo Wall nach, wenn dadurch der Schutz wegfällt.
+- Alt+Shift+W zeigt oder versteckt das Fenster, Alt+Shift+F2 das Widget; beide sind änderbar.
+
+**Sicherungen und Zurücksetzen**
+- Täglich, wöchentlich oder bei jeder Änderung, dazu immer vor dem Löschen, Aufräumen und Wiederherstellen.
+- Beim Wiederherstellen sind Regeln und Einstellungen einzeln wählbar.
+- „Einstellungen zurücksetzen“ stellt den Standard her; Regeln und Modus bleiben.
+
+**Updates und Bedienung**
+- Sucht beim Start und einmal am Tag, zeigt die Neuerungen, lädt auf Wunsch im Hintergrund. Versionen lassen sich überspringen.
+- Der Changelog ist eingebaut und auch ohne Internet lesbar.
+- Textgröße von 100 bis 150 %. Das Hauptfenster geht auch ganz mit der Tastatur, ein Rahmen zeigt, was ausgewählt ist.
+
+</details>
 
 ## Was geht, was nicht
 
@@ -69,19 +125,39 @@ Nachfrage bei jedem neuen Programm · Regeln je Programm und Richtung · Live-Da
 
 <table>
 <tr>
-<td colspan="2" align="center"><img src="docs/screenshots/prompt.png" width="560" alt="Abfrage"><br><sub><b>Abfrage</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/prompt.png" alt="Abfrage"><br><sub><b>Abfrage</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/update.png" alt="Update-Meldung"><br><sub><b>Update-Meldung</b></sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/traffic.png" alt="Datenverkehr"><br><sub><b>Datenverkehr</b></sub></td>
-<td width="50%"><img src="docs/screenshots/connections.png" alt="Verbindungen"><br><sub><b>Verbindungen</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/traffic.png" alt="Datenverkehr"><br><sub><b>Datenverkehr</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/connections.png" alt="Verbindungen"><br><sub><b>Verbindungen</b></sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/statistics.png" alt="Statistik"><br><sub><b>Statistik</b></sub></td>
-<td width="50%"><img src="docs/screenshots/settings.png" alt="Einstellungen"><br><sub><b>Einstellungen</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/statistics.png" alt="Statistik"><br><sub><b>Statistik</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/notifications.png" alt="Benachrichtigungen"><br><sub><b>Benachrichtigungen</b></sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/about.png" alt="Über"><br><sub><b>Über</b></sub></td>
-<td width="50%"><img src="docs/screenshots/firewall-warm.png" alt="Warmes Design"><br><sub><b>Warmes Design</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/edit-rule.png" alt="Regel bearbeiten"><br><sub><b>Regel bearbeiten</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/backups.png" alt="Sicherung wiederherstellen"><br><sub><b>Sicherung wiederherstellen</b></sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshots/tray.png" alt="Menü im Infobereich"><br><sub><b>Menü im Infobereich</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/widget.png" alt="Schwebendes Widget"><br><sub><b>Schwebendes Widget</b></sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshots/settings.png" alt="Einstellungen: Allgemein"><br><sub><b>Einstellungen: Allgemein</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/settings-prompts.png" alt="Einstellungen: Anfragen"><br><sub><b>Einstellungen: Anfragen</b></sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshots/settings-alerts.png" alt="Einstellungen: Hinweise"><br><sub><b>Einstellungen: Hinweise</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/settings-system.png" alt="Einstellungen: System"><br><sub><b>Einstellungen: System</b></sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshots/settings-backups.png" alt="Einstellungen: Sicherungen"><br><sub><b>Einstellungen: Sicherungen</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/about.png" alt="Über"><br><sub><b>Über</b></sub></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><img src="docs/screenshots/firewall-warm.png" width="640" alt="Design „Warm“"><br><sub><b>Design „Warm“</b></sub></td>
 </tr>
 </table>
 
